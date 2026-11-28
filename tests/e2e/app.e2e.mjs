@@ -6485,6 +6485,31 @@ await cenario("📂 Fotos numa pasta só: separa pela ficha e cria as pastas dos
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 
+await cenario("📲 Lead automático do WhatsApp do estúdio no Funil (28/11/2026)", async () => {
+  const { leadDoWhatsApp } = await import("../../js/whatsapp-eventos.js");
+  const msgs = [
+    { tel: "21966665555", de: "cliente", numero: "21998817771", txt: "Oi, quero saber do ensaio", em: new Date().toISOString(), nome: "Carla Mendes" }
+  ];
+  const ad = [
+    { tel: "21955554444", de: "cliente", numero: "21998817771", txt: "Vi o anúncio", em: new Date().toISOString(), nome: "João Pedro", anuncio: { tipo: "ad", id: "9", titulo: "Ensaio de formatura" } }
+  ];
+  const dados = Object.assign({}, migrar(base), {
+    "leads/wa1": Object.assign(leadDoWhatsApp("21966665555", msgs), { conversa: [{ de: "cliente", txt: msgs[0].txt, em: msgs[0].em, por: "WhatsApp" }] }),
+    "leads/wa2": Object.assign(leadDoWhatsApp("21955554444", ad), { conversa: [{ de: "cliente", txt: ad[0].txt, em: ad[0].em, por: "WhatsApp" }] })
+  });
+  const { pg, erros } = await abrir(ADRIANO, dados);
+  await ir(pg, "#funil");
+  await calmo(pg);
+  const t = await pg.textContent("#list");
+  ok(/Carla Mendes/.test(t) && /João Pedro/.test(t), "os dois leads automáticos aparecem no Funil");
+  ok(/Meta Ads/.test(t) && /WhatsApp/.test(t), "origem Meta Ads (anúncio) e WhatsApp");
+  if (process.env.FOTOS) await pg.locator("#viewFunil, #list").first().screenshot({ path: process.env.FOTOS + "/lead-auto.png" });
+  await pg.locator("#list").getByText("João Pedro").first().click();
+  await calmo(pg);
+  if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/lead-auto-aberto.png" });
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
+
 await browser.close();
 srv.close();
 console.log(falhas ? `\n${falhas} falha(s)` : "\nTudo certo ✅");

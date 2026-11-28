@@ -28,11 +28,11 @@ export function textoDe(m) {
   }
   return t ? "[" + t + "]" : "";
 }
-function mensagem(m, numero, deEstudio) {
+function mensagem(m, numero, deEstudio, nomes) {
   const cli = deEstudio ? m.to : m.from;
   const txt = textoDe(m);
   if (!cli || !txt) return null;
-  return {
+  const msg = {
     tel: tel11(cli),
     de: deEstudio ? "estudio" : "cliente",
     txt: txt.slice(0, 2000),
@@ -40,6 +40,13 @@ function mensagem(m, numero, deEstudio) {
     id: String(m.id || ""),
     numero
   };
+  // o nome do perfil do WhatsApp do cliente e, se ele veio de um anúncio (Clique para o WhatsApp), qual
+  const nome = nomes && nomes[so(cli)];
+  if (nome) msg.nome = String(nome).slice(0, 80);
+  const r = m.referral;
+  if (r && r.source_type)
+    msg.anuncio = { tipo: String(r.source_type), id: String(r.source_id || ""), titulo: String(r.headline || "").slice(0, 120) };
+  return msg;
 }
 // corpo = o JSON que a Meta mandou. Devolve { msgs: [...], contas: [...] }
 export function lerAviso(corpo) {
@@ -60,7 +67,9 @@ export function lerAviso(corpo) {
     for (const ch of e.changes || []) {
       const v = ch.value || {};
       const numero = tel11((v.metadata && v.metadata.display_phone_number) || "");
-      if (ch.field === "messages") (v.messages || []).forEach(m => msgs.push(mensagem(m, numero, false)));
+      const nomes = {};
+      (v.contacts || []).forEach(c => c && c.wa_id && (nomes[so(c.wa_id)] = c.profile && c.profile.name));
+      if (ch.field === "messages") (v.messages || []).forEach(m => msgs.push(mensagem(m, numero, false, nomes)));
       if (ch.field === "smb_message_echoes") (v.message_echoes || []).forEach(m => msgs.push(mensagem(m, numero, true)));
       if (ch.field === "history")
         (v.history || []).forEach(h =>
@@ -88,4 +97,46 @@ export const DIAS_SEM_MENSAGEM = 10;
 export function semMensagem(ultima, hojeIso) {
   if (!ultima) return false;
   return (Date.parse(hojeIso) - Date.parse(ultima)) / 864e5 >= DIAS_SEM_MENSAGEM;
+}
+
+// 📞 Lead automático (pedido do Adriano, 28/11/2026): só no número do estúdio (o Roberto não marca ensaio). Quem não é
+// aluno nem lead e mandou mensagem para o estúdio vira lead novo no funil, sem responsável. Origem: "Meta Ads" se
+// a pessoa chegou por um anúncio (a Meta manda o "referral" junto), senão "WhatsApp". Se só o estúdio escreveu
+// (fornecedor, família…), não vira lead. Devolve o lead (sem a conversa) ou null.
+export const NUMERO_ESTUDIO = "21998817771";
+// igual ao chave() do util.js (o formato do "nomeBusca"); copiado aqui porque o robô roda fora do navegador
+const semAcento = t =>
+  String(t || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/\s+/g, " ")
+    .trim();
+export const foneBonito = t => (t.length === 11 ? `(${t.slice(0, 2)}) ${t.slice(2, 7)}-${t.slice(7)}` : t);
+export function leadDoWhatsApp(tel, lista, agoraIso) {
+  const doCliente = (lista || []).filter(m => m.de === "cliente" && m.numero === NUMERO_ESTUDIO);
+  if (!doCliente.length || !tel) return null;
+  const comNome = doCliente.find(m => m.nome);
+  const ad = doCliente.find(m => m.anuncio);
+  const nome = (comNome && comNome.nome) || "WhatsApp " + foneBonito(tel);
+  const agora = agoraIso || new Date().toISOString();
+  return {
+    nome,
+    telefone: foneBonito(tel),
+    valor: 0,
+    servico: "",
+    origem: ad ? "Meta Ads" : "WhatsApp",
+    etapa: "NOVO LEAD",
+    followup: agora.slice(0, 10),
+    notas:
+      "📲 Entrou sozinho pelo WhatsApp do estúdio" + (ad ? " (anúncio" + (ad.anuncio.titulo ? ": " + ad.anuncio.titulo : "") + ")" : ""),
+    resp: "",
+    respEmail: "",
+    nomeBusca: semAcento(nome),
+    criadoEm: agora,
+    atualizadoEm: agora,
+    tentativas: 0,
+    automatico: "whatsapp",
+    anuncioId: ad ? ad.anuncio.id : ""
+  };
 }
