@@ -4,7 +4,7 @@
 // (última mensagem enviada e se a conexão caiu), que o app usa para os avisos (10 dias sem mensagem · desconectado).
 import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
-import { lerAviso, juntarConversa, tel11, leadDoWhatsApp } from "../js/whatsapp-eventos.js";
+import { lerAviso, juntarConversa, tel11, leadDoWhatsApp, NUMERO_ESTUDIO, foneBonito, chaveNome } from "../js/whatsapp-eventos.js";
 
 const API = "https://z7studio.com.br/previas-api/wa-fila.php";
 const COLECOES = ["repasse", "paspatur", "formaturaAlunos"];
@@ -33,13 +33,15 @@ console.log(`${nomes.length} arquivo(s) na fila.`);
 if (!nomes.length) process.exit(0);
 
 const msgs = [],
-  contas = [];
+  contas = [],
+  contatos = [];
 for (const n of nomes)
   for (const l of arquivos[n]) {
     try {
       const r = lerAviso(JSON.parse(l));
       msgs.push(...r.msgs);
       contas.push(...r.contas);
+      contatos.push(...r.contatos);
     } catch (e) {
       console.warn("aviso ilegível em", n);
     }
@@ -58,6 +60,29 @@ async function alunosDoTel(tel) {
   cacheAluno.set(tel, achados);
   return achados;
 }
+// 📇 contatos da agenda do celular do estúdio → contatosWhatsapp/{tel} (só o admin) e o nome dos leads automáticos
+const nomesAgenda = new Map();
+for (const c of contatos) {
+  if (c.numero !== NUMERO_ESTUDIO) continue;
+  const ref = db.doc("contatosWhatsapp/" + c.tel);
+  if (c.apagado) {
+    await ref.delete().catch(() => {});
+    continue;
+  }
+  if (!c.nome) continue;
+  nomesAgenda.set(c.tel, c.nome);
+  await ref.set({ tel: c.tel, nome: c.nome, numero: c.numero, em: new Date().toISOString() }, { merge: true });
+  const auto = await db.collection("leads").where("automatico", "==", "whatsapp").where("telefone", "==", foneBonito(c.tel)).get();
+  for (const d of auto.docs)
+    if (d.get("nome") !== c.nome)
+      await d.ref.update({ nome: c.nome, nomeBusca: chaveNome(c.nome), atualizadoEm: new Date().toISOString() });
+}
+if (contatos.length) console.log(`${contatos.length} contato(s) da agenda do celular.`);
+async function nomeDaAgenda(tel) {
+  if (nomesAgenda.has(tel)) return nomesAgenda.get(tel);
+  return ((await db.doc("contatosWhatsapp/" + tel).get()).data() || {}).nome || "";
+}
+
 const porTel = new Map();
 msgs.forEach(m => {
   if (!porTel.has(m.tel)) porTel.set(m.tel, []);
@@ -100,7 +125,7 @@ for (const [tel, lista] of porTel) {
   for (const ref of alunos) if (await gravar(ref, lista)) nosAlunos += lista.length;
   for (const ref of leads) if (await gravar(ref, lista)) nosLeads += lista.length;
   // número do estúdio: quem chamou e não tem cadastro vira lead novo no funil (origem Meta Ads ou WhatsApp)
-  const novo = !alunos.length && !leads.length ? leadDoWhatsApp(tel, lista) : null;
+  const novo = !alunos.length && !leads.length ? leadDoWhatsApp(tel, lista, null, await nomeDaAgenda(tel)) : null;
   if (novo) {
     const ref = db.collection("leads").doc();
     // o que já estava guardado "sem cadastro" desse telefone vai junto para o lead
