@@ -1,10 +1,10 @@
-// 💬 Conversas do WhatsApp nos alunos (28/11/2026). Roda no GitHub a cada 10 minutos: busca no site a fila do que a
-// Meta mandou (wa-fila.php), coloca cada mensagem na conversa do aluno certo (pelo telefone: PR, Paspatur e
-// Formatura) e guarda o estado do WhatsApp de cada pessoa da equipe em config/whatsapp (última mensagem enviada e se
-// a conexão caiu), que o app usa para os avisos (10 dias sem mensagem · desconectado).
+// 💬 Conversas do WhatsApp (28/11/2026). Roda no GitHub a cada 10 minutos: busca no site a fila do que a Meta
+// mandou (wa-fila.php) e grava TODAS: no aluno certo (pelo telefone: PR, Paspatur e Formatura), senão no lead do
+// funil, senão em conversasWhatsapp/{tel}. Guarda também o estado do WhatsApp de cada número em config/whatsapp
+// (última mensagem enviada e se a conexão caiu), que o app usa para os avisos (10 dias sem mensagem · desconectado).
 import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
-import { lerAviso, juntarConversa } from "../js/whatsapp-eventos.js";
+import { lerAviso, juntarConversa, tel11 } from "../js/whatsapp-eventos.js";
 
 const API = "https://z7studio.com.br/previas-api/wa-fila.php";
 const COLECOES = ["repasse", "paspatur", "formaturaAlunos"];
@@ -62,25 +62,48 @@ msgs.forEach(m => {
   if (!porTel.has(m.tel)) porTel.set(m.tel, []);
   porTel.get(m.tel).push(m);
 });
-let colocadas = 0,
-  semAluno = 0;
-for (const [tel, lista] of porTel) {
-  const refs = await alunosDoTel(tel);
-  if (!refs.length) {
-    semAluno += lista.length;
-    continue;
-  }
-  for (const ref of refs)
-    await db.runTransaction(async tx => {
-      const d = await tx.get(ref);
-      const nova = juntarConversa((d.data() || {}).conversa || [], lista);
-      if (nova) {
-        tx.update(ref, { conversa: nova, conversaWaEm: new Date().toISOString() });
-        colocadas += lista.length;
-      }
+// leads do funil pelo telefone (28/11/2026: o número do estúdio também grava; o funil guarda o telefone como texto)
+let leadsPorTel = null;
+async function leadsDoTel(tel) {
+  if (!leadsPorTel) {
+    leadsPorTel = new Map();
+    (await db.collection("leads").select("telefone").get()).forEach(d => {
+      const t = tel11(d.get("telefone"));
+      if (t.length >= 10) leadsPorTel.set(t, [...(leadsPorTel.get(t) || []), d.ref]);
     });
+  }
+  return leadsPorTel.get(tel) || [];
 }
-console.log(`Colocadas nos alunos: ${colocadas}. Sem aluno no app (não guardadas): ${semAluno}.`);
+async function gravar(ref, lista, extra = {}) {
+  let ok = false;
+  await db.runTransaction(async tx => {
+    const d = await tx.get(ref);
+    const nova = juntarConversa((d.data() || {}).conversa || [], lista);
+    if (!nova) return;
+    const dados = Object.assign({ conversa: nova, conversaWaEm: new Date().toISOString() }, extra);
+    if (d.exists) tx.update(ref, dados);
+    else tx.set(ref, dados);
+    ok = true;
+  });
+  return ok;
+}
+// grava TODAS (pedido do Adriano): aluno → conversa do aluno; lead do funil → conversa do lead; o resto fica em
+// conversasWhatsapp/{tel} (só o admin, pelas regras: nenhuma regra libera essa coleção para a equipe)
+let nosAlunos = 0,
+  nosLeads = 0,
+  semCadastro = 0;
+for (const [tel, lista] of porTel) {
+  const alunos = await alunosDoTel(tel);
+  const leads = alunos.length ? [] : await leadsDoTel(tel);
+  for (const ref of alunos) if (await gravar(ref, lista)) nosAlunos += lista.length;
+  for (const ref of leads) if (await gravar(ref, lista)) nosLeads += lista.length;
+  if (!alunos.length && !leads.length) {
+    const numeros = [...new Set(lista.map(m => m.numero).filter(Boolean))];
+    const extra = { tel, numeros: FieldValue.arrayUnion(...(numeros.length ? numeros : ["?"])) };
+    if (await gravar(db.doc("conversasWhatsapp/" + tel), lista, extra)) semCadastro += lista.length;
+  }
+}
+console.log(`Gravadas: ${nosAlunos} nos alunos, ${nosLeads} nos leads do funil, ${semCadastro} sem cadastro (conversasWhatsapp).`);
 
 // estado de cada número da equipe: a última mensagem que ela mandou e se a conexão caiu/voltou
 const estado = {};
@@ -100,6 +123,8 @@ contas.forEach(c => {
 if (Object.keys(estado).length) {
   const ref = db.doc("config/whatsapp");
   const atual = ((await ref.get()).data() || {}).numeros || {};
+  // o número do estúdio (Cloud API, sem dono na equipe) aparece com nome nos avisos do admin
+  if (estado["21998817771"] && !(atual["21998817771"] || {}).nome) estado["21998817771"].nome = "Estúdio";
   const numeros = {};
   for (const [n, e] of Object.entries(estado)) {
     const a = atual[n] || {};
