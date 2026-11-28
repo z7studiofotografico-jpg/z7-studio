@@ -9,7 +9,9 @@ export const NOMES_LISTA = { pr: "PR", paspatur: "Paspatur", formatura: "Formatu
 const RESUMO = [
   ["hoje", "para hoje", "para hoje"],
   ["caido", "caído", "caídos"],
-  ["interessado", "interessado", "interessados"],
+  ["negociando", "negociando", "negociando"],
+  ["retorno", "retorno marcado", "retornos marcados"],
+  ["interessado", "provável venda", "prováveis vendas"],
   ["venda", "venda", "vendas"],
   ["visita", "visita", "visitas"]
 ];
@@ -20,8 +22,18 @@ export function atividadeDoPatch(it, patch, hoje) {
   const quem = [title1(it.nome) || "um aluno", it.escola ? `(${title1(it.escola)})` : ""].filter(Boolean).join(" ");
   if (patch.etapa && patch.etapa !== it.etapa) {
     if (patch.etapa === "CAÍDO") return { tipo: "caido", texto: `passou ${quem} para caídos` };
-    if (patch.etapa === "INTERESSADO") return { tipo: "interessado", texto: `marcou ${quem} como provável venda` };
     if (patch.etapa === "PAGO") return { tipo: "venda", texto: `vendeu para ${quem}` };
+  }
+  // (28/11/2026) etapas da equipe: Negociando · Retorno marcado · Provável venda (campo "fase")
+  const fase = patch.etapa === "INTERESSADO" ? patch.fase || "negociando" : null;
+  if (fase && (patch.etapa !== it.etapa || fase !== (it.fase || "negociando"))) {
+    if (fase === "interessados") return { tipo: "interessado", texto: `marcou ${quem} como provável venda` };
+    if (fase === "retorno")
+      return {
+        tipo: "retorno",
+        texto: `marcou retorno de ${quem}` + (patch.followup ? ` para ${patch.followup.slice(8, 10)}/${patch.followup.slice(5, 7)}` : "")
+      };
+    return { tipo: "negociando", texto: `passou ${quem} para negociando` + (patch.objecaoAtual ? ` (${patch.objecaoAtual})` : "") };
   }
   if (patch.followup && patch.followup === hoje && !(it.followup && it.followup <= hoje))
     return { tipo: "hoje", texto: `colocou ${quem} para hoje` };

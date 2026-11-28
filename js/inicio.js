@@ -52,40 +52,21 @@ export function criarInicio(ctx, Funil) {
       late + today ? `${late + today} para hoje` + (late ? ` · ${late} atrasado${late > 1 ? "s" : ""}` : "") : "Nada pendente hoje ✓";
     if (Date.now() - repCount.at > 5 * 60000) {
       repCount.at = Date.now();
-      if (pode("rep") && ctx.isAdmin)
-        getCountFromServer(query(collection(db, "repasse"), where("followup", "<=", todayStr())))
-          .then(c => {
-            repCount.n = c.data().count;
-            paintRep();
-          })
-          .catch(e => avisoErro(e, "contar o PR"));
-      // equipe do Repasse: só os contatos dela
-      else if (pode("rep"))
-        FS.getDocs(
-          query(
-            collection(db, "repasse"),
+      // (28/11/2026) o card mostra quantos passaram do prazo (retorno vencido ou 3 dias sem resposta), a bolinha
+      // vermelha das etapas da equipe (pr-fases.js); o admin vê a equipe toda, a equipe só os seus
+      const abertos = ["SEPARADO", "CONTATADO", "INTERESSADO"];
+      const filtros = ctx.isAdmin
+        ? [where("etapa", "in", abertos)]
+        : [
+            ...(pode("rep") ? [] : [where("ano", "==", new Date().getFullYear())]),
             where("respEmail", "==", ctx.email),
-            where("etapa", "in", ["SEPARADO", "CONTATADO", "INTERESSADO"]),
-            FS.limit(500)
-          )
-        )
-          .then(s => {
-            repCount.n = s.docs.filter(d => (d.data().followup || "9") <= todayStr()).length;
-            paintRep();
-          })
-          .catch(e => avisoErro(e, "contar o PR"));
-      else if (pode("lf"))
-        FS.getDocs(
-          query(
-            collection(db, "repasse"),
-            where("ano", "==", new Date().getFullYear()),
-            where("respEmail", "==", ctx.email),
-            where("etapa", "in", ["SEPARADO", "CONTATADO", "INTERESSADO"]),
-            FS.limit(500)
-          )
-        )
-          .then(s => {
-            repCount.n = s.docs.filter(d => (d.data().followup || "9") <= todayStr()).length;
+            where("etapa", "in", abertos)
+          ];
+      if (pode("rep") || pode("lf"))
+        Promise.all([FS.getDocs(query(collection(db, "repasse"), ...filtros, FS.limit(3000))), import("./pr-fases.js")])
+          .then(([s, m]) => {
+            const hoje = todayStr();
+            repCount.n = s.docs.filter(d => m.atrasadoFase(d.data(), hoje)).length;
             paintRep();
           })
           .catch(e => avisoErro(e, "contar o PR"));
@@ -264,7 +245,7 @@ export function criarInicio(ctx, Funil) {
     if (tile) tile.textContent = instCount.por ? (tot ? `${tot} para hoje` : "Nada pendente hoje ✓") : "Abrir";
   }
   function paintRep() {
-    const base = repCount.n == null ? "" : repCount.n ? `${repCount.n} para hoje` : "Nada pendente hoje ✓";
+    const base = repCount.n == null ? "" : repCount.n ? `🔴 ${repCount.n} passaram do prazo` : "Tudo em dia ✓";
     $("tRepasse").textContent = base + (repCount.ped ? ` · 📩 ${repCount.ped} pedido${repCount.ped > 1 ? "s" : ""} de aluno repetido` : "");
   }
   return { renderHome, contarInst };

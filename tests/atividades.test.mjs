@@ -8,7 +8,9 @@ const aluno = { nome: "BRUNO LIMA", escola: "NUTA", etapa: "SEPARADO", followup:
 
 test("o que a equipe faz no aluno vira atividade", () => {
   assert.equal(atividadeDoPatch(aluno, { etapa: "CAÍDO" }, H).tipo, "caido");
-  assert.equal(atividadeDoPatch(aluno, { etapa: "INTERESSADO" }, H).tipo, "interessado");
+  assert.equal(atividadeDoPatch(aluno, { etapa: "INTERESSADO", fase: "interessados" }, H).tipo, "interessado");
+  assert.equal(atividadeDoPatch(aluno, { etapa: "INTERESSADO" }, H).tipo, "negociando");
+  assert.equal(atividadeDoPatch(aluno, { etapa: "INTERESSADO", fase: "retorno", followup: "2026-12-01" }, H).texto.includes("01/12"), true);
   assert.equal(atividadeDoPatch(aluno, { etapa: "PAGO" }, H).tipo, "venda");
   const h = atividadeDoPatch(aluno, { followup: H }, H);
   assert.equal(h.tipo, "hoje");

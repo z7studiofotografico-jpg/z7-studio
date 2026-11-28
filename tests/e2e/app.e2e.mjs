@@ -512,6 +512,11 @@ const ir = async (pg, h) => {
   await pg.waitForFunction(() => document.body.dataset.tela === location.hash, null, { timeout: 8000 }).catch(() => {});
   await calmo(pg);
 };
+// (28/11/2026) abre uma etapa da lista do PR/Formatura (os botões têm o número e a bolinha: "Negociando (3)")
+const aba = async (pg, nome) => {
+  await pg.locator("#rChips button", { hasText: nome }).first().click();
+  await calmo(pg);
+};
 // Cada cenário roda numa aba nova; um erro (ex.: tempo esgotado) conta como falha e o resto continua.
 // SO=palavra roda só os cenários com essa palavra no nome (ex.: SO=pedro).
 const abertos = [];
@@ -2496,6 +2501,7 @@ await cenario("PR: mãe não respondeu, mandar para o pai começa pela 1ª mensa
   ({ pg, erros, store } = await abrir(ADRIANO, d));
   await ir(pg, "#pr");
   await calmo(pg);
+  await aba(pg, "Aguardando resposta");
   cartao = pg.locator("#rList .card").filter({ hasText: /Lia Pai/i });
   await cartao.getByRole("button", { name: /^Pai/ }).click();
   const t = await cartao.locator(".next").textContent();
@@ -2518,6 +2524,7 @@ await cenario("PR: mãe não respondeu, mandar para o pai começa pela 1ª mensa
   await calmo(pg);
   r = (await store())["repasse/pp1"];
   ok(r.etapa === "INTERESSADO" && r.contatados.includes("21933334444"), "pai quis ver a prévia: passa a contar como contatado");
+  await aba(pg, "Negociando");
   await pg
     .locator("#rList .card")
     .filter({ hasText: /Lia Pai/i })
@@ -3053,14 +3060,17 @@ await cenario("Para hoje de cada um · botão da pessoa · atividades da equipe"
     "repasse/m4": al("DO PEDRO DEPOIS", PEDRO, "SEPARADO", null),
     "repasse/m5": al("DO PEDRO CAIDO", PEDRO, "CAÍDO", null, { caidoMotivo: "Não quer" })
   });
-  // admin: Para hoje só os dele e os sem responsável; o do Pedro fica no botão do Pedro
+  // (28/11/2026) admin: A trabalhar mostra a equipe toda (com o filtro por pessoa); o botão do Pedro abre só os dele
   let { pg, erros, store } = await abrir(ADRIANO, dados);
   await ir(pg, "#pr");
   await calmo(pg);
   let lista = await pg.textContent("#rList");
   ok(
-    /Meu Aluno/i.test(lista) && /Sem Dono/i.test(lista) && !/Do Pedro/i.test(lista),
-    "Para hoje do admin: só os dele e os sem responsável"
+    /Meu Aluno/i.test(lista) &&
+      /Sem Dono/i.test(lista) &&
+      /Do Pedro Hoje/i.test(lista) &&
+      /A trabalhar \(\d+\)/.test(await pg.textContent("#rChips")),
+    "A trabalhar do admin: a equipe toda, com o número no botão"
   );
   // um botão só, "👥 Representantes": abre a lista de quem tem alunos, e a pessoa escolhida abre
   const rep = pg.locator("#rChips .chip-pessoa", { hasText: "Representantes" });
@@ -3075,37 +3085,54 @@ await cenario("Para hoje de cada um · botão da pessoa · atividades da equipe"
   await calmo(pg);
   ok(/👥 Pedro \(\d+\) ▾/.test(await pg.textContent("#rChips .chip-pessoa")), "o botão mostra quem está aberto");
   lista = await pg.textContent("#rList");
-  const [, nh, nt] = lista.match(/(\d+) negociando · (\d+) a trabalhar/) || [];
-  ok(nChip >= 2 && nChip === Number(nh) + Number(nt), "botão da pessoa com quantos alunos ela tem em andamento");
+  const [, nt, na, nn, nr, np] =
+    lista.match(/(\d+) a trabalhar · (\d+) aguardando · (\d+) negociando · (\d+) retorno · (\d+) provável venda/) || [];
   ok(
-    /Negociando \(1\)/.test(lista) && /A trabalhar \(\d+\)/.test(lista) && /Caídos \(1\)/.test(lista) && /Do Pedro Hoje/i.test(lista),
-    "janela da pessoa: as etapas com os números, abre no Para hoje"
+    nChip >= 2 && nChip === [nt, na, nn, nr, np].reduce((a, x) => a + Number(x), 0),
+    "botão da pessoa com quantos alunos ela tem em andamento"
   );
-  // outra etapa: por colégio; a busca procura em todos os alunos dela
-  await pg.locator("#rList .pessoa-chips .chip", { hasText: "A trabalhar" }).click();
-  await calmo(pg);
-  lista = await pg.textContent("#rList");
   ok(
-    /NUTA \(1\)/.test(lista) && /Do Pedro Depois/i.test(lista) && !/Do Pedro Hoje/i.test(lista),
+    /A trabalhar \(2\)/.test(lista) &&
+      /Aguardando resposta \(\d+\)/.test(lista) &&
+      /Retorno marcado \(0\)/.test(lista) &&
+      /Caídos \(1\)/.test(lista),
+    "janela da pessoa: as etapas com os números, abre em A trabalhar"
+  );
+  ok(
+    /NUTA \(2\)/.test(lista) && /Do Pedro Depois/i.test(lista) && /Do Pedro Hoje/i.test(lista),
     "A trabalhar da pessoa, agrupado por colégio"
   );
   await pg.locator("#rList .pessoa-busca").fill("caido");
   await calmo(pg);
   ok(/Do Pedro Caido/i.test(await pg.textContent("#rList")), "a busca da pessoa acha em qualquer etapa");
   ok(!erros.length, "sem erros (admin)" + (erros.length ? ": " + erros.join(" | ") : ""));
-  // equipe: A trabalhar → Trabalhar hoje; vira atividade para o admin
+  // equipe: ◀ ▶ na janela do aluno (A trabalhar → Aguardando resposta → Negociando, que pede a objeção)
   ({ pg, erros, store } = await abrir(PEDRO, dados));
   await ir(pg, "#pr");
   await calmo(pg);
-  await pg.locator("#rChips .chip", { hasText: "A trabalhar" }).click();
-  await calmo(pg);
+  await aba(pg, "A trabalhar");
   const item = pg.locator("#rList .lc-item", { hasText: "Do Pedro Depois" });
   await item.waitFor({ timeout: 6000 });
-  await item.getByRole("button", { name: "📅 Trabalhar hoje" }).click();
-  const s = await store();
+  await item.locator(".lc-linha").click();
+  await item.getByRole("button", { name: "Aguardando resposta ▶" }).click();
+  await calmo(pg);
+  let s = await store();
+  ok(s["repasse/m4"].etapa === "CONTATADO", "▶ A trabalhar → Aguardando resposta");
+  await aba(pg, "Aguardando resposta");
+  const item2 = pg.locator("#rList .lc-item", { hasText: "Do Pedro Depois" });
+  await item2.locator(".lc-linha").click();
+  await item2.getByRole("button", { name: "Negociando ▶" }).click();
+  const ob = pg.locator(".sheet:visible").last();
+  await ob.locator("select").first().selectOption("Achou caro");
+  await ob.getByRole("button", { name: "Salvar" }).click();
+  await calmo(pg);
+  s = await store();
+  ok(
+    s["repasse/m4"].etapa === "INTERESSADO" && s["repasse/m4"].fase === "negociando" && s["repasse/m4"].objecaoAtual === "Achou caro",
+    "▶ Negociando pede a objeção do cliente"
+  );
   const ativ = Object.entries(s).filter(([k]) => k.startsWith("atividades/"));
-  ok(s["repasse/m4"].followup === dia(0), "Trabalhar hoje: o aluno vai para o Para hoje da pessoa");
-  ok(ativ.length === 1 && ativ[0][1].email === PEDRO && ativ[0][1].tipo === "hoje", "fica anotado nas atividades da equipe");
+  ok(ativ.length === 1 && ativ[0][1].email === PEDRO && ativ[0][1].tipo === "negociando", "fica anotado nas atividades da equipe");
   ok(!erros.length, "sem erros (equipe)" + (erros.length ? ": " + erros.join(" | ") : ""));
   // admin: número vermelho no botão com o nome; toque abre o resumo
   ({ pg, erros } = await abrir(ADRIANO, s));
@@ -3117,7 +3144,7 @@ await cenario("Para hoje de cada um · botão da pessoa · atividades da equipe"
   await pg.locator("#btnMe").click();
   const sh = pg.locator(".sheet").last();
   await sh.getByText("Atividades da equipe").waitFor({ timeout: 6000 });
-  ok(/Pedro/.test(await sh.textContent()) && /1 para hoje/.test(await sh.textContent()), "resumo do dia por pessoa");
+  ok(/Pedro/.test(await sh.textContent()) && /1 negociando/.test(await sh.textContent()), "resumo do dia por pessoa");
   await sh.getByRole("button", { name: "✓ Marcar como visto" }).click();
   await calmo(pg);
   ok(
@@ -3125,6 +3152,81 @@ await cenario("Para hoje de cada um · botão da pessoa · atividades da equipe"
     "marcar como visto zera as atividades (ficam as datas para confirmar)"
   );
   ok(!erros.length, "sem erros (aviso)" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
+await cenario("Etapas da equipe: bolinha vermelha e Provável venda pede kit, valor, forma e dia (28/11/2026)", async () => {
+  const Y = new Date().getFullYear();
+  const al = (nome, etapa, extra = {}) =>
+    Object.assign(
+      { nome, nomeBusca: nome, escola: "NUTA", ano: Y, etapa, resp: "Pedro", respEmail: PEDRO, followup: null },
+      { contatos: [{ tipo: "Mãe", nome: "Rosa", tel: "21999990000" }], telefones: ["21999990000"] },
+      extra
+    );
+  const dados = Object.assign({}, base, {
+    "config/precosColegio": { colegios: { [chavePreco("NUTA", Y)]: { pr: { lfPix: 297, lfCartao: 330, kitPromo: 297, kitPreco: 350 } } } },
+    "repasse/f1": al("ANA TRABALHAR", "SEPARADO"),
+    "repasse/f2": al("BIA ESPERANDO", "CONTATADO", { ultimo: { em: dia(-4) + "T10:00:00.000Z" } }),
+    "repasse/f3": al("CAIO NEGOCIA", "INTERESSADO", { fase: "negociando", objecaoAtual: "Achou caro" }),
+    "repasse/f4": al("DUDA RETORNO", "INTERESSADO", {
+      fase: "retorno",
+      followup: dia(-1),
+      retorno: { data: dia(-1), motivo: "Só pode depois do dia 5" }
+    })
+  });
+  const { pg, erros, store } = await abrir(PEDRO, dados, { compacta: true });
+  await ir(pg, "#pr");
+  await calmo(pg);
+  const chips = await pg.textContent("#rChips");
+  ok(!/Incompletos|Meus incompletos/.test(chips), "sem o botão Incompletos");
+  ok(
+    /Aguardando resposta \(\d+\)1/.test(chips) && /Retorno marcado \(1\)1/.test(chips),
+    "bolinha vermelha em cima: 3 dias sem resposta e retorno vencido"
+  );
+  if (process.env.FOTOS) {
+    await pg.setViewportSize({ width: 1100, height: 900 });
+    await calmo(pg);
+    await pg.locator("#rChips").screenshot({ path: process.env.FOTOS + "/fases-botoes.png" });
+    await aba(pg, "Retorno marcado");
+    await pg.locator("#rList").screenshot({ path: process.env.FOTOS + "/fases-retorno.png" });
+  }
+  await aba(pg, "Negociando");
+  await pg.locator("#rList button.lc-linha", { hasText: /Caio Negocia/i }).click();
+  const ja = pg.locator(".sheet:visible").last();
+  await ja.locator(".fase-barra").waitFor({ timeout: 6000 });
+  ok(/Objeção: Achou caro/.test(await ja.textContent()), "a objeção aparece no aluno");
+  if (process.env.FOTOS) await ja.screenshot({ path: process.env.FOTOS + "/fases-janela.png" });
+  await ja.getByRole("button", { name: "Retorno marcado ▶" }).click();
+  // pula o retorno: volta e vai direto para a Provável venda pela barra da etapa seguinte
+  await pg.locator(".sheet:visible").last().getByRole("button", { name: "Cancelar" }).click();
+  await calmo(pg);
+  ok((await store())["repasse/f3"].fase === "negociando", "cancelar a janela não muda a etapa");
+  await pg.evaluate(() => document.querySelectorAll(".sheet").forEach(x => (x.id ? (x.hidden = true) : x.remove())));
+  await aba(pg, "Retorno marcado");
+  ok(
+    /Passou da data/.test(await pg.textContent("#rList")) || /Atrasados/.test(await pg.textContent("#rList")),
+    "retorno vencido aparece em Atrasados"
+  );
+  await pg.locator("#rList button.lc-linha", { hasText: /Duda Retorno/i }).click();
+  const j2 = pg.locator(".sheet:visible").last();
+  await j2.getByRole("button", { name: "Provável venda ▶" }).click();
+  const fp = pg.locator(".sheet:visible").last();
+  await fp.getByRole("button", { name: "Salvar" }).click();
+  ok((await store())["repasse/f4"].fase === "retorno", "Provável venda sem forma de pagamento não salva");
+  await fp.getByLabel("Forma de pagamento").selectOption("Pix");
+  await fp.getByLabel("Dia previsto para pagar").fill(dia(2));
+  if (process.env.FOTOS) await fp.screenshot({ path: process.env.FOTOS + "/fases-provavel.png" });
+  await fp.getByRole("button", { name: "Salvar" }).click();
+  await calmo(pg);
+  const x = (await store())["repasse/f4"];
+  ok(
+    x.etapa === "INTERESSADO" &&
+      x.fase === "interessados" &&
+      x.previsto.kit === "Kit PR" &&
+      x.previsto.valor === 297 &&
+      x.previsto.forma === "Pix" &&
+      x.followup === dia(2),
+    "Provável venda: kit, valor, forma e dia gravados"
+  );
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 await cenario("Prévias do colégio inteiro direto no site (janela do colégio)", async () => {
   // MARIA já comprou (PAGO no app): não precisa de prévia; JOAO e PEDRO vão; a pasta 04 não tem aluno no app
@@ -5084,6 +5186,7 @@ await cenario("PR lista única: filtro PR/Paspatur, pessoa da equipe e chave na 
         escola: "COLEGIO ALFA",
         ano: Y - 1,
         etapa: "INTERESSADO",
+        fase: "interessados",
         separadoEm: dia(-2),
         followup: dia(0),
         tentInteresse: 0,
@@ -5543,6 +5646,7 @@ await cenario("Provável venda: data e hora do retorno, com quem falar", async (
       escola: "COLEGIO BETA",
       ano: Y,
       etapa: "INTERESSADO",
+      fase: "retorno",
       resp: "Adriano",
       respEmail: ADRIANO,
       separadoEm: dia(-5),
@@ -5554,8 +5658,7 @@ await cenario("Provável venda: data e hora do retorno, com quem falar", async (
   const { pg, erros, store } = await abrir(ADRIANO, migrar(d));
   await ir(pg, "#pr");
   await calmo(pg);
-  await pg.locator("#rChips").getByText("Negociando").click();
-  await calmo(pg);
+  await aba(pg, "Aguardando resposta");
   const art = pg.locator("article", { hasText: "Rayane" }).first();
   await art.getByRole("button", { name: "📅 Data de retorno" }).click();
   const sh = pg.locator(".sheet:visible").last();
@@ -5569,24 +5672,22 @@ await cenario("Provável venda: data e hora do retorno, com quem falar", async (
   const x = (await store())["repasse/rv1"];
   ok(
     x.etapa === "INTERESSADO" &&
+      x.fase === "retorno" &&
       x.retorno.hora === "15:30" &&
       x.retornoAvisar === dia(1) + "T15:30" &&
       /mãe de Rayane \(Rosa\)/.test(x.retorno.com) &&
       x.followup === dia(1),
-    "retorno gravado: provável venda, dia, hora, com quem falar e o aviso"
+    "retorno gravado: Retorno marcado, dia, hora, com quem falar e o aviso"
   );
-  await pg.locator("#rChips").getByText("Provável venda").click();
-  await calmo(pg);
+  await aba(pg, "Retorno marcado");
   const txt = await pg.locator("#rList").textContent();
+  ok(/Retorno marcado \(2\)1/.test(await pg.textContent("#rChips")), "bolinha vermelha em cima do Retorno marcado: 1 passou da data");
   ok(
-    /PROVÁVEL VENDA/.test(txt) && /às 15:30 – entrar em contato com mãe de Rayane \(Rosa\)/.test(txt),
+    /RETORNO MARCADO/.test(txt) && /às 15:30 – entrar em contato com mãe de Rayane \(Rosa\)/.test(txt),
     "aparece embaixo do nome: dia, hora e com quem falar"
   );
   ok(new RegExp("📅 " + dia(1).slice(8, 10) + "/" + dia(1).slice(5, 7)).test(txt), "a aba fica separada pelo dia do retorno");
-  ok(
-    /Sem data de retorno/.test(txt) && txt.indexOf("Flavia") < txt.indexOf("Rayane"),
-    "quem não tem retorno marcado fica no topo, para marcar"
-  );
+  ok(/Atrasados/.test(txt) && txt.indexOf("Flavia") < txt.indexOf("Rayane"), "quem passou da data fica no topo, em Atrasados");
   if (process.env.FOTOS) {
     await pg.waitForTimeout(3500);
     await pg.locator("#rList").screenshot({ path: process.env.FOTOS + "/provavel-venda.png" });
@@ -5607,6 +5708,7 @@ await cenario("Colégio sem preço: aviso vermelho e venda bloqueada", async () 
       escola: "COLEGIO BETA",
       ano: Y,
       etapa: "INTERESSADO",
+      fase: "interessados",
       resp: "Adriano",
       respEmail: ADRIANO,
       separadoEm: dia(-1),
@@ -5650,6 +5752,7 @@ await cenario("Registrar venda: endereço completo obrigatório e CEP preenche a
       escola: "COLEGIO ALFA",
       ano: Y - 1,
       etapa: "INTERESSADO",
+      fase: "interessados",
       resp: "Ana",
       respEmail: ANA,
       separadoEm: dia(-1),

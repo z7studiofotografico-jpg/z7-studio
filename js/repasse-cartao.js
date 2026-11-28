@@ -9,6 +9,8 @@ import { fmtTel } from "./numeros.js";
 import { whatsAtivo } from "./numeros-tela.js";
 import { linhasRetorno, abrirRetorno } from "./retorno.js";
 import { nomeEtapaPR } from "./repasse-dados.js";
+import { faseDe, nomeFase } from "./pr-fases.js";
+import { barraFase } from "./pr-fases-tela.js";
 import {
   colNome,
   ehFormatura,
@@ -71,7 +73,11 @@ export function card(it) {
       // apaga e já tira o aluno da lista de colégios (e do índice de telefones)
       apagar: () => import("./juntar-colegio.js").then(m => m.apagarAluno(C, colNome(), it))
     });
-  top.append(el("h3", "name", title(it.nome) || "Sem nome"), el("span", "stage", nomeEtapaPR(it.etapa)), bx);
+  top.append(
+    el("h3", "name", title(it.nome) || "Sem nome"),
+    el("span", "stage", faseDe(it) ? nomeFase(faseDe(it)).toUpperCase() : nomeEtapaPR(it.etapa)),
+    bx
+  );
   e.append(top);
 
   const meta = el("div", "meta");
@@ -341,6 +347,16 @@ function travaDoCartao(it, li) {
 // Botões do cartão conforme a etapa (e: o cartão, para o aviso de venda a conferir)
 function acoesDoCartao(it, li, e) {
   const act = el("div", "actions");
+  // (28/11/2026) ◀ ▶ entre as etapas da equipe: A trabalhar · Aguardando resposta · Negociando · Retorno · Provável venda
+  const P0 = precos(it);
+  const barra = barraFase(C, it, {
+    salvar: (patch, msg) =>
+      save(it, Object.assign(patch, !it.resp && !it.respEmail && C.me ? assumir(it) : {}), msg, { semConfirmar: true }),
+    contato: contatoAtual(it),
+    kit: ehFormatura() ? "" : vendaDe(it) === "paspatur" ? "Paspatur" : "Kit PR",
+    valor: segDe(it) === "lf" ? P0.lfPix || P0.kitPreco : P0.kitPromo || P0.kitPreco
+  });
+  if (barra) e.append(barra);
   // a equipe também corrige os dados e os contatos; o Adriano é avisado de quem editou qual aluno
   act.append(
     U.mkBtn(it.etapa === "INCOMPLETO" ? "Completar dados" : "Editar dados", it.etapa === "INCOMPLETO" ? "btn-primary" : "", () =>
@@ -369,7 +385,13 @@ function acoesDoCartao(it, li, e) {
         save(
           it,
           Object.assign(
-            { etapa: "INTERESSADO", followup: U.todayStr(), tentInteresse: 0, contatados: comContatado(it, contatoAtual(it)) },
+            {
+              etapa: "INTERESSADO",
+              fase: "negociando",
+              followup: U.todayStr(),
+              tentInteresse: 0,
+              contatados: comContatado(it, contatoAtual(it))
+            },
             prazoParaMandar(it).patch || {}
           ),
           "Ótimo! Agora mande a prévia"
@@ -435,7 +457,7 @@ function acoesDoCartao(it, li, e) {
               it,
               Object.assign(
                 patch,
-                { followup: patch.retorno.data, atendendo: null, etapa: "INTERESSADO" },
+                { followup: patch.retorno.data, atendendo: null, etapa: "INTERESSADO", fase: "retorno", previsto: null },
                 !it.resp && !it.respEmail && C.me ? assumir(it) : {}
               ),
               `Retorno marcado: ${U.fmtDate(patch.retorno.data)} às ${patch.retorno.hora}`,
@@ -456,7 +478,9 @@ function acoesDoCartao(it, li, e) {
               {
                 followup: patch.retorno.data,
                 atendendo: null,
-                etapa: ABERTAS.includes(it.etapa) ? it.etapa : "CONTATADO"
+                etapa: "INTERESSADO",
+                fase: "retorno",
+                previsto: null
               },
               !it.resp && !it.respEmail && C.me ? assumir(it) : {}
             ),

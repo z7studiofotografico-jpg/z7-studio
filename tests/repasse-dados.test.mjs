@@ -184,3 +184,17 @@ test("motivo de Caído por preço (oferecer o Paspatur antes)", async () => {
   );
   ["Já comprou com outra empresa", "Carolina não quer", "não responde mais", ""].forEach(m => assert.equal(motivoPreco(m), false, m));
 });
+
+test("situação do cartão nas etapas da equipe (28/11/2026)", async () => {
+  const { situacaoTxt } = await import("../js/repasse-dados.js");
+  assert.equal(situacaoTxt({ etapa: "INTERESSADO", fase: "negociando", objecaoAtual: "Achou caro" }, "none"), "Objeção: Achou caro");
+  assert.match(
+    situacaoTxt(
+      { etapa: "INTERESSADO", fase: "interessados", previsto: { kit: "Kit PR", valor: 297, forma: "Pix", data: "2026-12-02" } },
+      "later"
+    ),
+    /Pagar em 02\/12: Kit PR · R\$ 297,00 · Pix/
+  );
+  assert.match(situacaoTxt({ etapa: "INTERESSADO", fase: "retorno", followup: "2026-11-01" }, "late"), /Passou da data: 01\/11/);
+  assert.equal(situacaoTxt({ etapa: "CONTATADO", ultimo: { em: "2020-01-01T00:00:00Z" } }, "none"), "⚠️ Sem resposta há 3 dias ou mais");
+});

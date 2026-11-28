@@ -6,22 +6,14 @@
 import { el, title, emPartes } from "./ui.js";
 import { rotuloRepresentantes, escolherRepresentante } from "./escolher-pessoa.js";
 import * as U from "./util.js";
-import { C, FS, col, tab, seg, ABERTAS, baseLF, baseSeg, ehFormatura, colNome, pessoaAberta, save } from "./repasse-estado.js";
+import { C, FS, col, tab, seg, ABERTAS, baseLF, baseSeg, ehFormatura, colNome, pessoaAberta } from "./repasse-estado.js";
 
-// A trabalhar: um toque coloca no Para hoje
+// A trabalhar (28/11/2026): por colégio e nome; a pessoa manda a 1ª mensagem e o aluno passa para Aguardando resposta
 export function renderTrabalhar(list, arr, linha) {
   arr.sort(
     (a, b) => String(a.escola || "").localeCompare(String(b.escola || "")) || String(a.nome || "").localeCompare(String(b.nome || ""))
   );
-  emPartes(list, arr, it => {
-    const box = linha(it);
-    const b = U.mkBtn("📅 Trabalhar hoje", "btn-sm btn-hoje", () => {
-      b.disabled = true;
-      save(it, { followup: U.todayStr() }, "Está no seu Negociando ✅").finally(() => (b.disabled = false));
-    });
-    box.append(b);
-    return box;
-  });
+  emPartes(list, arr, linha);
 }
 
 // [para hoje, a trabalhar, caídos] de uma pessoa
@@ -116,7 +108,7 @@ export const emAndamento = (email, etapas = ABERTAS) =>
     ...(ehFormatura() ? baseSeg() : seg === "lf" ? baseLF() : []),
     FS.where("respEmail", "==", email),
     FS.where("etapa", "in", etapas),
-    FS.limit(500)
+    FS.limit(3000)
   );
 // várias consultas numa lista só (ex.: Para hoje do admin = os seus + os sem responsável); devolve o "parar"
 export function ouvirJuntas(qs, aoMudar, falhou) {

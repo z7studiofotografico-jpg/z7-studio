@@ -3,6 +3,8 @@
 // abas e tudo do aluno. Sem o.abrir (ou nos testes antigos, com window.__z7CartaoNaLista), o cartão abre embaixo.
 // Cores: verde entregue · azul pago (entregar) · amarelo interessado · cinza na fila / em contato · vermelho atrasado.
 import { el, title } from "./ui.js";
+import { faseDe, nomeFase, atrasadoFase } from "./pr-fases.js";
+import { todayStr } from "./util.js";
 
 const abertos = new Set();
 
@@ -36,7 +38,12 @@ export function linhaCompacta(it, o) {
   nome.append(el("small", null, [title(it.escola), [it.curso, it.turma].filter(Boolean).join(" "), it.ano].filter(Boolean).join(" · ")));
   const passo = el("small", "lc-passo" + (s === "late" ? " late" : s === "today" ? " today" : ""), o.situacao(it, s));
   nome.append(passo);
-  l.append(nome, el("span", "lc-selo", (it.etapa === "INTERESSADO" ? "PROVÁVEL VENDA" : it.etapa) || ""));
+  const fase = faseDe(it);
+  const seloTxt = fase ? nomeFase(fase).toUpperCase() : it.etapa === "INTERESSADO" ? "PROVÁVEL VENDA" : it.etapa;
+  const sl = el("span", "lc-selo", seloTxt || "");
+  // bolinha vermelha: passou da data do retorno ou 3 dias sem resposta
+  if (fase && atrasadoFase(it, todayStr())) sl.append(el("span", "fase-ponto", " ●"));
+  l.append(nome, sl);
   box.append(l);
   let cartao = null;
   const abrir = sim => {

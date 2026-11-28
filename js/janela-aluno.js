@@ -3,6 +3,7 @@
 // A janela ouve o próprio aluno no banco: o que mudar (aqui ou em outro aparelho) aparece na hora.
 // Conversa: a mensagem pronta do próximo passo, a resposta do cliente colada aqui (fica guardada no aluno, em
 // "conversa") e "Pedir ao Claude", que copia o texto pronto (sem telefone) e abre o Claude para sugerir a resposta.
+import { faseDe, nomeFase } from "./pr-fases.js";
 import { el, title, sheet } from "./ui.js";
 import * as U from "./util.js";
 import { miniaturasDoAluno, driveLiberado, abrirPreviaDoAluno } from "./fotos-aluno.js";
@@ -70,7 +71,7 @@ export function abrirJanela(it0) {
               .join(" · ")
           )
         );
-        topo.append(volta, nome, el("span", "lc-selo ja-selo", it.etapa || ""));
+        topo.append(volta, nome, el("span", "lc-selo ja-selo", faseDe(it) ? nomeFase(faseDe(it)).toUpperCase() : it.etapa || ""));
         // PR e Paspatur na mesma lista: a chave diz como o aluno está sendo vendido
         if (!ehFormatura()) topo.append(chaveVenda(it));
         // abas

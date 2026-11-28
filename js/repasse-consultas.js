@@ -1,13 +1,44 @@
 // PR / Paspatur / Formatura: a consulta do Firebase de cada aba (saiu do repasse.js em 11/11/2026).
 // A equipe vê só os contatos dela (soMinha); a busca continua mostrando todos, para achar o aluno.
-import { C, FS, col, seg, ABERTAS, baseLF, baseSeg, soMinha, ehFormatura, pessoaAberta, colNome } from "./repasse-estado.js";
-import { emAndamento } from "./repasse-equipe.js";
+import { C, FS, col, seg, ABERTAS, baseLF, baseSeg, soMinha, ehFormatura, pessoaAberta, colNome, noSeg } from "./repasse-estado.js";
+import { emAndamento, ouvirJuntas } from "./repasse-equipe.js";
+import { contarFases } from "./pr-fases.js";
 import { consultaPessoa } from "./pessoa-janela.js";
 import * as U from "./util.js";
 
 export const LIMITE_ENTREGUES = 300;
 // Caídos: o admin vê todos; a equipe, os que ela mesma marcou
 const soMinhaCaidos = () => (C.isAdmin ? [] : [FS.where("respEmail", "==", C.email || "")]);
+
+// (28/11/2026) as etapas da equipe (A trabalhar … Provável venda) vêm de uma consulta só: os alunos em andamento
+// da pessoa (o admin: de todos, com o filtro por pessoa da tela); a tela separa pela etapa (pr-fases.js)
+export const ETAPAS_EQUIPE = [...ABERTAS, "INCOMPLETO"];
+export function consultasAbertas() {
+  if (!C.isAdmin) return [emAndamento(C.email || "", ETAPAS_EQUIPE)];
+  const base = ehFormatura() ? baseSeg() : seg === "lf" ? baseLF() : [];
+  return [FS.query(col, ...base, FS.where("etapa", "in", ETAPAS_EQUIPE), FS.limit(3000))];
+}
+
+// quantos em cada etapa (e os atrasados), ao vivo; aoMudar(contagem). Liga uma vez por lista/frente/pessoa.
+let parar = null,
+  chaveOuvida = "";
+export function ouvirContagemFases(aoMudar) {
+  const chave = colNome() + "|" + seg + "|" + C.email;
+  if (chave === chaveOuvida) return;
+  chaveOuvida = chave;
+  if (parar) parar();
+  aoMudar(null);
+  parar = ouvirJuntas(
+    consultasAbertas(),
+    docs => {
+      const arr = docs
+        .map(d => Object.assign({ id: d.id }, d.data()))
+        .filter(it => noSeg(it) && (C.isAdmin || !(it.excluido && it.excluido.em)));
+      aoMudar(contarFases(arr, U.todayStr()));
+    },
+    e => console.warn("[Z7] contagem das etapas", e)
+  );
+}
 
 export function consultaDaAba(k, todosEntregues = false) {
   const today = U.todayStr();

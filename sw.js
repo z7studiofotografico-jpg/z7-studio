@@ -79,6 +79,8 @@ const SHELL = [
   "./js/turma-ajustes.js",
   "./js/repasse-dados.js",
   "./js/repasse-agenda.js",
+  "./js/pr-fases.js",
+  "./js/pr-fases-tela.js",
   "./js/repasse-import.js",
   "./js/instituicoes-import.js",
   "./js/agenda-tempo.js",

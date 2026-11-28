@@ -26,10 +26,10 @@ import {
   metaNome,
   vendasMes,
   textoVendasMes,
-  meuOuLivre,
   vendaDe
 } from "./repasse-estado.js";
 import { registrarAtividade } from "./atividades.js";
+import { contarFases } from "./pr-fases.js";
 
 export async function refreshStats() {
   const today = U.todayStr(),
@@ -42,32 +42,27 @@ export async function refreshStats() {
   try {
     const lf = seg === "lf";
     // números do topo (12/11/2026): o admin conta a equipe toda, que já passa de 300 alunos em andamento
-    const [h, i, m] = await Promise.all(
+    const [h, m] = await Promise.all(
       lf
         ? [
             FS.getDocs(FS.query(col, ...baseLF(), ...soMinha(), FS.where("etapa", "in", ABERTAS), FS.limit(3000))),
-            FS.getDocs(FS.query(col, ...baseLF(), ...soMinha(), FS.where("etapa", "==", "INTERESSADO"), FS.limit(3000))),
             FS.getDocs(FS.query(col, ...baseLF(), ...soMinha(), FS.where("etapa", "in", ["PAGO", "ENTREGUE"]), FS.limit(1000)))
           ]
         : C.isAdmin
           ? [
-              FS.getDocs(FS.query(col, FS.where("followup", "<=", today), FS.limit(3000))),
-              FS.getDocs(FS.query(col, FS.where("etapa", "==", "INTERESSADO"), FS.limit(3000))),
+              FS.getDocs(FS.query(col, FS.where("etapa", "in", ABERTAS), FS.limit(3000))),
               FS.getDocs(FS.query(col, FS.where("pagoEm", ">=", mes), FS.limit(500)))
             ]
           : [
-              FS.getDocs(FS.query(col, ...soMinha(), FS.where("etapa", "in", ABERTAS), FS.limit(500))),
-              FS.getDocs(FS.query(col, ...soMinha(), FS.where("etapa", "==", "INTERESSADO"), FS.limit(3000))),
+              FS.getDocs(FS.query(col, ...soMinha(), FS.where("etapa", "in", ABERTAS), FS.limit(3000))),
               FS.getDocs(FS.query(col, ...soMinha(), FS.where("etapa", "in", ["PAGO", "ENTREGUE"]), FS.limit(1000)))
             ]
     );
     const docs = s0 => s0.docs.map(d => d.data()).filter(noSeg);
-    // (admin: só os seus e os sem responsável, igual à aba Para hoje)
-    set(
-      "rsHoje",
-      docs(h).filter(x => ABERTAS.includes(x.etapa) && x.followup && x.followup <= today && (!C.isAdmin || meuOuLivre(x))).length
-    );
-    set("rsInt", docs(i).length);
+    // (28/11/2026) os números das etapas da equipe (pr-fases.js): Negociando e Provável venda
+    const fases = contarFases(docs(h), today);
+    set("rsHoje", fases.negociando.n);
+    set("rsInt", fases.interessados.n);
     const doMes = m.docs
       .map(d => Object.assign({ id: d.id }, d.data()))
       .filter(noSeg)

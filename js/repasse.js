@@ -8,7 +8,7 @@
 // repasse-janelas.js (venda, entrega, notas), repasse-form.js (dados e "+ Aluno"), repasse-lote.js (números e lote).
 import { el, title, emPartes, clicavel } from "./ui.js";
 import * as U from "./util.js";
-import { renderProvavel } from "./repasse-agenda.js";
+import { renderProvavel, quandoRetorno, quandoPagar } from "./repasse-agenda.js";
 import { norm, situacaoTxt } from "./repasse-dados.js";
 import { linhaCompacta } from "./lista-compacta.js";
 import { abrirJanela } from "./janela-aluno.js";
@@ -31,7 +31,6 @@ import {
   tela,
   iniciar,
   ANO,
-  ABERTAS,
   segNome,
   segsPermitidas,
   baseLF,
@@ -51,13 +50,14 @@ import {
   $,
   textoVendasMes,
   vendasMes,
-  meuOuLivre,
   pessoaAberta,
   mudarPessoaAberta
 } from "./repasse-estado.js";
-import { botoesEquipe, renderTrabalhar, recontarEquipe, ouvirJuntas, emAndamento } from "./repasse-equipe.js";
+import { botoesEquipe, renderTrabalhar, recontarEquipe, ouvirJuntas } from "./repasse-equipe.js";
+import { CHAVES_FASE, FASES, faseDe, ordemFase } from "./pr-fases.js";
+import { chipFase } from "./pr-fases-tela.js";
 import { renderPessoa } from "./pessoa-janela.js";
-import { consultaDaAba, LIMITE_ENTREGUES, listaParaBusca } from "./repasse-consultas.js";
+import { consultaDaAba, consultasAbertas, ouvirContagemFases, LIMITE_ENTREGUES, listaParaBusca } from "./repasse-consultas.js";
 // Entregues (admin): 300 por vez; "Ver todos" lê até 5.000 (gasta leitura do Firebase)
 let verTodosEntregues = false;
 import { card } from "./repasse-cartao.js";
@@ -387,7 +387,7 @@ function mount() {
   };
   // números do topo levam para a lista deles
   const irPara = (id, fn) => clicavel($(id).closest(".stat"), fn, "Ver a lista");
-  irPara("rsHoje", () => openTab("hoje"));
+  irPara("rsHoje", () => openTab("negociando"));
   irPara("rsInt", () => openTab("interessados"));
   irPara("rsMes", () => import("./vendas-mes.js").then(m => m.abrirVendasMes(vendasMes, linha)).catch(e => C.handleErr(e)));
   // a fila: quem são, separados por colégio (com "Passar o colégio inteiro")
@@ -454,7 +454,7 @@ function renderTipos() {
     c.append(sel);
   }
 }
-const SEPARADAS = ["hoje", "trabalhar", "equipe"];
+const SEPARADAS = ["equipe"];
 function renderSegs() {
   renderTipos();
   const c = $("rSegs");
@@ -488,27 +488,22 @@ function renderSegs() {
 function renderChips() {
   const c = $("rChips");
   c.innerHTML = "";
-  // ordem combinada com a Luciana (08/11): Caídos · Incompletos · Para hoje · Interessados · Buscar · A conferir |
-  // Entregar · Entregue (Vendidos / Minhas vendas). Quem não vai querer (Caído), com o motivo; só o Adriano resgata.
-  // Vendidos (entregues): só para consulta; não aparecem na busca nem nas outras abas. A equipe vê só as vendas dela.
-  const tabs = [
-    ["caidos", "Caídos"],
-    ["incompletos", C.isAdmin ? "Incompletos" : "Meus incompletos"],
-    ["buscar", "Buscar"],
-    ["trabalhar", "A trabalhar"],
-    ["hoje", "Negociando"],
-    ["interessados", "Provável venda"]
-  ];
-  // (ordem de 10/11; depois vêm A conferir · Vendido/Entregar · Entregues · botões da equipe)
-  if (C.isAdmin) tabs.push(["conferir", "A conferir"]);
-  tabs.push(["entregas", "Vendido/Entregar"], ["vendidos", C.isAdmin ? "Entregues" : "Minhas vendas"]);
-  tabs.forEach(([k, t]) => {
+  // (28/11/2026) Caídos · Buscar · etapas da equipe (pr-fases.js, com número e bolinha vermelha) · A conferir ·
+  // Vendido/Entregar · Entregues. Iguais no PR, Paspatur e Formatura; Incompletos e "Para hoje" saíram.
+  ouvirContagem();
+  const botao = (k, t) => {
     const b = el("button", "chip", t);
     b.type = "button";
     b.setAttribute("aria-pressed", String(tab === k));
     b.onclick = () => openTab(k);
     c.append(b);
-  });
+  };
+  botao("caidos", "Caídos");
+  botao("buscar", "Buscar");
+  FASES.forEach(([k, nome]) => c.append(chipFase(nome, contagem && contagem[k], tab === k, () => openTab(k))));
+  if (C.isAdmin) botao("conferir", "A conferir");
+  botao("entregas", "Vendido/Entregar");
+  botao("vendidos", C.isAdmin ? "Entregues" : "Minhas vendas");
   if (C.isAdmin)
     botoesEquipe(c, p => {
       mudarPessoaAberta(p);
@@ -526,7 +521,12 @@ function avisoPreco() {
   x.textContent = t;
   x.hidden = !t;
 }
+// contagem das etapas (os botões), ligada enquanto a lista está aberta (repasse-consultas.js)
+let contagem = null;
+const ouvirContagem = () => ouvirContagemFases(c => (contagem = c) && $("rChips") && renderChips());
 function openTab(k) {
+  // abas antigas (Para hoje, Incompletos) → A trabalhar
+  if (k === "hoje" || k === "incompletos") k = "trabalhar";
   avisoPreco();
   if (k !== "vendidos") verTodosEntregues = false;
   if (k !== tab) mudarFiltroPessoa(""); // trocar de aba volta para "Toda a equipe" (filtro esquecido: "Nada encontrado")
@@ -545,9 +545,10 @@ function openTab(k) {
     U.showNotice("Não foi possível carregar o Repasse. Verifique a internet.");
   };
   // Para hoje do admin (meuOuLivre): os dele sempre inteiros (a consulta geral tem limite); ver repasse-equipe.js
-  if (q)
+  const qs = CHAVES_FASE.includes(k) ? consultasAbertas() : q ? [q] : null;
+  if (qs)
     unsubList = ouvirJuntas(
-      k === "hoje" && C.isAdmin ? [emAndamento(C.email || ""), q] : [q],
+      qs,
       docs => {
         mudarItems(docs.map(d => Object.assign({ id: d.id }, d.data())));
         renderList();
@@ -664,10 +665,7 @@ function daAba() {
   // quem já comprou (entregue) fica só na aba Vendidos; em "A conferir" continua, senão a venda entregue
   // antes da conferência sumiria e a comissão nunca seria confirmada
   if (tab !== "vendidos" && tab !== "conferir") arr = arr.filter(it => it.etapa !== "ENTREGUE");
-  const t0 = U.todayStr();
-  if (tab === "hoje")
-    arr = arr.filter(it => ABERTAS.includes(it.etapa) && it.followup && it.followup <= t0 && (!C.isAdmin || meuOuLivre(it)));
-  if (tab === "trabalhar") arr = arr.filter(it => ABERTAS.includes(it.etapa) && !(it.followup && it.followup <= t0));
+  if (CHAVES_FASE.includes(tab)) arr = arr.filter(it => faseDe(it) === tab);
   return arr;
 }
 // lista única: Todos / Só PR / Só Paspatur; admin: só os de uma pessoa da equipe
@@ -734,15 +732,13 @@ function renderList(loading, emptyMsg) {
       caidos: ["Nenhum caído", "Quem não quer mais (com o motivo) aparece aqui."],
       vendidos: ["Nenhuma venda entregue ainda", "Quem comprou e já recebeu o kit aparece aqui, só para consulta."],
       conferir: ["Nenhuma venda para conferir ✓", "As vendas registradas pela equipe aparecem aqui até você conferir o comprovante."],
-      hoje: ["Nada em negociação hoje", C.isAdmin ? "Separe o lote do dia no quadro acima." : "O Adriano separa os alunos para você."],
-      trabalhar: ["Nada a trabalhar", "Os alunos passados para você, sem data para hoje, aparecem aqui."],
+      trabalhar: ["Nada a trabalhar", C.isAdmin ? "Separe o lote do dia no quadro acima." : "O Adriano separa os alunos para você."],
+      aguardando: ["Ninguém aguardando resposta", "Depois da 1ª mensagem (ou da prévia), o aluno espera aqui a resposta."],
+      negociando: ["Ninguém negociando", "Quem respondeu e está conversando aparece aqui, com a objeção."],
+      retorno: ["Nenhum retorno marcado", "Quem pediu para falar em outro dia aparece aqui, pela data."],
       equipe: [`Nada com ${U.first(title(pessoaAberta.nome))}`, "Ninguém em andamento nem caído com essa pessoa nesta lista."],
-      interessados: ["Nenhum interessado ainda", "Quem responder que quer ver a prévia aparece aqui."],
+      interessados: ["Nenhuma provável venda", "Só entra quem disse SIM, com o kit, o valor, a forma e o dia do pagamento."],
       entregas: ["Nenhuma entrega pendente", "Os kits pagos aparecem aqui, separados por cidade e bairro."],
-      incompletos: [
-        "Nenhum cadastro incompleto",
-        "Quem não tiver colégio, ano, nome do aluno, responsável ou telefone aparece aqui para completar."
-      ],
       buscar: ["Nada encontrado", emptyMsg || "Tente outro nome ou telefone."]
     };
     const [a, b] = msgs[tab] || ["Nada aqui", ""];
@@ -751,12 +747,18 @@ function renderList(loading, emptyMsg) {
     return;
   }
   if (tab === "trabalhar") return renderTrabalhar(list, arr, linha);
-  if (tab === "hoje") {
-    const rank = { late: 0, today: 1, later: 2, none: 3, won: 4 };
-    arr.sort((a, b) => rank[status(a)] - rank[status(b)] || (a.followup || "").localeCompare(b.followup || ""));
-  }
-  // (24/11/2026) provável venda: agenda pela data e hora do retorno (repasse-agenda.js)
-  if (tab === "interessados") return renderProvavel(list, arr, linha, ordemBusca(true));
+  // Retorno marcado: agenda pela data do retorno; Provável venda: pelo dia previsto do pagamento
+  if (tab === "retorno")
+    return renderProvavel(list, arr, linha, ordemBusca(true), {
+      quando: quandoRetorno,
+      sem: "⚠️ Sem data: toque no aluno e marque o retorno"
+    });
+  if (tab === "interessados")
+    return renderProvavel(list, arr, linha, ordemBusca(true), {
+      quando: quandoPagar,
+      sem: "⚠️ Sem a previsão do pagamento: toque no aluno e preencha (kit, valor, forma e dia)"
+    });
+  if (CHAVES_FASE.includes(tab)) arr.sort((x, y) => ordemFase(x, y, U.todayStr()));
   if (tab === "entregas") {
     const grpOf = it =>
       !it.entregaTipo || it.entregaTipo.startsWith("A combinar")
@@ -782,18 +784,14 @@ function renderList(loading, emptyMsg) {
 }
 
 // ---------- relatório para imprimir (a aba aberta, com os números do topo) ----------
-const NOMES_ABA = {
-  hoje: "Negociando",
-  trabalhar: "A trabalhar",
+const NOMES_ABA = Object.assign(Object.fromEntries(FASES.map(([k, n]) => [k, n])), {
   equipe: "Equipe",
-  interessados: "Provável venda",
   entregas: "Vendido/Entregar",
   buscar: "Busca",
   conferir: "A conferir",
-  incompletos: "Incompletos",
   vendidos: "Entregues",
   caidos: "Caídos"
-};
+});
 // (Formaturas usa o mesmo relatório nas abas Linha de Frente e Repasse)
 export function relatorioPR() {
   const txt = id => ($(id) ? $(id).textContent : "–");

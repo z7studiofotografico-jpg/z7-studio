@@ -1,5 +1,6 @@
 // PR: dados puros (sem tela): normalização, identificador do documento, leitura das linhas da planilha
 // e o que falta para um aluno entrar na fila. Testado em tests/repasse-dados.test.mjs.
+import { faseDe, atrasadoFase } from "./pr-fases.js";
 import * as U from "./util.js";
 import { title } from "./ui.js";
 import { codigoBusca, comAno, fmtCodigo } from "./aluno-id.js";
@@ -196,9 +197,18 @@ export function situacaoTxt(it, s) {
   const ABERTAS = ["SEPARADO", "CONTATADO", "INTERESSADO"];
   const dia = d => (d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "");
   const r = it.retorno;
-  if (ABERTAS.includes(it.etapa) && r && r.data && r.hora)
-    return `${s === "late" ? "⚠️ " : ""}📅 ${dia(r.data)}/${r.data.slice(0, 4)} às ${r.hora} – entrar em contato com ${r.com || "o cliente"} para confirmar a venda`;
-  if (it.etapa === "INTERESSADO") return "⚠️ Sem data de retorno: marque o dia e a hora em 📅 Data de retorno";
+  // (28/11/2026) etapas da equipe (pr-fases.js): o próximo passo de cada uma
+  const f = faseDe(it);
+  if (f === "retorno" && r && r.data && r.hora)
+    return `${s === "late" ? "⚠️ " : ""}📅 ${dia(it.followup || r.data)}/${(it.followup || r.data).slice(0, 4)} às ${r.hora} – entrar em contato com ${r.com || "o cliente"}${r.motivo ? " · " + r.motivo : ""}`;
+  if (f === "retorno")
+    return it.followup ? `${s === "late" ? "⚠️ Passou da data: " : "📅 Retorno "}${dia(it.followup)}` : "⚠️ Sem data: marque o retorno";
+  if (f === "interessados")
+    return it.previsto
+      ? `💰 Pagar em ${dia(it.previsto.data)}: ${it.previsto.kit} · R$ ${Number(it.previsto.valor).toFixed(2).replace(".", ",")} · ${it.previsto.forma}`
+      : "⚠️ Falta a previsão do pagamento: toque em Provável venda e preencha";
+  if (f === "negociando") return it.objecaoAtual ? "Objeção: " + it.objecaoAtual : "Respondeu: anote a objeção";
+  if (f === "aguardando" && atrasadoFase(it, U.todayStr())) return "⚠️ Sem resposta há 3 dias ou mais";
   if (ABERTAS.includes(it.etapa))
     return it.followup
       ? s === "late"

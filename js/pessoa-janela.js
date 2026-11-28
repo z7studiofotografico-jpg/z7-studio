@@ -4,7 +4,8 @@
 import { ordemCodigo } from "./aluno-id.js";
 import { el, title } from "./ui.js";
 import * as U from "./util.js";
-import { C, FS, col, seg, ABERTAS, baseLF, baseSeg, ehFormatura, pessoaAberta, tela } from "./repasse-estado.js";
+import { C, FS, col, seg, baseLF, baseSeg, ehFormatura, pessoaAberta, tela } from "./repasse-estado.js";
+import { FASES, faseDe, atrasadoFase } from "./pr-fases.js";
 
 const POR_PAGINA = 50;
 export const ETAPAS_PESSOA = ["CAÍDO", "INCOMPLETO", "NA FILA", "SEPARADO", "CONTATADO", "INTERESSADO", "PAGO", "NÃO QUER", "SEM CONTATO"];
@@ -14,15 +15,11 @@ export const consultaPessoa = email =>
   FS.query(col, ...base(), FS.where("respEmail", "==", email), FS.where("etapa", "in", ETAPAS_PESSOA), FS.limit(3000));
 
 // as etapas (chips): [chave, nome, filtro]
-export function chipsPessoa(hoje) {
-  const aberto = it => ABERTAS.includes(it.etapa);
-  const deHoje = it => aberto(it) && it.followup && it.followup <= hoje;
+// (28/11/2026) as mesmas etapas da equipe no PR, Paspatur e Formatura (pr-fases.js); daí para baixo, o admin
+export function chipsPessoa() {
   return [
     ["caidos", "Caídos", it => it.etapa === "CAÍDO"],
-    ["incompletos", "Incompletos", it => it.etapa === "INCOMPLETO"],
-    ["trabalhar", "A trabalhar", it => aberto(it) && !deHoje(it)],
-    ["hoje", "Negociando", deHoje],
-    ["interessados", "Provável venda", it => it.etapa === "INTERESSADO"],
+    ...FASES.map(([k, nome]) => [k, nome, it => faseDe(it) === k]),
     ["conferir", "A conferir", it => ["PAGO", "ENTREGUE"].includes(it.etapa) && it.conferido === false],
     ["vender", "Vendido/entregar", it => it.etapa === "PAGO"],
     ["entregues", "Entregues", it => it.etapa === "ENTREGUE"]
@@ -39,9 +36,9 @@ export function porColegio(arr) {
   return [...g.entries()].map(([k, l]) => [k, l.sort(ordemCodigo)]).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
 }
 
-const st = { email: "", etapa: "hoje", pagina: 0, busca: null, entregues: null, nEntregues: null, carregando: false };
+const st = { email: "", etapa: "trabalhar", pagina: 0, busca: null, entregues: null, nEntregues: null, carregando: false };
 function zerar(email) {
-  Object.assign(st, { email, etapa: "hoje", pagina: 0, entregues: null, nEntregues: null, carregando: false });
+  Object.assign(st, { email, etapa: "trabalhar", pagina: 0, entregues: null, nEntregues: null, carregando: false });
   if (st.busca) st.busca.value = "";
   // quantos entregues (sem ler todos)
   FS.getCountFromServer(FS.query(col, ...base(), FS.where("respEmail", "==", email), FS.where("etapa", "==", "ENTREGUE")))
@@ -74,7 +71,7 @@ export function renderPessoa(list, arr, linha) {
   const nome = U.first(title(pessoaAberta.nome)),
     hoje = U.todayStr();
   const todos = arr.concat(st.entregues || []);
-  const chips = chipsPessoa(hoje);
+  const chips = chipsPessoa();
   const conta = k => {
     const f = chips.find(c => c[0] === k)[2];
     if (k === "entregues" && !st.entregues) return st.nEntregues;
@@ -87,7 +84,7 @@ export function renderPessoa(list, arr, linha) {
     el(
       "p",
       "notes",
-      `${nome}: ${n("hoje")} negociando · ${n("trabalhar")} a trabalhar · ${n("caidos")} caídos · ${todos.length + (st.entregues ? 0 : st.nEntregues || 0)} no total`
+      `${nome}: ${n("trabalhar")} a trabalhar · ${n("aguardando")} aguardando · ${n("negociando")} negociando · ${n("retorno")} retorno · ${n("interessados")} provável venda · ${n("caidos")} caídos · ${todos.length + (st.entregues ? 0 : st.nEntregues || 0)} no total`
     )
   );
   // busca em todos os alunos da pessoa (fica a mesma caixa entre um desenho e outro: não perde o que foi digitado)
@@ -104,8 +101,11 @@ export function renderPessoa(list, arr, linha) {
   }
   const barra = el("div", "chips pessoa-chips");
   chips.forEach(([k, rot]) => {
-    const b = el("button", "chip" + (k === st.etapa ? " on" : ""), `${rot} (${n(k)})`);
+    const b = el("button", "chip chip-fase" + (k === st.etapa ? " on" : ""), `${rot} (${n(k)})`);
     b.type = "button";
+    // bolinha vermelha em cima: retorno vencido / 3 dias sem resposta
+    const atr = todos.filter(it => faseDe(it) === k && atrasadoFase(it, hoje)).length;
+    if (atr) b.append(el("span", "ativ-badge fase-badge", String(atr)));
     b.setAttribute("aria-pressed", String(k === st.etapa));
     b.onclick = () => {
       st.etapa = k;
