@@ -1,6 +1,20 @@
 // PR / Paspatur / Formatura: a consulta do Firebase de cada aba (saiu do repasse.js em 11/11/2026).
 // A equipe vê só os contatos dela (soMinha); a busca continua mostrando todos, para achar o aluno.
-import { C, FS, col, seg, ABERTAS, baseLF, baseSeg, soMinha, ehFormatura, pessoaAberta, colNome, noSeg } from "./repasse-estado.js";
+import {
+  C,
+  FS,
+  col,
+  seg,
+  ABERTAS,
+  baseLF,
+  baseSeg,
+  soMinha,
+  ehFormatura,
+  pessoaAberta,
+  colNome,
+  noSeg,
+  meuOuLivre
+} from "./repasse-estado.js";
 import { emAndamento, ouvirJuntas } from "./repasse-equipe.js";
 import { contarFases } from "./pr-fases.js";
 import { consultaPessoa } from "./pessoa-janela.js";
@@ -33,7 +47,7 @@ export function ouvirContagemFases(aoMudar) {
     docs => {
       const arr = docs
         .map(d => Object.assign({ id: d.id }, d.data()))
-        .filter(it => noSeg(it) && (C.isAdmin || !(it.excluido && it.excluido.em)));
+        .filter(it => noSeg(it) && (C.isAdmin ? meuOuLivre(it) : !(it.excluido && it.excluido.em)));
       aoMudar(contarFases(arr, U.todayStr()));
     },
     e => console.warn("[Z7] contagem das etapas", e)

@@ -51,6 +51,7 @@ import {
   textoVendasMes,
   vendasMes,
   pessoaAberta,
+  meuOuLivre,
   mudarPessoaAberta
 } from "./repasse-estado.js";
 import { botoesEquipe, renderTrabalhar, recontarEquipe, ouvirJuntas } from "./repasse-equipe.js";
@@ -454,7 +455,7 @@ function renderTipos() {
     c.append(sel);
   }
 }
-const SEPARADAS = ["equipe"];
+const SEPARADAS = ["equipe", ...CHAVES_FASE];
 function renderSegs() {
   renderTipos();
   const c = $("rSegs");
@@ -665,7 +666,8 @@ function daAba() {
   // quem já comprou (entregue) fica só na aba Vendidos; em "A conferir" continua, senão a venda entregue
   // antes da conferência sumiria e a comissão nunca seria confirmada
   if (tab !== "vendidos" && tab !== "conferir") arr = arr.filter(it => it.etapa !== "ENTREGUE");
-  if (CHAVES_FASE.includes(tab)) arr = arr.filter(it => faseDe(it) === tab);
+  // (28/11/2026) o admin vê nas etapas só os dele e os sem responsável; os da equipe ficam no botão de cada pessoa
+  if (CHAVES_FASE.includes(tab)) arr = arr.filter(it => faseDe(it) === tab && (!C.isAdmin || meuOuLivre(it)));
   return arr;
 }
 // lista única: Todos / Só PR / Só Paspatur; admin: só os de uma pessoa da equipe

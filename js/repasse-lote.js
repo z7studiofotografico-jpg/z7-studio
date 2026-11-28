@@ -26,7 +26,8 @@ import {
   metaNome,
   vendasMes,
   textoVendasMes,
-  vendaDe
+  vendaDe,
+  meuOuLivre
 } from "./repasse-estado.js";
 import { registrarAtividade } from "./atividades.js";
 import { contarFases } from "./pr-fases.js";
@@ -60,7 +61,11 @@ export async function refreshStats() {
     );
     const docs = s0 => s0.docs.map(d => d.data()).filter(noSeg);
     // (28/11/2026) os números das etapas da equipe (pr-fases.js): Negociando e Provável venda
-    const fases = contarFases(docs(h), today);
+    // (o admin: só os seus e os sem responsável; os da equipe ficam no botão de cada pessoa)
+    const fases = contarFases(
+      docs(h).filter(x => !C.isAdmin || meuOuLivre(x)),
+      today
+    );
     set("rsHoje", fases.negociando.n);
     set("rsInt", fases.interessados.n);
     const doMes = m.docs

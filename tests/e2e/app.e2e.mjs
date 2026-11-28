@@ -3060,7 +3060,7 @@ await cenario("Para hoje de cada um · botão da pessoa · atividades da equipe"
     "repasse/m4": al("DO PEDRO DEPOIS", PEDRO, "SEPARADO", null),
     "repasse/m5": al("DO PEDRO CAIDO", PEDRO, "CAÍDO", null, { caidoMotivo: "Não quer" })
   });
-  // (28/11/2026) admin: A trabalhar mostra a equipe toda (com o filtro por pessoa); o botão do Pedro abre só os dele
+  // (28/11/2026) admin: as etapas mostram só os dele e os sem responsável; os do Pedro ficam no botão do Pedro
   let { pg, erros, store } = await abrir(ADRIANO, dados);
   await ir(pg, "#pr");
   await calmo(pg);
@@ -3068,9 +3068,9 @@ await cenario("Para hoje de cada um · botão da pessoa · atividades da equipe"
   ok(
     /Meu Aluno/i.test(lista) &&
       /Sem Dono/i.test(lista) &&
-      /Do Pedro Hoje/i.test(lista) &&
+      !/Do Pedro/i.test(lista) &&
       /A trabalhar \(\d+\)/.test(await pg.textContent("#rChips")),
-    "A trabalhar do admin: a equipe toda, com o número no botão"
+    "A trabalhar do admin: só os dele e os sem responsável, com o número no botão"
   );
   // um botão só, "👥 Representantes": abre a lista de quem tem alunos, e a pessoa escolhida abre
   const rep = pg.locator("#rChips .chip-pessoa", { hasText: "Representantes" });
@@ -5206,7 +5206,10 @@ await cenario("PR lista única: filtro PR/Paspatur, pessoa da equipe e chave na 
   });
   // admin: lista única com filtro e pessoa da equipe
   {
-    const { pg, erros } = await abrir(ADRIANO, migrar(d), { compacta: true });
+    // (28/11/2026) nas etapas o admin vê os dele e os sem responsável: aqui o JOAO e a MARIA estão sem responsável
+    const dA = migrar(d);
+    ["repasse/u1", "repasse/u2"].forEach(k => (dA[k] = Object.assign({}, dA[k], { resp: "", respEmail: "" })));
+    const { pg, erros } = await abrir(ADRIANO, dA, { compacta: true });
     await ir(pg, "#pr");
     await pg.locator("#rSegs").getByText("Repasse").click();
     await calmo(pg);
@@ -5229,13 +5232,10 @@ await cenario("PR lista única: filtro PR/Paspatur, pessoa da equipe e chave na 
       .getByRole("button", { name: /^Todos/ })
       .click();
     await calmo(pg);
-    const sel = pg.locator("#rTipos select");
-    ok(/Ana \(2\)/.test(await sel.textContent()) && /Adriano \(1\)/.test(await sel.textContent()), "filtro por pessoa com a contagem");
-    await sel.selectOption(ADRIANO);
-    await calmo(pg);
-    ok(/Bruno Adriano/i.test(await lista()) && !/Joao Pr/i.test(await lista()), "filtro por pessoa mostra só os dela");
-    await sel.selectOption("");
-    await calmo(pg);
+    ok(
+      (await pg.locator("#rTipos select").count()) === 0 && !/Carla Paga/i.test(await lista()),
+      "nas etapas o admin não tem o filtro por pessoa (cada pessoa tem o botão dela)"
+    );
     ok(!erros.length, "sem erros no console: " + erros.join(" | "));
     await pg.close();
   }
