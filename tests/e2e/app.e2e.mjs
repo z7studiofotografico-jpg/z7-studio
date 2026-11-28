@@ -3086,7 +3086,7 @@ await cenario("Para hoje de cada um · botão da pessoa · atividades da equipe"
   ok(/👥 Pedro \(\d+\) ▾/.test(await pg.textContent("#rChips .chip-pessoa")), "o botão mostra quem está aberto");
   lista = await pg.textContent("#rList");
   const [, nt, na, nn, nr, np] =
-    lista.match(/(\d+) a trabalhar · (\d+) aguardando · (\d+) negociando · (\d+) retorno · (\d+) provável venda/) || [];
+    lista.match(/(\d+) a trabalhar · (\d+) negociando · (\d+) aguardando · (\d+) retorno · (\d+) provável venda/) || [];
   ok(
     nChip >= 2 && nChip === [nt, na, nn, nr, np].reduce((a, x) => a + Number(x), 0),
     "botão da pessoa com quantos alunos ela tem em andamento"
@@ -3114,23 +3114,22 @@ await cenario("Para hoje de cada um · botão da pessoa · atividades da equipe"
   const item = pg.locator("#rList .lc-item", { hasText: "Do Pedro Depois" });
   await item.waitFor({ timeout: 6000 });
   await item.locator(".lc-linha").click();
-  await item.getByRole("button", { name: "Aguardando resposta ▶" }).click();
-  await calmo(pg);
-  let s = await store();
-  ok(s["repasse/m4"].etapa === "CONTATADO", "▶ A trabalhar → Aguardando resposta");
-  await aba(pg, "Aguardando resposta");
-  const item2 = pg.locator("#rList .lc-item", { hasText: "Do Pedro Depois" });
-  await item2.locator(".lc-linha").click();
-  await item2.getByRole("button", { name: "Negociando ▶" }).click();
+  await item.getByRole("button", { name: "Negociando ▶" }).click();
   const ob = pg.locator(".sheet:visible").last();
   await ob.locator("select").first().selectOption("Achou caro");
   await ob.getByRole("button", { name: "Salvar" }).click();
   await calmo(pg);
-  s = await store();
+  let s = await store();
   ok(
     s["repasse/m4"].etapa === "INTERESSADO" && s["repasse/m4"].fase === "negociando" && s["repasse/m4"].objecaoAtual === "Achou caro",
-    "▶ Negociando pede a objeção do cliente"
+    "▶ A trabalhar → Negociando pede a objeção do cliente"
   );
+  await aba(pg, "Negociando");
+  const item2 = pg.locator("#rList .lc-item", { hasText: "Do Pedro Depois" });
+  await item2.locator(".lc-linha").click();
+  await item2.getByRole("button", { name: "Aguardando resposta ▶" }).click();
+  await calmo(pg);
+  ok((await store())["repasse/m4"].etapa === "CONTATADO", "▶ Negociando → Aguardando resposta");
   const ativ = Object.entries(s).filter(([k]) => k.startsWith("atividades/"));
   ok(ativ.length === 1 && ativ[0][1].email === PEDRO && ativ[0][1].tipo === "negociando", "fica anotado nas atividades da equipe");
   ok(!erros.length, "sem erros (equipe)" + (erros.length ? ": " + erros.join(" | ") : ""));
@@ -3194,11 +3193,10 @@ await cenario("Etapas da equipe: bolinha vermelha e Provável venda pede kit, va
   await ja.locator(".fase-barra").waitFor({ timeout: 6000 });
   ok(/Objeção: Achou caro/.test(await ja.textContent()), "a objeção aparece no aluno");
   if (process.env.FOTOS) await ja.screenshot({ path: process.env.FOTOS + "/fases-janela.png" });
-  await ja.getByRole("button", { name: "Retorno marcado ▶" }).click();
-  // pula o retorno: volta e vai direto para a Provável venda pela barra da etapa seguinte
-  await pg.locator(".sheet:visible").last().getByRole("button", { name: "Cancelar" }).click();
+  ok((await ja.getByRole("button", { name: "Aguardando resposta ▶" }).count()) === 1, "depois de Negociando vem Aguardando resposta");
+  await ja.getByRole("button", { name: "◀ A trabalhar" }).click();
   await calmo(pg);
-  ok((await store())["repasse/f3"].fase === "negociando", "cancelar a janela não muda a etapa");
+  ok((await store())["repasse/f3"].etapa === "SEPARADO", "◀ volta para A trabalhar");
   await pg.evaluate(() => document.querySelectorAll(".sheet").forEach(x => (x.id ? (x.hidden = true) : x.remove())));
   await aba(pg, "Retorno marcado");
   ok(

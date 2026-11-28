@@ -35,7 +35,8 @@ test("passar de etapa: o que grava (e Provável venda pede tudo)", () => {
   assert.deepEqual(patchFase({ etapa: "SEPARADO" }, "aguardando", {}, H), { etapa: "CONTATADO", fase: null, aguardandoDesde: H });
   assert.equal(patchFase({ etapa: "CONTATADO" }, "retorno").fase, "retorno");
   assert.equal(patchFase({ etapa: "INTERESSADO", previsto: { kit: "x" } }, "negociando").previsto, null);
-  assert.deepEqual(vizinhas("trabalhar"), [null, "aguardando"]);
+  assert.deepEqual(vizinhas("trabalhar"), [null, "negociando"]);
+  assert.deepEqual(vizinhas("negociando"), ["trabalhar", "aguardando"]);
   assert.deepEqual(vizinhas("interessados"), ["retorno", null]);
   assert.equal(previsaoOk({ kit: "Kit PR", valor: 350, forma: "Pix", data: "2026-12-01" }), true);
   assert.equal(previsaoOk({ kit: "Kit PR", valor: 0, forma: "Pix", data: "2026-12-01" }), false);

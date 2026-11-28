@@ -1,6 +1,6 @@
 // Etapas da equipe no PR, Paspatur e Formatura (28/11/2026, pedido do Adriano): o mesmo padrão nos três cards.
 // A pessoa da equipe passa o aluno para frente e para trás (◀ ▶), como no Aluguel de becas:
-//   A trabalhar → Aguardando resposta → Negociando → Retorno marcado → Provável venda
+//   A trabalhar → Negociando → Aguardando resposta → Retorno marcado → Provável venda (ordem de 28/11, pedida pelo Adriano)
 // Daí para frente (A conferir, Vendido/entregar, Entregues) é com o admin.
 // O valor gravado em "etapa" continua o mesmo de antes (SEPARADO, CONTATADO, INTERESSADO); as três etapas de
 // INTERESSADO ficam no campo "fase". Aluno sem "fase" (antigo) aparece em Negociando.
@@ -9,8 +9,8 @@ import { somaDias, lerReais } from "./regras.js";
 
 export const FASES = [
   ["trabalhar", "A trabalhar", "Ainda não recebeu mensagem"],
-  ["aguardando", "Aguardando resposta", "Mandou a mensagem ou a prévia e o cliente não respondeu"],
   ["negociando", "Negociando", "O cliente respondeu e está conversando"],
+  ["aguardando", "Aguardando resposta", "Mandou a mensagem ou a prévia e o cliente não respondeu"],
   ["retorno", "Retorno marcado", "O cliente pediu para falar em outro dia"],
   ["interessados", "Provável venda", "O cliente disse SIM: kit, valor, forma e dia do pagamento"]
 ];

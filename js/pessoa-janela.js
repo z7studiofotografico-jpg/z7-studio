@@ -84,7 +84,7 @@ export function renderPessoa(list, arr, linha) {
     el(
       "p",
       "notes",
-      `${nome}: ${n("trabalhar")} a trabalhar · ${n("aguardando")} aguardando · ${n("negociando")} negociando · ${n("retorno")} retorno · ${n("interessados")} provável venda · ${n("caidos")} caídos · ${todos.length + (st.entregues ? 0 : st.nEntregues || 0)} no total`
+      `${nome}: ${n("trabalhar")} a trabalhar · ${n("negociando")} negociando · ${n("aguardando")} aguardando · ${n("retorno")} retorno · ${n("interessados")} provável venda · ${n("caidos")} caídos · ${todos.length + (st.entregues ? 0 : st.nEntregues || 0)} no total`
     )
   );
   // busca em todos os alunos da pessoa (fica a mesma caixa entre um desenho e outro: não perde o que foi digitado)
