@@ -26,7 +26,8 @@ const chamar = async (o = {}) => {
   return r.json();
 };
 
-const { arquivos = {} } = await chamar();
+const { arquivos = {}, recusados = [] } = await chamar();
+if (recusados.length) console.warn("Webhook recusou (últimas):", recusados.join(" | "));
 const nomes = Object.keys(arquivos);
 console.log(`${nomes.length} arquivo(s) na fila.`);
 if (!nomes.length) process.exit(0);

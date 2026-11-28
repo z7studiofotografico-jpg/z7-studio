@@ -17,4 +17,7 @@ foreach (glob("$dir/*.jsonl") ?: [] as $f) {
   $out[basename($f)] = $linhas;
 }
 ksort($out);
-z7_resposta(200, ['arquivos' => $out]);
+// as últimas recusas do webhook (motivo e hora), para o robô mostrar no log
+$rec = dirname(__DIR__) . '/previas/wa/recusados.txt';
+$recusados = is_file($rec) ? array_slice(array_filter(array_map('trim', file($rec) ?: [])), -10) : [];
+z7_resposta(200, ['arquivos' => $out, 'recusados' => array_values($recusados)]);

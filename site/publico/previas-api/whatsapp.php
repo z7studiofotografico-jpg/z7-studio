@@ -32,6 +32,11 @@ if ($corpo === false || strlen($corpo) > 5 * 1024 * 1024) {
 // sem o segredo configurado, ou com a assinatura errada: não guarda (qualquer um poderia mandar mensagens falsas)
 $ass = $_SERVER['HTTP_X_HUB_SIGNATURE_256'] ?? '';
 if (!defined('Z7_WA_APP_SECRET') || !hash_equals('sha256=' . hash_hmac('sha256', $corpo, Z7_WA_APP_SECRET), $ass)) {
+  // anota só o motivo e a hora (sem o conteúdo), para o robô avisar no log do GitHub
+  $motivo = !defined('Z7_WA_APP_SECRET') ? 'sem-segredo' : ($ass === '' ? 'sem-assinatura' : 'assinatura-errada');
+  $log = dirname(__DIR__) . '/previas/wa/recusados.txt';
+  if (!is_dir(dirname($log))) @mkdir(dirname($log), 0750, true);
+  @file_put_contents($log, gmdate('c') . ' ' . $motivo . "\n", FILE_APPEND | LOCK_EX);
   http_response_code(401);
   exit;
 }
