@@ -2,22 +2,32 @@
 // (os produtos são outros). Os textos são editáveis pelo Adriano (config/app → msgFormatura); estes são só exemplos.
 // No texto: {oi} = "Olá, Maria!" · {aluno} = primeiro nome do aluno · {colegio} · {eu} = quem envia ·
 // {oferta} = preço e formas de pagamento · {pix} = chave Pix de cobrança
+// (28/11/2026) {Oi|Olá|Oi, tudo bem} = variação: cada aluno recebe uma das opções (variar.js)
 import { el, sheet, botoes, title, topoDireita } from "./ui.js";
 import * as U from "./util.js";
+import { girar } from "./variar.js";
 
 export const MSGS_FORMATURA = [
   [
     "primeiro",
     "1º contato",
-    "{oi} Tudo bem? Aqui é {eu}, do Z7 Studio 📸\nAs fotos da formatura de {aluno} no {colegio} ficaram prontas! Posso te mandar uma prévia? 😊"
+    "{oi} {Tudo bem?|Tudo certo?|Como vai?} {Aqui é|Quem fala é} {eu}, do Z7 Studio 📸\nAs fotos da formatura de {aluno} no {colegio} ficaram {prontas|prontinhas}! {Posso te mandar uma prévia?|Quer ver uma prévia?} {😊|🥰}"
   ],
   [
     "lembrete",
     "2º contato (lembrar)",
-    "Oi! Passando só para saber se você viu minha mensagem sobre as fotos da formatura de {aluno} 😊 Posso te mandar a prévia?"
+    "{Oi|Olá}! {Passando só para saber|Só queria saber} se você viu minha mensagem sobre as fotos da formatura de {aluno} {😊|🙂} {Posso te mandar a prévia?|Quer que eu te mande a prévia?}"
   ],
-  ["previa", "Mandar a prévia e o preço", "Olha como ficaram as fotos da formatura de {aluno}! 😍 {oferta}. Quer que eu separe?"],
-  ["followup", "Follow-up da prévia", "Oi! Conseguiu ver a prévia? Se quiser, separo hoje e já combinamos a entrega 😊"],
+  [
+    "previa",
+    "Mandar a prévia e o preço",
+    "{Olha como ficaram|Veja como ficaram} as fotos da formatura de {aluno}! {😍|🥰} {oferta}. {Quer que eu separe?|Posso separar?}"
+  ],
+  [
+    "followup",
+    "Follow-up da prévia",
+    "{Oi|Olá}! {Conseguiu ver a prévia?|Deu para ver a prévia?} Se quiser, separo hoje e já combinamos a entrega {😊|🙂}"
+  ],
   [
     "encerra",
     "Encerrar com elegância",
@@ -50,7 +60,8 @@ export function passoFormatura(it, c, o) {
     oferta: o.oferta,
     pix: o.pix || ""
   };
-  const t = k => preencher(textoFormatura(o.P, k), v);
+  // as variações ({Oi|Olá}) primeiro, depois os campos ({aluno}…): fixas por aluno, contato e mensagem
+  const t = k => preencher(girar(textoFormatura(o.P, k), [it.id || it.nome, (c && c.tel) || "", k].join("|")), v);
   const n = it.tentativas || 0,
     ni = it.tentInteresse || 0;
   const encerra = { title: "Encerrar com elegância", msg: t("encerra"), then: { etapa: "NÃO QUER", days: -1 } };
@@ -95,7 +106,7 @@ export function editarMensagensFormatura(C) {
       el(
         "p",
         "hint",
-        "Textos das mensagens prontas da Formatura. Use {oi}, {aluno}, {colegio}, {eu}, {oferta} e {pix} onde o app deve completar."
+        "Textos das mensagens prontas da Formatura. Use {oi}, {aluno}, {colegio}, {eu}, {oferta} e {pix} onde o app deve completar. Para variar o texto (e não parecer robô), escreva as opções entre chaves com uma barra: {Oi|Olá|Oi, tudo bem?}. Cada aluno recebe uma delas."
       )
     );
     const atual = (C.P && C.P.msgFormatura) || {};

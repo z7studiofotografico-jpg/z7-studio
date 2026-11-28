@@ -6,6 +6,7 @@ import { C, segDe, eu, ofertaTxt, entregaTxt, sextaTxt, parcTxt, ehFormatura, pr
 import { passoFormatura } from "./formatura-mensagens.js";
 import { ehRespCadastro } from "./repasse-dados.js";
 import { contatoPadrao } from "./repasse-estado.js";
+import { girar } from "./variar.js";
 
 // Quem já recebeu a 1ª mensagem (a apresentação). 20/11/2026: a mensagem seguia a etapa do aluno, então o pai,
 // escolhido depois que a mãe não respondeu, recebia direto o preço. Agora quem ainda não recebeu a 1ª
@@ -29,12 +30,18 @@ export function contatados(it) {
 export const jaRecebeu = (it, c) => !c || !chaveTel(c.tel) || contatados(it).map(chaveTel).includes(chaveTel(c.tel));
 export const comContatado = (it, c) => [...new Set([...contatados(it).map(chaveTel), chaveTel(c && c.tel)].filter(Boolean))];
 
+// (28/11/2026) cada mensagem tem variações ({Oi|Olá}…): a escolha é fixa por aluno, contato e mensagem
 export function passo(it, c) {
+  const p = passoBase(it, c);
+  if (p && p.msg) p.msg = girar(p.msg, [it.id || it.nome, (c && c.tel) || "", p.title].join("|"));
+  return p;
+}
+function passoBase(it, c) {
   const F = U.first(title(it.nome));
   // "Responsável do aluno Fulano (cadastrado)" não é nome: a mensagem começa só com "Olá!"
   const cn = c && c.nome && !ehRespCadastro(c.nome) ? U.first(title(c.nome)) : "";
-  const oi = cn ? `Olá, ${cn}!` : "Olá!";
-  const souEu = `Aqui é ${eu()}, do ${ESTUDIO.nome} 📸`;
+  const oi = cn ? `{Olá|Oi}, ${cn}!` : "{Olá|Oi}!";
+  const souEu = `{Aqui é|Quem fala é|Sou} ${eu()}, do ${ESTUDIO.nome} {📸|📷}`;
   // Formatura: mensagens próprias (editáveis em Formaturas → ✏️ Mensagens)
   if (ehFormatura()) return passoFormatura(it, c, { cn, eu: eu(), oferta: ofertaTxt(it), P: C.P, pix: C.P.pixCobranca || "21998817771" });
   const quem = c && c.tipo === "Formando" ? "o seu ensaio de formatura" : `o ensaio de formatura de ${F}`;
@@ -49,7 +56,7 @@ export function passo(it, c) {
     msg: `${cn || "Tudo bem"}, vou entender que agora não é o momento e não vou mais te incomodar. Se um dia quiser o ${PECA} ${c && c.tipo === "Formando" ? "da sua formatura" : "de " + F}, é só me chamar aqui! 💛`,
     then: { etapa: "NÃO QUER", days: -1 }
   };
-  const primeiraMsg = `${oi} Tudo bem? ${souEu}\nNós fizemos ${quem} no colégio${onde ? " (" + onde + ")" : ""}, e as fotos ficaram lindas!\nO ${KIT} ${c && c.tipo === "Formando" ? "com as suas fotos" : "de " + F} já está pronto aqui no estúdio${pas ? "" : ": quadro 30x40 com moldura preta, 2 porta-retratos e as fotos digitais"}. Posso te mandar uma foto de como ficou? 😊`;
+  const primeiraMsg = `${oi} {Tudo bem?|Tudo certo?|Como vai?} ${souEu}\n{Nós fizemos|Fizemos|A gente fez} ${quem} no colégio${onde ? " (" + onde + ")" : ""}, e as fotos ficaram {lindas|muito bonitas|incríveis}!\nO ${KIT} ${c && c.tipo === "Formando" ? "com as suas fotos" : "de " + F} já está pronto aqui no estúdio${pas ? "" : ": quadro 30x40 com moldura preta, 2 porta-retratos e as fotos digitais"}. {Posso te mandar uma foto de como ficou?|Quer ver uma foto de como ficou?|Posso te mostrar como ficou?} {😊|🥰|🙂}`;
   // outro contato (ex.: o pai, porque a mãe não respondeu) que ainda não recebeu nada: começa pela 1ª mensagem
   if ((it.etapa === "CONTATADO" || it.etapa === "INTERESSADO") && !jaRecebeu(it, c))
     return {
@@ -70,7 +77,7 @@ export function passo(it, c) {
       if (t <= 1)
         return {
           title: "2º contato: lembrar com carinho",
-          msg: `Oi${cn ? ", " + cn : ""}! Passando só para saber se você viu minha mensagem sobre as fotos do ensaio de formatura${c && c.tipo === "Formando" ? "" : " de " + F} 😊 Posso te mandar a prévia do ${PECA}?`,
+          msg: `{Oi|Olá}${cn ? ", " + cn : ""}! {Passando só para saber|Só queria saber} se você viu minha mensagem sobre as fotos do ensaio de formatura${c && c.tipo === "Formando" ? "" : " de " + F} {😊|🙂} {Posso te mandar a prévia do ${PECA}?|Quer que eu te mande a prévia do ${PECA}?}`,
           then: { etapa: "CONTATADO", days: 3, count: true }
         };
       return encerra;
@@ -80,7 +87,7 @@ export function passo(it, c) {
         return {
           title: "Mandar a prévia e o preço",
           mockup: true,
-          msg: `Olha como fica o ${KIT} ${c && c.tipo === "Formando" ? "do seu ensaio" : "de " + F}! 😍\n${pas ? "" : "• Quadro 30x40 com moldura preta\n• 2 porta-retratos 15x10\n• As fotos digitais do ensaio\n"}Já está pronto, é só combinar a entrega! ${ofertaTxt(it)}.\nEntregamos ${entregaTxt()}. Quer que eu separe o seu?`,
+          msg: `{Olha como fica|Veja como ficou|Ficou assim} o ${KIT} ${c && c.tipo === "Formando" ? "do seu ensaio" : "de " + F}! {😍|🥰}\n${pas ? "" : "• Quadro 30x40 com moldura preta\n• 2 porta-retratos 15x10\n• As fotos digitais do ensaio\n"}{Já está pronto, é só combinar a entrega!|Está prontinho, só falta combinar a entrega!} ${ofertaTxt(it)}.\nEntregamos ${entregaTxt()}. {Quer que eu separe o seu?|Posso separar o seu?}`,
           then: { etapa: "INTERESSADO", days: 2, countI: true }
         };
       }
@@ -93,7 +100,7 @@ export function passo(it, c) {
             }
           : {
               title: "Follow-up da prévia",
-              msg: `Oi${cn ? ", " + cn : ""}! Conseguiu ver a prévia do ${PECA}? Se quiser, separo o seu hoje e já combinamos a entrega 😊`,
+              msg: `{Oi|Olá}${cn ? ", " + cn : ""}! {Conseguiu ver a prévia do ${PECA}?|Deu para ver a prévia do ${PECA}?} {Se quiser, separo o seu hoje e já combinamos a entrega|Se gostar, já separo o seu e combinamos a entrega} {😊|🙂}`,
               then: { etapa: "INTERESSADO", days: 3, countI: true }
             };
       return encerra;

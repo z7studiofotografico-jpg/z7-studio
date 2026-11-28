@@ -2507,7 +2507,7 @@ await cenario("PR: mãe não respondeu, mandar para o pai começa pela 1ª mensa
   const t = await cartao.locator(".next").textContent();
   await cartao.screenshot({ path: (process.env.FOTOS || "/tmp") + "/pr-pai-1.png" });
   ok(
-    /1º contato com pai/.test(t) && /Posso te mandar uma foto/.test(t) && !/R\$/.test(t),
+    /1º contato com pai/.test(t) && /(Posso te mandar uma foto|Quer ver uma foto|Posso te mostrar como ficou)/.test(t) && !/R\$/.test(t),
     "pai ainda não recebeu: vai a 1ª mensagem, sem preço"
   );
   await cartao.getByRole("button", { name: /^Mãe/ }).click();
