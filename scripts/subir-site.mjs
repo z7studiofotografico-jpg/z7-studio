@@ -26,13 +26,17 @@ for (const a of arquivos) {
   await ftp.uploadFrom(path.join(RAIZ, a), path.basename(a));
   console.log("Subiu:", a);
 }
-// a chave da API da InfinitePay (segredo do GitHub INFINITEPAY_KEY, opcional): vai só para o site, nunca para o repositório
-if (process.env.INFINITEPAY_KEY) {
+// os segredos (do GitHub, opcionais) vão só para o site, nunca para o repositório, num arquivo só (segredo.php):
+// INFINITEPAY_KEY (pagamentos) e WA_APP_SECRET (o segredo do app da Meta, que confere as conversas do WhatsApp)
+const linhas = [];
+const limpo = v => String(v || "").replace(/[^A-Za-z0-9._-]/g, "");
+if (process.env.INFINITEPAY_KEY) linhas.push(`const Z7_INFINITE_KEY = '${limpo(process.env.INFINITEPAY_KEY)}';`);
+if (process.env.WA_APP_SECRET) linhas.push(`const Z7_WA_APP_SECRET = '${limpo(process.env.WA_APP_SECRET)}';`);
+if (linhas.length) {
   const { Readable } = await import("node:stream");
-  const k = process.env.INFINITEPAY_KEY.replace(/[^A-Za-z0-9._-]/g, "");
   await ftp.cd(raizSite);
   await ftp.ensureDir("previas-api");
-  await ftp.uploadFrom(Readable.from([Buffer.from(`<?php\nconst Z7_INFINITE_KEY = '${k}';\n`)]), "segredo.php");
-  console.log("Subiu: previas-api/segredo.php (chave da InfinitePay)");
+  await ftp.uploadFrom(Readable.from([Buffer.from(`<?php\n${linhas.join("\n")}\n`)]), "segredo.php");
+  console.log(`Subiu: previas-api/segredo.php (${linhas.length} segredo${linhas.length > 1 ? "s" : ""})`);
 }
 ftp.close();

@@ -31,4 +31,5 @@ jobs:
           FTP_USER: ${{ secrets.FTP_USER }}
           FTP_PASS: ${{ secrets.FTP_PASS }}
           INFINITEPAY_KEY: ${{ secrets.INFINITEPAY_KEY }}
+          WA_APP_SECRET: ${{ secrets.WA_APP_SECRET }}
         run: node subir-site.mjs
