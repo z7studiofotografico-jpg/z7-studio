@@ -144,3 +144,33 @@ test("lead automático: não no número do Roberto e não quando só o estúdio 
   const soEstudio = [{ tel: "21988887777", de: "estudio", numero: "21998817771", txt: "Oi" }];
   assert.equal(leadDoWhatsApp("21988887777", soEstudio), null);
 });
+test("contatos da agenda do celular (smb_app_state_sync) e o nome no lead", () => {
+  const a = lerAviso({
+    entry: [
+      {
+        changes: [
+          {
+            field: "smb_app_state_sync",
+            value: {
+              metadata: { display_phone_number: "5521998817771" },
+              state_sync: [
+                {
+                  type: "contact",
+                  action: "add",
+                  contact: { full_name: "Carla Mãe do Pedro", first_name: "Carla", phone_number: "5521966665555" }
+                },
+                { type: "contact", action: "remove", contact: { phone_number: "5521900001111" } }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  });
+  assert.deepEqual(a.contatos[0], { tel: "21966665555", nome: "Carla Mãe do Pedro", numero: "21998817771", apagado: false });
+  assert.equal(a.contatos[1].apagado, true);
+  const msgs = [{ tel: "21966665555", de: "cliente", numero: "21998817771", txt: "Oi", nome: "carlinha" }];
+  const l = leadDoWhatsApp("21966665555", msgs, null, "Carla Mãe do Pedro");
+  assert.equal(l.nome, "Carla Mãe do Pedro");
+  assert.equal(l.nomeBusca, "CARLA MAE DO PEDRO");
+});

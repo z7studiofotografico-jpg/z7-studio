@@ -48,10 +48,11 @@ function mensagem(m, numero, deEstudio, nomes) {
     msg.anuncio = { tipo: String(r.source_type), id: String(r.source_id || ""), titulo: String(r.headline || "").slice(0, 120) };
   return msg;
 }
-// corpo = o JSON que a Meta mandou. Devolve { msgs: [...], contas: [...] }
+// corpo = o JSON que a Meta mandou. Devolve { msgs: [...], contas: [...], contatos: [{ tel, nome, numero, apagado }] }
 export function lerAviso(corpo) {
   const msgs = [],
-    contas = [];
+    contas = [],
+    contatos = [];
   // o próprio site avisa quem ligou o número (wa-conectar.php): o dono do número no app
   if (corpo && corpo.z7_conectado) {
     const z = corpo.z7_conectado;
@@ -81,9 +82,17 @@ export function lerAviso(corpo) {
           )
         );
       if (ch.field === "account_update" && v.event) contas.push({ evento: String(v.event), numero, em: quando(e.time) });
+      // os contatos salvos na agenda do celular (Coexistência: a Meta manda quando liga e a cada mudança)
+      if (ch.field === "smb_app_state_sync")
+        (v.state_sync || []).forEach(x => {
+          const c = x && x.type === "contact" && x.contact;
+          if (!c || !c.phone_number) return;
+          const nome = String(c.full_name || c.first_name || "").trim();
+          contatos.push({ tel: tel11(c.phone_number), nome: nome.slice(0, 80), numero, apagado: x.action === "remove" });
+        });
     }
   }
-  return { msgs: msgs.filter(Boolean), contas };
+  return { msgs: msgs.filter(Boolean), contas, contatos: contatos.filter(c => c.tel) };
 }
 // junta as novas na conversa do aluno (sem repetir) e mantém as últimas 200
 export function juntarConversa(atual, novas) {
@@ -105,7 +114,7 @@ export function semMensagem(ultima, hojeIso) {
 // (fornecedor, família…), não vira lead. Devolve o lead (sem a conversa) ou null.
 export const NUMERO_ESTUDIO = "21998817771";
 // igual ao chave() do util.js (o formato do "nomeBusca"); copiado aqui porque o robô roda fora do navegador
-const semAcento = t =>
+export const chaveNome = t =>
   String(t || "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -113,12 +122,13 @@ const semAcento = t =>
     .replace(/\s+/g, " ")
     .trim();
 export const foneBonito = t => (t.length === 11 ? `(${t.slice(0, 2)}) ${t.slice(2, 7)}-${t.slice(7)}` : t);
-export function leadDoWhatsApp(tel, lista, agoraIso) {
+// nomeAgenda = o nome salvo nos contatos do celular do estúdio (vale mais que o nome do perfil do WhatsApp)
+export function leadDoWhatsApp(tel, lista, agoraIso, nomeAgenda) {
   const doCliente = (lista || []).filter(m => m.de === "cliente" && m.numero === NUMERO_ESTUDIO);
   if (!doCliente.length || !tel) return null;
   const comNome = doCliente.find(m => m.nome);
   const ad = doCliente.find(m => m.anuncio);
-  const nome = (comNome && comNome.nome) || "WhatsApp " + foneBonito(tel);
+  const nome = nomeAgenda || (comNome && comNome.nome) || "WhatsApp " + foneBonito(tel);
   const agora = agoraIso || new Date().toISOString();
   return {
     nome,
@@ -132,7 +142,7 @@ export function leadDoWhatsApp(tel, lista, agoraIso) {
       "📲 Entrou sozinho pelo WhatsApp do estúdio" + (ad ? " (anúncio" + (ad.anuncio.titulo ? ": " + ad.anuncio.titulo : "") + ")" : ""),
     resp: "",
     respEmail: "",
-    nomeBusca: semAcento(nome),
+    nomeBusca: chaveNome(nome),
     criadoEm: agora,
     atualizadoEm: agora,
     tentativas: 0,
