@@ -3169,8 +3169,8 @@ await cenario("WhatsApp (gravar conversas): botão no PR, janela e aviso de desc
   await calmo(pg);
   const faixa = pg.locator(".wa-faixa");
   await faixa.waitFor({ timeout: 6000 });
-  ok(/WhatsApp de Pedro desconectado/.test(await faixa.textContent()), "aviso vermelho: o WhatsApp da pessoa caiu");
-  ok((await faixa.getByRole("button", { name: "📱 Reconectar" }).count()) === 1, "botão Reconectar no aviso");
+  ok(/WhatsApp de Pedro está desconectado/.test(await faixa.textContent()), "aviso vermelho: o WhatsApp da pessoa caiu");
+  ok((await faixa.getByRole("button", { name: "📱 Liberar o WhatsApp" }).count()) === 1, "botão Liberar o WhatsApp no aviso");
   if (process.env.FOTOS)
     await pg
       .locator("#viewRepasse .vhead, .wa-faixa")
@@ -3179,7 +3179,7 @@ await cenario("WhatsApp (gravar conversas): botão no PR, janela e aviso de desc
   if (process.env.FOTOS) await faixa.screenshot({ path: process.env.FOTOS + "/wa-aviso.png" });
   await pg.getByRole("button", { name: "📱 WhatsApp" }).click();
   const j = pg.locator(".sheet:visible").last();
-  await j.getByText("WhatsApp (gravar conversas)").waitFor({ timeout: 4000 });
+  await j.getByText("Liberar o WhatsApp").first().waitFor({ timeout: 4000 });
   ok(/21971059512: desconectado/.test(await j.textContent()), "janela mostra o número e se está conectado");
   if (process.env.FOTOS) await j.screenshot({ path: process.env.FOTOS + "/wa-janela.png" });
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));

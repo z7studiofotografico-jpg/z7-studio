@@ -38,7 +38,7 @@ export function avisosWhatsApp(numeros, email, isAdmin, agoraIso) {
     .map(([tel, n]) => {
       const quem = n.nome ? U.first(n.nome) : tel;
       if (n.conectado === false)
-        return { tel, tipo: "caiu", txt: `⚠️ WhatsApp de ${quem} desconectado: as conversas não estão sendo gravadas.` };
+        return { tel, tipo: "caiu", txt: `⚠️ O WhatsApp de ${quem} está desconectado: toque em Liberar o WhatsApp.` };
       if (semMensagem(n.ultimaEnviada, agoraIso))
         return {
           tel,
@@ -78,13 +78,9 @@ export function montar(C, barra, tela) {
     ) {
       const b = el("div", "wa-bloqueio");
       b.append(
-        el("h3", null, "🔒 Conecte o seu WhatsApp para continuar"),
-        el(
-          "p",
-          null,
-          "As conversas com os alunos precisam ser gravadas. Conecte o WhatsApp Business do seu celular e a lista volta na hora."
-        ),
-        U.mkBtn("📱 Conectar", "btn-primary", () => conectar(C))
+        el("h3", null, "🔒 Libere o seu WhatsApp para continuar"),
+        el("p", null, "Toque no botão abaixo, entre com o seu Facebook e confirme no WhatsApp Business do celular. A lista volta na hora."),
+        U.mkBtn("📱 Liberar o WhatsApp", "btn-primary", () => conectar(C))
       );
       tela.classList.add("wa-travado");
       tela.append(b);
@@ -96,7 +92,7 @@ export function montar(C, barra, tela) {
     av.forEach(a => {
       const l = el("div", "wa-aviso");
       l.append(el("span", null, a.txt));
-      if (a.tipo === "caiu") l.append(U.mkBtn("📱 Reconectar", "btn-sm btn-primary", () => conectar(C)));
+      if (a.tipo === "caiu") l.append(U.mkBtn("📱 Liberar o WhatsApp", "btn-sm btn-primary", () => conectar(C)));
       faixa.append(l);
     });
     faixa.hidden = false;
@@ -105,16 +101,10 @@ export function montar(C, barra, tela) {
 
 function janela(C) {
   sheet(
-    "📱 WhatsApp (gravar conversas)",
+    "📱 Liberar o WhatsApp",
     (p, fechar) => {
       const nums = Object.entries((estado && estado.numeros) || {}).filter(([, n]) => C.isAdmin || n.email === C.email);
-      p.append(
-        el(
-          "p",
-          "hint",
-          "Liga o WhatsApp Business do seu celular ao app: você continua usando o WhatsApp normal, e as conversas com os alunos entram sozinhas na aba Conversa de cada aluno."
-        )
-      );
+      p.append(el("p", "hint", "Liga o WhatsApp Business do seu celular ao app. Você continua usando o WhatsApp normal, do mesmo jeito."));
       // o admin libera alguém só hoje (o bloqueio volta amanhã)
       if (C.isAdmin && C.P.waBloqueio === "ligado")
         nums
@@ -144,15 +134,15 @@ function janela(C) {
       const ol = el("ol", "hint");
       p.append(ol);
       [
-        "Toque em Conectar e entre com o seu Facebook.",
+        "Toque em Liberar e entre com o seu Facebook.",
         "Escolha “Conectar o WhatsApp Business que já uso” e digite o seu número.",
         "No celular, abra o WhatsApp Business e confirme o código (ou o QR) que aparecer.",
-        "Aceite compartilhar as conversas: as antigas (até 6 meses) também entram."
+        "Toque em Continuar até o fim."
       ].forEach(t => ol.append(el("li", null, t)));
       const a = el("div", "actions");
       a.append(
         U.mkBtn("Fechar", "", fechar),
-        U.mkBtn("📱 Conectar", "btn-primary", () => {
+        U.mkBtn("📱 Liberar", "btn-primary", () => {
           fechar();
           conectar(C);
         })
@@ -197,7 +187,7 @@ export async function conectar(C) {
         window.removeEventListener("message", ouvir);
         const code = r && r.authResponse && r.authResponse.code;
         if (!code) return U.toast(info.evento === "CANCEL" ? "Cancelado." : "Não conectou. Tente de novo.");
-        U.toast("Ligando o WhatsApp ao app…");
+        U.toast("Liberando o WhatsApp…");
         try {
           const t = C.token ? await C.token() : "";
           const f = new FormData();
@@ -210,7 +200,7 @@ export async function conectar(C) {
           const res = await fetch(API_SITE + "wa-conectar.php", { method: "POST", body: f, headers: { Authorization: "Bearer " + t } });
           const j = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(j.erro || "O site não conseguiu ligar o número (" + res.status + ").");
-          U.toast("WhatsApp conectado ✅ As conversas começam a entrar nos alunos em alguns minutos.");
+          U.toast("WhatsApp liberado ✅");
         } catch (e) {
           C.handleErr(e);
         }
