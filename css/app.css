@@ -3669,4 +3669,9 @@ button.cad-op {
 }
 .wa-bloqueio h3 {
   margin: 0 0 8px;
+  color: #b0151f;
+}
+/* (28/11/2026) o fundo é sempre claro: o texto não pode herdar a cor clara do tema escuro */
+.wa-bloqueio p {
+  color: #333;
 }

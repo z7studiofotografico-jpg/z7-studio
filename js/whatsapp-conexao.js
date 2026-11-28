@@ -8,6 +8,7 @@ import { el, sheet } from "./ui.js";
 import * as U from "./util.js";
 import { API_SITE } from "./site-previas.js";
 import { semMensagem } from "./whatsapp-eventos.js";
+import { reportarErro } from "./erros.js";
 
 const VERSAO = "v25.0";
 let estado = null;
@@ -84,6 +85,8 @@ export function montar(C, barra, tela) {
       );
       tela.classList.add("wa-travado");
       tela.append(b);
+      // já carrega a janela da Meta: no celular, ela só abre se o toque chamar o login na hora (sem esperar)
+      sdk(C.P.waAppId).catch(() => {});
       return;
     }
     const av = avisosWhatsApp(s.numeros, C.email, C.isAdmin, new Date().toISOString());
@@ -92,6 +95,7 @@ export function montar(C, barra, tela) {
     av.forEach(a => {
       const l = el("div", "wa-aviso");
       l.append(el("span", null, a.txt));
+      if (a.tipo === "caiu") sdk(C.P.waAppId).catch(() => {});
       if (a.tipo === "caiu") l.append(U.mkBtn("📱 Liberar o WhatsApp", "btn-sm btn-primary", () => conectar(C)));
       faixa.append(l);
     });
@@ -100,6 +104,7 @@ export function montar(C, barra, tela) {
 }
 
 function janela(C) {
+  sdk(C.P.waAppId).catch(() => {});
   sheet(
     "📱 Liberar o WhatsApp",
     (p, fechar) => {
@@ -153,21 +158,45 @@ function janela(C) {
   );
 }
 
-// carrega o SDK da Meta uma vez
+// carrega o SDK da Meta uma vez (a mesma promessa para todos: pré-carregar e tocar no botão)
+let carregando = null;
 function sdk(appId) {
-  if (window.FB) return Promise.resolve(window.FB);
-  return new Promise((ok, erro) => {
+  if (window.FB && window.FB.__z7) return Promise.resolve(window.FB);
+  if (carregando) return carregando;
+  if (!appId) return Promise.reject(new Error("Falta o ID do app da Meta nos Ajustes (WhatsApp)."));
+  carregando = new Promise((ok, erro) => {
+    const tempo = setTimeout(
+      () => erro(new Error("A janela da Meta não carregou. Se usar bloqueador de anúncios ou rastreadores, desligue para este site.")),
+      15000
+    );
     window.fbAsyncInit = () => {
+      clearTimeout(tempo);
       window.FB.init({ appId, autoLogAppEvents: false, xfbml: false, version: VERSAO });
+      window.FB.__z7 = true;
       ok(window.FB);
     };
     const s = document.createElement("script");
     s.src = "https://connect.facebook.net/pt_BR/sdk.js";
     s.async = true;
     s.crossOrigin = "anonymous";
-    s.onerror = () => erro(new Error("Não abriu a janela da Meta. Verifique a internet."));
+    s.onerror = () => {
+      clearTimeout(tempo);
+      erro(
+        new Error(
+          "O celular bloqueou a janela da Meta (connect.facebook.net). Se usar bloqueador ou o navegador da Samsung, abra o app pelo Chrome."
+        )
+      );
+    };
     document.head.append(s);
   });
+  carregando.catch(() => (carregando = null));
+  return carregando;
+}
+// erro da liberação: mostra o motivo de verdade (não o "verifique a internet") e guarda para o admin ver
+function falhou(C, e) {
+  reportarErro("whatsapp-liberar", e);
+  if (!navigator.onLine) return C.handleErr(e);
+  U.toast("⚠️ " + ((e && e.message) || "Não deu para liberar agora.") + " Tire um print e mande ao Adriano.");
 }
 // a janela da Meta (cadastro incorporado, opção "WhatsApp Business que já uso"); no fim, o site liga o número ao app
 export async function conectar(C) {
@@ -175,8 +204,8 @@ export async function conectar(C) {
     const FB = await sdk(C.P.waAppId);
     let info = {};
     const ouvir = ev => {
-      if (!/facebook\.com$/.test(new URL(ev.origin).hostname)) return;
       try {
+        if (!/facebook\.com$/.test(new URL(ev.origin).hostname)) return;
         const d = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
         if (d && d.type === "WA_EMBEDDED_SIGNUP") info = Object.assign(info, d.data || {}, { evento: d.event });
       } catch (_) {}
@@ -202,7 +231,7 @@ export async function conectar(C) {
           if (!res.ok) throw new Error(j.erro || "O site não conseguiu ligar o número (" + res.status + ").");
           U.toast("WhatsApp liberado ✅");
         } catch (e) {
-          C.handleErr(e);
+          falhou(C, e);
         }
       },
       {
@@ -213,6 +242,6 @@ export async function conectar(C) {
       }
     );
   } catch (e) {
-    C.handleErr(e);
+    falhou(C, e);
   }
 }

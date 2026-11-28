@@ -43,6 +43,19 @@ function z7_graph($metodo, $url, $token = '', $dados = null) {
 $token = $j['access_token'] ?? '';
 if ($st !== 200 || !$token) z7_resposta(502, ['erro' => 'A Meta não aceitou o código: ' . (($j['error']['message'] ?? '') ?: $st)]);
 $feito = [];
+// sem a conta ou o número (no celular a janela da Meta às vezes não avisa): descobre pela própria chave
+if (!$waba) {
+  [$st, $d] = z7_graph('GET', G . 'debug_token?' . http_build_query(['input_token' => $token, 'access_token' => $app . '|' . Z7_WA_APP_SECRET]));
+  foreach (($d['data']['granular_scopes'] ?? []) as $g)
+    if (($g['scope'] ?? '') === 'whatsapp_business_management' && !empty($g['target_ids'])) $waba = $so($g['target_ids'][0]);
+  $feito['waba_descoberta'] = (bool) $waba;
+}
+if ($waba && !$numero) {
+  [$st, $d] = z7_graph('GET', G . $waba . '/phone_numbers?fields=id,display_phone_number', $token);
+  $numero = $so($d['data'][0]['id'] ?? '');
+  $feito['numero_descoberto'] = (bool) $numero;
+}
+if (!$waba) z7_resposta(502, ['erro' => 'A Meta não informou qual WhatsApp foi ligado. Tente de novo e escolha o seu número até o fim.']);
 // 2) os avisos da conta (mensagens, cópias do celular, histórico, conexão) passam a chegar no whatsapp.php
 if ($waba) {
   [$st] = z7_graph('POST', G . $waba . '/subscribed_apps', $token);
