@@ -32,6 +32,11 @@ const linhas = [];
 const limpo = v => String(v || "").replace(/[^A-Za-z0-9._-]/g, "");
 if (process.env.INFINITEPAY_KEY) linhas.push(`const Z7_INFINITE_KEY = '${limpo(process.env.INFINITEPAY_KEY)}';`);
 if (process.env.WA_APP_SECRET) linhas.push(`const Z7_WA_APP_SECRET = '${limpo(process.env.WA_APP_SECRET)}';`);
+// conferência sem mostrar a chave: a da Meta tem 32 letras/números (0-9 e a-f)
+if (process.env.WA_APP_SECRET) {
+  const w = limpo(process.env.WA_APP_SECRET);
+  console.log(`WA_APP_SECRET: ${w.length} caracteres, ${/^[0-9a-f]{32}$/.test(w) ? "formato certo" : "FORMATO ESTRANHO"}`);
+}
 if (linhas.length) {
   const { Readable } = await import("node:stream");
   await ftp.cd(raizSite);
