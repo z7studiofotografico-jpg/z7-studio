@@ -1,0 +1,72 @@
+<?php
+// Z7 Studio · ligar o WhatsApp Business de alguém da equipe ao app (28/11/2026, "Coexistência").
+// O app abre a janela da Meta; no fim, a Meta devolve um código (code), a conta (waba) e o número (numero).
+// Aqui, com o segredo do app (só o site tem): troca o código por uma chave da empresa, inscreve o app nos avisos da
+// conta (as conversas passam a chegar no whatsapp.php) e pede à Meta o histórico (até 6 meses) e os contatos.
+// A chave não fica guardada. Quem é dono do número vai para a fila (o robô grava em config/whatsapp).
+require __DIR__ . '/comum.php';
+if (is_file(__DIR__ . '/segredo.php')) require_once __DIR__ . '/segredo.php';
+z7_cors();
+z7_exigir('equipe');
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') z7_resposta(405, ['erro' => 'Use POST.']);
+if (!defined('Z7_WA_APP_SECRET')) z7_resposta(500, ['erro' => 'Falta o segredo do app da Meta no site (WA_APP_SECRET no GitHub).']);
+$so = fn($s) => preg_replace('/\D/', '', (string) $s);
+$code = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($_POST['code'] ?? ''));
+$app = $so($_POST['app'] ?? '');
+$waba = $so($_POST['waba'] ?? '');
+$numero = $so($_POST['numero'] ?? '');
+if (!$code || !$app) z7_resposta(400, ['erro' => 'Faltou o código da Meta.']);
+const G = 'https://graph.facebook.com/v25.0/';
+
+function z7_graph($metodo, $url, $token = '', $dados = null) {
+  $c = curl_init($url);
+  $h = $token ? ['Authorization: Bearer ' . $token] : [];
+  if ($dados !== null) $h[] = 'Content-Type: application/json';
+  curl_setopt_array($c, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_TIMEOUT => 25,
+    CURLOPT_CUSTOMREQUEST => $metodo,
+    CURLOPT_HTTPHEADER => $h,
+  ]);
+  if ($dados !== null) curl_setopt($c, CURLOPT_POSTFIELDS, json_encode($dados));
+  $r = curl_exec($c);
+  $st = curl_getinfo($c, CURLINFO_HTTP_CODE);
+  curl_close($c);
+  return [$st, json_decode((string) $r, true) ?: []];
+}
+// 1) o código vira a chave da empresa
+[$st, $j] = z7_graph('GET', G . 'oauth/access_token?' . http_build_query([
+  'client_id' => $app,
+  'client_secret' => Z7_WA_APP_SECRET,
+  'code' => $code,
+]));
+$token = $j['access_token'] ?? '';
+if ($st !== 200 || !$token) z7_resposta(502, ['erro' => 'A Meta não aceitou o código: ' . (($j['error']['message'] ?? '') ?: $st)]);
+$feito = [];
+// 2) os avisos da conta (mensagens, cópias do celular, histórico, conexão) passam a chegar no whatsapp.php
+if ($waba) {
+  [$st] = z7_graph('POST', G . $waba . '/subscribed_apps', $token);
+  $feito['avisos'] = $st === 200;
+}
+// 3) histórico das conversas e contatos do WhatsApp Business (só nas primeiras 24 h depois de conectar)
+if ($numero) {
+  foreach (['smb_app_state_sync', 'history'] as $tipo) {
+    [$st] = z7_graph('POST', G . $numero . '/smb_app_data', $token, ['messaging_product' => 'whatsapp', 'sync_type' => $tipo]);
+    $feito[$tipo] = $st === 200;
+  }
+  // o número de telefone (para ligar ao dono no app)
+  [$st, $n] = z7_graph('GET', G . $numero . '?fields=display_phone_number,verified_name', $token);
+  $tel = $so($n['display_phone_number'] ?? '');
+  // vai para a fila como um aviso do próprio app (o robô grava quem é o dono em config/whatsapp)
+  $dir = dirname(__DIR__) . '/previas/wa/fila';
+  if (!is_dir($dir)) @mkdir($dir, 0750, true);
+  $linha = json_encode(['z7_conectado' => [
+    'tel' => $tel,
+    'email' => strtolower(trim((string) ($_POST['email'] ?? ''))),
+    'nome' => mb_substr((string) ($_POST['nome'] ?? ''), 0, 80),
+    'em' => gmdate('c'),
+  ]], JSON_UNESCAPED_UNICODE);
+  file_put_contents($dir . '/' . gmdate('Ymd-H') . '.jsonl', $linha . "\n", FILE_APPEND | LOCK_EX);
+  $feito['tel'] = $tel;
+}
+z7_resposta(200, ['ok' => true, 'feito' => $feito]);

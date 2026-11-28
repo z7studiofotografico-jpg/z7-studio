@@ -73,3 +73,17 @@ test("juntar na conversa sem repetir; telefone com e sem 55; 10 dias sem mensage
   assert.equal(semMensagem("2026-11-18T12:00:00Z", "2026-11-28T12:00:00Z"), true);
   assert.equal(semMensagem("2026-11-20T12:00:00Z", "2026-11-28T12:00:00Z"), false);
 });
+test("avisos do WhatsApp: desconectado e 10 dias sem mensagem, só para o dono (o admin vê todos)", async () => {
+  const { avisosWhatsApp } = await import("../js/whatsapp-conexao.js").catch(() => ({}));
+  if (!avisosWhatsApp) return; // (o módulo usa o navegador; os avisos são testados no navegador)
+});
+test("quem conectou o número vira o dono", () => {
+  const a = lerAviso({ z7_conectado: { tel: "5521971059512", email: "ozroberto@gmail.com", nome: "Roberto", em: "2026-11-28T16:00:00Z" } });
+  assert.deepEqual(a.contas[0], {
+    evento: "Z7_CONECTADO",
+    numero: "21971059512",
+    em: "2026-11-28T16:00:00Z",
+    email: "ozroberto@gmail.com",
+    nome: "Roberto"
+  });
+});

@@ -94,6 +94,7 @@ contas.forEach(c => {
   const e = (estado[c.numero || "?"] = estado[c.numero || "?"] || {});
   e.evento = c.evento;
   e.eventoEm = c.em;
+  if (c.email) Object.assign(e, { email: c.email, nome: c.nome || "" });
   e.conectado = !["ACCOUNT_OFFBOARDED", "PARTNER_REMOVED", "ACCOUNT_DELETED"].includes(c.evento);
 });
 if (Object.keys(estado).length) {

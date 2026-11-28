@@ -45,6 +45,17 @@ function mensagem(m, numero, deEstudio) {
 export function lerAviso(corpo) {
   const msgs = [],
     contas = [];
+  // o próprio site avisa quem ligou o número (wa-conectar.php): o dono do número no app
+  if (corpo && corpo.z7_conectado) {
+    const z = corpo.z7_conectado;
+    contas.push({
+      evento: "Z7_CONECTADO",
+      numero: tel11(z.tel),
+      em: z.em || new Date().toISOString(),
+      email: z.email || "",
+      nome: z.nome || ""
+    });
+  }
   for (const e of (corpo && corpo.entry) || []) {
     for (const ch of e.changes || []) {
       const v = ch.value || {};
