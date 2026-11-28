@@ -80,7 +80,7 @@ export function montar(C, barra, tela) {
       const b = el("div", "wa-bloqueio");
       b.append(
         el("h3", null, "🔒 Libere o seu WhatsApp para continuar"),
-        el("p", null, "Toque no botão abaixo, entre com o seu Facebook e confirme no WhatsApp Business do celular. A lista volta na hora."),
+        el("p", null, "Toque no botão abaixo, entre com o seu Facebook e confirme no WhatsApp Business do celular. A lista volta em até 10 minutos."),
         U.mkBtn("📱 Liberar o WhatsApp", "btn-primary", () => conectar(C))
       );
       tela.classList.add("wa-travado");
@@ -211,28 +211,31 @@ export async function conectar(C) {
       } catch (_) {}
     };
     window.addEventListener("message", ouvir);
+    // (28/11/2026) a Meta só aceita função comum aqui (com async ela recusa: "Expression is of type asyncfunction")
     FB.login(
-      async r => {
-        window.removeEventListener("message", ouvir);
-        const code = r && r.authResponse && r.authResponse.code;
-        if (!code) return U.toast(info.evento === "CANCEL" ? "Cancelado." : "Não conectou. Tente de novo.");
-        U.toast("Liberando o WhatsApp…");
-        try {
-          const t = C.token ? await C.token() : "";
-          const f = new FormData();
-          f.append("code", code);
-          f.append("app", C.P.waAppId);
-          f.append("waba", info.waba_id || "");
-          f.append("numero", info.phone_number_id || "");
-          f.append("email", C.email || "");
-          f.append("nome", C.me || "");
-          const res = await fetch(API_SITE + "wa-conectar.php", { method: "POST", body: f, headers: { Authorization: "Bearer " + t } });
-          const j = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(j.erro || "O site não conseguiu ligar o número (" + res.status + ").");
-          U.toast("WhatsApp liberado ✅");
-        } catch (e) {
-          falhou(C, e);
-        }
+      r => {
+        (async () => {
+          window.removeEventListener("message", ouvir);
+          const code = r && r.authResponse && r.authResponse.code;
+          if (!code) return U.toast(info.evento === "CANCEL" ? "Cancelado." : "Não conectou. Tente de novo.");
+          U.toast("Liberando o WhatsApp…");
+          try {
+            const t = C.token ? await C.token() : "";
+            const f = new FormData();
+            f.append("code", code);
+            f.append("app", C.P.waAppId);
+            f.append("waba", info.waba_id || "");
+            f.append("numero", info.phone_number_id || "");
+            f.append("email", C.email || "");
+            f.append("nome", C.me || "");
+            const res = await fetch(API_SITE + "wa-conectar.php", { method: "POST", body: f, headers: { Authorization: "Bearer " + t } });
+            const j = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(j.erro || "O site não conseguiu ligar o número (" + res.status + ").");
+            U.toast("WhatsApp liberado ✅ A lista do PR volta em até 10 minutos.");
+          } catch (e) {
+            falhou(C, e);
+          }
+        })();
       },
       {
         config_id: C.P.waConfigId,
