@@ -22,6 +22,15 @@ async function lerEstado(C) {
   }
   return estado;
 }
+// 🔒 bloqueio (pedido do Adriano, 28/11/2026): com config/app.waBloqueio = "ligado", quem é da equipe só trabalha no
+// PR/Paspatur/Formatura com o WhatsApp conectado (as conversas sendo gravadas). O admin nunca é bloqueado e pode
+// "Liberar hoje" alguém (config/whatsapp.liberado[email] = dia).
+export function bloqueado({ isAdmin, email, ligado, numeros, liberado, hoje }) {
+  if (isAdmin || ligado !== "ligado") return false;
+  if (liberado && liberado[email] === hoje) return false;
+  const meus = Object.values(numeros || {}).filter(n => n.email === email);
+  return !meus.length || meus.some(n => n.conectado === false);
+}
 // os avisos desta pessoa (o admin vê os de todos)
 export function avisosWhatsApp(numeros, email, isAdmin, agoraIso) {
   return Object.entries(numeros || {})
@@ -57,6 +66,30 @@ export function montar(C, barra, tela) {
   faixa.hidden = true;
   tela.append(faixa);
   lerEstado(C).then(s => {
+    if (
+      bloqueado({
+        isAdmin: C.isAdmin,
+        email: C.email,
+        ligado: C.P.waBloqueio,
+        numeros: s.numeros,
+        liberado: s.liberado,
+        hoje: U.todayStr()
+      })
+    ) {
+      const b = el("div", "wa-bloqueio");
+      b.append(
+        el("h3", null, "🔒 Conecte o seu WhatsApp para continuar"),
+        el(
+          "p",
+          null,
+          "As conversas com os alunos precisam ser gravadas. Conecte o WhatsApp Business do seu celular e a lista volta na hora."
+        ),
+        U.mkBtn("📱 Conectar", "btn-primary", () => conectar(C))
+      );
+      tela.classList.add("wa-travado");
+      tela.append(b);
+      return;
+    }
     const av = avisosWhatsApp(s.numeros, C.email, C.isAdmin, new Date().toISOString());
     if (!av.length) return;
     faixa.innerHTML = "";
@@ -82,6 +115,22 @@ function janela(C) {
           "Liga o WhatsApp Business do seu celular ao app: você continua usando o WhatsApp normal, e as conversas com os alunos entram sozinhas na aba Conversa de cada aluno."
         )
       );
+      // o admin libera alguém só hoje (o bloqueio volta amanhã)
+      if (C.isAdmin && C.P.waBloqueio === "ligado")
+        nums
+          .filter(([, n]) => n.email)
+          .forEach(([, n]) =>
+            p.append(
+              U.mkBtn(`🔓 Liberar ${n.nome ? U.first(n.nome) : n.email} hoje`, "btn-sm", async () => {
+                try {
+                  await C.FS.setDoc(C.FS.doc(C.db, "config", "whatsapp"), { liberado: { [n.email]: U.todayStr() } }, { merge: true });
+                  U.toast("Liberado hoje ✅");
+                } catch (e) {
+                  C.handleErr(e);
+                }
+              })
+            )
+          );
       if (nums.length)
         nums.forEach(([tel, n]) =>
           p.append(

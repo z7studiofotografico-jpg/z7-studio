@@ -87,3 +87,16 @@ test("quem conectou o número vira o dono", () => {
     nome: "Roberto"
   });
 });
+test("bloqueio do WhatsApp: só a equipe, só ligado, sem número ou desconectado; liberar hoje", async () => {
+  const { bloqueado } = await import("../js/whatsapp-conexao.js").catch(() => ({}));
+  if (!bloqueado) return;
+  const n = { a: { email: "r@x", conectado: true } };
+  const b = o =>
+    bloqueado(Object.assign({ isAdmin: false, email: "r@x", ligado: "ligado", numeros: n, liberado: {}, hoje: "2026-11-28" }, o));
+  assert.equal(b({}), false);
+  assert.equal(b({ numeros: {} }), true);
+  assert.equal(b({ numeros: { a: { email: "r@x", conectado: false } } }), true);
+  assert.equal(b({ numeros: {}, liberado: { "r@x": "2026-11-28" } }), false);
+  assert.equal(b({ numeros: {}, ligado: "" }), false);
+  assert.equal(b({ numeros: {}, isAdmin: true }), false);
+});

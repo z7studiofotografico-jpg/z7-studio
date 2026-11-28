@@ -3183,6 +3183,17 @@ await cenario("WhatsApp (gravar conversas): botão no PR, janela e aviso de desc
   ok(/21971059512: desconectado/.test(await j.textContent()), "janela mostra o número e se está conectado");
   if (process.env.FOTOS) await j.screenshot({ path: process.env.FOTOS + "/wa-janela.png" });
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+  await pg.close();
+  // 🔒 com o bloqueio ligado, a equipe com o WhatsApp desconectado não vê a lista
+  dados["config/app"].waBloqueio = "ligado";
+  const b = await abrir(PEDRO, dados);
+  await ir(b.pg, "#pr");
+  await calmo(b.pg);
+  const tr = b.pg.locator(".wa-bloqueio");
+  await tr.waitFor({ timeout: 6000 });
+  ok((await b.pg.locator("#rList").isVisible()) === false, "bloqueio: a lista some e fica o aviso para conectar");
+  if (process.env.FOTOS) await b.pg.screenshot({ path: process.env.FOTOS + "/wa-bloqueio.png" });
+  ok(!b.erros.length, "sem erros no bloqueio");
 });
 await cenario("Etapas da equipe: bolinha vermelha e Provável venda pede kit, valor, forma e dia (28/11/2026)", async () => {
   const Y = new Date().getFullYear();

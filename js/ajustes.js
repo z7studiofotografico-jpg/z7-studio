@@ -46,6 +46,7 @@ export function ligarAjustes(ctx, o) {
     ["pDriveLeitura", "driveLeitura", "texto"],
     ["pWaApp", "waAppId", "texto"],
     ["pWaConfig", "waConfigId", "texto"],
+    ["pWaBloqueio", "waBloqueio", "texto"],
     ["pEstoque", "estoqueLigado", "texto"] // 11/11/2026: desligado até começar a usar (o ano que vem)
   ];
   // Preços do Paspatur (Etapa 4): config/app → paspatur = { lfPix, lfCartao, kitPreco, kitPromo, kitCartao, kitFinal }
@@ -118,7 +119,7 @@ export function ligarAjustes(ctx, o) {
     $("pHistorico").hidden = !ctx.isAdmin;
     import("./trava.js").then(m => ($("pTravar").hidden = !m.travaLigada())).catch(() => {});
     // link e chave do Drive: a equipe nem vê os campos (só o Adriano)
-    ["pDrive", "pDriveChave", "pDriveCliente", "pWaApp", "pWaConfig"].forEach(id => {
+    ["pDrive", "pDriveChave", "pDriveCliente", "pWaApp", "pWaConfig", "pWaBloqueio"].forEach(id => {
       const f = $(id).closest(".field");
       if (f) f.hidden = !ctx.isAdmin;
     });

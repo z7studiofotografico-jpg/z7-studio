@@ -3654,3 +3654,19 @@ button.cad-op {
   color: #d0202b;
   font-weight: 700;
 }
+
+/* 🔒 WhatsApp sem gravar: a lista some e fica só o aviso para conectar (whatsapp-conexao.js) */
+.wa-travado > :not(.vhead):not(.wa-bloqueio) {
+  display: none !important;
+}
+.wa-bloqueio {
+  margin: 16px 0;
+  padding: 20px;
+  border: 2px solid #d0202b;
+  border-radius: 12px;
+  background: #fff5f5;
+  text-align: center;
+}
+.wa-bloqueio h3 {
+  margin: 0 0 8px;
+}
