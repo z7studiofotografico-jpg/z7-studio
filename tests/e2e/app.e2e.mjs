@@ -3129,7 +3129,10 @@ await cenario("Para hoje de cada um · botão da pessoa · atividades da equipe"
   await item2.locator(".lc-linha").click();
   await item2.getByRole("button", { name: "Aguardando resposta ▶" }).click();
   await calmo(pg);
-  ok((await store())["repasse/m4"].etapa === "CONTATADO", "▶ Negociando → Aguardando resposta");
+  ok(
+    (await store())["repasse/m4"].etapa === "INTERESSADO" && (await store())["repasse/m4"].fase === "aguardando",
+    "▶ Negociando → Aguardando resposta (continua na etapa da prévia)"
+  );
   const ativ = Object.entries(s).filter(([k]) => k.startsWith("atividades/"));
   ok(ativ.length === 1 && ativ[0][1].email === PEDRO && ativ[0][1].tipo === "negociando", "fica anotado nas atividades da equipe");
   ok(!erros.length, "sem erros (equipe)" + (erros.length ? ": " + erros.join(" | ") : ""));
@@ -3194,9 +3197,20 @@ await cenario("Etapas da equipe: bolinha vermelha e Provável venda pede kit, va
   ok(/Objeção: Achou caro/.test(await ja.textContent()), "a objeção aparece no aluno");
   if (process.env.FOTOS) await ja.screenshot({ path: process.env.FOTOS + "/fases-janela.png" });
   ok((await ja.getByRole("button", { name: "Aguardando resposta ▶" }).count()) === 1, "depois de Negociando vem Aguardando resposta");
-  await ja.getByRole("button", { name: "◀ A trabalhar" }).click();
+  // mandou a prévia (Enviei ✓): vai sozinho para Aguardando resposta, sem perder a etapa da prévia
+  await ja.getByRole("button", { name: "Enviei ✓" }).click();
   await calmo(pg);
-  ok((await store())["repasse/f3"].etapa === "SEPARADO", "◀ volta para A trabalhar");
+  let f3 = (await store())["repasse/f3"];
+  ok(
+    f3.etapa === "INTERESSADO" && f3.fase === "aguardando" && f3.aguardandoDesde === dia(0),
+    "Enviei ✓ na prévia: vai para Aguardando resposta"
+  );
+  await pg.locator(".sheet:visible").last().getByRole("button", { name: "◀ Negociando" }).click();
+  // a objeção já vem marcada com a última
+  await pg.locator(".sheet:visible").last().getByRole("button", { name: "Salvar" }).click();
+  await calmo(pg);
+  f3 = (await store())["repasse/f3"];
+  ok(f3.fase === "negociando", "◀ o cliente respondeu: volta para Negociando");
   await pg.evaluate(() => document.querySelectorAll(".sheet").forEach(x => (x.id ? (x.hidden = true) : x.remove())));
   await aba(pg, "Retorno marcado");
   ok(

@@ -317,6 +317,9 @@ export function desenharProximo(box, it, escolhido, blocked, li) {
         // a mensagem enviada fica na conversa do aluno (janela do aluno → Conversa)
         p.conversa = [...(it.conversa || []), { de: "estudio", txt: ns.msg, em: p.ultimo.em, por: C.me || "" }].slice(-60);
         if (ns.then.countI) p.tentInteresse = (it.tentInteresse || 0) + 1;
+        // (28/11/2026) mandou a prévia (ou a mensagem depois dela): o aluno vai para Aguardando resposta sozinho
+        if (p.etapa === "INTERESSADO" && faseDe(it) !== "interessados")
+          Object.assign(p, { fase: "aguardando", aguardandoDesde: U.todayStr(), previsto: null });
         if (!it.resp && !it.respEmail && C.me) Object.assign(p, assumir(it));
         save(it, p, p.etapa === "NÃO QUER" ? "Contato encerrado" : "Próximo contato em " + U.fmtDate(p.followup));
       })

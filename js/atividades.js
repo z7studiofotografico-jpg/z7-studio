@@ -26,7 +26,7 @@ export function atividadeDoPatch(it, patch, hoje) {
   }
   // (28/11/2026) etapas da equipe: Negociando · Retorno marcado · Provável venda (campo "fase")
   const fase = patch.etapa === "INTERESSADO" ? patch.fase || "negociando" : null;
-  if (fase && (patch.etapa !== it.etapa || fase !== (it.fase || "negociando"))) {
+  if (fase && fase !== "aguardando" && (patch.etapa !== it.etapa || fase !== (it.fase || "negociando"))) {
     if (fase === "interessados") return { tipo: "interessado", texto: `marcou ${quem} como provável venda` };
     if (fase === "retorno")
       return {

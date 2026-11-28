@@ -26,7 +26,9 @@ export const OBJECOES = [
   "Outra"
 ];
 export const FORMAS_PREVISTAS = ["Pix", "Cartão", "Boleto", "Dinheiro"];
-const SUB = ["negociando", "retorno", "interessados"];
+// fases guardadas em "fase" quando a etapa é INTERESSADO (Aguardando resposta depois da prévia também: assim a
+// próxima mensagem continua sendo a da prévia, não o 2º contato)
+const SUB = ["negociando", "aguardando", "retorno", "interessados"];
 
 export const nomeFase = k => (FASES.find(f => f[0] === k) || [])[1] || "";
 
@@ -70,8 +72,11 @@ export function ordemFase(a, b, hoje) {
 export function patchFase(it, k, extra = {}, hoje = "") {
   const p = Object.assign({}, extra);
   if (k === "trabalhar") Object.assign(p, { etapa: it.etapa === "INCOMPLETO" ? "INCOMPLETO" : "SEPARADO", fase: null });
-  if (k === "aguardando") Object.assign(p, { etapa: "CONTATADO", fase: null, aguardandoDesde: hoje || null });
-  if (SUB.includes(k)) Object.assign(p, { etapa: "INTERESSADO", fase: k });
+  if (k === "aguardando")
+    Object.assign(p, it.etapa === "INTERESSADO" ? { etapa: "INTERESSADO", fase: "aguardando" } : { etapa: "CONTATADO", fase: null }, {
+      aguardandoDesde: hoje || null
+    });
+  else if (SUB.includes(k)) Object.assign(p, { etapa: "INTERESSADO", fase: k });
   if (k !== "interessados" && it.previsto) p.previsto = null;
   return p;
 }

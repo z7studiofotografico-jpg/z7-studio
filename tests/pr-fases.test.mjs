@@ -34,6 +34,13 @@ test("bolinha: retorno vencido e 3 dias aguardando resposta", () => {
 test("passar de etapa: o que grava (e Provável venda pede tudo)", () => {
   assert.deepEqual(patchFase({ etapa: "SEPARADO" }, "aguardando", {}, H), { etapa: "CONTATADO", fase: null, aguardandoDesde: H });
   assert.equal(patchFase({ etapa: "CONTATADO" }, "retorno").fase, "retorno");
+  // depois da prévia: continua INTERESSADO (a próxima mensagem é a da prévia), só a fase muda
+  assert.deepEqual(patchFase({ etapa: "INTERESSADO", fase: "negociando" }, "aguardando", {}, H), {
+    etapa: "INTERESSADO",
+    fase: "aguardando",
+    aguardandoDesde: H
+  });
+  assert.equal(faseDe({ etapa: "INTERESSADO", fase: "aguardando" }), "aguardando");
   assert.equal(patchFase({ etapa: "INTERESSADO", previsto: { kit: "x" } }, "negociando").previsto, null);
   assert.deepEqual(vizinhas("trabalhar"), [null, "negociando"]);
   assert.deepEqual(vizinhas("negociando"), ["trabalhar", "aguardando"]);
