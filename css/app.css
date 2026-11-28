@@ -3598,8 +3598,14 @@ button.cad-op {
   position: relative;
 }
 .fase-badge {
-  top: -9px;
-  right: -6px;
+  top: -8px;
+  right: -4px;
+}
+/* a fileira dos botões rola de lado e cortava a bolinha ao meio: espaço em cima e no fim */
+#rChips,
+.pessoa-chips {
+  padding-top: 10px;
+  padding-right: 6px;
 }
 .fase-ponto {
   color: #d0202b;
