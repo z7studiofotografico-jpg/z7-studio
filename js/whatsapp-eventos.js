@@ -121,13 +121,39 @@ export const chaveNome = t =>
     .toUpperCase()
     .replace(/\s+/g, " ")
     .trim();
+// 🔎 só vira lead quem fala de ensaio (palavras do Adriano, 28/11/2026). Quem veio de anúncio vira lead sempre.
+// Compara sem acento e em maiúsculas, pelo começo da palavra ("foto" pega fotos/fotografia; "agend" pega agendar/agenda).
+export const PALAVRAS_ENSAIO = [
+  "EXTERNO",
+  "ENSAIO",
+  "FOTO",
+  "FORMATURA",
+  "BOOK",
+  "ORCAMENTO",
+  "VALOR",
+  "PRECO",
+  "QUANTO CUSTA",
+  "QUANTO E",
+  "PACOTE",
+  "BECA",
+  "COLACAO",
+  "SESSAO",
+  "AGEND",
+  "MARCAR",
+  "HORARIO",
+  "ESTUDIO",
+  "ANUNCIO"
+];
+const RE_ENSAIO = new RegExp("(^|[^A-Z0-9])(" + PALAVRAS_ENSAIO.join("|") + ")");
+export const falaDeEnsaio = txt => RE_ENSAIO.test(chaveNome(txt));
 export const foneBonito = t => (t.length === 11 ? `(${t.slice(0, 2)}) ${t.slice(2, 7)}-${t.slice(7)}` : t);
 // nomeAgenda = o nome salvo nos contatos do celular do estúdio (vale mais que o nome do perfil do WhatsApp)
 export function leadDoWhatsApp(tel, lista, agoraIso, nomeAgenda) {
   const doCliente = (lista || []).filter(m => m.de === "cliente" && m.numero === NUMERO_ESTUDIO);
   if (!doCliente.length || !tel) return null;
-  const comNome = doCliente.find(m => m.nome);
   const ad = doCliente.find(m => m.anuncio);
+  if (!ad && !doCliente.some(m => falaDeEnsaio(m.txt))) return null;
+  const comNome = doCliente.find(m => m.nome);
   const nome = nomeAgenda || (comNome && comNome.nome) || "WhatsApp " + foneBonito(tel);
   const agora = agoraIso || new Date().toISOString();
   return {

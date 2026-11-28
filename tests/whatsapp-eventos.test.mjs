@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lerAviso, juntarConversa, tel11, semMensagem, leadDoWhatsApp } from "../js/whatsapp-eventos.js";
+import { lerAviso, juntarConversa, tel11, semMensagem, leadDoWhatsApp, falaDeEnsaio } from "../js/whatsapp-eventos.js";
 
 const meta = { display_phone_number: "5521971059512", phone_number_id: "111" };
 const aviso = (field, value) => ({
@@ -111,7 +111,16 @@ const avisoEstudio = (extra = {}) => ({
             metadata: { display_phone_number: "5521998817771" },
             contacts: [{ wa_id: "5521988887777", profile: { name: "Maria Souza" } }],
             messages: [
-              Object.assign({ from: "5521988887777", id: "wamid.1", timestamp: "1795900000", type: "text", text: { body: "Oi" } }, extra)
+              Object.assign(
+                {
+                  from: "5521988887777",
+                  id: "wamid.1",
+                  timestamp: "1795900000",
+                  type: "text",
+                  text: { body: "Oi, quanto custa o ensaio?" }
+                },
+                extra
+              )
             ]
           }
         }
@@ -169,8 +178,27 @@ test("contatos da agenda do celular (smb_app_state_sync) e o nome no lead", () =
   });
   assert.deepEqual(a.contatos[0], { tel: "21966665555", nome: "Carla Mãe do Pedro", numero: "21998817771", apagado: false });
   assert.equal(a.contatos[1].apagado, true);
-  const msgs = [{ tel: "21966665555", de: "cliente", numero: "21998817771", txt: "Oi", nome: "carlinha" }];
+  const msgs = [{ tel: "21966665555", de: "cliente", numero: "21998817771", txt: "Vcs fazem book externo?", nome: "carlinha" }];
   const l = leadDoWhatsApp("21966665555", msgs, null, "Carla Mãe do Pedro");
   assert.equal(l.nome, "Carla Mãe do Pedro");
   assert.equal(l.nomeBusca, "CARLA MAE DO PEDRO");
+});
+test("lead automático: só quem fala de ensaio (ou veio de anúncio)", () => {
+  for (const t of [
+    "Qual o preço?",
+    "queria marcar um horário",
+    "fotos de formatura",
+    "Orçamento pfv",
+    "tem BECA?",
+    "vi o anúncio",
+    "Quanto é?"
+  ])
+    assert.ok(falaDeEnsaio(t), t);
+  for (const t of ["Oi", "Bom dia!", "o boleto chegou?", "obrigada", "reformatado", "valeu"]) assert.ok(!falaDeEnsaio(t), t);
+  const oi = [{ tel: "21955554444", de: "cliente", numero: "21998817771", txt: "Bom dia" }];
+  assert.equal(leadDoWhatsApp("21955554444", oi), null);
+  const depois = oi.concat([{ tel: "21955554444", de: "cliente", numero: "21998817771", txt: "queria saber o valor do ensaio" }]);
+  assert.equal(leadDoWhatsApp("21955554444", depois).origem, "WhatsApp");
+  const ad = [{ tel: "21955554444", de: "cliente", numero: "21998817771", txt: "Oi", anuncio: { id: "9" } }];
+  assert.equal(leadDoWhatsApp("21955554444", ad).origem, "Meta Ads");
 });

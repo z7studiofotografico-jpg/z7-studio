@@ -125,11 +125,12 @@ for (const [tel, lista] of porTel) {
   for (const ref of alunos) if (await gravar(ref, lista)) nosAlunos += lista.length;
   for (const ref of leads) if (await gravar(ref, lista)) nosLeads += lista.length;
   // número do estúdio: quem chamou e não tem cadastro vira lead novo no funil (origem Meta Ads ou WhatsApp)
-  const novo = !alunos.length && !leads.length ? leadDoWhatsApp(tel, lista, null, await nomeDaAgenda(tel)) : null;
+  // (a palavra de ensaio pode ter vindo antes: olha também o que já estava guardado "sem cadastro")
+  const antes = !alunos.length && !leads.length ? ((await db.doc("conversasWhatsapp/" + tel).get()).data() || {}).conversa || [] : [];
+  const novo = !alunos.length && !leads.length ? leadDoWhatsApp(tel, antes.concat(lista), null, await nomeDaAgenda(tel)) : null;
   if (novo) {
     const ref = db.collection("leads").doc();
     // o que já estava guardado "sem cadastro" desse telefone vai junto para o lead
-    const antes = ((await db.doc("conversasWhatsapp/" + tel).get()).data() || {}).conversa || [];
     await ref.set(Object.assign(novo, antes.length ? { conversa: antes } : {}));
     leadsPorTel.set(tel, [ref]);
     if (await gravar(ref, lista)) nosLeads += lista.length;

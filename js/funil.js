@@ -216,7 +216,7 @@ function linha(l) {
     id: l.id,
     cor,
     titulo: l.nome || "Sem nome",
-    tags: [l.codigoEnsaio],
+    tags: [l.codigoEnsaio, l.automatico === "whatsapp" ? "📲 Auto" : ""].filter(Boolean),
     sub: [l.servico, l.origem, l.telefone, C.nomeDe(l) ? "👤 " + first(C.nomeDe(l)) : "", l.valor ? money(l.valor) : ""]
       .filter(Boolean)
       .join(" · "),

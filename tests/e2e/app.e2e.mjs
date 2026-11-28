@@ -6503,6 +6503,7 @@ await cenario("📲 Lead automático do WhatsApp do estúdio no Funil (28/11/202
   const t = await pg.textContent("#list");
   ok(/Carla Mendes/.test(t) && /João Pedro/.test(t), "os dois leads automáticos aparecem no Funil");
   ok(/Meta Ads/.test(t) && /WhatsApp/.test(t), "origem Meta Ads (anúncio) e WhatsApp");
+  ok((t.match(/📲 Auto/g) || []).length >= 2, "selo 📲 Auto nos leads automáticos");
   if (process.env.FOTOS) await pg.locator("#viewFunil, #list").first().screenshot({ path: process.env.FOTOS + "/lead-auto.png" });
   await pg.locator("#list").getByText("João Pedro").first().click();
   await calmo(pg);
