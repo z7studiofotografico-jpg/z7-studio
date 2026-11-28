@@ -246,6 +246,7 @@ function mount() {
   hb.append(imp);
   head.append(hb);
   v.append(head);
+  import("./whatsapp-conexao.js").then(m => m.montar(C, hb, v)).catch(e => console.warn("[Z7] WhatsApp (gravar conversas)", e));
 
   // lista única (08/11): filtro Todos / Só PR / Só Paspatur e, para o admin, por pessoa da equipe
   const tipos = el("div", "chips tipos-pr");

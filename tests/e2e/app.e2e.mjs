@@ -3155,6 +3155,35 @@ await cenario("Para hoje de cada um · botão da pessoa · atividades da equipe"
   );
   ok(!erros.length, "sem erros (aviso)" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
+await cenario("WhatsApp (gravar conversas): botão no PR, janela e aviso de desconectado (28/11/2026)", async () => {
+  const dados = Object.assign({}, base, {
+    "config/app": Object.assign({}, base["config/app"], { waAppId: "1012405381921701", waConfigId: "1833930534481237" }),
+    "config/whatsapp": {
+      numeros: {
+        21971059512: { email: PEDRO, nome: "Pedro Silva", conectado: false, ultimaEnviada: dia(-2) + "T10:00:00.000Z" }
+      }
+    }
+  });
+  const { pg, erros } = await abrir(PEDRO, dados);
+  await ir(pg, "#pr");
+  await calmo(pg);
+  const faixa = pg.locator(".wa-faixa");
+  await faixa.waitFor({ timeout: 6000 });
+  ok(/WhatsApp de Pedro desconectado/.test(await faixa.textContent()), "aviso vermelho: o WhatsApp da pessoa caiu");
+  ok((await faixa.getByRole("button", { name: "📱 Reconectar" }).count()) === 1, "botão Reconectar no aviso");
+  if (process.env.FOTOS)
+    await pg
+      .locator("#viewRepasse .vhead, .wa-faixa")
+      .first()
+      .screenshot({ path: process.env.FOTOS + "/wa-topo.png" });
+  if (process.env.FOTOS) await faixa.screenshot({ path: process.env.FOTOS + "/wa-aviso.png" });
+  await pg.getByRole("button", { name: "📱 WhatsApp" }).click();
+  const j = pg.locator(".sheet:visible").last();
+  await j.getByText("WhatsApp (gravar conversas)").waitFor({ timeout: 4000 });
+  ok(/21971059512: desconectado/.test(await j.textContent()), "janela mostra o número e se está conectado");
+  if (process.env.FOTOS) await j.screenshot({ path: process.env.FOTOS + "/wa-janela.png" });
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
 await cenario("Etapas da equipe: bolinha vermelha e Provável venda pede kit, valor, forma e dia (28/11/2026)", async () => {
   const Y = new Date().getFullYear();
   const al = (nome, etapa, extra = {}) =>

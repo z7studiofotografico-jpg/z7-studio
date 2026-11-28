@@ -82,6 +82,7 @@ const SHELL = [
   "./js/pr-fases.js",
   "./js/variar.js",
   "./js/whatsapp-eventos.js",
+  "./js/whatsapp-conexao.js",
   "./js/pr-fases-tela.js",
   "./js/repasse-import.js",
   "./js/instituicoes-import.js",
