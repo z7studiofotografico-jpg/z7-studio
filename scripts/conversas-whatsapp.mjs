@@ -4,7 +4,7 @@
 // (última mensagem enviada e se a conexão caiu), que o app usa para os avisos (10 dias sem mensagem · desconectado).
 import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
-import { lerAviso, juntarConversa, tel11 } from "../js/whatsapp-eventos.js";
+import { lerAviso, juntarConversa, tel11, leadDoWhatsApp } from "../js/whatsapp-eventos.js";
 
 const API = "https://z7studio.com.br/previas-api/wa-fila.php";
 const COLECOES = ["repasse", "paspatur", "formaturaAlunos"];
@@ -92,19 +92,34 @@ async function gravar(ref, lista, extra = {}) {
 // conversasWhatsapp/{tel} (só o admin, pelas regras: nenhuma regra libera essa coleção para a equipe)
 let nosAlunos = 0,
   nosLeads = 0,
+  leadsNovos = 0,
   semCadastro = 0;
 for (const [tel, lista] of porTel) {
   const alunos = await alunosDoTel(tel);
   const leads = alunos.length ? [] : await leadsDoTel(tel);
   for (const ref of alunos) if (await gravar(ref, lista)) nosAlunos += lista.length;
   for (const ref of leads) if (await gravar(ref, lista)) nosLeads += lista.length;
+  // número do estúdio: quem chamou e não tem cadastro vira lead novo no funil (origem Meta Ads ou WhatsApp)
+  const novo = !alunos.length && !leads.length ? leadDoWhatsApp(tel, lista) : null;
+  if (novo) {
+    const ref = db.collection("leads").doc();
+    // o que já estava guardado "sem cadastro" desse telefone vai junto para o lead
+    const antes = ((await db.doc("conversasWhatsapp/" + tel).get()).data() || {}).conversa || [];
+    await ref.set(Object.assign(novo, antes.length ? { conversa: antes } : {}));
+    leadsPorTel.set(tel, [ref]);
+    if (await gravar(ref, lista)) nosLeads += lista.length;
+    leadsNovos++;
+    continue;
+  }
   if (!alunos.length && !leads.length) {
     const numeros = [...new Set(lista.map(m => m.numero).filter(Boolean))];
     const extra = { tel, numeros: FieldValue.arrayUnion(...(numeros.length ? numeros : ["?"])) };
     if (await gravar(db.doc("conversasWhatsapp/" + tel), lista, extra)) semCadastro += lista.length;
   }
 }
-console.log(`Gravadas: ${nosAlunos} nos alunos, ${nosLeads} nos leads do funil, ${semCadastro} sem cadastro (conversasWhatsapp).`);
+console.log(
+  `Gravadas: ${nosAlunos} nos alunos, ${nosLeads} nos leads do funil (${leadsNovos} lead(s) novo(s)), ${semCadastro} sem cadastro (conversasWhatsapp).`
+);
 
 // estado de cada número da equipe: a última mensagem que ela mandou e se a conexão caiu/voltou
 const estado = {};

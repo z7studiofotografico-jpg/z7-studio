@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lerAviso, juntarConversa, tel11, semMensagem } from "../js/whatsapp-eventos.js";
+import { lerAviso, juntarConversa, tel11, semMensagem, leadDoWhatsApp } from "../js/whatsapp-eventos.js";
 
 const meta = { display_phone_number: "5521971059512", phone_number_id: "111" };
 const aviso = (field, value) => ({
@@ -99,4 +99,48 @@ test("bloqueio do WhatsApp: só a equipe, só ligado, sem número ou desconectad
   assert.equal(b({ numeros: {}, liberado: { "r@x": "2026-11-28" } }), false);
   assert.equal(b({ numeros: {}, ligado: "" }), false);
   assert.equal(b({ numeros: {}, isAdmin: true }), false);
+});
+// lead automático (28/11/2026): só no número do estúdio, só quando o cliente escreve; origem pelo anúncio
+const avisoEstudio = (extra = {}) => ({
+  entry: [
+    {
+      changes: [
+        {
+          field: "messages",
+          value: {
+            metadata: { display_phone_number: "5521998817771" },
+            contacts: [{ wa_id: "5521988887777", profile: { name: "Maria Souza" } }],
+            messages: [
+              Object.assign({ from: "5521988887777", id: "wamid.1", timestamp: "1795900000", type: "text", text: { body: "Oi" } }, extra)
+            ]
+          }
+        }
+      ]
+    }
+  ]
+});
+test("lead automático: nome do perfil, origem WhatsApp", () => {
+  const { msgs } = lerAviso(avisoEstudio());
+  assert.equal(msgs[0].nome, "Maria Souza");
+  const l = leadDoWhatsApp("21988887777", msgs, "2026-11-28T20:00:00Z");
+  assert.equal(l.nome, "Maria Souza");
+  assert.equal(l.nomeBusca, "MARIA SOUZA");
+  assert.equal(l.telefone, "(21) 98888-7777");
+  assert.equal(l.origem, "WhatsApp");
+  assert.equal(l.etapa, "NOVO LEAD");
+  assert.equal(l.respEmail, "");
+  assert.equal(l.followup, "2026-11-28");
+});
+test("lead automático: veio de anúncio → Meta Ads", () => {
+  const { msgs } = lerAviso(avisoEstudio({ referral: { source_type: "ad", source_id: "123", headline: "Ensaio de formatura" } }));
+  const l = leadDoWhatsApp("21988887777", msgs);
+  assert.equal(l.origem, "Meta Ads");
+  assert.equal(l.anuncioId, "123");
+  assert.match(l.notas, /Ensaio de formatura/);
+});
+test("lead automático: não no número do Roberto e não quando só o estúdio escreveu", () => {
+  const roberto = [{ tel: "21988887777", de: "cliente", numero: "21971059512", txt: "Oi" }];
+  assert.equal(leadDoWhatsApp("21988887777", roberto), null);
+  const soEstudio = [{ tel: "21988887777", de: "estudio", numero: "21998817771", txt: "Oi" }];
+  assert.equal(leadDoWhatsApp("21988887777", soEstudio), null);
 });
