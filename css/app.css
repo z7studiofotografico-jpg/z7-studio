@@ -3776,3 +3776,17 @@ button.cad-op {
 .wa-bloqueio p {
   color: #333;
 }
+
+/* Aluguel: a lista por colégio que abre ao tocar nos quadros de valor (29/11/2026) */
+.valcol {
+  margin: 8px 0;
+}
+.valcol small {
+  color: var(--muted);
+}
+.valpag {
+  font-size: 0.85rem;
+  color: var(--muted);
+  border-top: 1px dashed var(--line);
+  padding-top: 4px;
+}

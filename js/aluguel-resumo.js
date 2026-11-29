@@ -53,59 +53,133 @@ export const limparCacheValores = () => (cache.clear(), cacheC.clear());
 
 // os quadros de valor no topo: Valor total, Recebido, A receber e (admin) Comissão a pagar
 // (24/11/2026) o Recebido conta também a entrada / antecipação do colégio (pagamento sem aluno)
+// (29/11/2026) cada quadro abre, com um toque, a lista por colégio: Valor total, Recebido (com os pagamentos),
+// A receber e Comissão (a pagar e já paga)
 export function kpisValores(C, k, alunos) {
   const vai = alunos.filter(a => !a.naoParticipa);
   const total = vai.reduce((t, a) => t + (Number(a.valor) || 0), 0);
-  const kT = el("div", "kpi");
-  const bT = el("b", null, brl(total));
-  kT.append(el("small", null, "Valor total"), bT);
-  const bRec = el("b", null, "…");
-  const kRec = el("div", "kpi ok");
-  kRec.append(el("small", null, "Recebido"), bRec);
-  const bR = el("b", null, "…");
-  const kR = el("div", "kpi");
-  kR.append(el("small", null, "A receber"), bR);
-  k.append(kT, kRec, kR);
-  const bC = el("b", null, "…");
-  const sC = el("small", null, ""); // (24/11/2026) a comissão já paga, embaixo
+  const nomeAluno = Object.fromEntries(alunos.map(a => [a.id, a.nome]));
+  let linhas = null; // por colégio, quando os pagamentos chegarem
+  const quadro = (tit, cls, qual) => {
+    const q = el("div", "kpi kpi-link" + (cls ? " " + cls : ""));
+    const b = el("b", null, "…");
+    q.append(el("small", null, tit), b);
+    q.tabIndex = 0;
+    q.setAttribute("role", "button");
+    q.title = "Ver por colégio";
+    const abre = () => linhas && detalheValores(qual, linhas, nomeAluno);
+    q.onclick = abre;
+    q.onkeydown = e => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), abre());
+    k.append(q);
+    return [q, b];
+  };
+  const [, bT] = quadro("Valor total", "", "total");
+  bT.textContent = brl(total);
+  const [, bRec] = quadro("Recebido", "ok", "recebido");
+  const [, bR] = quadro("A receber", "", "falta");
+  let bC = el("b"),
+    sC = el("small");
   if (C.isAdmin) {
-    const kC = el("div", "kpi");
-    kC.append(el("small", null, "Comissão a pagar"), bC, sC);
-    k.append(kC);
+    const [kC, b] = quadro("Comissão a pagar", "", "comissao");
+    bC = b;
+    sC = el("small", null, ""); // (24/11/2026) a comissão já paga, embaixo
+    kC.append(sC);
   }
   const ids = [...new Set(vai.map(a => `${a.instId}_${a.ano}`))];
   const deles = new Set(vai.map(a => a.id));
   Promise.all(ids.map(id => Promise.all([pagamentosDe(C, id), contratoDe(C, id)]))).then(async ls => {
     const R = C.isAdmin ? await import("./contrato-colegio-regras.js") : null;
-    let recebido = 0;
-    let comissao = 0;
-    let paga = 0;
-    let recep = 0; // (24/11/2026) a recepcionista do contrato soma no total
-    let ajuste = 0; // (29/11/2026) colégio que paga: vale o valor combinado do contrato (ex.: inclui as fotos do evento)
-    ls.forEach(([pags, contrato], i) => {
-      if (contrato && contrato.recepcionista && contrato.recepcionista.tem) recep += Number(contrato.recepcionista.valor) || 0;
-      if (contrato && contrato.quemPaga === "colegio" && Number(contrato.valor) > 0) {
-        const dosAlunos = vai.filter(a => `${a.instId}_${a.ano}` === ids[i]).reduce((t, a) => t + (Number(a.valor) || 0), 0);
-        ajuste += Number(contrato.valor) - dosAlunos;
-      }
+    linhas = ls.map(([pags, contrato], i) => {
+      const doCol = vai.filter(a => `${a.instId}_${a.ano}` === ids[i]);
+      const c = contrato || {};
+      // colégio que paga: vale o valor combinado do contrato (ex.: inclui as fotos do evento); + recepcionista
+      const tot =
+        (c.quemPaga === "colegio" && Number(c.valor) > 0 ? Number(c.valor) : doCol.reduce((t, a) => t + (Number(a.valor) || 0), 0)) +
+        (c.recepcionista && c.recepcionista.tem ? Number(c.recepcionista.valor) || 0 : 0);
       // só os pagamentos dos alunos desta lista (ou do colégio inteiro: entrada, antecipação, colégio que paga)
       const dele = pags.filter(p => !p.excluido && (!p.alunoId || deles.has(p.alunoId)));
-      recebido += dele.reduce((t, p) => t + (Number(p.valor) || 0), 0);
+      const rec = dele.reduce((t, p) => t + (Number(p.valor) || 0), 0);
+      let com = 0,
+        paga = 0;
       if (R && contrato && !R.semComissao(contrato, C.isDono))
         dele
           .filter(p => R.ondeEsta(p) === "caixa" && p.conferido)
           .forEach(p => {
             const v = R.comissaoPagamento(p, C.P, contrato) / 100;
             if (p.comissaoPagaEm) paga += v;
-            else comissao += v;
+            else com += v;
           });
+      return {
+        nome: c.instNome || (doCol[0] || {}).instNome || "Colégio",
+        alunos: doCol.length,
+        quemPaga: c.quemPaga === "colegio" ? "o colégio paga" : "cada aluno paga",
+        resp: c.respNome || "",
+        total: tot,
+        recebido: rec,
+        falta: Math.max(0, tot - rec),
+        comissao: com,
+        paga,
+        semCom: !!(R && contrato && R.semComissao(contrato, C.isDono)),
+        pags: dele.slice().sort((a, b) => String(a.data).localeCompare(String(b.data)))
+      };
     });
-    bT.textContent = brl(total + recep + ajuste);
-    bRec.textContent = brl(recebido);
-    bR.textContent = brl(Math.max(0, total + recep + ajuste - recebido));
-    bC.textContent = brl(comissao);
-    sC.textContent = paga ? `já paga: ${brl(paga)}` : "";
+    const soma = f => linhas.reduce((t, l) => t + l[f], 0);
+    bT.textContent = brl(soma("total"));
+    bRec.textContent = brl(soma("recebido"));
+    bR.textContent = brl(soma("falta"));
+    bC.textContent = brl(soma("comissao"));
+    sC.textContent = soma("paga") ? `já paga: ${brl(soma("paga"))}` : "";
   });
+}
+
+const dataBR = d => (d ? String(d).slice(0, 10).split("-").reverse().join("/") : "");
+// a janela com a lista por colégio
+const TITULO = {
+  total: "Valor total por colégio",
+  recebido: "Recebido por colégio",
+  falta: "A receber por colégio",
+  comissao: "Comissão por colégio"
+};
+function detalheValores(qual, linhas, nomeAluno) {
+  const campo = { total: "total", recebido: "recebido", falta: "falta", comissao: "comissao" }[qual];
+  const lst = linhas
+    .filter(l => (qual === "comissao" ? l.comissao || l.paga : qual === "total" ? true : l[campo]))
+    .sort((a, b) => b[campo] - a[campo] || a.nome.localeCompare(b.nome, "pt-BR"));
+  sheet(
+    TITULO[qual],
+    (p, close) => {
+      const tot = lst.reduce((t, l) => t + l[campo], 0);
+      p.append(
+        el("p", "hint", `${lst.length} colégio${lst.length === 1 ? "" : "s"} · ${brl(tot)}${qual === "comissao" ? " a pagar" : ""}`)
+      );
+      if (!lst.length) p.append(el("p", "empty", qual === "falta" ? "Nada a receber 🎉" : "Nada por aqui."));
+      lst.forEach(l => {
+        const b = el("div", "vdbox valcol");
+        const topo = el("div", "vdrow");
+        topo.append(el("b", null, l.nome), el("b", null, brl(l[campo])));
+        b.append(topo);
+        const info = [`${l.alunos} aluno${l.alunos === 1 ? "" : "s"}`, l.quemPaga, l.resp && "fechou: " + U.first(l.resp)];
+        if (qual === "total" || qual === "falta") info.push(`recebido ${brl(l.recebido)}`, `falta ${brl(l.falta)}`);
+        if (qual === "comissao") info.push(`já paga ${brl(l.paga)}`);
+        if (qual === "recebido") info.push(`de ${brl(l.total)}`);
+        b.append(el("small", null, info.filter(Boolean).join(" · ")));
+        // Recebido: os pagamentos, com a data e de quem
+        if (qual === "recebido")
+          l.pags.forEach(pg => {
+            const r = el("div", "vdrow valpag");
+            const quem = pg.alunoId ? nomeAluno[pg.alunoId] || "aluno" : pg.tipo === "antecipacao" ? "antecipação do colégio" : "o colégio";
+            r.append(
+              el("span", null, `${dataBR(pg.data)} · ${quem}${pg.forma ? " · " + pg.forma : ""}${pg.conferido ? "" : " · ⏳ a conferir"}`),
+              el("span", null, brl(pg.valor))
+            );
+            b.append(r);
+          });
+        p.append(b);
+      });
+      p.append(U.mkBtn("Fechar", "", close));
+    },
+    { div: true }
+  );
 }
 
 // botão "+ Instituição": escolhe particular, público ou faculdade e curso, e abre o mesmo cadastro das Instituições

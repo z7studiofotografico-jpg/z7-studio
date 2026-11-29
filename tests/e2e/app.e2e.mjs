@@ -4635,6 +4635,26 @@ await cenario("Aluguel de becas: entrada / antecipação do colégio, Recebido e
   await pg.waitForTimeout(800);
   const topo = await pg.locator("#viewBecas .kpis").first().textContent();
   ok(/já paga: R\$\s*7,20/.test(topo), "topo: a comissão já paga aparece embaixo");
+  // (29/11/2026) os quadros abrem a lista por colégio
+  await pg.locator("#viewBecas .kpis").first().getByText("Recebido").click();
+  await calmo(pg);
+  const rjan = await pg.locator(".sheet").last().textContent();
+  if (process.env.FOTOS)
+    await pg
+      .locator(".sheet")
+      .last()
+      .screenshot({ path: process.env.FOTOS + "/aluguel-recebido.png" });
+  ok(
+    /Recebido por colégio/.test(rjan) && /COLEGIO ALFA/.test(rjan) && /\d{2}\/\d{2}\/\d{4}/.test(rjan),
+    "Recebido abre: cada colégio e os pagamentos com a data"
+  );
+  await pg.locator(".sheet").last().getByRole("button", { name: "Fechar" }).click();
+  await calmo(pg);
+  await pg.locator("#viewBecas .kpis").first().getByText("A receber").click();
+  await calmo(pg);
+  ok(/A receber por colégio/.test(await pg.locator(".sheet").last().textContent()), "A receber abre a lista por colégio");
+  await pg.locator(".sheet").last().getByRole("button", { name: "Fechar" }).click();
+  await calmo(pg);
   // (24/11/2026) 🖨️ Gerar contrato: abre o contrato de locação de becas numa aba nova, com a entrada abatida
   await pg.evaluate(() => {
     window.open = () => {
