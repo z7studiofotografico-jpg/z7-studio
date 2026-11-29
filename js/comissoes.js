@@ -81,17 +81,38 @@ export async function areaComissoes(corpo, p, nomeP, D) {
     .map(k => {
       const per = porModalidade((p.pessoas || {})[k], tx),
         sempre = porModalidade((tudo.pessoas || {})[k], tx);
-      const pagoPer = pagosDe(pagos, k, D.meses) + per.alugPago,
-        pagoSempre = pagosDe(pagos, k) + sempre.alugPago;
+      const pagoPer = pagosDe(pagos, k, D.meses) + per.alugPago;
+      // (29/11/2026) o saldo conta de C.P.comissaoDesde (antes disso já foi pago por fora) até hoje: parcela com data
+      // futura só entra quando a data chegar. Com a lista dos lançamentos, a conta é dia a dia; sem ela, mês a mês
+      const desde = (C.P && C.P.comissaoDesde) || "",
+        hoje = U.todayStr();
+      const itensK = ((tudo.pessoas || {})[k] || {}).itens || [];
+      let devido, pagoNoContrato;
+      if (itensK.length) {
+        const vale = itensK.filter(i => i[3] >= desde && i[3] <= hoje);
+        const com = i => Math.round((i[2] * tx(i[0], i[1])) / 100);
+        devido = vale.reduce((t, i) => t + com(i), 0);
+        pagoNoContrato = vale.filter(i => i[5]).reduce((t, i) => t + com(i), 0);
+      } else {
+        const ms = D.todos.filter(m => m >= desde.slice(0, 7) && m <= hoje.slice(0, 7));
+        const x = porModalidade((D.somaPeriodo(resumo, ms).pessoas || {})[k], tx);
+        devido = x.total;
+        pagoNoContrato = x.alugPago;
+      }
+      const pagoSempre =
+        pagos
+          .filter(x => !x.excluido && x.pessoa === k && String(x.data) >= desde)
+          .reduce((t, x) => t + Math.round((Number(x.valor) || 0) * 100), 0) + pagoNoContrato;
       return {
         k,
         nome: U.first(nomeDe(k)),
         nomeTodo: nomeDe(k),
         per,
         pagoPer,
-        saldo: Math.max(0, sempre.total - pagoSempre),
+        saldo: Math.max(0, devido - pagoSempre),
         sempre: sempre.total,
-        itensSempre: ((tudo.pessoas || {})[k] || {}).itens || []
+        itensSempre: itensK.filter(i => i[3] >= desde && i[3] <= hoje),
+        desde
       };
     })
     .filter(l => l.per.total || l.saldo || l.pagoPer)
@@ -113,7 +134,11 @@ export async function areaComissoes(corpo, p, nomeP, D) {
   kpis(corpo, [
     ["Comissão no período", moeda(soma(l => l.per.total))],
     ["Pago no período", moeda(soma(l => l.pagoPer)), "ok"],
-    ["Saldo a pagar (desde o começo)", moeda(soma(l => l.saldo)), soma(l => l.saldo) ? "late" : ""]
+    [
+      C.P && C.P.comissaoDesde ? `Saldo a pagar (desde ${dBR(C.P.comissaoDesde)})` : "Saldo a pagar (desde o começo)",
+      moeda(soma(l => l.saldo)),
+      soma(l => l.saldo) ? "late" : ""
+    ]
   ]);
 
   const b = caixa(corpo, "Comissão de cada pessoa", nomeP + " · toque em 💸 Pagar para registrar o pagamento da comissão");
@@ -206,7 +231,7 @@ export async function areaComissoes(corpo, p, nomeP, D) {
     el(
       "p",
       "hint",
-      "Como é calculada: PR sobre a venda conferida (porcentagem de cada forma de pagamento, em ⚙️ Ajustes) · Formatura sobre as parcelas pagas no período · Aluguel sobre os pagamentos conferidos do contrato do colégio (a porcentagem do contrato; sem ela, a de cada item nos Ajustes). O saldo a pagar soma desde o começo e desconta tudo o que já foi pago."
+      "Como é calculada: PR sobre a venda conferida (porcentagem de cada forma de pagamento, em ⚙️ Ajustes) · Formatura sobre as parcelas pagas no período · Aluguel sobre os pagamentos conferidos do contrato do colégio (a porcentagem do contrato; sem ela, a de cada item nos Ajustes). O saldo a pagar soma da data de início das comissões (⚙️ Ajustes) até hoje e desconta tudo o que já foi pago; parcela com data no futuro só entra quando a data chegar."
     )
   );
   D.rodape();
@@ -452,7 +477,7 @@ function linhasExtrato(l, pagos, tx) {
     if (paga) mov.push({ data, txt: "Comissão paga no contrato do colégio", menos: com });
   });
   pagos
-    .filter(x => !x.excluido && x.pessoa === l.k)
+    .filter(x => !x.excluido && x.pessoa === l.k && String(x.data) >= (l.desde || ""))
     .forEach(x =>
       mov.push({
         data: x.data,
@@ -480,7 +505,13 @@ function extrato(C, l, pagos, tx) {
   sheet(
     `Extrato · ${l.nome}`,
     (p, close) => {
-      p.append(el("p", "hint", `Desde o começo · ${mov.length} movimentos · saldo a pagar ${moeda(Math.max(0, saldo))}`));
+      p.append(
+        el(
+          "p",
+          "hint",
+          `${l.desde ? "Desde " + dBR(l.desde) + " (antes disso já foi pago)" : "Desde o começo"} · ${mov.length} movimentos · saldo a pagar ${moeda(Math.max(0, saldo))}`
+        )
+      );
       const tb = el("div", "cmsdet");
       mov
         .slice()

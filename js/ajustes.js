@@ -207,6 +207,17 @@ export function ligarAjustes(ctx, o) {
       i.value = String(taxa({ comissao: cfg }, "contrato", k)).replace(".", ",");
       t.appendChild(i);
     });
+    // (29/11/2026) o saldo de comissão a pagar conta a partir desta data (antes dela já foi pago por fora)
+    const sp = document.createElement("span");
+    sp.textContent = "Saldo de comissão conta a partir de";
+    sp.style.gridColumn = "1 / 3";
+    t.appendChild(sp);
+    const d = document.createElement("input");
+    d.type = "date";
+    d.id = "comDesde";
+    d.setAttribute("aria-label", "Saldo de comissão conta a partir de");
+    d.value = ctx.P.comissaoDesde || "";
+    t.appendChild(d);
   }
   function lerComissao() {
     const o = { pr: {}, form: {} };
@@ -236,6 +247,7 @@ export function ligarAjustes(ctx, o) {
     Object.assign(body, {
       equipesDia: Number($("pEquipes").value) || 1,
       comissao: lerComissao(),
+      comissaoDesde: ($("comDesde") && $("comDesde").value) || "",
       paspatur: Object.fromEntries(PASPATUR.map(([id, k]) => [k, lerAjuste.reais($(id).value)])),
       formatura: Object.fromEntries(FORMATURA.map(([id, k]) => [k, lerAjuste.reais($(id).value)]))
     });
