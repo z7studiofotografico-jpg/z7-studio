@@ -3,6 +3,8 @@
 // Assim o Dashboard abre lendo 1 documento em vez de milhares.
 import { centavos, reais, pagamentosDe, formaDe, ehKit01, emAberto, atrasado, ativo, LEAD, PR, INST, BECA, ENSAIO } from "./regras.js";
 import { ondeEsta, baseItens } from "./contrato-colegio-regras.js";
+import { faseDe, contarFases } from "./pr-fases.js";
+import { somaDias } from "./regras.js";
 
 const mes = d => {
   const m = String(d || "").slice(0, 7);
@@ -14,7 +16,7 @@ const soma = (o, k, campo, v) => {
   x[campo] = (x[campo] || 0) + v;
 };
 // Números de cada card, por mês (valores em centavos)
-const novoPR = () => ({ v: 0, n: 0, separados: 0, lf: {}, rep: {}, forma: {}, pessoas: {} });
+const novoPR = () => ({ v: 0, n: 0, separados: 0, trab: 0, lf: {}, rep: {}, forma: {}, pessoas: {} });
 const novoForm = () => ({
   vendCol: {},
   vendAlb: {},
@@ -148,7 +150,20 @@ export function resumir(fontes, hoje, emailPorNome) {
     R.separados++;
     soma(R, r.separadoSeg === "rep" ? "rep" : "lf", "sep", 1);
     if (pessoa) soma(R.pessoas, pessoa, "sep", 1);
+    // (28/11/2026) trabalhado = já saiu de "A trabalhar" (recebeu mensagem): a conversão é vendas ÷ trabalhados
+    if (faseDe(r) !== "trabalhar") {
+      R.trab++;
+      soma(R, r.separadoSeg === "rep" ? "rep" : "lf", "trab", 1);
+      if (pessoa) soma(R.pessoas, pessoa, "trab", 1);
+    }
   });
+  // PR agora: quantos alunos em cada etapa da equipe (e parados) e entregas que passaram do prazo (pago + 20 dias)
+  const agoraPR = {
+    fases: contarFases(fontes.separados || [], hoje),
+    entregasAtrasadas: prs.filter(
+      r => r.etapa === PR.PAGO && /^\d{4}-\d{2}-\d{2}/.test(r.pagoEm || "") && somaDias(r.pagoEm.slice(0, 10), 20) < hoje
+    ).length
+  };
   let aReceber = 0;
   const agoraForm = { aReceberCol: 0, aReceberAlb: 0, atrasados: 0, atrasadoValor: 0, alunos: 0 };
   forms.filter(ativo).forEach(f => {
@@ -269,7 +284,7 @@ export function resumir(fontes, hoje, emailPorNome) {
     aConferir,
     aConferirFunil,
     marcadas: marcadas.slice(0, 40),
-    agora: { funil: agoraFunil, form: agoraForm },
+    agora: { funil: agoraFunil, form: agoraForm, pr: agoraPR },
     geradoEm: new Date().toISOString(),
     hoje
   };

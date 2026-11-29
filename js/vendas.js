@@ -11,6 +11,8 @@ import { botaoRelatorio, copiaDaTela } from "./relatorio.js";
 import { prPorAno } from "./vendas-anos.js";
 import { areaHistorico } from "./vendas-historico.js";
 import { areaModulos } from "./vendas-modulos.js";
+import { FASES } from "./pr-fases.js";
+import { mesesAnteriores, rotuloAnterior, variacao, detalhe, alertas } from "./vendas-partes.js";
 let C,
   FS,
   db,
@@ -18,14 +20,19 @@ let C,
   periodo = "mes",
   area = "geral",
   charts = [];
+// (28/11/2026) organização nova, pedida pelo Adriano: uma linha de abas; em toda aba a mesma ordem
+// (o que precisa de você → números com a comparação → etapas → detalhes recolhidos → equipe)
 const AREAS = [
-  ["geral", "Geral"],
-  ["mod", "🧩 Por módulo"],
+  ["geral", "Resumo"],
   ["pr", "🖼️ PR"],
   ["form", "🎓 Formaturas"],
+  ["alug", "👘 Aluguel"],
   ["funil", "💬 Funil"],
+  ["equipe", "👥 Equipe"],
   ["hist", "📈 Histórico"]
 ];
+// o resumo se refaz sozinho ao abrir quando tem mais de 1 hora (o botão "Atualizar agora" saiu)
+const VELHO_MS = 60 * 60 * 1000;
 const $ = id => document.getElementById(id);
 const MESES_C = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const PERIODOS = [
@@ -58,20 +65,16 @@ export async function show() {
   if (!C.isAdmin) return mostrarMeu(v);
   const head = el("div", "vhead");
   head.append(el("h2", null, "Dashboard"));
-  const bt = U.mkBtn("↻ Atualizar agora", "btn-sm", () => atualizar(bt));
   const hb = el("div", "agact");
-  hb.append(
-    bt,
-    botaoRelatorio(relatorioDash, () => C.me)
-  );
+  hb.append(botaoRelatorio(relatorioDash, () => C.me));
   head.append(hb);
   v.append(head);
   // um card de cada vez: cada área tem os seus números, gráfico e equipe
-  const abas = el("div", "segs vdareas");
+  const abas = el("div", "vdareas");
   abas.setAttribute("role", "tablist");
   v.append(abas);
   AREAS.forEach(([k, t]) => {
-    const b = el("button", "seg", t);
+    const b = el("button", "chip", t);
     b.type = "button";
     b.setAttribute("role", "tab");
     b.setAttribute("aria-selected", String(area === k));
@@ -95,6 +98,10 @@ export async function show() {
     };
     chips.append(b);
   });
+  const atu = el("p", "hint vdatu", "↻ Atualizando os números…");
+  atu.id = "vdAtualizando";
+  atu.hidden = true;
+  v.append(atu);
   const corpo = el("div");
   corpo.id = "vdCorpo";
   corpo.append(el("div", "empty", "Carregando…"));
@@ -103,10 +110,11 @@ export async function show() {
   try {
     const s = await FS.getDoc(FS.doc(db, "resumos", "dashboard"));
     resumo = s.exists() ? s.data() : null;
-    if (!resumo) await atualizar(bt);
+    if (!resumo) await atualizar();
     else {
       await carregarChart().catch(() => {});
       desenhar();
+      if (!resumo.geradoEm || Date.now() - Date.parse(resumo.geradoEm) > VELHO_MS) atualizar(true);
     }
   } catch (e) {
     erro(e);
@@ -131,12 +139,14 @@ function erro(e) {
   corpo.append(x);
 }
 
-// Lê tudo, recalcula e grava o resumo (as leituras grandes só acontecem aqui)
-async function atualizar(bt) {
-  if (bt) {
-    bt.disabled = true;
-    bt.textContent = "Atualizando…";
-  }
+// Lê tudo, recalcula e grava o resumo (as leituras grandes só acontecem aqui). quieto = em segundo plano, com a tela
+// antiga aberta: se falhar, fica o que estava
+let atualizando = false;
+async function atualizar(quieto) {
+  if (atualizando) return;
+  atualizando = true;
+  const aviso = $("vdAtualizando");
+  if (aviso) aviso.hidden = false;
   try {
     const ler = async (c, filtros) =>
       (await FS.getDocs(FS.query(FS.collection(db, c), ...filtros.map(([a, o, v]) => FS.where(a, o, v))))).docs.map(d =>
@@ -157,12 +167,12 @@ async function atualizar(bt) {
     await carregarChart().catch(() => {});
     desenhar();
   } catch (e) {
-    erro(e);
+    if (quieto) console.warn("[Z7] dashboard (atualizar)", e);
+    else erro(e);
   } finally {
-    if (bt) {
-      bt.disabled = false;
-      bt.textContent = "↻ Atualizar agora";
-    }
+    atualizando = false;
+    const a = $("vdAtualizando");
+    if (a) a.hidden = true;
   }
 }
 
@@ -190,12 +200,11 @@ function desenhar() {
   if (!corpo) return;
   // o período (este mês, 12 meses…) não vale para o histórico por ano
   const chipsP = document.querySelector("#viewVendas > .chips");
-  if (chipsP) chipsP.hidden = area === "hist" || area === "mod";
-  // Histórico por ano: não depende do resumo dos meses
-  // Por módulo (Etapa 7): cada módulo separado, por turma e por caixa
-  if (area === "mod") {
+  if (chipsP) chipsP.hidden = area === "hist" || area === "alug";
+  // Aluguel: o painel por módulo (Etapa 7), já aberto no Aluguel de becas (os outros módulos continuam nos botões dele)
+  if (area === "alug") {
     corpo.innerHTML = "";
-    return areaModulos(corpo, { C, caixa, canvas, tabela, lista, registrar: ch => charts.push(ch), limpar: hide });
+    return areaModulos(corpo, { C, caixa, canvas, tabela, lista, registrar: ch => charts.push(ch), limpar: hide }, "aluguel");
   }
   if (area === "hist") {
     corpo.innerHTML = "";
@@ -206,24 +215,24 @@ function desenhar() {
   const nomeP = PERIODOS.find(p => p[0] === periodo)[1];
   const p = somaPeriodo(resumo, mesesDoPeriodo());
   if (!resumo.agora && area !== "geral") {
-    corpo.append(el("p", "wait", "Toque em ↻ Atualizar agora para calcular os números de cada card."));
+    corpo.append(el("p", "wait", "Calculando os números de cada card…"));
     return;
   }
-  if (area === "pr") return areaPR(corpo, p, nomeP);
-  if (area === "form") return areaForm(corpo, p, nomeP);
-  if (area === "funil") return areaFunil(corpo, p, nomeP);
-  const k = el("div", "kpis");
-  [
-    ["Total de vendas", moeda(p.total)],
-    ["Pedidos", String(p.n)],
+  const a = somaPeriodo(resumo, mesesAnteriores(periodo));
+  if (area === "pr") return areaPR(corpo, p, nomeP, a);
+  if (area === "form") return areaForm(corpo, p, nomeP, a);
+  if (area === "funil") return areaFunil(corpo, p, nomeP, a);
+  if (area === "equipe") {
+    equipe(corpo, p, nomeP);
+    return rodape(corpo);
+  }
+  alertas(corpo, resumo, ["pr", "form", "funil"]);
+  kpis(corpo, [
+    ["Total de vendas", moeda(p.total), "", [p.total, a.total]],
+    ["Pedidos", String(p.n), "", [p.n, a.n]],
     ["Ticket médio", p.n ? moeda(Math.round(p.total / p.n)) : "—"],
     ["A receber das formaturas", brl(resumo.aReceber || 0)]
-  ].forEach(([t, v]) => {
-    const c = el("div", "kpi");
-    c.append(el("small", null, t), el("b", null, v));
-    k.append(c);
-  });
-  corpo.append(k);
+  ]);
   if (!Object.keys(resumo.meses || {}).length)
     corpo.append(
       el(
@@ -246,8 +255,8 @@ function desenhar() {
   const top = Object.entries(p.produto)
     .sort((a, b) => b[1].v - a[1].v)
     .slice(0, 8);
-  const g2 = caixa(corpo, "Produtos mais vendidos", nomeP + " · em R$");
-  const g3 = caixa(corpo, "De onde vêm as vendas", nomeP);
+  const g2 = detalhe(corpo, "Produtos mais vendidos", nomeP + " · em R$");
+  const g3 = detalhe(corpo, "De onde vêm as vendas", nomeP);
   const lst = el("div", "vdlist");
   Object.entries(p.origem)
     .sort((a, b) => b[1].v - a[1].v)
@@ -338,15 +347,18 @@ function desenhar() {
     });
     g2.append(l2);
   }
-  equipe(corpo, p, nomeP);
+  rodape(corpo);
+}
+function rodape(corpo) {
   const quando = resumo.geradoEm ? new Date(resumo.geradoEm) : null;
-  corpo.append(
-    el(
-      "p",
-      "hint",
-      quando ? `Números de ${quando.toLocaleDateString("pt-BR")} às ${U.hhmm(resumo.geradoEm)}. Toque em ↻ para atualizar agora.` : ""
-    )
-  );
+  if (quando)
+    corpo.append(
+      el(
+        "p",
+        "hint",
+        `Números de ${quando.toLocaleDateString("pt-BR")} às ${U.hhmm(resumo.geradoEm)}. Atualizam sozinhos de madrugada e ao abrir o Dashboard (quando têm mais de 1 hora).`
+      )
+    );
 }
 function caixa(pai, tit, sub) {
   const b = el("section", "vdbox");
@@ -435,17 +447,21 @@ function equipe(corpo, p, nomeP) {
 
 // ---------- números de cada card ----------
 const pct = (a, b) => (b ? Math.round((a * 100) / b) + "%" : "—");
+// cada item: [título, valor, classe, [atual, antes] (opcional: mostra ▲▼ em relação ao período anterior), explicação]
 function kpis(corpo, lista) {
   const k = el("div", "kpis");
-  lista.forEach(([t, v, cls]) => {
+  lista.forEach(([t, v, cls, cmp, ajuda]) => {
     const c = el("div", "kpi" + (cls ? " " + cls : ""));
     c.append(el("small", null, t), el("b", null, v));
+    const x = cmp && variacao(cmp[0] || 0, cmp[1] || 0);
+    if (x) c.append(el("em", "vdvar " + x.cls, x.zero ? `▲ ${rotuloAnterior(periodo)}: zero` : `${x.txt} vs. ${rotuloAnterior(periodo)}`));
+    if (ajuda) c.append(el("em", "vdvar", ajuda));
     k.append(c);
   });
   corpo.append(k);
 }
 // Gráfico de barras dos 12 meses de uma área (ou lista, se o Chart.js não carregou)
-function evolucao(corpo, titulo, sub, valorDoMes, ehDinheiro) {
+function evolucao(corpo, titulo, sub, valorDoMes, ehDinheiro, fechado) {
   const doze = (() => {
     const s0 = periodo;
     periodo = "12m";
@@ -454,7 +470,7 @@ function evolucao(corpo, titulo, sub, valorDoMes, ehDinheiro) {
     return r;
   })();
   const dados = doze.map(m => valorDoMes(resumo.meses[m] || {}));
-  const box = caixa(corpo, titulo, sub),
+  const box = (fechado ? detalhe : caixa)(corpo, titulo, sub),
     Chart = window.Chart,
     rot = doze.map(m => MESES_C[Number(m.slice(5)) - 1] + "/" + m.slice(2, 4));
   if (Chart) {
@@ -527,74 +543,94 @@ const comissaoLinhas = (x, linhas) => {
   return comissaoDe(so, (l, f) => taxa(C.P, l, f)).total;
 };
 
-function areaPR(corpo, p, nomeP) {
+function areaPR(corpo, p, nomeP, a) {
   const R = p.pr || {},
+    A = (a && a.pr) || {},
     lf = R.lf || {},
     rp = R.rep || {};
-  if (resumo.aConferir)
-    corpo.append(
-      el(
-        "p",
-        "wait",
-        `⏳ ${resumo.aConferir} venda${resumo.aConferir > 1 ? "s" : ""} do PR a conferir: a comissão delas entra depois da conferência (PR → A conferir).`
-      )
-    );
+  alertas(corpo, resumo, ["pr"]);
   kpis(corpo, [
-    ["Vendido no PR", moeda(R.v || 0)],
-    ["Kits vendidos", String(R.n || 0)],
+    ["Vendido no PR", moeda(R.v || 0), "", [R.v, A.v]],
+    ["Kits vendidos", String(R.n || 0), "", [R.n, A.n]],
     ["Ticket médio", R.n ? moeda(Math.round(R.v / R.n)) : "—"],
-    ["Contatos separados", String(R.separados || 0)],
-    ["Conversão (vendas ÷ separados)", pct(R.n || 0, R.separados || 0)]
+    [
+      "Conversão",
+      pct(R.n || 0, R.trab || 0),
+      "",
+      null,
+      `${R.n || 0} venda${R.n === 1 ? "" : "s"} ÷ ${R.trab || 0} trabalhado${R.trab === 1 ? "" : "s"} (dos ${R.separados || 0} separados)`
+    ]
   ]);
-  const b1 = caixa(corpo, "Linha de Frente × Repasse", nomeP);
+  // etapas da equipe agora (não dependem do período)
+  const fs = ((resumo.agora || {}).pr || {}).fases || {};
+  const be = caixa(corpo, "Onde estão os alunos agora", "Etapas da equipe hoje · 🔴 = parados (retorno vencido ou 3 dias sem resposta)");
+  const et = el("div", "vdetapas");
+  FASES.forEach(([k, t]) => {
+    const x = fs[k] || { n: 0, atr: 0 };
+    const c = el("div", "vdetapa" + (x.atr ? " late" : ""));
+    c.append(el("b", null, String(x.n)), el("small", null, t));
+    if (x.atr) c.append(el("em", null, `🔴 ${x.atr}`));
+    et.append(c);
+  });
+  be.append(et);
+  const b1 = detalhe(corpo, "Linha de Frente × Repasse", nomeP);
   lista(b1, [
     [
-      `Linha de Frente · ${lf.n || 0} kit${lf.n === 1 ? "" : "s"} · ${lf.sep || 0} separados · conversão ${pct(lf.n || 0, lf.sep || 0)}`,
+      `Linha de Frente · ${lf.n || 0} kit${lf.n === 1 ? "" : "s"} · ${lf.trab || 0} trabalhados de ${lf.sep || 0} separados · conversão ${pct(lf.n || 0, lf.trab || 0)}`,
       moeda(lf.v || 0)
     ],
     [
-      `Repasse · ${rp.n || 0} kit${rp.n === 1 ? "" : "s"} · ${rp.sep || 0} separados · conversão ${pct(rp.n || 0, rp.sep || 0)}`,
+      `Repasse · ${rp.n || 0} kit${rp.n === 1 ? "" : "s"} · ${rp.trab || 0} trabalhados de ${rp.sep || 0} separados · conversão ${pct(rp.n || 0, rp.trab || 0)}`,
       moeda(rp.v || 0)
     ]
   ]);
-  const b2 = caixa(corpo, "Forma de pagamento", nomeP);
+  const b2 = detalhe(corpo, "Forma de pagamento", nomeP);
   lista(
     b2,
     Object.entries(R.forma || {})
       .sort((a, b) => b[1].v - a[1].v)
       .map(([f, x]) => [`${f} · ${x.n}`, moeda(x.v)])
   );
-  evolucao(corpo, "PR mês a mês", "Últimos 12 meses, em R$", m => (m.pr || {}).v || 0, true);
+  evolucao(corpo, "PR mês a mês", "Últimos 12 meses, em R$", m => (m.pr || {}).v || 0, true, true);
+  // histórico: conversão por ano das fotos (o que aconteceu em cada ano)
+  prPorAno(corpo, C, detalhe, tabela);
   const b3 = caixa(corpo, "Equipe no PR", nomeP + " · comissão sobre a venda conferida");
   const vend = new Set((C.vendedoresEmails || []).map(e => e.toLowerCase()));
   tabela(
     b3,
-    ["Pessoa", "Separados", "Kits", "Vendido", "Conversão", "Comissão"],
+    ["Pessoa", "Separados", "Trabalhados", "Kits", "Vendido", "Conversão", "Comissão"],
     Object.entries(R.pessoas || {})
       .sort(ordemNome)
       .map(([k, x]) => [
         U.first(nomeDe(k)),
         x.sep || 0,
+        x.trab || 0,
         x.n || 0,
         moeda(x.v || 0),
-        pct(x.n || 0, x.sep || 0),
+        pct(x.n || 0, x.trab || 0),
         vend.has(k) ? moeda(comissaoLinhas(p.pessoas[k] || {}, ["pr"])) : "—"
       ])
   );
-  // histórico: conversão por ano das fotos (o que aconteceu em cada ano)
-  prPorAno(corpo, C, caixa, tabela);
+  rodape(corpo);
 }
 
-function areaForm(corpo, p, nomeP) {
+function areaForm(corpo, p, nomeP, ant) {
   const F = p.form || {},
+    Fa = (ant && ant.form) || {},
     A = (resumo.agora || {}).form || {},
     vc = F.vendCol || {},
     va = F.vendAlb || {};
+  alertas(corpo, resumo, ["form"]);
   kpis(corpo, [
-    ["Colégios fechados", String(F.colegios || 0)],
-    ["Vendido · adesão (Kit 01)", `${moeda(vc.v || 0)} (${vc.n || 0})`],
-    ["Vendido · kits 02 a 05", `${moeda(va.v || 0)} (${va.n || 0})`],
-    ["Recebido no período", moeda((F.recCol || 0) + (F.recAlb || 0))]
+    ["Colégios fechados", String(F.colegios || 0), "", [F.colegios, Fa.colegios]],
+    ["Vendido · adesão (Kit 01)", `${moeda(vc.v || 0)} (${vc.n || 0})`, "", [vc.v, (Fa.vendCol || {}).v]],
+    ["Vendido · kits 02 a 05", `${moeda(va.v || 0)} (${va.n || 0})`, "", [va.v, (Fa.vendAlb || {}).v]],
+    [
+      "Recebido no período",
+      moeda((F.recCol || 0) + (F.recAlb || 0)),
+      "",
+      [(F.recCol || 0) + (F.recAlb || 0), (Fa.recCol || 0) + (Fa.recAlb || 0)]
+    ]
   ]);
   kpis(corpo, [
     ["A receber · adesão", moeda(A.aReceberCol || 0)],
@@ -606,13 +642,13 @@ function areaForm(corpo, p, nomeP) {
   const vAnt = F.vendAnt || {},
     vPos = F.vendPos || {},
     vRep = F.vendRep || {};
-  const b0 = caixa(corpo, "Antecipado × depois das fotos × repasse", nomeP + " · vendas de kits");
+  const b0 = detalhe(corpo, "Antecipado × depois das fotos × repasse", nomeP + " · vendas de kits");
   lista(b0, [
     [`Antecipado (contrato) · ${vAnt.n || 0}`, moeda(vAnt.v || 0)],
     [`Depois das fotos · ${vPos.n || 0}`, moeda(vPos.v || 0)],
     [`Repasse (turmas de anos anteriores) · ${vRep.n || 0}`, moeda(vRep.v || 0)]
   ]);
-  const b1 = caixa(corpo, "Recebido por contrato", nomeP);
+  const b1 = detalhe(corpo, "Recebido por contrato", nomeP);
   lista(b1, [
     ["🎓 Adesão · Kit 01 (parcelas pagas)", moeda(F.recCol || 0)],
     ["📘 Kits 02 a 05 (parcelas pagas)", moeda(F.recAlb || 0)],
@@ -624,6 +660,7 @@ function areaForm(corpo, p, nomeP) {
     "Parcelas recebidas mês a mês",
     "Últimos 12 meses, adesão + kits",
     m => ((m.form || {}).recCol || 0) + ((m.form || {}).recAlb || 0),
+    true,
     true
   );
   const b2 = caixa(corpo, "Equipe nas formaturas", nomeP + " · comissão sobre as parcelas pagas");
@@ -641,32 +678,26 @@ function areaForm(corpo, p, nomeP) {
         vend.has(k) ? moeda(comissaoLinhas(p.pessoas[k] || {}, ["form", "adesao"])) : "—"
       ])
   );
+  rodape(corpo);
 }
 
-function areaFunil(corpo, p, nomeP) {
+function areaFunil(corpo, p, nomeP, ant) {
   const F = p.funil || {},
+    Fa = (ant && ant.funil) || {},
     A = (resumo.agora || {}).funil || {};
-  if (resumo.aConferirFunil)
-    corpo.append(
-      el(
-        "p",
-        "wait",
-        `⏳ ${resumo.aConferirFunil} venda${resumo.aConferirFunil > 1 ? "s" : ""} do Funil a conferir: só entra${resumo.aConferirFunil > 1 ? "m" : ""} nos números depois da conferência (Funil → card da venda → ✔ Conferir venda).`
-      )
-    );
+  alertas(corpo, resumo, ["funil"]);
   kpis(corpo, [
-    ["Leads novos", String(F.criados || 0)],
-    ["Vendas fechadas", String(F.fechados || 0)],
-    ["Conversão", pct(F.fechados || 0, F.criados || 0)],
-    ["Vendido", moeda(F.v || 0)],
-    ["Perdidos", String(F.perdidos || 0)]
+    ["Leads novos", String(F.criados || 0), "", [F.criados, Fa.criados]],
+    ["Vendas fechadas", String(F.fechados || 0), "", [F.fechados, Fa.fechados]],
+    ["Vendido", moeda(F.v || 0), "", [F.v, Fa.v]],
+    ["Conversão", pct(F.fechados || 0, F.criados || 0), "", null, `Perdidos no período: ${F.perdidos || 0}`]
   ]);
   kpis(corpo, [
     ["Em aberto agora", String(A.abertos || 0)],
     ["Contatos atrasados", String(A.atrasados || 0), A.atrasados ? "late" : ""],
     ["Em negociação", moeda(A.emNegociacao || 0)]
   ]);
-  const b1 = caixa(corpo, "De onde vêm os leads", nomeP + " · conversão por origem");
+  const b1 = detalhe(corpo, "De onde vêm os leads", nomeP + " · conversão por origem");
   lista(
     b1,
     Object.entries(F.origem || {})
@@ -676,14 +707,14 @@ function areaFunil(corpo, p, nomeP) {
         moeda(x.v || 0)
       ])
   );
-  const b2 = caixa(corpo, "O que mais vende", nomeP);
+  const b2 = detalhe(corpo, "O que mais vende", nomeP);
   lista(
     b2,
     Object.entries(F.servico || {})
       .sort((a, b) => b[1].v - a[1].v)
       .map(([sv, x]) => [`${sv} · ${x.n}`, moeda(x.v)])
   );
-  evolucao(corpo, "Leads novos mês a mês", "Últimos 12 meses", m => (m.funil || {}).criados || 0, false);
+  evolucao(corpo, "Leads novos mês a mês", "Últimos 12 meses", m => (m.funil || {}).criados || 0, false, true);
   const b3 = caixa(corpo, "Equipe no Funil", nomeP);
   tabela(
     b3,
@@ -692,6 +723,7 @@ function areaFunil(corpo, p, nomeP) {
       .sort(ordemNome)
       .map(([k, x]) => [U.first(nomeDe(k)), x.fechados || 0, moeda(x.v || 0), x.fechados ? moeda(Math.round(x.v / x.fechados)) : "—"])
   );
+  rodape(corpo);
 }
 
 // ---------- Meu desempenho (equipe): só os números da própria pessoa ----------

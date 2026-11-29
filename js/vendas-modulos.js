@@ -14,8 +14,10 @@ let modSel = "geral";
 let resumo = null;
 
 // D = { C, caixa, canvas, tabela, lista, registrar(chart), limpar() } (peças do Dashboard)
-export async function areaModulos(corpo, D) {
+// inicial = o módulo que abre selecionado (a aba 👘 Aluguel do Dashboard abre no Aluguel de becas)
+export async function areaModulos(corpo, D, inicial) {
   const { C } = D;
+  if (inicial) modSel = inicial;
   if (!C.isAdmin) return;
   const topo = el("div", "agact");
   const bt = U.mkBtn("↻ Recalcular módulos", "btn-sm", () => recalcular(corpo, D, bt));

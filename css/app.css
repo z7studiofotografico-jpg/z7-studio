@@ -1371,21 +1371,122 @@ details.tamtipo .estgrid {
   margin: 6px 0 0;
   font-size: 13px;
 }
-/* Dashboard: um card por vez (Geral, PR, Formaturas, Funil) */
+/* Dashboard (28/11/2026): uma linha só de abas, que corre para o lado no celular */
 .vdareas {
-  grid-template-columns: repeat(4, 1fr);
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
   margin-bottom: 8px;
+  scrollbar-width: thin;
 }
-.vdareas .seg {
-  align-items: center;
-  text-align: center;
+.vdareas .chip {
+  flex: 0 0 auto;
   font-weight: 700;
-  padding: 10px 6px;
-  font-size: 0.92rem;
+}
+.vdareas .chip[aria-selected="true"] {
+  background: var(--ink, #1c1b1f);
+  color: #fff;
+  border-color: var(--ink, #1c1b1f);
+}
+.vdatu {
+  margin: 0 0 6px;
+}
+/* comparação com o período anterior, embaixo do número */
+.kpi .vdvar {
+  font-style: normal;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.kpi .vdvar.sobe {
+  color: var(--ok, #2e7d32);
+  font-weight: 700;
+}
+.kpi .vdvar.desce {
+  color: var(--late, #b0151f);
+  font-weight: 700;
+}
+/* o que precisa de você */
+.vdalerta {
+  border-left: 4px solid #e0a800;
+}
+.vdalerta .vdrow {
+  align-items: center;
+  gap: 8px;
+}
+.vdalerta .vdrow.late span {
+  color: var(--late, #b0151f);
+  font-weight: 600;
+}
+.vdalerta .vdrow a {
+  flex-shrink: 0;
+  text-decoration: none;
+}
+/* etapas da equipe agora */
+.vdetapas {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-top: 8px;
+}
+.vdetapa {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.vdetapa b {
+  font-size: 1.3rem;
+}
+.vdetapa small {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.2;
+}
+.vdetapa em {
+  font-style: normal;
+  font-size: 0.8rem;
+  color: var(--late, #b0151f);
+  font-weight: 700;
+}
+.vdetapa.late {
+  border-color: var(--late, #b0151f);
+}
+/* detalhes recolhidos: abre com um toque */
+.vddet > summary {
+  cursor: pointer;
+  list-style: none;
+  position: relative;
+  padding-right: 28px;
+}
+.vddet > summary::-webkit-details-marker {
+  display: none;
+}
+.vddet > summary::after {
+  content: "▾";
+  position: absolute;
+  right: 4px;
+  top: 2px;
+  color: var(--muted);
+}
+.vddet[open] > summary::after {
+  content: "▴";
+}
+.vddet > summary h3 {
+  display: inline;
+}
+.vddet > summary small {
+  display: block;
 }
 @media (max-width: 520px) {
-  .vdareas {
+  #viewVendas .kpis {
     grid-template-columns: 1fr 1fr;
+  }
+  .vdetapas {
+    grid-template-columns: repeat(3, 1fr);
   }
 }
 .panel.mock > * {

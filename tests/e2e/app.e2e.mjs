@@ -1007,20 +1007,34 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
       pp && pp.email === PEDRO && !JSON.stringify(pp.meses).includes("ana@"),
       "Dashboard grava o desempenho de cada pessoa separado (só os números dela)"
     );
+    ok((await pg.locator("#viewVendas canvas").count()) === 2, "gráficos desenhados (Chart.js com conferência de integridade)");
+    const resumoTxt = await pg.textContent("#vdCorpo");
+    ok(
+      /O que precisa de você/.test(resumoTxt) && /venda do PR a conferir/.test(resumoTxt) && /vs\.|: zero/.test(resumoTxt),
+      "Dashboard · Resumo: o que precisa de você no topo e a comparação com o período anterior"
+    );
+    ok(!/Atualizar agora/.test(await pg.textContent("#viewVendas")), "Dashboard sem o botão Atualizar agora (atualiza sozinho)");
+    // equipe tem aba própria
+    await pg.locator(".vdareas").getByText("👥 Equipe").click();
+    await calmo(pg);
     const tab = await pg.textContent(".vdtab");
     ok(
       (tab.match(/Pedro/g) || []).length === 1 && /R\$ 82,75/.test(tab),
       "Pedro aparece uma vez, comissão R$ 70 (PR Pix 20%) + R$ 12,75 (parcela 85 × 15%): " + tab.replace(/\s+/g, " ").slice(0, 160)
     );
-    ok((await pg.locator("#viewVendas canvas").count()) === 2, "gráficos desenhados (Chart.js com conferência de integridade)");
     // um card de cada vez
     await pg.locator(".vdareas").getByText("🖼️ PR").click();
     await calmo(pg);
     let vt = await pg.textContent("#vdCorpo");
     if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/dash-pr.png", fullPage: true });
     ok(
-      /Vendido no PR/.test(vt) && /Linha de Frente × Repasse/.test(vt) && /Equipe no PR/.test(vt) && /1 venda do PR a conferir/.test(vt),
-      "Dashboard · PR separado (vendas, separados, conversão, equipe) e aviso de venda a conferir"
+      /Vendido no PR/.test(vt) &&
+        /Linha de Frente × Repasse/.test(vt) &&
+        /Equipe no PR/.test(vt) &&
+        /1 venda do PR a conferir/.test(vt) &&
+        /Onde estão os alunos agora/.test(vt) &&
+        /trabalhado/.test(vt),
+      "Dashboard · PR: a conferir no topo, conversão sobre os trabalhados, etapas da equipe e equipe"
     );
     await pg
       .waitForFunction(() => !/Contando…/.test(document.querySelector("#vdCorpo").textContent), null, { timeout: 5000 })
@@ -1093,7 +1107,7 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
       /Leads novos/.test(vt) && /De onde vêm os leads/.test(vt) && /Em aberto agora/.test(vt),
       "Dashboard · Funil separado (leads, conversão, origem)"
     );
-    await pg.locator(".vdareas").getByText("Geral").click();
+    await pg.locator(".vdareas").getByText("Resumo").click();
     await calmo(pg);
   });
   await etapa(pg, "PR", async () => {
@@ -5122,7 +5136,7 @@ await cenario("Dashboard por módulo (separado, por turma e por caixa)", async (
   const { pg, erros, store } = await abrir(ADRIANO, migrar(d));
   await ir(pg, "#vendas");
   await calmo(pg);
-  await pg.locator("#viewVendas .seg", { hasText: "Por módulo" }).click();
+  await pg.locator("#viewVendas .vdareas .chip", { hasText: "Aluguel" }).click();
   await pg.waitForFunction(() => /Por turma × por caixa/.test(document.getElementById("vdCorpo")?.textContent || ""), null, {
     timeout: 15000
   });
@@ -6488,14 +6502,33 @@ await cenario("📂 Fotos numa pasta só: separa pela ficha e cria as pastas dos
 await cenario("📲 Lead automático do WhatsApp do estúdio no Funil (28/11/2026)", async () => {
   const { leadDoWhatsApp } = await import("../../js/whatsapp-eventos.js");
   const msgs = [
-    { tel: "21966665555", de: "cliente", numero: "21998817771", txt: "Oi, quero saber do ensaio", em: new Date().toISOString(), nome: "Carla Mendes" }
+    {
+      tel: "21966665555",
+      de: "cliente",
+      numero: "21998817771",
+      txt: "Oi, quero saber do ensaio",
+      em: new Date().toISOString(),
+      nome: "Carla Mendes"
+    }
   ];
   const ad = [
-    { tel: "21955554444", de: "cliente", numero: "21998817771", txt: "Vi o anúncio", em: new Date().toISOString(), nome: "João Pedro", anuncio: { tipo: "ad", id: "9", titulo: "Ensaio de formatura" } }
+    {
+      tel: "21955554444",
+      de: "cliente",
+      numero: "21998817771",
+      txt: "Vi o anúncio",
+      em: new Date().toISOString(),
+      nome: "João Pedro",
+      anuncio: { tipo: "ad", id: "9", titulo: "Ensaio de formatura" }
+    }
   ];
   const dados = Object.assign({}, migrar(base), {
-    "leads/wa1": Object.assign(leadDoWhatsApp("21966665555", msgs), { conversa: [{ de: "cliente", txt: msgs[0].txt, em: msgs[0].em, por: "WhatsApp" }] }),
-    "leads/wa2": Object.assign(leadDoWhatsApp("21955554444", ad), { conversa: [{ de: "cliente", txt: ad[0].txt, em: ad[0].em, por: "WhatsApp" }] })
+    "leads/wa1": Object.assign(leadDoWhatsApp("21966665555", msgs), {
+      conversa: [{ de: "cliente", txt: msgs[0].txt, em: msgs[0].em, por: "WhatsApp" }]
+    }),
+    "leads/wa2": Object.assign(leadDoWhatsApp("21955554444", ad), {
+      conversa: [{ de: "cliente", txt: ad[0].txt, em: ad[0].em, por: "WhatsApp" }]
+    })
   });
   const { pg, erros } = await abrir(ADRIANO, dados);
   await ir(pg, "#funil");
@@ -6504,7 +6537,11 @@ await cenario("📲 Lead automático do WhatsApp do estúdio no Funil (28/11/202
   ok(/Carla Mendes/.test(t) && /João Pedro/.test(t), "os dois leads automáticos aparecem no Funil");
   ok(/Meta Ads/.test(t) && /WhatsApp/.test(t), "origem Meta Ads (anúncio) e WhatsApp");
   ok((t.match(/📲 Auto/g) || []).length >= 2, "selo 📲 Auto nos leads automáticos");
-  if (process.env.FOTOS) await pg.locator("#viewFunil, #list").first().screenshot({ path: process.env.FOTOS + "/lead-auto.png" });
+  if (process.env.FOTOS)
+    await pg
+      .locator("#viewFunil, #list")
+      .first()
+      .screenshot({ path: process.env.FOTOS + "/lead-auto.png" });
   await pg.locator("#list").getByText("João Pedro").first().click();
   await calmo(pg);
   if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/lead-auto-aberto.png" });
