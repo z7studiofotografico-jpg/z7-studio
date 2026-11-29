@@ -12,7 +12,8 @@ import { prPorAno } from "./vendas-anos.js";
 import { areaHistorico } from "./vendas-historico.js";
 import { areaModulos } from "./vendas-modulos.js";
 import { FASES } from "./pr-fases.js";
-import { mesesAnteriores, rotuloAnterior, variacao, detalhe, alertas, areaComissoes } from "./vendas-partes.js";
+import { mesesAnteriores, rotuloAnterior, variacao, detalhe, alertas, rodape } from "./vendas-partes.js";
+import { areaComissoes, relatorioComissoes } from "./comissoes.js";
 let C,
   FS,
   db,
@@ -28,9 +29,10 @@ const AREAS = [
   ["form", "🎓 Formaturas"],
   ["alug", "👘 Aluguel"],
   ["funil", "💬 Funil"],
+  ["hist", "📈 Histórico"],
+  // Equipe e Comissões por último (pedido do Adriano, 29/11/2026)
   ["equipe", "👥 Equipe"],
-  ["com", "💰 Comissões"],
-  ["hist", "📈 Histórico"]
+  ["com", "💰 Comissões"]
 ];
 // o resumo se refaz sozinho ao abrir quando tem mais de 1 hora (o botão "Atualizar agora" saiu)
 const VELHO_MS = 60 * 60 * 1000;
@@ -224,12 +226,22 @@ function desenhar() {
   if (area === "form") return areaForm(corpo, p, nomeP, a);
   if (area === "funil") return areaFunil(corpo, p, nomeP, a);
   if (area === "com") {
-    areaComissoes(corpo, p, nomeP, { C, resumo, kpis, caixa, tabela, nomeDe });
-    return rodape(corpo);
+    return areaComissoes(corpo, p, nomeP, {
+      C,
+      resumo,
+      kpis,
+      caixa,
+      nomeDe,
+      todos: Object.keys(resumo.meses || {}),
+      meses: mesesDoPeriodo(),
+      somaPeriodo,
+      rodape: () => rodape(corpo, resumo),
+      redesenhar: desenhar
+    });
   }
   if (area === "equipe") {
     equipe(corpo, p, nomeP);
-    return rodape(corpo);
+    return rodape(corpo, resumo);
   }
   alertas(corpo, resumo, ["pr", "form", "funil"]);
   kpis(corpo, [
@@ -352,18 +364,7 @@ function desenhar() {
     });
     g2.append(l2);
   }
-  rodape(corpo);
-}
-function rodape(corpo) {
-  const quando = resumo.geradoEm ? new Date(resumo.geradoEm) : null;
-  if (quando)
-    corpo.append(
-      el(
-        "p",
-        "hint",
-        `Números de ${quando.toLocaleDateString("pt-BR")} às ${U.hhmm(resumo.geradoEm)}. Atualizam sozinhos de madrugada e ao abrir o Dashboard (quando têm mais de 1 hora).`
-      )
-    );
+  rodape(corpo, resumo);
 }
 function caixa(pai, tit, sub) {
   const b = el("section", "vdbox");
@@ -519,6 +520,7 @@ function lista(box, linhas, vazio) {
 }
 function tabela(box, cols, linhas, vazio) {
   const tb = el("div", "vdtab");
+  tb.style.setProperty("--cols", cols.length - 1);
   const h = el("div", "vdtr th");
   cols.forEach(t => h.append(el("span", null, t)));
   tb.append(h);
@@ -608,7 +610,7 @@ function areaPR(corpo, p, nomeP, a) {
         vend.has(k) ? moeda(comissaoLinhas(p.pessoas[k] || {}, ["pr"])) : "—"
       ])
   );
-  rodape(corpo);
+  rodape(corpo, resumo);
 }
 
 function areaForm(corpo, p, nomeP, ant) {
@@ -675,7 +677,7 @@ function areaForm(corpo, p, nomeP, ant) {
         vend.has(k) ? moeda(comissaoLinhas(p.pessoas[k] || {}, ["form", "adesao"])) : "—"
       ])
   );
-  rodape(corpo);
+  rodape(corpo, resumo);
 }
 
 function areaFunil(corpo, p, nomeP, ant) {
@@ -720,7 +722,7 @@ function areaFunil(corpo, p, nomeP, ant) {
       .sort(ordemNome)
       .map(([k, x]) => [U.first(nomeDe(k)), x.fechados || 0, moeda(x.v || 0), x.fechados ? moeda(Math.round(x.v / x.fechados)) : "—"])
   );
-  rodape(corpo);
+  rodape(corpo, resumo);
 }
 
 // ---------- Meu desempenho (equipe): só os números da própria pessoa ----------
@@ -832,6 +834,7 @@ async function mostrarMeu(v) {
 
 // Relatório para reunião: o que está na tela (área e período escolhidos), com os gráficos como imagem
 function relatorioDash() {
+  if (C.isAdmin && area === "com") return relatorioComissoes(); // relatório completo das comissões
   const corpo = $("vdCorpo");
   if (!corpo) throw new Error("dashboard ainda não abriu");
   const nomeP = (PERIODOS.find(p => p[0] === periodo) || [])[1] || "";

@@ -1028,9 +1028,60 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
     const ct = await pg.textContent("#vdCorpo");
     if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/dash-comissoes.png", fullPage: true });
     ok(
-      /Comissão de cada pessoa/.test(ct) && /Pedro/.test(ct) && /R\$ 82,75/.test(ct) && /Falta pagar/.test(ct) && !/Ana Admin/.test(ct),
-      "Dashboard · Comissões: a comissão de cada pessoa da equipe (PR, Formatura, Aluguel), já paga e falta pagar"
+      /Comissão de cada pessoa/.test(ct) &&
+        /Pedro/.test(ct) &&
+        /R\$ 82,75/.test(ct) &&
+        /Saldo a pagar/.test(ct) &&
+        /💸 Pagar/.test(ct) &&
+        !/Ana Admin/.test(ct),
+      "Dashboard · Comissões: a comissão de cada pessoa da equipe (PR, Formatura, Aluguel), pago e saldo"
     );
+    // 💸 Pagar: registra o pagamento da comissão e o saldo zera; Desfazer volta
+    await pg.locator(".cmstab .vdtr", { hasText: "Pedro" }).getByRole("button", { name: "💸 Pagar" }).click();
+    await calmo(pg);
+    const jp = pg.locator(".sheet").last();
+    const saldoPedro = (await pg.locator(".cmstab .vdtr", { hasText: "Pedro" }).locator('span[data-l="Saldo a pagar"]').textContent()).replace(
+      /[^\d,]/g,
+      ""
+    );
+    ok(
+      !!saldoPedro && (await jp.getByLabel("Valor pago (R$)").inputValue()) === saldoPedro,
+      "Pagar já vem com o saldo a pagar (" + saldoPedro + ")"
+    );
+    await jp.getByLabel("Observação").fill("comissão de teste");
+    if (process.env.FOTOS) await jp.screenshot({ path: process.env.FOTOS + "/comissao-pagar.png" });
+    await jp.getByRole("button", { name: "💸 Registrar pagamento" }).click();
+    await calmo(pg);
+    await pg.waitForTimeout(600);
+    const ct2 = await pg.textContent("#vdCorpo");
+    if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/dash-comissoes-pago.png", fullPage: true });
+    ok(
+      /Pagamentos de comissão/.test(ct2) &&
+        /comissão de teste/.test(ct2) &&
+        /R\$\s*0,00/.test(await pg.locator(".cmstab .vdtr", { hasText: "Pedro" }).locator('span[data-l="Saldo a pagar"]').textContent()),
+      "pagamento registrado: aparece no histórico e o saldo do Pedro zera"
+    );
+    // 🖨️ relatório completo das comissões: resumo, cada pessoa (de onde vem a comissão) e os pagamentos
+    const rel = await pg.evaluate(async () => {
+      const m = await import("./js/comissoes.js");
+      const r = m.relatorioComissoes();
+      return (
+        r.titulo +
+        "|" +
+        r.secoes.map(x => x.titulo || "").join("|") +
+        "|" +
+        JSON.stringify(r.secoes.find(x => /Pagamentos/.test(x.titulo || "")).tabela.linhas)
+      );
+    });
+    ok(
+      /Relatório de comissões/.test(rel) && /Pedro · de onde vem a comissão/.test(rel) && /comissão de teste/.test(rel),
+      "Relatório completo das comissões: " + rel.slice(0, 160)
+    );
+    await pg.locator(".comhist .vdrow", { hasText: "comissão de teste" }).getByRole("button", { name: "Desfazer" }).click();
+    await pg.locator(".sheet").last().getByRole("button", { name: "Sim" }).click();
+    await calmo(pg);
+    await pg.waitForTimeout(600);
+    ok(!/comissão de teste/.test(await pg.textContent("#vdCorpo")), "Desfazer tira o pagamento e o saldo volta");
     // um card de cada vez
     await pg.locator(".vdareas").getByText("🖼️ PR").click();
     await calmo(pg);

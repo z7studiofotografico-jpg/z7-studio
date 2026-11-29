@@ -938,7 +938,7 @@ details.guide summary {
 }
 .vdtr {
   display: grid;
-  grid-template-columns: 1.3fr repeat(5, 1fr);
+  grid-template-columns: 1.3fr repeat(var(--cols, 5), 1fr);
   gap: 6px;
   padding: 7px 0;
   border-top: 1px solid var(--line);
@@ -3789,4 +3789,31 @@ button.cad-op {
   color: var(--muted);
   border-top: 1px dashed var(--line);
   padding-top: 4px;
+}
+
+/* 💰 Comissões: uma linha por pessoa, com o botão de pagar (29/11/2026) */
+.cmstab,
+.cmstab .vdtr {
+  width: 100%;
+}
+.cmstab .vdtr {
+  grid-template-columns: 1.2fr repeat(6, 1fr) auto;
+  align-items: center;
+}
+.cmstab .vdtr .btn {
+  white-space: nowrap;
+}
+.comhist {
+  font-size: 0.85rem;
+}
+.comhist .vdrow {
+  align-items: center;
+}
+@media (max-width: 620px) {
+  .cmstab .vdtr {
+    grid-template-columns: 1fr 1fr;
+  }
+  .cmstab .vdtr .btn {
+    grid-column: 1/-1;
+  }
 }

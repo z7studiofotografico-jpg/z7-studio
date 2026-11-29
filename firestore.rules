@@ -70,6 +70,8 @@ service cloud.firestore {
 
     match /usuarios/{em} { allow read: if membro(); allow write: if admin(); }
     match /config/{id} { allow read: if membro(); allow write: if admin(); }
+    // (29/11/2026) pagamentos de comissão da equipe (Dashboard → 💰 Comissões): só o admin vê e registra
+    match /comissoesPagas/{id} { allow read, write: if admin(); }
     // Resumo do Dashboard (gerado de madrugada pelo GitHub ou pelo admin).
     // Cada pessoa da equipe lê só o seu (resumos/pessoa_<e-mail>): o próprio desempenho, sem o dos outros.
     match /resumos/{id} {
