@@ -63,13 +63,23 @@ export function resumir(fontes, hoje, emailPorNome) {
   };
   // base de comissão: soma por "linha|forma" (a taxa é aplicada na tela, com os percentuais de Ajustes)
   // paga = já foi paga à pessoa (só o Contrato do colégio marca isso): vai também para comPaga
-  const comissao = (data, base, linha, forma, pessoa, paga) => {
+  // desc = de onde veio (aluno · colégio): vai para a lista itens, que a aba Comissões abre ao tocar no valor
+  // (29/11/2026). Cada item: [linha, forma, base em centavos, data, descrição, 1 se a comissão já foi paga]
+  const comissao = (data, base, linha, forma, pessoa, paga, desc) => {
     const m = mes(data);
     if (!m || !pessoa) return;
     const k = linha + "|" + (forma || ""),
       x = P(m, pessoa),
       c = x.com;
     c[k] = (c[k] || 0) + centavos(base);
+    (x.itens = x.itens || []).push([
+      linha,
+      forma || "",
+      centavos(base),
+      String(data).slice(0, 10),
+      String(desc || "").slice(0, 80),
+      paga ? 1 : 0
+    ]);
     if (paga) {
       const cp = (x.comPaga = x.comPaga || {});
       cp[k] = (cp[k] || 0) + centavos(base);
@@ -144,7 +154,16 @@ export function resumir(fontes, hoje, emailPorNome) {
         }
       }
       // comissão só depois da conferência do comprovante (vendas antigas, sem o campo, contam)
-      if (r.conferido !== false) comissao(d, r.valor, "pr", formaDe(r.formaPag), pessoa);
+      if (r.conferido !== false)
+        comissao(
+          d,
+          r.valor,
+          "pr",
+          formaDe(r.formaPag),
+          pessoa,
+          false,
+          [r.nome, r.escola, r.codigo].filter(Boolean).join(" · ")
+        );
       else aConferir++;
     });
   // PR: contatos separados no mês (para a taxa de conversão)
@@ -198,7 +217,15 @@ export function resumir(fontes, hoje, emailPorNome) {
       if (pessoa) soma(Fo.pessoas, pessoa, "vend", cv);
     }
     pagamentosDe(f).forEach(p => {
-      comissao(p.data || f.vendidoEm, p.valor, col ? "adesao" : "form", col ? "Boleto" : formaDe(f.formaPag), pessoa);
+      comissao(
+        p.data || f.vendidoEm,
+        p.valor,
+        col ? "adesao" : "form",
+        col ? "Boleto" : formaDe(f.formaPag),
+        pessoa,
+        false,
+        [f.nome, inst.nome || f.instNome, f.codigo].filter(Boolean).join(" · ")
+      );
       const mpg = mes(p.data || f.vendidoEm);
       if (mpg) {
         const Fo = M(mpg).form,
@@ -253,13 +280,16 @@ export function resumir(fontes, hoje, emailPorNome) {
       .filter(p => p && !p.excluido && ondeEsta(p) === "caixa")
       .forEach(p => {
         const d = p.repassadoEm || p.data,
-          paga = !!p.comissaoPagaEm;
+          paga = !!p.comissaoPagaEm,
+          desc = [c.instNome, p.alunoNome || (p.tipo === "antecipacao" ? "antecipação do colégio" : "pagamento do colégio")]
+            .filter(Boolean)
+            .join(" · ");
         venda(d, p.valor, "Contrato do colégio", "Becas", pessoa);
         if (!p.conferido) return void aConferirContrato++;
-        if (pct > 0) return comissao(d, p.valor, "pct", String(pct), pessoa, paga);
+        if (pct > 0) return comissao(d, p.valor, "pct", String(pct), pessoa, paga, desc);
         const b = baseItens(p);
-        if (b) Object.entries(b).forEach(([k, c]) => comissao(d, reais(c), "contrato", k, pessoa, paga));
-        else comissao(d, p.valor, "aluguel", formaDe(p.forma) || "Dinheiro", pessoa, paga);
+        if (b) Object.entries(b).forEach(([k, c]) => comissao(d, reais(c), "contrato", k, pessoa, paga, desc));
+        else comissao(d, p.valor, "aluguel", formaDe(p.forma) || "Dinheiro", pessoa, paga, desc);
       });
   });
 
@@ -322,7 +352,8 @@ export function periodo(resumo, listaMeses) {
       o.n += v.n;
     }
     for (const [k, v] of Object.entries(b.pessoas)) {
-      const o = (out.pessoas[k] = out.pessoas[k] || { vend: 0, visitas: 0, fechados: 0, com: {}, comPaga: {} });
+      const o = (out.pessoas[k] = out.pessoas[k] || { vend: 0, visitas: 0, fechados: 0, com: {}, comPaga: {}, itens: [] });
+      if (v.itens) o.itens.push(...v.itens);
       o.vend += v.vend;
       o.visitas += v.visitas;
       o.fechados += v.fechados;

@@ -122,6 +122,7 @@ function pode(m) {
   if (!p || p.ativo === false || !Array.isArray(p.modulos)) return false;
   // Dashboard: quem é da equipe (com algum módulo) vê o próprio desempenho
   if (m === "vendas") return p.modulos.length > 0;
+  if (m === "comissoes") return false; // só o admin paga comissão
   if (m === "pr") return p.modulos.includes("lf") || p.modulos.includes("rep");
   // quem vende para colégios cuida das turmas e das datas deles no card Formaturas
   if (m === "formaturas") return p.modulos.includes("formaturas") || p.modulos.includes("colegios");
@@ -166,6 +167,7 @@ const VIEWS = {
   repasse: "viewRepasse",
   agenda: "viewAgenda",
   vendas: "viewVendas",
+  comissoes: "viewVendas", // (29/11/2026) 💰 Comissões: o Dashboard já aberto na aba Comissões (só o admin)
   formaturas: "viewFormaturas",
   becas: "viewBecas",
   produtos: "viewProdutos",
@@ -393,6 +395,7 @@ async function route() {
   let key = VIEWS[r] ? r : "home";
   const modDe = {
     vendas: "vendas",
+    comissoes: "comissoes",
     formaturas: "formaturas",
     becas: "becas",
     produtos: "produtos",
@@ -421,7 +424,7 @@ async function route() {
   $("btnBack").hidden = key === "home";
   $("btnBack").textContent = INST_NOMES[key] ? "‹ Instituições" : "‹ Início";
   if (agendaMod && key !== "agenda") agendaMod.hide();
-  if (vendasMod && key !== "vendas") vendasMod.hide();
+  if (vendasMod && key !== "vendas" && key !== "comissoes") vendasMod.hide();
   if (formMod && key !== "formaturas") formMod.hide();
   if (becasMod && key !== "becas") becasMod.hide();
   if (key === "produtos") {
@@ -457,13 +460,13 @@ async function route() {
       telaFalhou($("viewBecas"), "viewBecas", e);
     }
   }
-  if (key === "vendas") {
+  if (key === "vendas" || key === "comissoes") {
     try {
       if (!vendasMod) {
         vendasMod = await import("./vendas.js");
         vendasMod.init(ctx);
       }
-      vendasMod.show();
+      vendasMod.show(key === "comissoes" ? "com" : null);
     } catch (e) {
       telaFalhou($("viewVendas"), "viewVendas", e);
     }

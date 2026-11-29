@@ -10,6 +10,8 @@ import { confirmar } from "./confirmar.js";
 import * as U from "./util.js";
 import { brl, reais, taxa, lerReais } from "./regras.js";
 import { comissaoDe } from "./calc.js";
+import { abrirRelatorio } from "./relatorio.js";
+import { numerosDe } from "./numeros.js";
 
 const moeda = c => brl(reais(c));
 const LINHAS = { pr: ["pr"], form: ["form", "adesao"], alug: ["pct", "contrato", "aluguel"] };
@@ -81,7 +83,16 @@ export async function areaComissoes(corpo, p, nomeP, D) {
         sempre = porModalidade((tudo.pessoas || {})[k], tx);
       const pagoPer = pagosDe(pagos, k, D.meses) + per.alugPago,
         pagoSempre = pagosDe(pagos, k) + sempre.alugPago;
-      return { k, nome: U.first(nomeDe(k)), per, pagoPer, saldo: Math.max(0, sempre.total - pagoSempre), sempre: sempre.total };
+      return {
+        k,
+        nome: U.first(nomeDe(k)),
+        nomeTodo: nomeDe(k),
+        per,
+        pagoPer,
+        saldo: Math.max(0, sempre.total - pagoSempre),
+        sempre: sempre.total,
+        itensSempre: ((tudo.pessoas || {})[k] || {}).itens || []
+      };
     })
     .filter(l => l.per.total || l.saldo || l.pagoPer)
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
@@ -114,19 +125,32 @@ export async function areaComissoes(corpo, p, nomeP, D) {
   tb.append(h);
   linhas.forEach(l => {
     const r = el("div", "vdtr");
-    const cel = (t, rot) => {
-      const x = el("span", null, t);
+    // (29/11/2026) cada valor abre o que forma aquele valor; o saldo abre o pagamento
+    const cel = (t, rot, abre) => {
+      const x = el(abre ? "button" : "span", abre ? "cmsval" : null, t);
       x.dataset.l = rot;
+      if (abre) {
+        x.type = "button";
+        x.title = "Ver de onde vem";
+        x.onclick = abre;
+      }
       r.append(x);
     };
+    const itens = ((p.pessoas || {})[l.k] || {}).itens || [];
+    const ver = (mod, tit) => () => verItens(l, mod, tit, itens, tx, nomeP);
     cel(l.nome, "");
-    cel(moeda(l.per.pr), "PR");
-    cel(moeda(l.per.form), "Formatura");
-    cel(moeda(l.per.alug), "Aluguel");
-    cel(moeda(l.per.total), "Total no período");
-    cel(moeda(l.pagoPer), "Pago no período");
-    cel(moeda(l.saldo), "Saldo a pagar");
-    r.append(U.mkBtn("💸 Pagar", "btn-sm" + (l.saldo ? " btn-ok" : ""), () => pagar(C, l, pagos, D)));
+    cel(moeda(l.per.pr), "PR", l.per.pr ? ver("pr", "PR") : null);
+    cel(moeda(l.per.form), "Formatura", l.per.form ? ver("form", "Formatura") : null);
+    cel(moeda(l.per.alug), "Aluguel", l.per.alug ? ver("alug", "Aluguel") : null);
+    cel(moeda(l.per.total), "Total no período", l.per.total ? ver(null, "Tudo") : null);
+    cel(moeda(l.pagoPer), "Pago no período", l.pagoPer ? () => verPagos(l, pagos, D) : null);
+    cel(moeda(l.saldo), "Saldo a pagar", l.saldo ? () => pagar(C, l, pagos, D) : null);
+    const bs = el("div", "cmsbts");
+    bs.append(
+      U.mkBtn("💸 Pagar", "btn-sm" + (l.saldo ? " btn-ok" : ""), () => pagar(C, l, pagos, D)),
+      U.mkBtn("📄 Extrato", "btn-sm", () => extrato(C, l, pagos, tx))
+    );
+    r.append(bs);
     tb.append(r);
   });
   if (!linhas.length) tb.append(el("p", "hint", "Sem comissão no período."));
@@ -157,6 +181,7 @@ export async function areaComissoes(corpo, p, nomeP, D) {
       el("b", null, brl(x.valor))
     );
     r.append(
+      U.mkBtn("🖨 Recibo", "btn-sm", () => recibo(x, nomeDe(x.pessoa))),
       U.mkBtn("Desfazer", "btn-sm", async () => {
         if (!(await confirmar("Desfazer este pagamento?", `${brl(x.valor)} para ${U.first(nomeDe(x.pessoa))} volta para o saldo a pagar.`)))
           return;
@@ -339,4 +364,200 @@ export function relatorioComissoes() {
     nota: "PR: sobre a venda conferida (porcentagem de cada forma de pagamento) · Formatura: sobre as parcelas pagas no período · Aluguel: sobre os pagamentos conferidos do contrato do colégio (a porcentagem do contrato; sem ela, a de cada item). O saldo soma desde o começo e desconta tudo o que já foi pago (aqui e o “Paguei a comissão” do contrato do colégio)."
   });
   return { titulo: "Relatório de comissões", subtitulo: nomeP, secoes };
+}
+
+// a lista do que forma um valor: cada venda (PR), parcela (Formatura) ou pagamento do contrato (Aluguel), com a
+// porcentagem e a comissão de cada um
+const MOD_DA_LINHA = { pr: "pr", form: "form", adesao: "form", pct: "alug", contrato: "alug", aluguel: "alug" };
+function verItens(l, mod, tit, itens, tx, nomeP) {
+  const lst = itens
+    .filter(i => !mod || MOD_DA_LINHA[i[0]] === mod)
+    .map(([linha, forma, base, data, desc, paga]) => {
+      const pct = tx(linha, forma);
+      return { linha, forma, base, data, desc, paga, pct, com: Math.round((base * pct) / 100) };
+    })
+    .sort((a, b) => String(a.data).localeCompare(String(b.data)));
+  sheet(
+    `${tit} · ${l.nome}`,
+    (p, close) => {
+      const tot = lst.reduce((t, i) => t + i.com, 0);
+      p.append(el("p", "hint", `${nomeP} · ${lst.length} ${lst.length === 1 ? "lançamento" : "lançamentos"} · comissão ${moeda(tot)}`));
+      if (!lst.length)
+        p.append(el("p", "empty", "Os detalhes aparecem depois do próximo cálculo dos números (de madrugada ou ao abrir o Dashboard)."));
+      const tb = el("div", "cmsdet");
+      lst.forEach(i => {
+        const r = el("div", "cmsdetrow");
+        const esq = el("div");
+        esq.append(
+          el("b", null, i.desc || NOME_LINHA[i.linha] || i.linha),
+          el(
+            "small",
+            null,
+            [
+              String(i.data).split("-").reverse().join("/"),
+              NOME_LINHA[i.linha] || i.linha,
+              i.linha === "pct" ? "" : i.forma,
+              `${moeda(i.base)} × ${i.pct}%`,
+              i.paga ? "✓ comissão já paga no contrato" : ""
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          )
+        );
+        r.append(esq, el("b", "cmscom", moeda(i.com)));
+        tb.append(r);
+      });
+      p.append(tb);
+      p.append(U.mkBtn("Fechar", "", close));
+    },
+    { div: true }
+  );
+}
+// o que já foi pago à pessoa no período (registrado aqui)
+function verPagos(l, pagos, D) {
+  const lst = pagos
+    .filter(x => !x.excluido && x.pessoa === l.k && D.meses.includes(String(x.data).slice(0, 7)))
+    .sort((a, b) => String(a.data).localeCompare(String(b.data)));
+  sheet(
+    `Pago · ${l.nome}`,
+    (p, close) => {
+      if (l.per.alugPago)
+        p.append(el("p", "hint", `Inclui ${moeda(l.per.alugPago)} marcados como pagos no contrato do colégio (Aluguel).`));
+      if (!lst.length) p.append(el("p", "empty", "Nenhum pagamento registrado aqui no período."));
+      lst.forEach(x => {
+        const r = el("div", "cmsdetrow");
+        const esq = el("div");
+        esq.append(
+          el("b", null, String(x.data).split("-").reverse().join("/")),
+          el("small", null, [(MODALIDADES.find(([k]) => k === x.modalidade) || [, ""])[1], x.forma, x.obs].filter(Boolean).join(" · "))
+        );
+        r.append(esq, el("b", "cmscom", brl(x.valor)));
+        p.append(r);
+      });
+      p.append(U.mkBtn("Fechar", "", close));
+    },
+    { div: true }
+  );
+}
+
+// 📄 Extrato da pessoa (desde o começo): cada comissão que entrou e cada pagamento, com o saldo correndo.
+// Dá para imprimir e mandar pelo WhatsApp
+function linhasExtrato(l, pagos, tx) {
+  const mov = [];
+  l.itensSempre.forEach(([linha, forma, base, data, desc, paga]) => {
+    const pct = tx(linha, forma),
+      com = Math.round((base * pct) / 100);
+    if (!com) return;
+    mov.push({ data, txt: `${NOME_LINHA[linha] || linha} · ${desc || ""}`.trim(), mais: com });
+    if (paga) mov.push({ data, txt: "Comissão paga no contrato do colégio", menos: com });
+  });
+  pagos
+    .filter(x => !x.excluido && x.pessoa === l.k)
+    .forEach(x =>
+      mov.push({
+        data: x.data,
+        txt: `Pagamento · ${(MODALIDADES.find(([k]) => k === x.modalidade) || [, ""])[1]}${x.forma ? " · " + x.forma : ""}${x.obs ? " · " + x.obs : ""}`,
+        menos: Math.round((Number(x.valor) || 0) * 100)
+      })
+    );
+  mov.sort((a, b) => String(a.data).localeCompare(String(b.data)) || (a.mais ? -1 : 1));
+  let saldo = 0;
+  mov.forEach(m => {
+    saldo += (m.mais || 0) - (m.menos || 0);
+    m.saldo = saldo;
+  });
+  return mov;
+}
+const dBR = d =>
+  String(d || "")
+    .slice(0, 10)
+    .split("-")
+    .reverse()
+    .join("/");
+function extrato(C, l, pagos, tx) {
+  const mov = linhasExtrato(l, pagos, tx);
+  const saldo = mov.length ? mov[mov.length - 1].saldo : 0;
+  sheet(
+    `Extrato · ${l.nome}`,
+    (p, close) => {
+      p.append(el("p", "hint", `Desde o começo · ${mov.length} movimentos · saldo a pagar ${moeda(Math.max(0, saldo))}`));
+      const tb = el("div", "cmsdet");
+      mov
+        .slice()
+        .reverse()
+        .forEach(m => {
+          const r = el("div", "cmsdetrow");
+          const esq = el("div");
+          esq.append(el("b", null, m.txt), el("small", null, `${dBR(m.data)} · saldo ${moeda(m.saldo)}`));
+          r.append(esq, el("b", "cmscom " + (m.mais ? "sobe" : "desce"), (m.mais ? "+ " : "− ") + moeda(m.mais || m.menos)));
+          tb.append(r);
+        });
+      if (!mov.length) tb.append(el("p", "empty", "Sem movimentos ainda."));
+      p.append(tb);
+      const a = el("div", "actions");
+      a.append(
+        U.mkBtn("🖨 Imprimir", "", () => {
+          close();
+          abrirRelatorio(
+            {
+              titulo: `Extrato de comissões · ${l.nomeTodo}`,
+              subtitulo: `Até ${dBR(U.todayStr())} · saldo a pagar ${moeda(Math.max(0, saldo))}`,
+              secoes: [
+                {
+                  tabela: {
+                    cols: ["Data", "Movimento", "Entrou", "Pago", "Saldo"],
+                    linhas: mov.map(m => [dBR(m.data), m.txt, m.mais ? moeda(m.mais) : "", m.menos ? moeda(m.menos) : "", moeda(m.saldo)])
+                  },
+                  vazio: "Sem movimentos."
+                }
+              ]
+            },
+            C.me
+          );
+        }),
+        U.mkBtn("📲 Mandar no WhatsApp", "", () => whatsExtrato(C, l, mov, saldo)),
+        U.mkBtn("Fechar", "", close)
+      );
+      p.append(a);
+    },
+    { div: true }
+  );
+}
+// o resumo do extrato numa mensagem de WhatsApp para a pessoa (abre o WhatsApp com o texto pronto; você confere e envia)
+function whatsExtrato(C, l, mov, saldo) {
+  const pag = mov.filter(m => m.menos && /^Pagamento/.test(m.txt)).slice(-3);
+  const txt = [
+    `Olá, ${l.nome}! Segue o resumo da sua comissão no Z7 Studio:`,
+    ``,
+    `No período: PR ${moeda(l.per.pr)} · Formatura ${moeda(l.per.form)} · Aluguel ${moeda(l.per.alug)} = ${moeda(l.per.total)}`,
+    pag.length ? `Últimos pagamentos: ${pag.map(m => `${dBR(m.data)} ${moeda(m.menos)}`).join(" · ")}` : "",
+    `Saldo a receber hoje: ${moeda(Math.max(0, saldo))}`,
+    ``,
+    `Qualquer dúvida, é só chamar.`
+  ]
+    .filter((x, i, a) => x !== "" || a[i - 1] !== "")
+    .join("\n");
+  const u = (C.usuarios || {})[l.k] || {};
+  const n = (numerosDe(u)[0] || "").replace(/\D/g, "");
+  window.open(`https://wa.me/${n ? (n.length <= 11 ? "55" + n : n) : ""}?text=${encodeURIComponent(txt)}`, "_blank", "noopener");
+}
+// 🖨 Recibo de um pagamento de comissão, para a pessoa assinar
+function recibo(x, nome) {
+  const mod = (MODALIDADES.find(([k]) => k === x.modalidade) || [, ""])[1];
+  abrirRelatorio({
+    titulo: "Recibo de pagamento de comissão",
+    subtitulo: dBR(x.data),
+    secoes: [
+      {
+        nota: `Eu, ${nome}, recebi do Z7 Studio Fotográfico a quantia de ${brl(x.valor)} referente a comissão de vendas (${mod.toLowerCase()})${x.obs ? " — " + x.obs : ""}, paga em ${dBR(x.data)}${x.forma ? " por " + x.forma : ""}.`
+      },
+      {
+        tabela: {
+          cols: ["Data", "Pessoa", "Modalidade", "Forma", "Valor"],
+          linhas: [[dBR(x.data), nome, mod, x.forma || "", brl(x.valor)]]
+        }
+      },
+      { nota: "\n\n_______________________________________________\n" + nome + "\n\nNilópolis, " + dBR(x.data) }
+    ]
+  });
 }

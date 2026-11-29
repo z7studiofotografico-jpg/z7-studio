@@ -624,7 +624,7 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
       s["ensaios/c1"].titulo === "" && s["privado/c1"] && s["privado/c1"].titulo === "Consulta médica",
       "assunto particular foi para 'privado'"
     );
-    ok((await visiveis(pg)).length === 9, "admin vê os 9 cards (com ➕ Cadastrar aluno)");
+    ok((await visiveis(pg)).length === 10, "admin vê os 10 cards (com ➕ Cadastrar aluno e 💰 Comissões)");
     ok(/1 para hoje/.test(await pg.textContent("#tFunil")), "card do Funil conta o contato de hoje");
     ok(/atrasad/.test(await pg.textContent("#tFormaturas")), "card Formaturas mostra parcela atrasada");
     // Ajustes: 9.5 não pode virar 95
@@ -1036,11 +1036,26 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
         !/Ana Admin/.test(ct),
       "Dashboard · Comissões: a comissão de cada pessoa da equipe (PR, Formatura, Aluguel), pago e saldo"
     );
+    // cada valor abre o que forma aquele valor (29/11/2026)
+    await pg.locator(".cmstab .vdtr", { hasText: "Pedro" }).locator('[data-l="PR"]').click();
+    await calmo(pg);
+    const det = await pg.locator(".sheet").last().textContent();
+    if (process.env.FOTOS)
+      await pg
+        .locator(".sheet")
+        .last()
+        .screenshot({ path: process.env.FOTOS + "/comissao-pr-itens.png" });
+    ok(
+      /PR · Pedro/.test(det) && /× 20%/.test(det) && /R\$\s*70,00/.test(det),
+      "o valor do PR abre as vendas com a porcentagem e a comissão de cada uma"
+    );
+    await pg.locator(".sheet").last().getByRole("button", { name: "Fechar" }).click();
+    await calmo(pg);
     // 💸 Pagar: registra o pagamento da comissão e o saldo zera; Desfazer volta
     await pg.locator(".cmstab .vdtr", { hasText: "Pedro" }).getByRole("button", { name: "💸 Pagar" }).click();
     await calmo(pg);
     const jp = pg.locator(".sheet").last();
-    const saldoPedro = (await pg.locator(".cmstab .vdtr", { hasText: "Pedro" }).locator('span[data-l="Saldo a pagar"]').textContent()).replace(
+    const saldoPedro = (await pg.locator(".cmstab .vdtr", { hasText: "Pedro" }).locator('[data-l="Saldo a pagar"]').textContent()).replace(
       /[^\d,]/g,
       ""
     );
@@ -1058,7 +1073,7 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
     ok(
       /Pagamentos de comissão/.test(ct2) &&
         /comissão de teste/.test(ct2) &&
-        /R\$\s*0,00/.test(await pg.locator(".cmstab .vdtr", { hasText: "Pedro" }).locator('span[data-l="Saldo a pagar"]').textContent()),
+        /R\$\s*0,00/.test(await pg.locator(".cmstab .vdtr", { hasText: "Pedro" }).locator('[data-l="Saldo a pagar"]').textContent()),
       "pagamento registrado: aparece no histórico e o saldo do Pedro zera"
     );
     // 🖨️ relatório completo das comissões: resumo, cada pessoa (de onde vem a comissão) e os pagamentos
@@ -1077,6 +1092,28 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
       /Relatório de comissões/.test(rel) && /Pedro · de onde vem a comissão/.test(rel) && /comissão de teste/.test(rel),
       "Relatório completo das comissões: " + rel.slice(0, 160)
     );
+    // 📄 Extrato: o que entrou e o que foi pago, com o saldo; 🖨 Recibo do pagamento
+    await pg.locator(".cmstab .vdtr", { hasText: "Pedro" }).getByRole("button", { name: "📄 Extrato" }).click();
+    await calmo(pg);
+    const ext = await pg.locator(".sheet").last().textContent();
+    if (process.env.FOTOS)
+      await pg
+        .locator(".sheet")
+        .last()
+        .screenshot({ path: process.env.FOTOS + "/comissao-extrato.png" });
+    ok(
+      /Extrato · Pedro/.test(ext) && /Pagamento · Tudo junto/.test(ext) && /saldo R\$\s*0,00/.test(ext),
+      "Extrato: comissões e pagamentos com o saldo correndo"
+    );
+    await pg.locator(".sheet").last().getByRole("button", { name: "Fechar" }).click();
+    await calmo(pg);
+    await pg.locator(".comhist .vdrow", { hasText: "comissão de teste" }).getByRole("button", { name: "🖨 Recibo" }).click();
+    await pg.waitForSelector("#relatorio");
+    const rec = await pg.textContent("#relatorio");
+    if (process.env.FOTOS) await pg.locator("#relatorio .rel-folha").screenshot({ path: process.env.FOTOS + "/comissao-recibo.png" });
+    ok(/Recibo de pagamento de comissão/.test(rec) && /recebi do Z7 Studio/.test(rec), "Recibo do pagamento da comissão para assinar");
+    await pg.locator("#relatorio").getByRole("button", { name: "Fechar" }).click();
+    await calmo(pg);
     await pg.locator(".comhist .vdrow", { hasText: "comissão de teste" }).getByRole("button", { name: "Desfazer" }).click();
     await pg.locator(".sheet").last().getByRole("button", { name: "Sim" }).click();
     await calmo(pg);

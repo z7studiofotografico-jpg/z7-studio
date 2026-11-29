@@ -62,7 +62,8 @@ function carregarChart() {
   return carregarLib("chart");
 }
 
-export async function show() {
+export async function show(areaInicial) {
+  if (areaInicial) area = areaInicial;
   const v = $("viewVendas");
   v.innerHTML = "";
   if (!C.isAdmin) return mostrarMeu(v);

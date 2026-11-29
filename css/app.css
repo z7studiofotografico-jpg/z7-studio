@@ -1611,6 +1611,7 @@ details.tamtipo .estgrid {
   border-bottom: 1px solid #dedadb;
 }
 .rel-nota {
+  white-space: pre-line;
   color: #6b6670;
   margin: 0 0 8px;
   font-size: 0.9rem;
@@ -3797,7 +3798,7 @@ button.cad-op {
   width: 100%;
 }
 .cmstab .vdtr {
-  grid-template-columns: 1.2fr repeat(6, 1fr) auto;
+  grid-template-columns: 1.1fr repeat(6, 1fr) auto;
   align-items: center;
 }
 .cmstab .vdtr .btn {
@@ -3816,4 +3817,48 @@ button.cad-op {
   .cmstab .vdtr .btn {
     grid-column: 1/-1;
   }
+}
+
+/* Comissões: o valor que abre a lista, e a lista (29/11/2026) */
+.cmsval {
+  all: unset;
+  cursor: pointer;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.cmsval:hover,
+.cmsval:focus-visible {
+  color: var(--accent, #b0151f);
+  text-decoration-style: solid;
+}
+.cmsval[data-l="Saldo a pagar"] {
+  color: var(--late, #b0151f);
+}
+.cmsdetrow {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.cmsdetrow small {
+  display: block;
+  color: var(--muted);
+}
+.cmscom {
+  white-space: nowrap;
+}
+
+.cmsbts {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.cmscom.sobe {
+  color: var(--ok, #2e7d32);
+}
+.cmscom.desce {
+  color: var(--late, #b0151f);
 }
