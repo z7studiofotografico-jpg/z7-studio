@@ -118,7 +118,31 @@ test("dashboard: pagamento no caixa entra como venda; comissão só do conferido
   const m = r.meses["2026-11"];
   assert.equal(m.produto["Contrato do colégio"].v, 15000);
   assert.equal(m.pessoas["ana@x.com"].vend, 15000);
-  assert.deepEqual(m.pessoas["ana@x.com"].com, { "form|Pix": 10000 });
+  assert.deepEqual(m.pessoas["ana@x.com"].com, { "aluguel|Pix": 10000 });
+  assert.equal(r.aConferirContrato, 1);
+});
+test("dashboard: a porcentagem do contrato vale primeiro e a comissão já paga fica separada (28/11/2026)", async () => {
+  const { resumir, periodo, comissaoDe } = await import("../js/calc.js");
+  const { taxa } = await import("../js/regras.js");
+  const r = resumir(
+    {
+      contratos: [
+        {
+          respEmail: "rob@x.com",
+          comissaoPct: 20,
+          pagamentos: [
+            { valor: 600, data: "2026-11-01", recebidoPor: "estudio", conferido: true, comissaoPagaEm: "2026-11-02" },
+            { valor: 400, data: "2026-11-10", recebidoPor: "estudio", conferido: true }
+          ]
+        }
+      ]
+    },
+    "2026-11-20"
+  );
+  const p = periodo(r, ["2026-11"]).pessoas["rob@x.com"];
+  assert.deepEqual(p.com, { "pct|20": 100000 });
+  assert.equal(comissaoDe(p, (l, f) => taxa({}, l, f)).total, 20000);
+  assert.equal(comissaoDe({ com: p.comPaga }, (l, f) => taxa({}, l, f)).total, 12000);
 });
 
 test("comissão item por item: o pagamento se divide pelos preços dos itens do pacote", () => {

@@ -36,6 +36,18 @@ const fontes = {
     },
     { status: "Cadastrado", ano: 2026, valor: 60 }
   ],
+  // (28/11/2026) o dinheiro do aluguel: os pagamentos do Contrato do colégio no caixa e os aluguéis avulsos
+  contratos: [
+    {
+      ano: 2026,
+      pagamentos: [
+        { valor: 80, data: "2026-12-01", recebidoPor: "estudio" },
+        { valor: 30, data: "2026-12-02", recebidoPor: "colegio" }, // ainda com o colégio: fora
+        { valor: 10, data: "2026-12-03", recebidoPor: "colegio", repassadoEm: "2026-12-05" }
+      ]
+    }
+  ],
+  becas: [{ status: "retirado", valor: 20, retirada: "2026-12-04" }, { status: "cancelado", valor: 99, retirada: "2026-12-04" }],
   produtos: [{ id: "paspatur", nome: "Paspatur", controla: true, fisico: 3, reservado: 1, minimo: 2 }],
   movEstoque: [{ tipo: "baixa", em: "2026-12-08T10:00:00Z", modulo: "aluguel", itens: [{ produto: "paspatur", qtd: 2 }] }]
 };
@@ -48,7 +60,7 @@ test("Dashboard por módulo: cada venda no seu módulo, em centavos", () => {
   assert.equal(por("flf"), 30000);
   assert.equal(por("frep"), 25000);
   assert.equal(por("va"), 17000);
-  assert.equal(por("aluguel"), 11000); // 60 + 2 × 25
+  assert.equal(por("aluguel"), 11000); // 80 + 10 (repassado) + 20 (avulso); a retirada só leva os produtos
 });
 
 test("Dashboard por módulo: por turma × por caixa e o geral soma tudo", () => {

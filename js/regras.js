@@ -124,6 +124,10 @@ export function formaDe(s) {
 }
 export function taxa(P, linha, forma) {
   const cfg = (P && P.comissao) || {};
+  // (28/11/2026) contrato com porcentagem própria (ex.: 20% do Roberto): a forma guarda a porcentagem
+  if (linha === "pct") return Number(forma) || 0;
+  // contrato antigo sem itens: a taxa do Álbum de formatura (como no Contrato do colégio)
+  if (linha === "aluguel") return taxa(P, "form", forma);
   // Contrato do colégio: porcentagem de cada item (beca, paspatur, certificado, canudo), definida nos Ajustes
   if (linha === "contrato") {
     const v = cfg.contrato && cfg.contrato[forma];

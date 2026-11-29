@@ -5,6 +5,7 @@
 //   por CAIXA = ano em que o dinheiro entrou (data de cada recebimento).
 // Valores em centavos. Gravado em resumos/modulos (o Dashboard abre lendo 1 documento).
 import { anoDaTurma } from "./contrato.js";
+import { ondeEsta } from "./contrato-colegio-regras.js";
 
 export const MODS = [
   ["aluguel", "👘 Aluguel de becas"],
@@ -49,22 +50,39 @@ export function recebimentos(f) {
       if (p && p.data) out.push({ mod: "va", data: p.data, c: cent(p.valor), turma, itens: [] });
     });
   });
-  // Aluguel: conta quando o aluno retira a beca (aluguel + produtos que levou)
+  // Aluguel (28/11/2026): o dinheiro que entrou de verdade. Alunos dos colégios: cada pagamento do Contrato do
+  // colégio que já está no caixa (pago no estúdio ou repassado), no dia em que entrou; aluguéis avulsos: o valor, na
+  // retirada. Antes contava só quando o aluno retirava a beca, e o que já tinha sido pago não aparecia.
+  (f.contratos || []).forEach(c =>
+    (c.pagamentos || [])
+      .filter(p => p && !p.excluido && ondeEsta(p) === "caixa")
+      .forEach(p => {
+        const data = String(p.repassadoEm || p.data || "").slice(0, 10);
+        if (data) out.push({ mod: "aluguel", data, c: cent(p.valor), turma: Number(c.ano) || 0, itens: [] });
+      })
+  );
+  (f.becas || [])
+    .filter(b => b.status !== "cancelado" && cent(b.valor))
+    .forEach(b => {
+      const data = String(b.retirada || b.criadoEm || "").slice(0, 10);
+      if (data) out.push({ mod: "aluguel", data, c: cent(b.valor), turma: Number(data.slice(0, 4)) || 0, itens: [] });
+    });
+  // produtos que o aluno levou na retirada: entram em "mais vendidos" (o dinheiro já está no contrato)
   (f.alugueis || [])
     .filter(a => RETIROU.includes(a.status) && !a.excluido)
     .forEach(a => {
       const h = (a.historico || []).find(x => x.para === "Retirou a beca");
       const data = String((h && h.em) || a.retirada || a.criadoEm || "").slice(0, 10);
-      if (!data) return;
       const prods = (a.produtos || []).filter(p => p.estado !== "estornado");
-      const c = cent(a.valor) + prods.reduce((t, p) => t + cent(p.valor) * (Number(p.qtd) || 0), 0);
-      out.push({
-        mod: "aluguel",
-        data,
-        c,
-        turma: Number(a.ano) || 0,
-        itens: prods.map(p => ({ produto: p.produto, qtd: Number(p.qtd) || 0 }))
-      });
+      if (data && prods.length)
+        out.push({
+          mod: "aluguel",
+          data,
+          c: 0,
+          turma: Number(a.ano) || 0,
+          itens: prods.map(p => ({ produto: p.produto, qtd: Number(p.qtd) || 0 })),
+          soItens: true
+        });
     });
   return out;
 }
@@ -84,7 +102,7 @@ export function resumirModulos(f, hoje) {
   recebimentos(f).forEach(r => {
     [mods[r.mod], mods.geral].forEach(m => {
       m.totalC += r.c;
-      m.n++;
+      if (!r.soItens) m.n++;
       soma(m.porMes, r.data.slice(0, 7), r.c);
       if (r.data >= corteDia) soma(m.porDia, r.data, r.c);
       if (r.turma) soma(m.porTurma, String(r.turma), r.c);
@@ -151,5 +169,10 @@ export async function lerFontesModulos(ler, hoje) {
     ler("produtos", []),
     ler("movEstoque", desde("em"))
   ]);
-  return { repasse, paspatur, formaturaAlunos, formandos, alugueis, insts, produtos, movEstoque };
+  const becas = await ler("becas", desde("criadoEm")).catch(() => []);
+  const contratos = (await ler("contratosColegio", []).catch(() => [])).filter(
+    c => c.criadoEm >= corte || Number(c.ano) >= Number(corte.slice(0, 4))
+  );
+  for (const c of contratos) c.pagamentos = await ler(`contratosColegio/${c.id}/pagamentos`, []).catch(() => []);
+  return { repasse, paspatur, formaturaAlunos, formandos, alugueis, insts, produtos, movEstoque, becas, contratos };
 }

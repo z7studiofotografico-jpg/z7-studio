@@ -12,7 +12,7 @@ import { prPorAno } from "./vendas-anos.js";
 import { areaHistorico } from "./vendas-historico.js";
 import { areaModulos } from "./vendas-modulos.js";
 import { FASES } from "./pr-fases.js";
-import { mesesAnteriores, rotuloAnterior, variacao, detalhe, alertas } from "./vendas-partes.js";
+import { mesesAnteriores, rotuloAnterior, variacao, detalhe, alertas, areaComissoes } from "./vendas-partes.js";
 let C,
   FS,
   db,
@@ -29,6 +29,7 @@ const AREAS = [
   ["alug", "👘 Aluguel"],
   ["funil", "💬 Funil"],
   ["equipe", "👥 Equipe"],
+  ["com", "💰 Comissões"],
   ["hist", "📈 Histórico"]
 ];
 // o resumo se refaz sozinho ao abrir quando tem mais de 1 hora (o botão "Atualizar agora" saiu)
@@ -222,6 +223,10 @@ function desenhar() {
   if (area === "pr") return areaPR(corpo, p, nomeP, a);
   if (area === "form") return areaForm(corpo, p, nomeP, a);
   if (area === "funil") return areaFunil(corpo, p, nomeP, a);
+  if (area === "com") {
+    areaComissoes(corpo, p, nomeP, { C, resumo, kpis, caixa, tabela, nomeDe });
+    return rodape(corpo);
+  }
   if (area === "equipe") {
     equipe(corpo, p, nomeP);
     return rodape(corpo);
@@ -381,14 +386,6 @@ function canvas(box, h) {
 function equipe(corpo, p, nomeP) {
   const comiss = new Set((C.vendedoresEmails || []).map(e => e.toLowerCase()));
   const nomesVend = new Set(C.vendedores || []);
-  if (resumo.aConferir)
-    corpo.append(
-      el(
-        "p",
-        "wait",
-        `⏳ ${resumo.aConferir} venda${resumo.aConferir > 1 ? "s" : ""} do PR a conferir: a comissão delas entra depois da conferência (PR → A conferir).`
-      )
-    );
   const box = caixa(corpo, "Equipe", nomeP + " · comissão: PR sobre a venda; kits da formatura sobre as parcelas pagas no período");
   const tb = el("div", "vdtab");
   const head = el("div", "vdtr th");

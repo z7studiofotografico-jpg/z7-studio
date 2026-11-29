@@ -1022,6 +1022,15 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
       (tab.match(/Pedro/g) || []).length === 1 && /R\$ 82,75/.test(tab),
       "Pedro aparece uma vez, comissão R$ 70 (PR Pix 20%) + R$ 12,75 (parcela 85 × 15%): " + tab.replace(/\s+/g, " ").slice(0, 160)
     );
+    // 💰 Comissões: todas as comissões da equipe numa tela
+    await pg.locator(".vdareas").getByText("💰 Comissões").click();
+    await calmo(pg);
+    const ct = await pg.textContent("#vdCorpo");
+    if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/dash-comissoes.png", fullPage: true });
+    ok(
+      /Comissão de cada pessoa/.test(ct) && /Pedro/.test(ct) && /R\$ 82,75/.test(ct) && /Falta pagar/.test(ct) && !/Ana Admin/.test(ct),
+      "Dashboard · Comissões: a comissão de cada pessoa da equipe (PR, Formatura, Aluguel), já paga e falta pagar"
+    );
     // um card de cada vez
     await pg.locator(".vdareas").getByText("🖼️ PR").click();
     await calmo(pg);

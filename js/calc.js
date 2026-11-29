@@ -62,12 +62,18 @@ export function resumir(fontes, hoje, emailPorNome) {
     if (pessoa) P(m, pessoa).vend += c;
   };
   // base de comissão: soma por "linha|forma" (a taxa é aplicada na tela, com os percentuais de Ajustes)
-  const comissao = (data, base, linha, forma, pessoa) => {
+  // paga = já foi paga à pessoa (só o Contrato do colégio marca isso): vai também para comPaga
+  const comissao = (data, base, linha, forma, pessoa, paga) => {
     const m = mes(data);
     if (!m || !pessoa) return;
     const k = linha + "|" + (forma || ""),
-      c = P(m, pessoa).com;
+      x = P(m, pessoa),
+      c = x.com;
     c[k] = (c[k] || 0) + centavos(base);
+    if (paga) {
+      const cp = (x.comPaga = x.comPaga || {});
+      cp[k] = (cp[k] || 0) + centavos(base);
+    }
   };
   const instPorId = Object.fromEntries(insts.map(i => [i.id, i]));
 
@@ -236,18 +242,24 @@ export function resumir(fontes, hoje, emailPorNome) {
 
   // Contrato do colégio: entra como venda quando o dinheiro chega ao estúdio (pago direto ou repassado);
   // a comissão de quem fechou é item por item e só conta depois de conferido
+  // (28/11/2026) a mesma conta do Aluguel de becas: a porcentagem do contrato (ex.: 20% do Roberto) vale primeiro;
+  // sem ela, item por item (Ajustes); pagamento antigo sem itens: a taxa do Álbum. Pagamento ainda não conferido
+  // fica em aConferirContrato (a comissão entra depois)
+  let aConferirContrato = 0;
   contratos.forEach(c => {
-    const pessoa = quem(c.respEmail, c.respNome);
+    const pessoa = quem(c.respEmail, c.respNome),
+      pct = Number(c.comissaoPct) || 0;
     (c.pagamentos || [])
-      .filter(p => p && ondeEsta(p) === "caixa")
+      .filter(p => p && !p.excluido && ondeEsta(p) === "caixa")
       .forEach(p => {
-        const d = p.repassadoEm || p.data;
+        const d = p.repassadoEm || p.data,
+          paga = !!p.comissaoPagaEm;
         venda(d, p.valor, "Contrato do colégio", "Becas", pessoa);
-        if (!p.conferido) return;
-        // item por item (porcentagem de cada item nos Ajustes); pagamento antigo sem itens: taxa do Álbum
+        if (!p.conferido) return void aConferirContrato++;
+        if (pct > 0) return comissao(d, p.valor, "pct", String(pct), pessoa, paga);
         const b = baseItens(p);
-        if (b) Object.entries(b).forEach(([k, c]) => comissao(d, reais(c), "contrato", k, pessoa));
-        else comissao(d, p.valor, "form", formaDe(p.forma) || "Dinheiro", pessoa);
+        if (b) Object.entries(b).forEach(([k, c]) => comissao(d, reais(c), "contrato", k, pessoa, paga));
+        else comissao(d, p.valor, "aluguel", formaDe(p.forma) || "Dinheiro", pessoa, paga);
       });
   });
 
@@ -283,6 +295,7 @@ export function resumir(fontes, hoje, emailPorNome) {
     aReceber: reais(aReceber),
     aConferir,
     aConferirFunil,
+    aConferirContrato,
     marcadas: marcadas.slice(0, 40),
     agora: { funil: agoraFunil, form: agoraForm, pr: agoraPR },
     geradoEm: new Date().toISOString(),
@@ -309,11 +322,12 @@ export function periodo(resumo, listaMeses) {
       o.n += v.n;
     }
     for (const [k, v] of Object.entries(b.pessoas)) {
-      const o = (out.pessoas[k] = out.pessoas[k] || { vend: 0, visitas: 0, fechados: 0, com: {} });
+      const o = (out.pessoas[k] = out.pessoas[k] || { vend: 0, visitas: 0, fechados: 0, com: {}, comPaga: {} });
       o.vend += v.vend;
       o.visitas += v.visitas;
       o.fechados += v.fechados;
       for (const [kk, c] of Object.entries(v.com)) o.com[kk] = (o.com[kk] || 0) + c;
+      for (const [kk, c] of Object.entries(v.comPaga || {})) o.comPaga[kk] = (o.comPaga[kk] || 0) + c;
     }
   });
   out.pr = juntar(listaMeses.map(m => (resumo.meses[m] || {}).pr).filter(Boolean));

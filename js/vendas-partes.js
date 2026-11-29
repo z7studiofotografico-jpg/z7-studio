@@ -1,7 +1,8 @@
 // Peças do Dashboard (28/11/2026): comparação com o período anterior, caixas recolhidas e "O que precisa de você".
 import { el } from "./ui.js";
 import * as U from "./util.js";
-import { brl, reais } from "./regras.js";
+import { brl, reais, taxa } from "./regras.js";
+import { comissaoDe } from "./calc.js";
 const moeda = c => brl(reais(c));
 
 // o período de comparação: mês passado ↔ este mês; o mês antes do passado; o mesmo trecho do ano passado; os 12 antes
@@ -83,4 +84,63 @@ export function alertas(corpo, resumo, quais) {
     box.append(r);
   });
   corpo.append(box);
+}
+
+// 💰 Comissões (28/11/2026, pedido do Adriano): todas as comissões da equipe numa tela só, por pessoa e por linha.
+// PR: sobre a venda conferida · Formatura: sobre as parcelas pagas no período · Aluguel (Contrato do colégio): sobre
+// os pagamentos conferidos, com a porcentagem do contrato (ou item por item). Só o Aluguel marca o que já foi pago.
+// D = { C, resumo, kpis, caixa, tabela, nomeDe }
+export function areaComissoes(corpo, p, nomeP, D) {
+  const { C, resumo, kpis, caixa, tabela, nomeDe } = D;
+  const tx = (l, f) => taxa(C.P, l, f);
+  const LINHAS = { pr: ["pr"], form: ["form", "adesao"], alug: ["pct", "contrato", "aluguel"] };
+  const parte = (com, ls) =>
+    comissaoDe({ com: Object.fromEntries(Object.entries(com || {}).filter(([k]) => ls.includes(k.split("|")[0]))) }, tx);
+  const vend = new Set((C.vendedoresEmails || []).map(e => e.toLowerCase()));
+  const nomesVend = new Set(C.vendedores || []);
+  const linhas = [];
+  let tot = 0,
+    totPaga = 0,
+    semForma = 0;
+  Object.entries(p.pessoas || {})
+    .filter(([k]) => vend.has(k) || nomesVend.has(k))
+    .sort((a, b) => nomeDe(a[0]).localeCompare(nomeDe(b[0]), "pt-BR"))
+    .forEach(([k, x]) => {
+      const pr = parte(x.com, LINHAS.pr),
+        fo = parte(x.com, LINHAS.form),
+        al = parte(x.com, LINHAS.alug),
+        pg = parte(x.comPaga, LINHAS.alug).total;
+      const t = pr.total + fo.total + al.total;
+      semForma += pr.semForma + fo.semForma;
+      if (!t) return;
+      tot += t;
+      totPaga += pg;
+      linhas.push([U.first(nomeDe(k)), moeda(pr.total), moeda(fo.total), moeda(al.total), moeda(t), moeda(pg), moeda(t - pg)]);
+    });
+  const s = n => (n > 1 ? "s" : "");
+  const espera = [];
+  if (resumo.aConferir) espera.push(`⏳ ${resumo.aConferir} venda${s(resumo.aConferir)} do PR a conferir`);
+  if (resumo.aConferirContrato)
+    espera.push(`⏳ ${resumo.aConferirContrato} pagamento${s(resumo.aConferirContrato)} do Aluguel (contrato do colégio) a conferir`);
+  if (espera.length) {
+    const box = el("section", "vdbox vdalerta");
+    box.append(el("h3", null, "⚠️ Ainda não entram na comissão"), el("small", null, "A comissão entra depois que você confere"));
+    espera.forEach(t => box.append(el("div", "vdrow", t)));
+    corpo.append(box);
+  }
+  kpis(corpo, [
+    ["Comissão da equipe", moeda(tot)],
+    ["Já paga (Aluguel)", moeda(totPaga), "ok"],
+    ["Falta pagar", moeda(tot - totPaga), tot - totPaga ? "late" : ""]
+  ]);
+  const b = caixa(corpo, "Comissão de cada pessoa", nomeP + " · só a equipe de vendas (Adriano e Luciana não recebem comissão)");
+  tabela(b, ["Pessoa", "PR", "Formatura", "Aluguel", "Total", "Já paga", "Falta pagar"], linhas, "Sem comissão no período.");
+  if (semForma) b.append(el("p", "hint", "⚠️ Há venda sem forma de pagamento: a comissão dela só entra depois de preencher a forma."));
+  corpo.append(
+    el(
+      "p",
+      "hint",
+      "Como é calculada: PR sobre a venda conferida (porcentagem de cada forma de pagamento, em ⚙️ Ajustes) · Formatura sobre as parcelas pagas no período · Aluguel sobre os pagamentos conferidos do contrato do colégio (a porcentagem do contrato; sem ela, a de cada item nos Ajustes). “Já paga” é marcada no contrato do colégio."
+    )
+  );
 }
