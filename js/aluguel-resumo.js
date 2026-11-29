@@ -81,8 +81,13 @@ export function kpisValores(C, k, alunos) {
     let comissao = 0;
     let paga = 0;
     let recep = 0; // (24/11/2026) a recepcionista do contrato soma no total
-    ls.forEach(([pags, contrato]) => {
+    let ajuste = 0; // (29/11/2026) colégio que paga: vale o valor combinado do contrato (ex.: inclui as fotos do evento)
+    ls.forEach(([pags, contrato], i) => {
       if (contrato && contrato.recepcionista && contrato.recepcionista.tem) recep += Number(contrato.recepcionista.valor) || 0;
+      if (contrato && contrato.quemPaga === "colegio" && Number(contrato.valor) > 0) {
+        const dosAlunos = vai.filter(a => `${a.instId}_${a.ano}` === ids[i]).reduce((t, a) => t + (Number(a.valor) || 0), 0);
+        ajuste += Number(contrato.valor) - dosAlunos;
+      }
       // só os pagamentos dos alunos desta lista (ou do colégio inteiro: entrada, antecipação, colégio que paga)
       const dele = pags.filter(p => !p.excluido && (!p.alunoId || deles.has(p.alunoId)));
       recebido += dele.reduce((t, p) => t + (Number(p.valor) || 0), 0);
@@ -95,9 +100,9 @@ export function kpisValores(C, k, alunos) {
             else comissao += v;
           });
     });
-    bT.textContent = brl(total + recep);
+    bT.textContent = brl(total + recep + ajuste);
     bRec.textContent = brl(recebido);
-    bR.textContent = brl(Math.max(0, total + recep - recebido));
+    bR.textContent = brl(Math.max(0, total + recep + ajuste - recebido));
     bC.textContent = brl(comissao);
     sC.textContent = paga ? `já paga: ${brl(paga)}` : "";
   });
