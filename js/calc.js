@@ -34,6 +34,12 @@ const novoFunil = () => ({ criados: 0, fechados: 0, perdidos: 0, v: 0, origem: {
 // fontes = { leads, prs, forms, insts, ens, becas, contratos } (listas de documentos); hoje = "AAAA-MM-DD"
 // contratos = Contrato do colégio, cada um com os seus pagamentos ({ ..., pagamentos: [...] })
 // emailPorNome: { "Pedro Vendedor": "pedro@..." } para juntar registros antigos (só com o nome) na mesma pessoa
+// forma da comissão da Formatura: o boleto da venda antecipada (contrato com o colégio) tem taxa própria (20%);
+// o boleto da venda posterior (depois das fotos) fica com a taxa do Boleto (9,5%)
+export function formaForm(f) {
+  const fp = formaDe(f.formaPag);
+  return fp === "Boleto" && f.venda !== "pos" && f.venda !== "rep" ? "Boleto antecipada" : fp;
+}
 export function resumir(fontes, hoje, emailPorNome) {
   const mapa = emailPorNome || {};
   // Quem é a pessoa: e-mail quando tiver (não muda), senão o e-mail achado pelo nome, senão o nome
@@ -155,15 +161,7 @@ export function resumir(fontes, hoje, emailPorNome) {
       }
       // comissão só depois da conferência do comprovante (vendas antigas, sem o campo, contam)
       if (r.conferido !== false)
-        comissao(
-          d,
-          r.valor,
-          "pr",
-          formaDe(r.formaPag),
-          pessoa,
-          false,
-          [r.nome, r.escola, r.codigo].filter(Boolean).join(" · ")
-        );
+        comissao(d, r.valor, "pr", formaDe(r.formaPag), pessoa, false, [r.nome, r.escola, r.codigo].filter(Boolean).join(" · "));
       else aConferir++;
     });
   // PR: contatos separados no mês (para a taxa de conversão)
@@ -221,7 +219,7 @@ export function resumir(fontes, hoje, emailPorNome) {
         p.data || f.vendidoEm,
         p.valor,
         col ? "adesao" : "form",
-        col ? "Boleto" : formaDe(f.formaPag),
+        col ? "Boleto" : formaForm(f),
         pessoa,
         false,
         [f.nome, inst.nome || f.instNome, f.codigo].filter(Boolean).join(" · ")

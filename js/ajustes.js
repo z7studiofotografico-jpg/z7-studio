@@ -193,6 +193,19 @@ export function ligarAjustes(ctx, o) {
     ic.setAttribute("aria-label", "Comissão da adesão (Kit 01)");
     ic.value = String(taxa({ comissao: cfg }, "adesao")).replace(".", ",");
     t.appendChild(ic);
+    // (29/11/2026) boleto da venda antecipada (contrato com o colégio): taxa própria; o "Boleto" da tabela acima é o da
+    // venda posterior (depois das fotos)
+    const sa = document.createElement("span");
+    sa.textContent = "🎓 Álbum · boleto da venda antecipada";
+    sa.style.gridColumn = "1 / 3";
+    t.appendChild(sa);
+    const ia = document.createElement("input");
+    ia.inputMode = "decimal";
+    ia.dataset.pct = "1";
+    ia.id = "comFormAnt";
+    ia.setAttribute("aria-label", "Comissão do álbum no boleto da venda antecipada");
+    ia.value = String(taxa({ comissao: cfg }, "form", "Boleto antecipada")).replace(".", ",");
+    t.appendChild(ia);
     // Contrato do colégio: porcentagem de cada item, sobre cada pagamento conferido (dividido pelos itens do pacote)
     ITENS_PACOTE.forEach(([k, n]) => {
       const sp = document.createElement("span");
@@ -225,6 +238,7 @@ export function ligarAjustes(ctx, o) {
       o[i.dataset.l][i.dataset.f] = num(i.value);
     });
     o.adesao = num($("comAdesao").value);
+    if ($("comFormAnt")) o.form["Boleto antecipada"] = num($("comFormAnt").value);
     o.contrato = {};
     document.querySelectorAll("#comTab input[data-item]").forEach(i => (o.contrato[i.dataset.item] = num(i.value)));
     return o;

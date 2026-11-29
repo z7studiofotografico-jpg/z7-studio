@@ -238,3 +238,12 @@ test("comissão (24/11/2026): fechado pelo dono não tem comissão; 'Paguei a co
   assert.equal(d.comissaoAPagar, 0);
   assert.equal(d.semComissao, true);
 });
+test("comissão da Formatura: boleto da venda antecipada (20%) separado do boleto da venda posterior (9,5%) (29/11/2026)", async () => {
+  const { formaForm } = await import("../js/calc.js");
+  const { taxa } = await import("../js/regras.js");
+  assert.equal(formaForm({ formaPag: "Boleto" }), "Boleto antecipada");
+  assert.equal(formaForm({ formaPag: "Boleto", venda: "pos" }), "Boleto");
+  assert.equal(formaForm({ formaPag: "Pix", venda: "pos" }), "Pix");
+  assert.equal(taxa({}, "form", "Boleto antecipada"), 20);
+  assert.equal(taxa({}, "form", "Boleto"), 9.5);
+});
