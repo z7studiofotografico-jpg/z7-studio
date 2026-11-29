@@ -3798,11 +3798,22 @@ button.cad-op {
   width: 100%;
 }
 .cmstab .vdtr {
-  grid-template-columns: 1.1fr repeat(6, 1fr) auto;
+  /* a coluna dos botões tem largura fixa: assim o título e cada linha ficam com as mesmas colunas */
+  grid-template-columns: minmax(0, 1.1fr) repeat(6, minmax(0, 1fr)) 196px;
   align-items: center;
 }
 .cmstab .vdtr .btn {
   white-space: nowrap;
+}
+/* números alinhados à direita, embaixo do título de cada coluna */
+@media (min-width: 621px) {
+  .cmstab .vdtr > :nth-child(n + 2):nth-child(-n + 7) {
+    text-align: right;
+    justify-self: end;
+  }
+  .cmstab .vdtr > :nth-child(8) {
+    justify-self: end;
+  }
 }
 .comhist {
   font-size: 0.85rem;
