@@ -442,3 +442,47 @@ th {
   font-size: 1.3rem;
   white-space: nowrap;
 }
+
+/* (30/11/2026) os botões do topo em ordem de prioridade e agrupados pela cor:
+   1º o principal (vermelho) · 2º dinheiro/confirmar (verde) · 3º conferir/datas (amarelo) · 4º imprimir (azul)
+   · 5º planilhas (roxo) · depois os sem cor · por último apagar */
+.agact > * {
+  order: 50;
+}
+.agact > .btn-primary {
+  order: 0;
+}
+.agact > .btn-verde,
+.agact > .btn:has(> .emo[data-i="banknote"]),
+.agact > .btn:has(> .emo[data-i="wallet"]),
+.agact > .btn:has(> .emo[data-i="card"]),
+.agact > .btn:has(> .emo[data-i="check"]),
+.agact > .btn:has(> .emo[data-i="phone"]),
+.agact > .btn:has(> .emo[data-i="message"]) {
+  order: 10;
+}
+.agact > .btn-amarelo,
+.agact > .btn:has(> .emo[data-i="search"]),
+.agact > .btn:has(> .emo[data-i="calendar"]),
+.agact > .btn:has(> .emo[data-i="clock"]),
+.agact > .btn:has(> .emo[data-i="refresh"]) {
+  order: 20;
+}
+.agact > .btn-azul,
+.agact > .btn:has(> .emo[data-i="printer"]),
+.agact > .btn:has(> .emo[data-i="file"]),
+.agact > .btn:has(> .emo[data-i="book"]) {
+  order: 30;
+}
+.agact > .btn-roxo,
+.agact > .btn:has(> .emo[data-i="download"]),
+.agact > .btn:has(> .emo[data-i="upload"]),
+.agact > .btn:has(> .emo[data-i="folder"]) {
+  order: 40;
+}
+.agact > .btn:has(> .emo[data-i="trash"]) {
+  order: 90;
+}
+.agact > .btn-primary {
+  order: 0 !important;
+}
