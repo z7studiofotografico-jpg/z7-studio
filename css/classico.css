@@ -434,10 +434,8 @@ th {
   min-width: 0;
 }
 .kpi small {
-  font-size: 0.8rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 0.78rem;
+  line-height: 1.25;
   display: block;
 }
 .kpi b {
