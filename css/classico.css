@@ -605,10 +605,16 @@ th {
   content: " · ";
   color: var(--muted);
 }
+.agrow {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
 .agrow .agact {
   align-items: center;
   flex-wrap: nowrap;
   gap: 6px;
+  flex: 1 1 100% !important; /* a situação e os botões numa linha embaixo do texto, à direita: o texto usa a largura toda */
+  justify-content: flex-end;
 }
 .agrow .agact .tag {
   white-space: nowrap;
