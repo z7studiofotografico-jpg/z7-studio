@@ -491,3 +491,31 @@ th {
 :is(.agact, .card .actions) > .btn-primary {
   order: 0 !important;
 }
+
+/* (30/11/2026) celular: numa linha só os nomes ficavam cortados ("Alun", "Preços mínimo").
+   No celular os botões e os quadros ficam numa grade certinha, 3 por linha, todos da mesma largura e alinhados
+   com as bordas dos cartões; a ordem de cor e prioridade continua a mesma. */
+@media (max-width: 600px) {
+  :is(.agact, .card .actions) {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    overflow: visible;
+  }
+  :is(.agact, .card .actions) .btn {
+    width: 100%;
+    font-size: 0.8rem;
+    padding: 6px 4px;
+    min-height: 36px;
+  }
+  .kpis {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+  .kpi small {
+    font-size: 0.72rem;
+  }
+  .kpi b {
+    font-size: 1.05rem;
+  }
+}
