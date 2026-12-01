@@ -416,9 +416,9 @@ th {
   flex: 1 1 auto; /* a linha de botões ocupa a largura toda: começa e termina junto com os cartões de baixo */
   justify-content: center;
   min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal; /* (30/11/2026) nunca corta o nome: se não couber, o nome quebra em duas linhas dentro do botão */
+  line-height: 1.15;
+  text-align: center;
   font-size: clamp(0.72rem, 1.45vw, 0.86rem);
   padding: 4px clamp(6px, 1vw, 10px);
   min-height: 30px;
