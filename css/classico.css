@@ -583,3 +583,33 @@ th {
   flex: 0 0 auto;
   white-space: nowrap;
 }
+
+/* (30/11/2026) Agenda no mesmo padrão da lista de alunos: cada compromisso numa linha compacta.
+   1ª linha: o título em negrito (e, à direita, a situação e os botões); 2ª linha: hora · contato · aviso, juntos */
+.agrow {
+  align-items: flex-start;
+  padding: 7px 0;
+}
+.agtxt {
+  display: block;
+  flex: 1 1 auto;
+  line-height: 1.35;
+}
+.agtxt > b {
+  display: block;
+}
+.agtxt > span {
+  display: inline;
+}
+.agtxt > span + span::before {
+  content: " · ";
+  color: var(--muted);
+}
+.agrow .agact {
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.agrow .agact .tag {
+  white-space: nowrap;
+}
