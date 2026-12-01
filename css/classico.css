@@ -403,7 +403,7 @@ th {
 
 /* (30/11/2026, pedido do Adriano) tudo numa linha só: os botões do topo de cada tela e os quadros de números.
    Os botões e os quadros ficam menores para caber; se a tela for estreita (celular), a linha corre para o lado. */
-:is(.agact, .card .actions) {
+:is(.agact, .quick, .actions, .cmsbts) {
   width: 100%;
   flex-basis: 100% !important;
   /* (30/11/2026) numa linha só: os botões diminuem para caber (sem correr para o lado) */
@@ -412,7 +412,7 @@ th {
   gap: clamp(3px, 0.6vw, 6px);
   min-width: 0;
 }
-:is(.agact, .card .actions) .btn {
+:is(.agact, .quick, .actions, .cmsbts) .btn {
   flex: 1 1 auto; /* a linha de botões ocupa a largura toda: começa e termina junto com os cartões de baixo */
   justify-content: center;
   min-width: 0;
@@ -451,44 +451,44 @@ th {
 /* (30/11/2026) os botões do topo e os dos cartões (cards) em ordem de prioridade e agrupados pela cor:
    1º o principal (vermelho) · 2º dinheiro/confirmar (verde) · 3º conferir/datas (amarelo) · 4º imprimir (azul)
    · 5º planilhas (roxo) · depois os sem cor · por último apagar */
-:is(.agact, .card .actions) > * {
+:is(.agact, .quick, .actions, .cmsbts) > * {
   order: 50;
 }
-:is(.agact, .card .actions) > .btn-primary {
+:is(.agact, .quick, .actions, .cmsbts) > .btn-primary {
   order: 0;
 }
-:is(.agact, .card .actions) > .btn-verde,
-:is(.agact, .card .actions) > .btn:has(> .emo[data-i="banknote"]),
-:is(.agact, .card .actions) > .btn:has(> .emo[data-i="wallet"]),
-:is(.agact, .card .actions) > .btn:has(> .emo[data-i="card"]),
-:is(.agact, .card .actions) > .btn:has(> .emo[data-i="check"]),
-:is(.agact, .card .actions) > .btn:has(> .emo[data-i="phone"]),
-:is(.agact, .card .actions) > .btn:has(> .emo[data-i="message"]) {
+:is(.agact, .quick, .actions, .cmsbts) > .btn-verde,
+:is(.agact, .quick, .actions, .cmsbts) > .btn:has(> .emo[data-i="banknote"]),
+:is(.agact, .quick, .actions, .cmsbts) > .btn:has(> .emo[data-i="wallet"]),
+:is(.agact, .quick, .actions, .cmsbts) > .btn:has(> .emo[data-i="card"]),
+:is(.agact, .quick, .actions, .cmsbts) > .btn:has(> .emo[data-i="check"]),
+:is(.agact, .quick, .actions, .cmsbts) > .btn:has(> .emo[data-i="phone"]),
+:is(.agact, .quick, .actions, .cmsbts) > .btn:has(> .emo[data-i="message"]) {
   order: 10;
 }
-:is(.agact, .card .actions) > .btn-amarelo,
-:is(.agact, .card .actions) > .btn:has(> .emo[data-i="search"]),
-:is(.agact, .card .actions) > .btn:has(> .emo[data-i="calendar"]),
-:is(.agact, .card .actions) > .btn:has(> .emo[data-i="clock"]),
-:is(.agact, .card .actions) > .btn:has(> .emo[data-i="refresh"]) {
+:is(.agact, .quick, .actions, .cmsbts) > .btn-amarelo,
+:is(.agact, .quick, .actions, .cmsbts) > .btn:has(> .emo[data-i="search"]),
+:is(.agact, .quick, .actions, .cmsbts) > .btn:has(> .emo[data-i="calendar"]),
+:is(.agact, .quick, .actions, .cmsbts) > .btn:has(> .emo[data-i="clock"]),
+:is(.agact, .quick, .actions, .cmsbts) > .btn:has(> .emo[data-i="refresh"]) {
   order: 20;
 }
-:is(.agact, .card .actions) > .btn-azul,
-:is(.agact, .card .actions) > .btn:has(> .emo[data-i="printer"]),
-:is(.agact, .card .actions) > .btn:has(> .emo[data-i="file"]),
-:is(.agact, .card .actions) > .btn:has(> .emo[data-i="book"]) {
+:is(.agact, .quick, .actions, .cmsbts) > .btn-azul,
+:is(.agact, .quick, .actions, .cmsbts) > .btn:has(> .emo[data-i="printer"]),
+:is(.agact, .quick, .actions, .cmsbts) > .btn:has(> .emo[data-i="file"]),
+:is(.agact, .quick, .actions, .cmsbts) > .btn:has(> .emo[data-i="book"]) {
   order: 30;
 }
-:is(.agact, .card .actions) > .btn-roxo,
-:is(.agact, .card .actions) > .btn:has(> .emo[data-i="download"]),
-:is(.agact, .card .actions) > .btn:has(> .emo[data-i="upload"]),
-:is(.agact, .card .actions) > .btn:has(> .emo[data-i="folder"]) {
+:is(.agact, .quick, .actions, .cmsbts) > .btn-roxo,
+:is(.agact, .quick, .actions, .cmsbts) > .btn:has(> .emo[data-i="download"]),
+:is(.agact, .quick, .actions, .cmsbts) > .btn:has(> .emo[data-i="upload"]),
+:is(.agact, .quick, .actions, .cmsbts) > .btn:has(> .emo[data-i="folder"]) {
   order: 40;
 }
-:is(.agact, .card .actions) > .btn:has(> .emo[data-i="trash"]) {
+:is(.agact, .quick, .actions, .cmsbts) > .btn:has(> .emo[data-i="trash"]) {
   order: 90;
 }
-:is(.agact, .card .actions) > .btn-primary {
+:is(.agact, .quick, .actions, .cmsbts) > .btn-primary {
   order: 0 !important;
 }
 
@@ -496,13 +496,13 @@ th {
    No celular os botões e os quadros ficam numa grade certinha, 3 por linha, todos da mesma largura e alinhados
    com as bordas dos cartões; a ordem de cor e prioridade continua a mesma. */
 @media (max-width: 600px) {
-  :is(.agact, .card .actions) {
+  :is(.agact, .quick, .actions, .cmsbts) {
     display: grid !important;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
     overflow: visible;
   }
-  :is(.agact, .card .actions) .btn {
+  :is(.agact, .quick, .actions, .cmsbts) .btn {
     width: 100%;
     font-size: 0.8rem;
     padding: 5px 4px;
