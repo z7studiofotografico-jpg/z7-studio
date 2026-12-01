@@ -215,6 +215,7 @@ const EMO = {
 const RX = /(\p{Extended_Pictographic})\uFE0F?/gu,
   TEM = /\p{Extended_Pictographic}/u;
 const PULA = "textarea,input,select,option,script,style,svg,pre,[contenteditable],[data-sem-ico],.previa,.emo";
+// eslint-disable-next-line no-unused-vars
 function estilos() {
   if (document.getElementById("emoIcones")) return;
   const css = Object.keys(P)
@@ -264,7 +265,7 @@ function varrer(raiz) {
   nos.forEach(trocarNo);
 }
 export function ligarIconesEmoji() {
-  estilos();
+  // (30/11/2026) sem o desenho por cima: o emoji colorido aparece como antes; o span só marca a cor do botão
   varrer(document.body);
   new MutationObserver(ms =>
     ms.forEach(m => {
