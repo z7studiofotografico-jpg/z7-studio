@@ -207,15 +207,16 @@ h2,
 
 /* assinatura do Z7: o ID do aluno em letra de máquina, como a numeração de uma prova de contato */
 .lc-id {
+  /* (30/11/2026) o ID continua em destaque, igual antes (fundo, letra forte): só muda para a letra de máquina */
   font-family: var(--f-mono);
-  font-size: 0.78rem;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  background: transparent;
-  border: 1px solid var(--line);
-  color: var(--muted);
-  border-radius: 4px;
-  padding: 0 6px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  background: var(--chip);
+  color: var(--fg);
+  border: 0;
+  border-radius: 6px;
+  padding: 1px 7px;
 }
 
 /* números alinhados em colunas */
