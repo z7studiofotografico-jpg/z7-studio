@@ -1,7 +1,7 @@
 // Formaturas → Venda Antecipada → Cobranças (18/11/2026: no mesmo desenho das outras listas do app).
 // Em cima: a busca (nome, ID ou telefone) e o colégio; os botões da régua ("📣 Lembretes de hoje" / "Todas do mês");
 // embaixo, uma linha por aluno (ID, nome, colégio · turma · kit, a parcela e o selo). Tocar abre o cartão com os botões.
-import { cobrarWa, registrarPagamento, pagaPorPix, umaVez, atrasado, retornoFormando } from "./turma.js";
+import { cobrarWa, pagaParcela, pagaPorPix, umaVez, atrasado, retornoFormando } from "./turma.js";
 import { linhasRetorno } from "./retorno.js";
 import { brl, pagasDe, nParcelas, valorParcela, esperadas, ehKit01, quitado, vencDa, somar, recebido, emAberto } from "./regras.js";
 import { etapaHoje, filtroLembretes } from "./va-regua.js";
@@ -178,7 +178,7 @@ function cartao(f, venc, et, at, o) {
       U.mkBtn(
         "✅ Parcela paga",
         "btn-ok",
-        umaVez(() => registrarPagamento(C, f))
+        umaVez(() => pagaParcela(C, f))
       ),
       U.mkBtn(
         "💠 Paga por Pix",

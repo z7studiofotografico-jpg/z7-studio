@@ -724,11 +724,16 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
       "Formaturas: 'Pediu contato depois' guarda motivo e data (histórico de motivos)"
     );
     await pg.locator("#fmCorpo .lc-item").filter({ hasText: "Lucas" }).getByText("✅ Parcela paga").click();
+    // (01/12/2026) agora pergunta a data (já vem hoje) — confirma em Registrar
+    await pg.locator(".sheet").last().locator("button[type=submit]").click();
     await calmo(pg);
     s = await store();
     ok(
-      s["formandos/f1"].pagamentos.length === 2 && s["formandos/f1"].pagas === 2 && s["formandos/f1"].pagamentos[1].valor === 85,
-      "parcela registrada com valor e data"
+      s["formandos/f1"].pagamentos.length === 2 &&
+        s["formandos/f1"].pagas === 2 &&
+        s["formandos/f1"].pagamentos[1].valor === 85 &&
+        s["formandos/f1"].pagamentos[1].data === iso(hoje),
+      "parcela registrada com valor e data escolhida"
     );
 
     // Turma: novo formando com 400 em 3x

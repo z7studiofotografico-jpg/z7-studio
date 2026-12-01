@@ -86,6 +86,12 @@ export async function registrarPagamento(ctx, f, o = {}) {
     r.ja ? "Esse aluno já está quitado" : `Parcela ${r.n} de ${U.first(title(f.nome))} registrada` + (o.forma ? ` (${o.forma})` : "")
   );
 }
+// Parcela paga: pergunta a data (hoje já preenchida) para lançar pagamentos em dias diferentes
+// (ex.: o aluno pagou a de outubro dia 28 e a de novembro dia 30, e depois segue mensal)
+export async function pagaParcela(ctx, f) {
+  const d = await pedirData("Parcela paga", "Data do pagamento", { padrao: hoje(), max: hoje(), ok: "Registrar" });
+  if (d) await registrarPagamento(ctx, f, { data: d });
+}
 // Venda Antecipada: a parcela do boleto foi paga por Pix (com a data do Pix)
 export async function pagaPorPix(ctx, f) {
   const d = await pedirData("Paga por Pix", "Data do Pix", { padrao: hoje(), max: hoje(), ok: "Registrar" });
@@ -560,7 +566,7 @@ function card(T, f, candSet) {
       U.mkBtn(
         "✅ Parcela paga",
         "btn-ok",
-        umaVez(() => registrarPagamento(C, f))
+        umaVez(() => pagaParcela(C, f))
       ),
       U.mkBtn(
         "💠 Paga por Pix",
