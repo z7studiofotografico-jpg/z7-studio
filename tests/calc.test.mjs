@@ -178,3 +178,60 @@ test("desempenho de cada pessoa: só os números dela", async () => {
   assert.equal(p.pr.n, 1);
   assert.equal(idResumoPessoa("Pedro.Silva@x.com"), "pessoa_pedro-silva-x-com");
 });
+
+test("Formatura venda antecipada: parcela com data futura não entra na comissão (só quando chega)", () => {
+  const forms = [
+    {
+      ano: 2026,
+      venda: "ant",
+      formaPag: "Boleto",
+      valor: 376.38,
+      parcelas: 2,
+      pagas: 2,
+      instNome: "C.E. Ney Cidade Palmeiro",
+      codigo: "26CEPNCP-37",
+      nome: "IZAMARA",
+      respEmail: "roberto@x.com",
+      vendidoEm: "2026-11-05",
+      pagamentos: [
+        { data: "2026-11-05", valor: 191.88, forma: "Boleto" },
+        { data: "2026-12-05", valor: 184.5, forma: "Boleto" } // vence depois de "hoje"
+      ]
+    }
+  ];
+  const r = resumir({ forms }, "2026-12-01");
+  const itens = ((r.meses["2026-12"] || {}).pessoas || {})["roberto@x.com"];
+  // a parcela de novembro gera comissão; a de dezembro (futura) não aparece ainda
+  const nov = ((r.meses["2026-11"].pessoas || {})["roberto@x.com"] || {}).itens || [];
+  const dez = ((r.meses["2026-12"] || { pessoas: {} }).pessoas["roberto@x.com"] || {}).itens || [];
+  assert.equal(nov.filter(i => i[0] === "form").length, 1, "novembro: 1 parcela na comissão");
+  assert.equal(dez.filter(i => i[0] === "form").length, 0, "dezembro (futuro): nenhuma parcela na comissão ainda");
+  // mas o recebido continua somando a parcela lançada em dezembro
+  assert.equal(r.meses["2026-12"].form.recAlb, 18450);
+  void itens;
+});
+
+test("Formatura venda antecipada: quando a data chega, a parcela entra na comissão", () => {
+  const forms = [
+    {
+      ano: 2026,
+      venda: "ant",
+      formaPag: "Boleto",
+      valor: 376.38,
+      parcelas: 2,
+      pagas: 2,
+      instNome: "C.E. Ney Cidade Palmeiro",
+      codigo: "26CEPNCP-37",
+      nome: "IZAMARA",
+      respEmail: "roberto@x.com",
+      vendidoEm: "2026-11-05",
+      pagamentos: [
+        { data: "2026-11-05", valor: 191.88, forma: "Boleto" },
+        { data: "2026-12-05", valor: 184.5, forma: "Boleto" }
+      ]
+    }
+  ];
+  const r = resumir({ forms }, "2026-12-10"); // já passou de 05/12
+  const dez = ((r.meses["2026-12"].pessoas || {})["roberto@x.com"] || {}).itens || [];
+  assert.equal(dez.filter(i => i[0] === "form").length, 1, "dezembro: a parcela já entra na comissão");
+});

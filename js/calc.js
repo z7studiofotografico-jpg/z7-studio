@@ -215,16 +215,21 @@ export function resumir(fontes, hoje, emailPorNome) {
       if (pessoa) soma(Fo.pessoas, pessoa, "vend", cv);
     }
     pagamentosDe(f).forEach(p => {
-      comissao(
-        p.data || f.vendidoEm,
-        p.valor,
-        col ? "adesao" : "form",
-        col ? "Boleto" : formaForm(f),
-        pessoa,
-        false,
-        [f.nome, inst.nome || f.instNome, f.codigo].filter(Boolean).join(" · ")
-      );
-      const mpg = mes(p.data || f.vendidoEm);
+      const dPg = p.data || f.vendidoEm;
+      // (01/12/2026) a comissão da Formatura conta cada parcela só quando a data chega: uma parcela com vencimento
+      // no futuro (ex.: boleto lançado pela planilha antes de a família pagar) só entra na comissão na data dela,
+      // não tudo de uma vez. O recebido continua somando o que foi lançado.
+      if (dPg && dPg <= hoje)
+        comissao(
+          dPg,
+          p.valor,
+          col ? "adesao" : "form",
+          col ? "Boleto" : formaForm(f),
+          pessoa,
+          false,
+          [f.nome, inst.nome || f.instNome, f.codigo].filter(Boolean).join(" · ")
+        );
+      const mpg = mes(dPg);
       if (mpg) {
         const Fo = M(mpg).form,
           c = centavos(p.valor);
