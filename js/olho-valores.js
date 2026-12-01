@@ -1,4 +1,3 @@
-import { icone } from "./icones.js";
 // 👁 Valores escondidos (17/11/2026): todo valor em R$ do app fica apagado até tocar no olho (no topo). Vale para o
 // admin e para a equipe, em todas as telas, sem precisar mexer em cada uma: um observador acha os textos com "R$"
 // e põe cada valor num <span class="vlr">. A escolha fica guardada neste aparelho. Na impressão os valores saem.
@@ -17,7 +16,7 @@ function aplicar(ver) {
   document.body.classList.toggle("ver-valores", ver);
   const b = document.getElementById("btnOlho");
   if (b) {
-    b.replaceChildren(icone(ver ? "eye" : "eyeOff"));
+    b.textContent = ver ? "👁" : "🙈";
     b.setAttribute("aria-pressed", String(ver));
     b.title = ver ? "Esconder os valores" : "Mostrar os valores";
     b.setAttribute("aria-label", b.title);

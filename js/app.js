@@ -53,7 +53,7 @@ import { ligarOlho } from "./olho-valores.js";
 import { ligarBuscaSelect } from "./busca-select.js";
 import * as Equipe from "./equipe.js";
 import { definirExtras as feriadosExtras } from "./feriados.js";
-import { icone, trocarIcones, ligarIconesEmoji } from "./icones.js";
+import { icone, ligarIconesEmoji } from "./icones.js";
 
 const $ = id => document.getElementById(id);
 const CFG = self.Z7_CONFIG || {};
@@ -522,7 +522,6 @@ addEventListener("hashchange", () => {
   if (location.hash !== hashAtual) route();
 });
 $("btnBack").onclick = () => ir(telaDeCima());
-trocarIcones();
 ligarIconesEmoji(); // (29/11/2026) os ícones de traço fino da tela inicial e do topo
 
 // ---------- botão voltar do celular ----------

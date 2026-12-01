@@ -4,7 +4,7 @@ import { textoRecepcionista } from "./recepcionista.js";
 import { title } from "./ui.js";
 import * as U from "./util.js";
 import { ocultoParaMim } from "./confirmar.js";
-import { nomeFaixa, nomeCapelo, usoDosAlunos, tamanhoBeca, idadeBeca, TAMANHOS } from "./becas-estoque.js";
+import { usoDosAlunos, tamanhoBeca, idadeBeca, TAMANHOS } from "./becas-estoque.js";
 import { pedirFiltros } from "./relatorio.js";
 import { contatoRel, ordemCodigo } from "./aluno-id.js";
 import { pacoteDoAluno, textoPacote } from "./contrato-colegio-regras.js";
@@ -119,13 +119,23 @@ export async function relatorioAluguel(C, lista, filtro, insts = []) {
   const arr = filtrarRelatorio(base, Object.assign({}, f, { tipoDe }), hoje);
   // contrato de cada colégio e ano (id = instId_ano): o kit do aluno sem pacote próprio é o padrão do contrato
   const contratos = {};
+  // (30/11/2026) e os pagamentos de cada contrato: o relatório mostra o que já foi pago e quanto falta
+  const pags = {};
   await Promise.all(
     [...new Set(arr.map(a => `${a.instId}_${a.ano}`))].map(id =>
-      C.FS.getDoc(C.FS.doc(C.db, "contratosColegio", id))
-        .then(s => s.exists() && (contratos[id] = s.data()))
-        .catch(() => {})
+      Promise.all([
+        C.FS.getDoc(C.FS.doc(C.db, "contratosColegio", id))
+          .then(s => s.exists() && (contratos[id] = s.data()))
+          .catch(() => {}),
+        C.FS.getDocs(C.FS.collection(C.db, "contratosColegio", id, "pagamentos"))
+          .then(q => (pags[id] = q.docs.map(d => d.data()).filter(p => !p.excluido)))
+          .catch(() => (pags[id] = []))
+      ])
     )
   );
+  const idC = a => `${a.instId}_${a.ano}`;
+  const valorDe = a => (a.naoParticipa ? 0 : Number(a.valor) || 0);
+  const pagoDe = a => (pags[idC(a)] || []).filter(p => p.alunoId === a.id).reduce((t, p) => t + (Number(p.valor) || 0), 0);
   // o kit: quem não vai participar não tem kit (não usa o padrão do contrato); só o Paspatur é o Paspatur
   // (23/11/2026) o kit mostra o que foi vendido de verdade (paspatur, canudo, certificado, fotos…); quem é só do
   // Paspatur mostra os itens dele (não "beca adulta sem tamanho")
@@ -149,7 +159,8 @@ export async function relatorioAluguel(C, lista, filtro, insts = []) {
     "Contato",
     "Turma",
     "Kit",
-    ...(comBeca ? ["Beca", "Faixa / capelo"] : []),
+    "Valor",
+    ...(comBeca ? ["Beca"] : []),
     "Status",
     ...(comBeca ? ["Devolução"] : [])
   ];
@@ -159,19 +170,50 @@ export async function relatorioAluguel(C, lista, filtro, insts = []) {
     contatoRel(a.tel, ""),
     [a.serie, a.turma].filter(Boolean).join(" · "),
     kit(a),
-    ...(comBeca
-      ? [
-          usaBeca(a) ? (a.becaTipo ? tamanhoBeca(a).replace(" · sem tamanho", " (sem tamanho)") : "a medir") : "—",
-          usaBeca(a) ? [a.faixa && nomeFaixa(a.faixa), a.capelo && nomeCapelo(a.capelo)].filter(Boolean).join(" · ") : ""
-        ]
-      : []),
+    valorDe(a) ? brl(valorDe(a)) : "",
+    ...(comBeca ? [usaBeca(a) ? (a.becaTipo ? tamanhoBeca(a).replace(" · sem tamanho", " (sem tamanho)") : "a medir") : "—"] : []),
     situacaoAluguel(a, hoje).replace(/^Só o Paspatur · /, ""),
     ...(comBeca ? [usaBeca(a) && a.devolucao ? U.fmtDate(a.devolucao) : ""] : [])
   ];
   // separa por colégio, ou por colégio e turma (a turma sai em cada linha também)
   const porTurma = f.por === "turma";
-  const cs = cols;
-  const ln = linha;
+  // (30/11/2026) Pago e Falta de cada aluno, quando os pagamentos do colégio foram lançados com o nome do aluno
+  const comPagoAluno = l => (pags[idC(l[0])] || []).some(p => p.alunoId);
+  const iValor = cols.indexOf("Valor");
+  const csDe = l => (comPagoAluno(l) ? [...cols.slice(0, iValor + 1), "Pago", "Falta", ...cols.slice(iValor + 1)] : cols);
+  const lnDe = l => a => {
+    const r = linha(a);
+    if (!comPagoAluno(l)) return r;
+    const pg = pagoDe(a);
+    return [...r.slice(0, iValor + 1), pg ? brl(pg) : "", valorDe(a) ? brl(Math.max(0, valorDe(a) - pg)) : "", ...r.slice(iValor + 1)];
+  };
+  // a conta do colégio: valor total (colégio que paga: o valor do contrato), o que já entrou e quanto falta
+  const contaDe = l => {
+    const c = contratos[idC(l[0])] || {};
+    const total =
+      (c.quemPaga === "colegio" && Number(c.valor) > 0 ? Number(c.valor) : l.reduce((t, a) => t + valorDe(a), 0)) +
+      (c.recepcionista && c.recepcionista.tem ? Number(c.recepcionista.valor) || 0 : 0);
+    const ids = new Set(l.map(a => a.id));
+    const ps = (pags[idC(l[0])] || [])
+      .filter(p => !p.alunoId || ids.has(p.alunoId))
+      .sort((a, b) => String(a.data).localeCompare(String(b.data)));
+    const rec = ps.reduce((t, p) => t + (Number(p.valor) || 0), 0);
+    return { total, rec, falta: Math.max(0, total - rec), ps };
+  };
+  // os kits do colégio com o valor de cada um, para conferir com a conta da diretora
+  const kitsDe = l => {
+    const m = {};
+    l.filter(a => !a.naoParticipa).forEach(a => {
+      const k = kit(a) + "|" + valorDe(a);
+      m[k] = (m[k] || 0) + 1;
+    });
+    return Object.entries(m)
+      .map(([k, n]) => {
+        const [nome, v] = k.split("|");
+        return [nome, brl(Number(v)), n, brl(Number(v) * n)];
+      })
+      .sort((a, b) => b[2] - a[2]);
+  };
   const porCol = {};
   arr.forEach(a => {
     // "5° ano" e "5º ano" são a mesma série (17/11/2026)
@@ -252,14 +294,41 @@ export async function relatorioAluguel(C, lista, filtro, insts = []) {
       ...(arr.length ? [] : [{ titulo: "Nenhum aluno com esses filtros", nota: "Volte e escolha outro colégio, turma ou situação." }]),
       ...Object.entries(porCol)
         .sort((a, b) => a[0].localeCompare(b[0], "pt-BR"))
-        .map(([c, l]) => ({
-          titulo: title(c),
-          // (24/11/2026) quem coloca as becas: "Recepcionista: Carla (21) 9…" ou "Recepcionista: não tem"
-          nota: [`${l.length} aluno${l.length === 1 ? "" : "s"}`, textoRecepcionista(contratos[`${l[0].instId}_${l[0].ano}`], false)]
-            .filter(Boolean)
-            .join(" · "),
-          tabela: { cols: cs, linhas: l.sort(ordemCodigo).map(ln) }
-        }))
+        .flatMap(([c, l]) => {
+          const ct = contaDe(l);
+          const pagos = ct.ps.filter(p => !p.alunoId);
+          return [
+            {
+              titulo: title(c),
+              // (24/11/2026) quem coloca as becas: "Recepcionista: Carla (21) 9…" ou "Recepcionista: não tem"
+              nota: [`${l.length} aluno${l.length === 1 ? "" : "s"}`, textoRecepcionista(contratos[idC(l[0])], false)]
+                .filter(Boolean)
+                .join(" · "),
+              // (30/11/2026) o que já foi pago e quanto falta, e os pagamentos com a data
+              kpis: [
+                ["Valor total", brl(ct.total)],
+                ["Já pago", brl(ct.rec)],
+                ["Falta pagar", brl(ct.falta)]
+              ]
+            },
+            ...(pagos.length
+              ? [
+                  {
+                    titulo: title(c) + " · pagamentos recebidos",
+                    tabela: {
+                      cols: ["Data", "Valor", "Forma", "Obs."],
+                      linhas: pagos.map(p => [U.fmtDate(p.data), brl(Number(p.valor) || 0), p.forma || "", p.obs || p.descricao || ""])
+                    }
+                  }
+                ]
+              : []),
+            {
+              titulo: title(c) + " · kits e valores",
+              tabela: { cols: ["Kit", "Valor de cada", "Alunos", "Total"], linhas: kitsDe(l) }
+            },
+            { titulo: title(c) + " · alunos", tabela: { cols: csDe(l), linhas: l.sort(ordemCodigo).map(lnDe(l)) } }
+          ];
+        })
     ]
   };
 }

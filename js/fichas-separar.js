@@ -181,7 +181,7 @@ export function abrirSepararPelaFicha(C, depois) {
       // mandou o E.M. Manoel Gomes, que era contrato de certificado + canudo, para o PR)
       const DESTINOS = [
         ["alugueis", "📄 Contrato do colégio", "aluguel de becas, certificado, canudo, kits"],
-        ["formaturaAlunos", "🎓 Formatura", "venda antecipada (boleto)"],
+        ["formaturaAlunos", "🎓 Formatura", "venda posterior · Linha de Frente (depois das fotos)"], // (30/11/2026) era "venda antecipada": errado, estes alunos vão para a Linha de Frente
         ["repasse", "🖼️ PR", "kit quadro + porta-retratos"],
         ["repasse:paspatur", "📒 Paspatur", "kit Paspatur (livro A4)"]
       ];
