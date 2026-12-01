@@ -523,3 +523,46 @@ th {
     font-size: 1.05rem;
   }
 }
+
+/* (30/11/2026) nenhuma linha correndo para o lado: as abas (Resumo, PR, Formaturas…) e os filtros (Todos, Em dia,
+   Cobranças…) diminuem para caber numa linha só, de ponta a ponta; no celular viram uma grade alinhada */
+.chips,
+.vdareas,
+.ja-abas {
+  overflow: visible !important;
+  flex-wrap: nowrap;
+  scrollbar-width: none;
+  gap: clamp(3px, 0.6vw, 6px);
+}
+.chips > *,
+.vdareas > *,
+.ja-abas > * {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: clamp(0.7rem, 1.35vw, 0.9rem);
+  padding-inline: clamp(5px, 0.9vw, 12px);
+}
+@media (max-width: 600px) {
+  .chips,
+  .vdareas,
+  .ja-abas {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .chips > *,
+  .vdareas > *,
+  .ja-abas > * {
+    width: 100%;
+    white-space: normal;
+    line-height: 1.15;
+    text-align: center;
+    font-size: 0.8rem;
+    padding: 6px 4px;
+    min-height: 36px;
+  }
+}
