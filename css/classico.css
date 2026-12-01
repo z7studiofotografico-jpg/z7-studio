@@ -400,3 +400,47 @@ th {
 .stage::first-letter {
   text-transform: uppercase !important;
 }
+
+/* (30/11/2026, pedido do Adriano) tudo numa linha só: os botões do topo de cada tela e os quadros de números.
+   Os botões e os quadros ficam menores para caber; se a tela for estreita (celular), a linha corre para o lado. */
+.agact {
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  gap: 6px;
+  padding-bottom: 2px;
+}
+.agact .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-size: 0.84rem;
+  padding: 5px 10px;
+  min-height: 32px;
+}
+.vhead {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.kpis {
+  grid-template-columns: none !important;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(118px, 1fr);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  gap: 8px;
+}
+.kpi {
+  padding: 10px 12px;
+  min-width: 0;
+}
+.kpi small {
+  font-size: 0.8rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+.kpi b {
+  font-size: 1.3rem;
+  white-space: nowrap;
+}
