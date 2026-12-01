@@ -44,8 +44,8 @@ const PERIODOS = [
   ["ano", "Este ano"],
   ["12m", "Últimos 12 meses"]
 ];
-const AZUL = "#2563eb",
-  AZUL_CLARO = "rgba(37,99,235,.14)",
+const AZUL = "#b3202a", // (29/11/2026) gráficos no vermelho do Z7; o nome ficou AZUL para não mexer no resto
+  AZUL_CLARO = "rgba(179,32,42,.10)",
   GRAFITE = "#3f4652";
 const moeda = c => brl(reais(c)); // recebe centavos
 

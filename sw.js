@@ -194,7 +194,9 @@ const SHELL = [
   "./js/migracao.js",
   "./js/contrato.js",
   "./js/previa.js",
-  "./css/app.css"
+  "./css/app.css",
+  "./css/classico.css",
+  "./js/icones.js"
 ];
 
 importScripts("./config.js");

@@ -6,7 +6,7 @@ import * as U from "./util.js";
 import { brl, reais } from "./regras.js";
 import { lerPercentual, anoDaPlanilha, resumoDoAno, colegiosNosAnos, destaques } from "./historico-dados.js";
 
-const AZUL = "#2563eb",
+const AZUL = "#b3202a", // (29/11/2026) gráficos no vermelho do Z7; o nome ficou AZUL para não mexer no resto
   GRAFITE = "#3f4652",
   VERDE = "#1f7a4d",
   LARANJA = "#d97706";

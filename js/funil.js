@@ -146,7 +146,7 @@ function renderChips() {
     b.type = "button";
     b.className = "chip";
     b.setAttribute("aria-pressed", String(filter === k));
-    b.textContent = k === "ABERTOS" ? "Em aberto" : k === "TODOS" ? "Todos" : k === "MEUS" ? "Só os meus" : k;
+    b.textContent = k === "ABERTOS" ? "Em aberto" : k === "TODOS" ? "Todos" : k === "MEUS" ? "Só os meus" : k.charAt(0) + k.slice(1).toLowerCase();
     const n = document.createElement("span");
     n.className = "n";
     n.textContent = counts[k];

@@ -1,0 +1,430 @@
+/* Visual "clássico" do Z7 (29/11/2026, etapa 1 do unslop, aprovado pelo Adriano).
+   Direção: o sistema de um estúdio de formatura. Mundo do estúdio: papel fotográfico, prova de contato, beca preta
+   com detalhe vermelho. Fundo papel claro quase neutro; preto e vermelho do Z7 só onde importam; títulos numa serifada
+   clássica (Newsreader), sem maiúsculas gritando; ícones de traço fino; os IDs dos alunos em letra de máquina, como a
+   numeração de uma prova de contato.
+   Esta folha vem depois do app.css: ajusta o que já existe, sem mudar telas nem funções. */
+:root {
+  --bg: #f6f4f0;
+  --surface: #ffffff;
+  --fg: #1d1a17;
+  --muted: #6e675f;
+  --line: rgba(29, 26, 23, 0.1);
+  --chip: #eeebe5;
+  --next: #faf8f4;
+  --bar: #151413;
+  --bar-fg: #f2efe9;
+  --f-title: "Newsreader", Georgia, "Times New Roman", serif;
+  --f-display: var(--f-body);
+  --f-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141312;
+    --surface: #1b1a18;
+    --fg: #efebe4;
+    --muted: #a39d94;
+    --line: rgba(239, 235, 228, 0.09);
+    --chip: #262422;
+    --next: #201e1c;
+  }
+}
+
+/* sem maiúsculas gritando e sem letras esticadas: hierarquia por tamanho e cor */
+body,
+body * {
+  text-transform: none !important;
+  letter-spacing: normal !important;
+}
+body {
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+}
+b,
+strong {
+  font-weight: 600;
+}
+
+/* títulos na serifada clássica */
+h1,
+h2,
+.hello,
+.vhead h2,
+.tile b,
+.vdbox h3,
+.sheet h2,
+.sheet-h h2 {
+  font-family: var(--f-title);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.hello {
+  font-size: 2.25rem;
+  line-height: 1.1;
+  margin: 8px 0 0;
+}
+.hello-sub {
+  margin: -8px 0 4px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+.hello-sub:empty {
+  display: none;
+}
+.vhead h2 {
+  font-size: 2rem;
+  line-height: 1.1;
+}
+
+/* o sublinhado vermelho saía em todo subtítulo de caixa e de campo: some, o vermelho fica para o que importa */
+.vdbox h3,
+.field > label:not(.chk) {
+  text-decoration: none;
+}
+.vdbox h3 {
+  font-size: 1.3rem;
+}
+.field > label:not(.chk) {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+/* topo: preto da beca, marca do Z7, botões discretos com ícone */
+.brand {
+  font-family: var(--f-title);
+  font-weight: 500;
+  font-size: 1.45rem;
+  letter-spacing: 0;
+}
+.brand span {
+  color: #e0525b;
+  font-style: normal;
+}
+.topbar .btn {
+  border-color: rgba(242, 239, 233, 0.16);
+  font-weight: 500;
+}
+.topbar .btn:hover {
+  background: rgba(242, 239, 233, 0.08);
+}
+.topbar .btn .ico,
+.btn .ico {
+  flex: none;
+}
+#btnOlho,
+#btnPrices {
+  width: 38px;
+  justify-content: center;
+  padding-inline: 0;
+}
+.topbar .back {
+  gap: 2px;
+  padding-inline: 8px 12px;
+}
+
+/* botões e chips: peso médio, cantos de controle, sem pílula em tudo */
+.btn {
+  font-weight: 500;
+  transition:
+    background-color 0.15s var(--ease),
+    border-color 0.15s var(--ease),
+    color 0.15s var(--ease);
+}
+.btn:active {
+  transform: scale(0.98);
+}
+.chip {
+  font-family: var(--f-body);
+  font-weight: 500;
+  font-size: 0.9rem;
+  border-radius: 8px;
+}
+
+/* tela inicial: cartões calmos, ícone fino, título serifado, "Abrir" discreto */
+.tiles {
+  gap: 12px;
+}
+.tile {
+  border-radius: 14px;
+  padding: 20px;
+  gap: 4px;
+  min-height: 0;
+  transition: border-color 0.15s var(--ease);
+}
+.tile:hover {
+  border-color: rgba(29, 26, 23, 0.28);
+}
+.tile:active {
+  transform: none;
+}
+.tile-ico {
+  color: var(--muted);
+  font-size: 0;
+  line-height: 0;
+  margin-bottom: 4px;
+}
+.tile-ico .ico {
+  width: 22px;
+  height: 22px;
+}
+.tile b {
+  font-size: 1.35rem;
+  margin-top: 4px;
+  line-height: 1.2;
+}
+.tile small {
+  font-size: 0.9rem;
+  line-height: 1.4;
+}
+.tile-n {
+  font-weight: 500;
+  color: var(--muted);
+  padding-top: 16px;
+}
+/* o número que pede ação continua em vermelho (ex.: "3 para hoje", "27 passaram do prazo") */
+.tile-n:not(:empty):not(:only-child) {
+  color: var(--accent);
+}
+
+/* quadros de número: sem faixas coloridas em cima; a cor fica no número que pede atenção */
+.kpi,
+.kpi.late,
+.kpi.ok {
+  border-top: 1px solid var(--line);
+}
+.kpi small {
+  font-weight: 500;
+}
+.kpi b {
+  font-weight: 500;
+  font-size: 1.55rem;
+}
+.kpi.late b {
+  color: var(--late);
+}
+
+/* assinatura do Z7: o ID do aluno em letra de máquina, como a numeração de uma prova de contato */
+.lc-id {
+  font-family: var(--f-mono);
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  border-radius: 4px;
+  padding: 0 6px;
+}
+
+/* números alinhados em colunas */
+.vdtr,
+.kpi b,
+.lc-valor {
+  font-variant-numeric: tabular-nums;
+}
+
+/* foco visível para quem usa o teclado */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* movimento: só o que explica algo, com uma curva só */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* emoji da interface → ícone de traço fino na cor do texto (js/icones.js, ligarIconesEmoji) */
+.emo {
+  display: inline-block;
+  width: 1.05em;
+  height: 1.05em;
+  min-width: 14px;
+  min-height: 14px;
+  max-width: 18px;
+  max-height: 18px;
+  font-size: 0;
+  line-height: 0;
+  vertical-align: -0.17em;
+  background-color: currentColor;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  opacity: 0.85;
+  overflow: hidden;
+}
+.btn .emo,
+.chip .emo {
+  margin-right: 2px;
+}
+
+/* abas grandes (Linha de Frente / Repasse, Venda Antecipada…): título serifado; a escolhida em preto, como a beca */
+.seg b {
+  font-family: var(--f-title);
+  font-weight: 500;
+  font-size: 1.3rem;
+}
+.seg {
+  transition:
+    background-color 0.15s var(--ease),
+    border-color 0.15s var(--ease);
+}
+.seg:not([aria-selected="true"]):hover {
+  border-color: rgba(29, 26, 23, 0.28);
+}
+
+/* "Como funciona": texto de ajuda calmo */
+details > summary {
+  font-weight: 500;
+}
+.help ol,
+details ol {
+  color: var(--muted);
+}
+.help ol b,
+details ol b {
+  color: var(--fg);
+  font-weight: 500;
+}
+
+/* avisos: sem gritar, cantos de cartão */
+.notice {
+  border-radius: 12px;
+}
+
+/* tabelas e listas: cabeçalho em cinza, sem negrito pesado */
+th {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* botão principal: o vermelho do Z7 é o único preenchido da tela */
+.btn-primary {
+  font-weight: 500;
+}
+
+/* topo no celular: a marca não quebra em duas linhas */
+.brand {
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .brand {
+    font-size: 0;
+    flex: 0 0 auto;
+  }
+  .topbar-in .who {
+    margin-left: auto;
+  }
+  .topbar .back {
+    font-size: 0;
+    padding-inline: 10px;
+  }
+  .topbar-in {
+    gap: 8px;
+  }
+  .brand img {
+    margin-right: 6px;
+  }
+}
+
+/* botões com cor (29/11/2026, pedido do Adriano: "mais cores para chamar atenção").
+   Cada cor quer dizer uma coisa, sempre a mesma no sistema todo:
+   vermelho cheio = criar/ação principal · verde = dinheiro, conferir e WhatsApp · azul = imprimir, relatório e documento
+   · roxo = planilha, importar e exportar · amarelo = conferir fotos, datas e retorno · texto vermelho = apagar.
+   Tom suave (fundo clarinho, borda e letra na cor), para chamar a atenção sem gritar. */
+:root {
+  --t-verde-bg: #e7f3eb;
+  --t-verde-bd: #b9dbc5;
+  --t-verde-fg: #1d6a40;
+  --t-azul-bg: #e8effa;
+  --t-azul-bd: #c3d4ef;
+  --t-azul-fg: #1f4e8c;
+  --t-roxo-bg: #f0eaf8;
+  --t-roxo-bd: #d6c9ec;
+  --t-roxo-fg: #5a378e;
+  --t-amar-bg: #fbf0d9;
+  --t-amar-bd: #ebd29c;
+  --t-amar-fg: #855600;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --t-verde-bg: rgba(52, 168, 98, 0.14);
+    --t-verde-bd: rgba(52, 168, 98, 0.4);
+    --t-verde-fg: #7fd3a1;
+    --t-azul-bg: rgba(80, 130, 220, 0.14);
+    --t-azul-bd: rgba(80, 130, 220, 0.4);
+    --t-azul-fg: #9dbcf0;
+    --t-roxo-bg: rgba(150, 110, 220, 0.15);
+    --t-roxo-bd: rgba(150, 110, 220, 0.4);
+    --t-roxo-fg: #c4a8f0;
+    --t-amar-bg: rgba(230, 170, 50, 0.14);
+    --t-amar-bd: rgba(230, 170, 50, 0.4);
+    --t-amar-fg: #f0c56a;
+  }
+}
+.btn-azul,
+.btn:not(.btn-primary):not(.btn-verde):has(> .emo[data-i="printer"]),
+.btn:not(.btn-primary):not(.btn-verde):has(> .emo[data-i="file"]),
+.btn:not(.btn-primary):not(.btn-verde):has(> .emo[data-i="book"]) {
+  background: var(--t-azul-bg) !important;
+  border-color: var(--t-azul-bd) !important;
+  color: var(--t-azul-fg) !important;
+}
+.btn-roxo,
+.btn:not(.btn-primary):not(.btn-verde):has(> .emo[data-i="download"]),
+.btn:not(.btn-primary):not(.btn-verde):has(> .emo[data-i="upload"]),
+.btn:not(.btn-primary):not(.btn-verde):has(> .emo[data-i="folder"]) {
+  background: var(--t-roxo-bg) !important;
+  border-color: var(--t-roxo-bd) !important;
+  color: var(--t-roxo-fg) !important;
+}
+.btn-amarelo,
+.btn:not(.btn-primary):not(.btn-verde):has(> .emo[data-i="search"]),
+.btn:not(.btn-primary):not(.btn-verde):has(> .emo[data-i="calendar"]),
+.btn:not(.btn-primary):not(.btn-verde):has(> .emo[data-i="clock"]),
+.btn:not(.btn-primary):not(.btn-verde):has(> .emo[data-i="refresh"]) {
+  background: var(--t-amar-bg) !important;
+  border-color: var(--t-amar-bd) !important;
+  color: var(--t-amar-fg) !important;
+}
+.btn:not(.btn-primary):not(.btn-verde):has(> .emo[data-i="banknote"]),
+.btn:not(.btn-primary):not(.btn-verde):has(> .emo[data-i="wallet"]),
+.btn:not(.btn-primary):not(.btn-verde):has(> .emo[data-i="card"]),
+.btn:not(.btn-primary):not(.btn-verde):has(> .emo[data-i="check"]),
+.btn:not(.btn-primary):not(.btn-verde):has(> .emo[data-i="phone"]),
+.btn:not(.btn-primary):not(.btn-verde):has(> .emo[data-i="message"]) {
+  background: var(--t-verde-bg) !important;
+  border-color: var(--t-verde-bd) !important;
+  color: var(--t-verde-fg) !important;
+}
+.btn:not(.btn-primary):has(> .emo[data-i="trash"]) {
+  color: var(--accent) !important;
+}
+.btn-azul:hover,
+.btn-roxo:hover,
+.btn-amarelo:hover,
+.btn:has(> .emo):hover {
+  filter: brightness(0.97);
+}
+.btn-verde {
+  font-weight: 500;
+}
+
+/* selos de situação (APROVAR, ATRASADO, NOVO LEAD…) em letra normal, só a primeira maiúscula */
+.stage {
+  display: inline-block;
+  font-family: var(--f-body);
+  font-weight: 500;
+  text-transform: lowercase !important;
+}
+.stage::first-letter {
+  text-transform: uppercase !important;
+}

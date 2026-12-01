@@ -66,7 +66,7 @@ export async function show() {
   k.id = "pdKpis";
   const chips = el("div", "chips");
   chips.id = "pdChips";
-  const q = el("input");
+  const q = el("input", "search");
   q.type = "search";
   q.placeholder = "Buscar produto ou insumo";
   q.setAttribute("aria-label", "Buscar produto ou insumo");

@@ -608,6 +608,30 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
   const { pg, erros, store } = await abrir(ADRIANO, migrar(base));
   await calmo(pg);
   let s = await store();
+  if (process.env.FOTOS) {
+    // (29/11/2026) visual clássico: a tela inicial no celular e no computador
+    await pg.screenshot({ path: process.env.FOTOS + "/inicio-celular.png", fullPage: true });
+    await pg.setViewportSize({ width: 1280, height: 900 });
+    await calmo(pg);
+    await pg.screenshot({ path: process.env.FOTOS + "/inicio-computador.png", fullPage: true });
+    // o Dashboard e as Comissões só na rodada só de fotos (abrir antes grava o resumo e muda os números do teste)
+    const telas = ["pr", "formaturas", "becas", "agenda", "funil", "instituicoes", "produtos"];
+    if (process.env.SO_FOTOS_INICIO) telas.push("vendas", "comissoes");
+    for (const t of telas) {
+      await ir(pg, "#" + t);
+      await calmo(pg);
+      await pg.screenshot({ path: process.env.FOTOS + "/" + t + "-computador.png" });
+    }
+    await ir(pg, "#home");
+    await pg.setViewportSize({ width: 420, height: 900 });
+    await calmo(pg);
+    if (process.env.SO_FOTOS_INICIO) {
+      await ir(pg, "#comissoes");
+      await calmo(pg);
+      await pg.screenshot({ path: process.env.FOTOS + "/comissoes-celular.png" });
+      process.exit(0);
+    }
+  }
   await etapa(pg, "Início e dados atualizados", async () => {
     ok(s["instituicoes/i1"].respEmail === PEDRO, "colégio ganhou o e-mail do responsável");
     ok(s["instituicoes/i3"].respEmail === "", "colégio antigo sem responsável ganhou respEmail vazio (aparece na carteira da equipe)");

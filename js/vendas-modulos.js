@@ -6,7 +6,7 @@ import * as U from "./util.js";
 import { brl, reais } from "./regras.js";
 import { MODS, resumirModulos, lerFontesModulos } from "./modulos-calc.js";
 
-const AZUL = "#2563eb",
+const AZUL = "#b3202a", // (29/11/2026) gráficos no vermelho do Z7; o nome ficou AZUL para não mexer no resto
   VERDE = "#1f7a4d";
 const moeda = c => brl(reais(c || 0));
 const MESES_C = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];

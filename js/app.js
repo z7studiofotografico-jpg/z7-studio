@@ -53,6 +53,7 @@ import { ligarOlho } from "./olho-valores.js";
 import { ligarBuscaSelect } from "./busca-select.js";
 import * as Equipe from "./equipe.js";
 import { definirExtras as feriadosExtras } from "./feriados.js";
+import { icone, trocarIcones, ligarIconesEmoji } from "./icones.js";
 
 const $ = id => document.getElementById(id);
 const CFG = self.Z7_CONFIG || {};
@@ -422,7 +423,7 @@ async function route() {
   });
   $(VIEWS[key]).hidden = false;
   $("btnBack").hidden = key === "home";
-  $("btnBack").textContent = INST_NOMES[key] ? "‹ Instituições" : "‹ Início";
+  $("btnBack").replaceChildren(icone("chevronLeft", 16), INST_NOMES[key] ? "Instituições" : "Início");
   if (agendaMod && key !== "agenda") agendaMod.hide();
   if (vendasMod && key !== "vendas" && key !== "comissoes") vendasMod.hide();
   if (formMod && key !== "formaturas") formMod.hide();
@@ -521,6 +522,8 @@ addEventListener("hashchange", () => {
   if (location.hash !== hashAtual) route();
 });
 $("btnBack").onclick = () => ir(telaDeCima());
+trocarIcones();
+ligarIconesEmoji(); // (29/11/2026) os ícones de traço fino da tela inicial e do topo
 
 // ---------- botão voltar do celular ----------
 // As telas trocam o endereço no lugar (sem empilhar histórico). O "voltar" do celular:

@@ -11,8 +11,10 @@ export function criarInicio(ctx, Funil) {
     pode = m => ctx.pode(m);
   let repCount = { at: 0, n: null };
   function renderHome() {
-    const h = new Date().getHours();
-    $("hello").textContent = (h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite") + (ctx.me ? ", " + first(ctx.me) : "") + "!";
+    // (29/11/2026, visual clássico) o título diz onde você está; embaixo, o dia e quem está usando
+    $("hello").textContent = "Início";
+    const dia = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
+    if ($("helloSub")) $("helloSub").textContent = dia.charAt(0).toUpperCase() + dia.slice(1) + (ctx.me ? " · " + first(ctx.me) : "");
     const { late, today } = Funil.contagem();
     $("tVendas").textContent = ctx.isAdmin ? "Abrir" : "Meu desempenho";
     // lista de nomes dos colégios para o cadastro de alunos (a equipe sem Instituições lê dela): o admin atualiza 1x por dia

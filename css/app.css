@@ -83,7 +83,7 @@ body {
 }
 .brand {
   font-family: var(--f-display);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 1.6rem;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -132,7 +132,7 @@ body {
 }
 .hello {
   font-family: var(--f-display);
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.02em;
   margin: 4px 0 0;
@@ -185,7 +185,7 @@ body {
 .tile-n {
   margin-top: auto;
   padding-top: 10px;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.9rem;
   color: var(--accent);
 }
@@ -301,17 +301,17 @@ details.hist summary {
 .lote .lnum {
   display: block;
   margin-top: 4px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--accent);
 }
 .lnum {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--accent);
   margin: 4px 0;
 }
 .whats select {
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--accent);
   background: var(--surface);
   border: 1px solid var(--line);
@@ -484,7 +484,7 @@ details.hist summary {
 }
 .pill {
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   padding: 1px 7px;
@@ -582,7 +582,7 @@ details.guide {
 details.guide summary {
   cursor: pointer;
   font-family: var(--f-display);
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   font-size: 1.1rem;
@@ -723,7 +723,7 @@ details.guide summary {
   align-items: flex-start;
 }
 .name {
-  font-weight: 700;
+  font-weight: 600;
   font-size: 1.05rem;
   margin: 0;
   overflow-wrap: anywhere;
@@ -756,7 +756,7 @@ details.guide summary {
   color: var(--accent);
 }
 .tag.id {
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
 }
@@ -767,7 +767,7 @@ details.guide summary {
 .tag.id {
   background: var(--chip);
   color: var(--fg);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
 }
@@ -899,7 +899,7 @@ details.guide summary {
 .vdbox h3 {
   margin: 0;
   font-size: 1.15rem;
-  font-weight: 800;
+  font-weight: 600;
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
@@ -958,7 +958,7 @@ details.guide summary {
   }
   .vdtr span:first-child {
     grid-column: 1/-1;
-    font-weight: 700;
+    font-weight: 600;
   }
   .vdtr span[data-l]:not([data-l=""])::before {
     content: attr(data-l) ": ";
@@ -1076,7 +1076,7 @@ details.guide summary {
   font-size: 0.72rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--accent);
 }
 .next p {
@@ -1265,7 +1265,7 @@ details.guide summary {
   font-size: 0.95rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  font-weight: 800;
+  font-weight: 600;
   color: var(--fg);
   text-decoration: underline;
   text-decoration-thickness: 2px;
@@ -1357,7 +1357,7 @@ details.tamtipo {
 }
 details.tamtipo summary {
   cursor: pointer;
-  font-weight: 800;
+  font-weight: 600;
   font-size: 1rem;
   padding: 4px 0;
 }
@@ -1382,7 +1382,7 @@ details.tamtipo .estgrid {
 }
 .vdareas .chip {
   flex: 0 0 auto;
-  font-weight: 700;
+  font-weight: 600;
 }
 .vdareas .chip[aria-selected="true"] {
   background: var(--ink, #1c1b1f);
@@ -1400,11 +1400,11 @@ details.tamtipo .estgrid {
 }
 .kpi .vdvar.sobe {
   color: var(--ok, #2e7d32);
-  font-weight: 700;
+  font-weight: 600;
 }
 .kpi .vdvar.desce {
   color: var(--late, #b0151f);
-  font-weight: 700;
+  font-weight: 600;
 }
 /* o que precisa de você */
 .vdalerta {
@@ -1450,7 +1450,7 @@ details.tamtipo .estgrid {
   font-style: normal;
   font-size: 0.8rem;
   color: var(--late, #b0151f);
-  font-weight: 700;
+  font-weight: 600;
 }
 .vdetapa.late {
   border-color: var(--late, #b0151f);
@@ -1583,7 +1583,7 @@ details.tamtipo .estgrid {
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: #b3202a;
-  font-weight: 700;
+  font-weight: 600;
 }
 .rel-cab h1 {
   font-family: var(--f-display);
@@ -1643,7 +1643,7 @@ details.tamtipo .estgrid {
 .rel-tab th {
   text-align: left;
   background: #f3f2f1;
-  font-weight: 700;
+  font-weight: 600;
   padding: 6px 8px;
   border-bottom: 1px solid #dedadb;
 }
@@ -1979,7 +1979,7 @@ details.tamtipo .estgrid {
   left: 4px;
   background: rgba(28, 27, 29, 0.85);
   color: #fff;
-  font-weight: 700;
+  font-weight: 600;
   font-size: 0.8rem;
   border-radius: 999px;
   min-width: 22px;
@@ -1996,7 +1996,7 @@ details.tamtipo .estgrid {
   background: var(--ok);
   color: #fff;
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 600;
   padding: 2px 0;
   text-align: center;
 }
@@ -2040,7 +2040,7 @@ details.tamtipo .estgrid {
   background: none;
   border-left: 0;
   color: var(--muted);
-  font-weight: 700;
+  font-weight: 600;
 }
 .ev-formatura {
   border-left-color: #7c3aed;
@@ -2177,7 +2177,7 @@ details.tamtipo .estgrid {
   border-radius: 8px;
   padding: 2px 8px;
   font-size: 0.78rem;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   flex: none;
 }
@@ -2191,22 +2191,22 @@ details.tamtipo .estgrid {
 .chip.ch-pend {
   border-color: var(--warn);
   background: var(--warn-soft);
-  font-weight: 700;
+  font-weight: 600;
 }
 .chip.ch-nao {
   border-color: var(--late);
   background: var(--late-soft);
-  font-weight: 700;
+  font-weight: 600;
 }
 .chip.ch-visitado {
   border-color: #2563eb;
   background: #e3ecfd;
-  font-weight: 700;
+  font-weight: 600;
 }
 .chip.ch-fechado {
   border-color: var(--ok);
   background: var(--ok-soft);
-  font-weight: 700;
+  font-weight: 600;
 }
 .chip[aria-pressed="true"].ch-pend,
 .chip[aria-pressed="true"].ch-nao,
@@ -2402,7 +2402,7 @@ details.tamtipo .estgrid {
   gap: 10px;
 }
 .vend-mes {
-  font-weight: 700;
+  font-weight: 600;
   font-size: 1.25rem;
   margin: 0;
 }
@@ -2499,7 +2499,7 @@ button.lc-linha[aria-expanded="true"] {
   background: #efe7fb;
   color: #5b2fa6;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 @media (prefers-color-scheme: dark) {
   .tag.pas {
@@ -2537,7 +2537,7 @@ button.lc-linha[aria-expanded="true"] {
 }
 .lc-selo {
   font-size: 0.72rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.03em;
   background: var(--chip);
   border-radius: 6px;
@@ -2856,7 +2856,7 @@ button.lc-linha[aria-expanded="true"] {
   height: 20px;
   padding: 0 5px;
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2924,7 +2924,7 @@ button.lc-linha[aria-expanded="true"] {
   border-radius: 50%;
   background: var(--bar);
   color: var(--bar-fg);
-  font-weight: 700;
+  font-weight: 600;
   font-size: 13px;
 }
 .cad-g3 {
@@ -2979,7 +2979,7 @@ button.lc-linha[aria-expanded="true"] {
 .cad-rot {
   display: block;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.4px;
   margin: 10px 0 4px;
@@ -3056,7 +3056,7 @@ button.lc-linha[aria-expanded="true"] {
 }
 .cad-ja small::after {
   content: " · já tem";
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ok);
 }
 .cad-mod {
@@ -3264,7 +3264,7 @@ button.lc-linha[aria-expanded="true"] {
   border-radius: 6px;
   padding: 1px 7px;
   margin-bottom: 2px;
-  font-weight: 800;
+  font-weight: 600;
   font-size: 0.95rem;
   letter-spacing: 0.03em;
   font-variant-numeric: tabular-nums;
@@ -3440,7 +3440,7 @@ body:not(.ver-valores) .vlr {
 }
 .eb-sub {
   font-size: 0.8rem;
-  font-weight: 700;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted);
@@ -3469,7 +3469,7 @@ body:not(.ver-valores) .vlr {
   flex: 1;
 }
 .eb-topo .tag {
-  font-weight: 700;
+  font-weight: 600;
   padding: 3px 10px;
   border-radius: 999px;
 }
@@ -3486,7 +3486,7 @@ body:not(.ver-valores) .vlr {
   font-size: 0.75rem;
   text-transform: uppercase;
   color: var(--muted);
-  font-weight: 700;
+  font-weight: 600;
   padding: 4px 6px;
   border-bottom: 1px solid var(--line);
 }
@@ -3504,7 +3504,7 @@ body:not(.ver-valores) .vlr {
 }
 .eb-tab tr.eb-falta td {
   color: var(--late, #b3261e);
-  font-weight: 700;
+  font-weight: 600;
 }
 .eb-outros {
   display: flex;
@@ -3711,7 +3711,7 @@ button.cad-op {
 }
 .fase-ponto {
   color: #d0202b;
-  font-weight: 800;
+  font-weight: 600;
 }
 .fase-barra {
   margin: 8px 0 4px;
@@ -3738,7 +3738,7 @@ button.cad-op {
 .fase-passo.atual {
   background: #2b2d31;
   color: #fff;
-  font-weight: 700;
+  font-weight: 600;
 }
 .fase-linha {
   display: flex;
@@ -3754,7 +3754,7 @@ button.cad-op {
 }
 .fase-det.late {
   color: #d0202b;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* 🔒 WhatsApp sem gravar: a lista some e fica só o aviso para conectar (whatsapp-conexao.js) */
@@ -3835,7 +3835,7 @@ button.cad-op {
   all: unset;
   cursor: pointer;
   color: inherit;
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: underline dotted;
   text-underline-offset: 3px;
 }
