@@ -571,3 +571,15 @@ th {
   min-width: 0;
   max-width: 100%;
 }
+
+/* Agenda: os botões de cada compromisso (Editar, Lembrar…) ficam do tamanho deles, ao lado do texto */
+.agrow .agact {
+  width: auto;
+  flex: 0 0 auto !important;
+  flex-basis: auto !important;
+  overflow: visible;
+}
+.agrow .agact .btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
