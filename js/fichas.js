@@ -334,8 +334,12 @@ export function abrirCadastroAutomatico(C, colNome = "") {
       const bFaltou = U.mkBtn("➕ Incluir o aluno que faltou", "btn-sm", () =>
         import("./aluno-que-faltou.js").then(m => m.abrirAlunoQueFaltou(C, montar)).catch(e => C.handleErr(e))
       );
+      // 🙂 (01/12/2026) separar as fotos pelo rosto (não depende da ordem nem da 1ª foto ser a ficha)
+      const bRosto = U.mkBtn("🙂 Separar por rosto", "btn-sm", () =>
+        import("./rostos-tela.js").then(m => m.abrirSepararPorRosto(C)).catch(e => C.handleErr(e))
+      );
       const acoes = el("div", "eb-bts");
-      acoes.append(bSep, bAlu, bFaltou);
+      acoes.append(bSep, bRosto, bAlu, bFaltou);
       p.append(acoes, bPastas, lista, U.mkBtn("Fechar", "", close));
       const { FS, db } = C;
       async function montar() {

@@ -1259,6 +1259,17 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
     await pg.locator("#tileCadastrar").click();
     await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "🤖 Cadastro automático" }).click();
     const ca = pg.locator(".sheet").filter({ hasText: "🤖 Cadastro automático" });
+    if (process.env.FOTOS) {
+      // prévia da tela "Separar por rosto" (o navegador do teste não abre pastas, então fingimos que abre)
+      await pg.evaluate(() => (window.showDirectoryPicker = async () => ({ name: "LUCIANA", entries: async function* () {} })));
+      await ca.getByRole("button", { name: "🙂 Separar por rosto" }).click();
+      const rr = pg.locator(".sheet").filter({ hasText: "Separar por rosto" }).last();
+      await rr.getByText("Para onde vão esses alunos").waitFor({ timeout: 6000 });
+      await rr.getByRole("button", { name: /Adicionar pasta/ }).click();
+      await rr.getByText("📁 LUCIANA").waitFor({ timeout: 4000 });
+      await pg.screenshot({ path: process.env.FOTOS + "/separar-rosto.png" });
+      await rr.getByRole("button", { name: "Fechar" }).click();
+    }
     await ca.getByRole("button", { name: /Conferir \(1\)/ }).click();
     const cf = pg.locator(".sheet").filter({ hasText: "Conferir fichas" });
     await cf.getByText("Sem número na ficha").waitFor({ timeout: 8000 });

@@ -196,7 +196,10 @@ const SHELL = [
   "./js/previa.js",
   "./css/app.css",
   "./css/classico.css",
-  "./js/icones.js"
+  "./js/icones.js",
+  "./js/rostos-motor.js",
+  "./js/rostos-separar.js",
+  "./js/rostos-tela.js"
 ];
 
 importScripts("./config.js");
@@ -273,6 +276,16 @@ self.addEventListener("fetch", e => {
             })
         )
       )
+    );
+    return;
+  }
+  // Modelos de reconhecimento de rosto (arquivos grandes que não mudam): usa a cópia guardada e só baixa a 1ª vez
+  // (senão o app baixaria os ~37 MB toda vez que a tela de separar por rosto abrisse)
+  if (url.origin === self.location.origin && url.pathname.includes("/modelos/")) {
+    e.respondWith(
+      caches
+        .open(CDN)
+        .then(c => c.match(e.request).then(r => r || fetch(e.request).then(res => (res.ok && c.put(e.request, res.clone()), res))))
     );
     return;
   }
