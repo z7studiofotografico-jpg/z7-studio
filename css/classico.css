@@ -404,6 +404,8 @@ th {
 /* (30/11/2026, pedido do Adriano) tudo numa linha só: os botões do topo de cada tela e os quadros de números.
    Os botões e os quadros ficam menores para caber; se a tela for estreita (celular), a linha corre para o lado. */
 :is(.agact, .card .actions) {
+  width: 100%;
+  flex-basis: 100% !important;
   /* (30/11/2026) numa linha só: os botões diminuem para caber (sem correr para o lado) */
   flex-wrap: nowrap !important;
   overflow: hidden;
@@ -411,7 +413,8 @@ th {
   min-width: 0;
 }
 :is(.agact, .card .actions) .btn {
-  flex: 0 1 auto;
+  flex: 1 1 auto; /* a linha de botões ocupa a largura toda: começa e termina junto com os cartões de baixo */
+  justify-content: center;
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
