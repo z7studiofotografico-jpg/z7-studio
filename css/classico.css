@@ -403,14 +403,14 @@ th {
 
 /* (30/11/2026, pedido do Adriano) tudo numa linha só: os botões do topo de cada tela e os quadros de números.
    Os botões e os quadros ficam menores para caber; se a tela for estreita (celular), a linha corre para o lado. */
-.agact {
+:is(.agact, .card .actions) {
   flex-wrap: nowrap !important;
   overflow-x: auto;
   scrollbar-width: thin;
   gap: 6px;
   padding-bottom: 2px;
 }
-.agact .btn {
+:is(.agact, .card .actions) .btn {
   flex: 0 0 auto;
   white-space: nowrap;
   font-size: 0.84rem;
@@ -443,46 +443,46 @@ th {
   white-space: nowrap;
 }
 
-/* (30/11/2026) os botões do topo em ordem de prioridade e agrupados pela cor:
+/* (30/11/2026) os botões do topo e os dos cartões (cards) em ordem de prioridade e agrupados pela cor:
    1º o principal (vermelho) · 2º dinheiro/confirmar (verde) · 3º conferir/datas (amarelo) · 4º imprimir (azul)
    · 5º planilhas (roxo) · depois os sem cor · por último apagar */
-.agact > * {
+:is(.agact, .card .actions) > * {
   order: 50;
 }
-.agact > .btn-primary {
+:is(.agact, .card .actions) > .btn-primary {
   order: 0;
 }
-.agact > .btn-verde,
-.agact > .btn:has(> .emo[data-i="banknote"]),
-.agact > .btn:has(> .emo[data-i="wallet"]),
-.agact > .btn:has(> .emo[data-i="card"]),
-.agact > .btn:has(> .emo[data-i="check"]),
-.agact > .btn:has(> .emo[data-i="phone"]),
-.agact > .btn:has(> .emo[data-i="message"]) {
+:is(.agact, .card .actions) > .btn-verde,
+:is(.agact, .card .actions) > .btn:has(> .emo[data-i="banknote"]),
+:is(.agact, .card .actions) > .btn:has(> .emo[data-i="wallet"]),
+:is(.agact, .card .actions) > .btn:has(> .emo[data-i="card"]),
+:is(.agact, .card .actions) > .btn:has(> .emo[data-i="check"]),
+:is(.agact, .card .actions) > .btn:has(> .emo[data-i="phone"]),
+:is(.agact, .card .actions) > .btn:has(> .emo[data-i="message"]) {
   order: 10;
 }
-.agact > .btn-amarelo,
-.agact > .btn:has(> .emo[data-i="search"]),
-.agact > .btn:has(> .emo[data-i="calendar"]),
-.agact > .btn:has(> .emo[data-i="clock"]),
-.agact > .btn:has(> .emo[data-i="refresh"]) {
+:is(.agact, .card .actions) > .btn-amarelo,
+:is(.agact, .card .actions) > .btn:has(> .emo[data-i="search"]),
+:is(.agact, .card .actions) > .btn:has(> .emo[data-i="calendar"]),
+:is(.agact, .card .actions) > .btn:has(> .emo[data-i="clock"]),
+:is(.agact, .card .actions) > .btn:has(> .emo[data-i="refresh"]) {
   order: 20;
 }
-.agact > .btn-azul,
-.agact > .btn:has(> .emo[data-i="printer"]),
-.agact > .btn:has(> .emo[data-i="file"]),
-.agact > .btn:has(> .emo[data-i="book"]) {
+:is(.agact, .card .actions) > .btn-azul,
+:is(.agact, .card .actions) > .btn:has(> .emo[data-i="printer"]),
+:is(.agact, .card .actions) > .btn:has(> .emo[data-i="file"]),
+:is(.agact, .card .actions) > .btn:has(> .emo[data-i="book"]) {
   order: 30;
 }
-.agact > .btn-roxo,
-.agact > .btn:has(> .emo[data-i="download"]),
-.agact > .btn:has(> .emo[data-i="upload"]),
-.agact > .btn:has(> .emo[data-i="folder"]) {
+:is(.agact, .card .actions) > .btn-roxo,
+:is(.agact, .card .actions) > .btn:has(> .emo[data-i="download"]),
+:is(.agact, .card .actions) > .btn:has(> .emo[data-i="upload"]),
+:is(.agact, .card .actions) > .btn:has(> .emo[data-i="folder"]) {
   order: 40;
 }
-.agact > .btn:has(> .emo[data-i="trash"]) {
+:is(.agact, .card .actions) > .btn:has(> .emo[data-i="trash"]) {
   order: 90;
 }
-.agact > .btn-primary {
+:is(.agact, .card .actions) > .btn-primary {
   order: 0 !important;
 }
