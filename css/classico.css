@@ -534,7 +534,7 @@ th {
   scrollbar-width: none;
   gap: clamp(3px, 0.6vw, 6px);
 }
-.chips > *,
+.chips > :is(.chip, button),
 .vdareas > *,
 .ja-abas > * {
   flex: 1 1 auto;
@@ -544,14 +544,14 @@ th {
   padding-inline: clamp(6px, 0.9vw, 12px);
 }
 @media (max-width: 600px) {
-  .chips,
+  .chips:not(:has(> label)),
   .vdareas,
   .ja-abas {
     display: grid !important;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
   }
-  .chips > *,
+  .chips > :is(.chip, button),
   .vdareas > *,
   .ja-abas > * {
     width: 100%;
