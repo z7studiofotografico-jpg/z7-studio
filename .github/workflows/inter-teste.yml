@@ -40,11 +40,11 @@ jobs:
           INTER_CLIENT_SECRET: ${{ secrets.INTER_CLIENT_SECRET }}
           INTER_CERT: ${{ secrets.INTER_CERT }}
           INTER_KEY: ${{ secrets.INTER_KEY }}
-      - name: Testar a API do Inter (sandbox)
+      - name: Autenticar na produção do Inter (não emite nada)
         working-directory: scripts
-        run: node inter-teste.mjs
+        run: node inter-check.mjs
         env:
-          INTER_AMBIENTE: stage
+          INTER_AMBIENTE: prod
           INTER_CLIENT_ID: ${{ secrets.INTER_CLIENT_ID }}
           INTER_CLIENT_SECRET: ${{ secrets.INTER_CLIENT_SECRET }}
           INTER_CERT: ${{ secrets.INTER_CERT }}
