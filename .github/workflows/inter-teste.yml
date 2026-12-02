@@ -1,0 +1,52 @@
+name: Inter · testar a API
+
+on:
+  workflow_dispatch:
+
+jobs:
+  teste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Diagnóstico com curl (só pede o token; não emite nada, sem mostrar o token)
+        working-directory: scripts
+        run: |
+          umask 077
+          printf '%s\n' "$INTER_CERT" > /tmp/c.pem
+          printf '%s\n' "$INTER_KEY" > /tmp/k.key
+          openssl x509 -noout -subject -startdate -enddate -in /tmp/c.pem || echo "não li o certificado (confira o .crt)"
+          # confere se o certificado e a chave são do mesmo par
+          CM=$(openssl x509 -noout -modulus -in /tmp/c.pem 2>/dev/null | md5sum | cut -c1-8)
+          KM=$(openssl rsa -noout -modulus -in /tmp/k.key 2>/dev/null | md5sum | cut -c1-8)
+          [ -n "$CM" ] && [ "$CM" = "$KM" ] && echo "certificado e chave: mesmo par ✓" || echo "certificado e chave: NÃO batem ✗"
+          # pede o token no sandbox e na produção (não mostra o token, só se veio)
+          for H in cdpj-sandbox.partners.uatinter.co cdpj.partners.bancointer.com.br; do
+            printf '%s: ' "$H"
+            curl -s -o /tmp/r.json -w "HTTP %{http_code} · " --cert /tmp/c.pem --key /tmp/k.key \
+              -H 'Content-Type: application/x-www-form-urlencoded' -X POST "https://$H/oauth/v2/token" \
+              --data-urlencode "grant_type=client_credentials" \
+              --data-urlencode "client_id=$INTER_CLIENT_ID" \
+              --data-urlencode "client_secret=$INTER_CLIENT_SECRET" \
+              --data-urlencode "scope=boleto-cobranca.read boleto-cobranca.write" || true
+            node -e "const j=require('/tmp/r.json'); console.log(j.access_token ? 'token OK' : JSON.stringify(j))" || true
+          done
+          rm -f /tmp/c.pem /tmp/k.key /tmp/r.json
+        env:
+          INTER_CLIENT_ID: ${{ secrets.INTER_CLIENT_ID }}
+          INTER_CLIENT_SECRET: ${{ secrets.INTER_CLIENT_SECRET }}
+          INTER_CERT: ${{ secrets.INTER_CERT }}
+          INTER_KEY: ${{ secrets.INTER_KEY }}
+      - name: Testar a API do Inter (sandbox)
+        working-directory: scripts
+        run: node inter-teste.mjs
+        env:
+          INTER_AMBIENTE: stage
+          INTER_CLIENT_ID: ${{ secrets.INTER_CLIENT_ID }}
+          INTER_CLIENT_SECRET: ${{ secrets.INTER_CLIENT_SECRET }}
+          INTER_CERT: ${{ secrets.INTER_CERT }}
+          INTER_KEY: ${{ secrets.INTER_KEY }}
+          INTER_CONTA_CORRENTE: ${{ secrets.INTER_CONTA_CORRENTE }}
