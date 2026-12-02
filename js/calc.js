@@ -1,7 +1,22 @@
 // Cálculo do Dashboard de vendas, sem tela: usado pelo app ("Atualizar agora") e pelo
 // script noturno do GitHub, que grava o resumo pronto em resumos/dashboard.
 // Assim o Dashboard abre lendo 1 documento em vez de milhares.
-import { centavos, reais, pagamentosDe, formaDe, ehKit01, emAberto, atrasado, ativo, LEAD, PR, INST, BECA, ENSAIO } from "./regras.js";
+import {
+  centavos,
+  reais,
+  pagamentosDe,
+  quitado,
+  formaDe,
+  ehKit01,
+  emAberto,
+  atrasado,
+  ativo,
+  LEAD,
+  PR,
+  INST,
+  BECA,
+  ENSAIO
+} from "./regras.js";
 import { ondeEsta, baseItens } from "./contrato-colegio-regras.js";
 import { faseDe, contarFases } from "./pr-fases.js";
 import { somaDias } from "./regras.js";
@@ -214,19 +229,21 @@ export function resumir(fontes, hoje, emailPorNome) {
       soma(Fo, tipoVenda, "n", 1);
       if (pessoa) soma(Fo.pessoas, pessoa, "vend", cv);
     }
+    const fQuit = quitado(f);
     pagamentosDe(f).forEach(p => {
       const dPg = p.data || f.vendidoEm;
-      // (01/12/2026) a comissão da Formatura conta cada parcela só quando a data chega: uma parcela com vencimento
-      // no futuro (ex.: boleto lançado pela planilha antes de a família pagar) só entra na comissão na data dela,
-      // não tudo de uma vez. O recebido continua somando o que foi lançado.
-      if (dPg && dPg <= hoje)
+      // (02/12/2026) Formando QUITADO (verde em tudo na planilha): recebeu todas as parcelas, inclusive as de meses
+      // à frente, e a comissão do representante já foi paga — conta tudo agora e já entra como paga (dá baixa).
+      // Quem ainda não quitou: cada parcela só entra na comissão quando a data dela chega, e segue como não paga.
+      // O recebido continua somando o que foi lançado, em qualquer caso.
+      if (fQuit || (dPg && dPg <= hoje))
         comissao(
           dPg,
           p.valor,
           col ? "adesao" : "form",
           col ? "Boleto" : formaForm(f),
           pessoa,
-          false,
+          fQuit,
           [f.nome, inst.nome || f.instNome, f.codigo].filter(Boolean).join(" · ")
         );
       const mpg = mes(dPg);
