@@ -7,7 +7,7 @@
 //   • Ensaio do estúdio: o valor do ensaio feito
 // A forma é agrupada em Boleto / Pix / Cartão / Dinheiro / Outro (Link e Recorrente contam como Cartão).
 // Não mexe no cálculo do Dashboard: lê as fontes e monta a lista na hora, só para o admin.
-import { centavos, pagamentosDe, formaDe } from "./regras.js";
+import { centavos, pagamentosDe, formaDe, esperadas, pagasDe, nParcelas, ativo, quitado } from "./regras.js";
 import { formaForm } from "./calc.js";
 import { ondeEsta } from "./contrato-colegio-regras.js";
 
@@ -68,6 +68,30 @@ export function coletarRecebimentos(fontes, hoje) {
 
   out.sort((a, b) => b.data.localeCompare(a.data) || b.valorC - a.valorC);
   return out;
+}
+
+// Boletos da venda antecipada que já venceram e ainda NÃO foram pagos (o que foi emitido e está em aberto).
+// Um por aluno em atraso, com o valor em aberto (parcelas vencidas × valor da parcela).
+export function coletarAReceber(forms, hoje) {
+  const out = [];
+  (forms || []).forEach(f => {
+    if (!ativo(f) || quitado(f)) return;
+    const vencidas = esperadas(f, hoje) - pagasDe(f);
+    if (vencidas <= 0) return;
+    const parcelaC = Math.round(centavos(f.valor) / nParcelas(f));
+    const valorC = parcelaC * vencidas;
+    if (!(valorC > 0)) return;
+    out.push({ quem: f.nome || "", codigo: f.codigo || "", origem: f.instNome || "", valorC, parcelas: vencidas });
+  });
+  out.sort((a, b) => b.valorC - a.valorC);
+  return out;
+}
+
+// Subtotais por origem (centavos) de uma lista de recebimentos
+export function porOrigem(recs) {
+  const m = new Map();
+  (recs || []).forEach(r => m.set(r.origem, (m.get(r.origem) || 0) + r.valorC));
+  return [...m.entries()].map(([origem, valorC]) => ({ origem, valorC })).sort((a, b) => b.valorC - a.valorC);
 }
 
 // Totais por forma (centavos) de uma lista de recebimentos

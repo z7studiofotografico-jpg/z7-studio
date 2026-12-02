@@ -5,7 +5,7 @@
 // A equipe (ex.: Roberto) não entra aqui: a aba é só admin, e os dados sensíveis já são só-admin nas regras do Firebase.
 import { periodo as somaPeriodo } from "./calc.js";
 import { lerFontes } from "./fontes-resumo.js";
-import { coletarRecebimentos, resumoPorForma } from "./pagamentos-coleta.js";
+import { coletarRecebimentos, resumoPorForma, coletarAReceber, porOrigem } from "./pagamentos-coleta.js";
 import { areaComissoes, relatorioComissoes } from "./comissoes.js";
 import { rodape } from "./vendas-partes.js";
 import { abrirRelatorio, botaoRelatorio } from "./relatorio.js";
@@ -18,6 +18,7 @@ let aba = "receb",
   periodo = "mes",
   resumo = null,
   recs = null, // recebimentos já coletados (sessão)
+  aReceber = null, // boletos emitidos e em aberto (sessão)
   filtroForma = "tudo",
   busca = "";
 
@@ -183,6 +184,7 @@ async function carregarRecebimentos() {
     );
   const fontes = await lerFontes(ler, U.todayStr(), Number((C.P || {}).versaoDados) || 0);
   recs = coletarRecebimentos(fontes, U.todayStr());
+  aReceber = coletarAReceber(fontes.forms || [], U.todayStr());
 }
 
 async function desenharRecebimentos(corpo) {
@@ -202,14 +204,67 @@ async function desenharRecebimentos(corpo) {
   const meses = new Set(mesesDoPeriodo());
   const noPeriodo = (recs || []).filter(r => meses.has(r.data.slice(0, 7)));
   const t = resumoPorForma(noPeriodo);
-  kpis(corpo, [
-    ["Total recebido", moeda(t.total), "total"],
-    ["📄 Boleto", moeda(t.Boleto)],
-    ["⚡ Pix", moeda(t.Pix)],
-    ["💳 Cartão", moeda(t.Cartão)]
-  ]);
+
+  // Quadros CLICÁVEIS: tocar abre "de onde vem" (filtra por aquela forma). Total mostra todas.
+  const kb = el("div", "kpis");
+  const quadro = (forma, rotulo, valorC, cls) => {
+    const c = el("div", "kpi pg-kpi" + (cls ? " " + cls : "") + (filtroForma === forma ? " sel" : ""));
+    c.append(el("small", null, rotulo), el("b", null, moeda(valorC)));
+    c.tabIndex = 0;
+    c.setAttribute("role", "button");
+    const ir = () => {
+      filtroForma = forma;
+      desenhar();
+    };
+    c.onclick = ir;
+    c.onkeydown = e => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        ir();
+      }
+    };
+    kb.append(c);
+  };
+  quadro("tudo", "Total recebido", t.total, "total");
+  quadro("Boleto", "📄 Boleto", t.Boleto);
+  quadro("Pix", "⚡ Pix", t.Pix);
+  quadro("Cartão", "💳 Cartão", t.Cartão);
+  corpo.append(kb);
   if (t.Dinheiro || t.Outro)
     corpo.append(el("p", "hint", `Também: 💵 Dinheiro ${moeda(t.Dinheiro)}${t.Outro ? ` · • Outro ${moeda(t.Outro)}` : ""}`));
+
+  // "De onde vem" — subtotais por origem da seleção atual
+  const sel = filtroForma === "tudo" ? noPeriodo : noPeriodo.filter(r => r.grupo === filtroForma);
+  const origs = porOrigem(sel);
+  if (origs.length) {
+    const dv = caixa(corpo, "De onde vem" + (filtroForma === "tudo" ? "" : ` · ${filtroForma}`), null);
+    origs.forEach(o => {
+      const li = el("div", "pgrow pg-origem");
+      li.append(el("b", null, o.origem || "—"), el("b", "pgvalor", moeda(o.valorC)));
+      dv.append(li);
+    });
+  }
+
+  // Boleto: além do recebido, o que foi EMITIDO e está em aberto (venda antecipada vencida não paga)
+  if (filtroForma === "Boleto") {
+    const ar = aReceber || [];
+    const totAR = ar.reduce((s, x) => s + x.valorC, 0);
+    const cab = caixa(corpo, "📄 Boletos — emitido × pago", `Pago ${moeda(t.Boleto)} · A receber (em aberto) ${moeda(totAR)}`);
+    if (!ar.length) cab.append(el("p", "hint", "Nenhum boleto da venda antecipada vencido em aberto. 🎉"));
+    else {
+      cab.append(el("p", "hint", `${ar.length} ${ar.length === 1 ? "aluno" : "alunos"} com boleto vencido não pago:`));
+      ar.slice(0, 30).forEach(x => {
+        const li = el("div", "pgrow");
+        const quem = el("div", "pgquem");
+        if (x.codigo) quem.append(el("span", "lc-id", x.codigo));
+        quem.append(el("b", null, title(x.quem)));
+        quem.append(el("small", null, `${x.origem} · ${x.parcelas} parcela(s) em aberto`));
+        li.append(el("span", "pgdata", "⚠"), quem, el("span", "pg-selo pg-boleto", "em aberto"), el("b", "pgvalor", moeda(x.valorC)));
+        cab.append(li);
+      });
+      if (ar.length > 30) cab.append(el("p", "hint", `… e mais ${ar.length - 30}.`));
+    }
+  }
 
   const b = caixa(corpo, "Pagamentos recebidos", `${nomeP} · ${noPeriodo.length} ${noPeriodo.length === 1 ? "pagamento" : "pagamentos"}`);
 

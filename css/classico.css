@@ -723,6 +723,28 @@ th {
 .pg-outro {
   color: var(--muted);
 }
+.pg-kpi {
+  cursor: pointer;
+  transition:
+    outline-color 0.1s,
+    transform 0.05s;
+}
+.pg-kpi:hover {
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+}
+.pg-kpi.sel {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.pg-kpi:active {
+  transform: scale(0.99);
+}
+.pg-origem {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
 @media (prefers-color-scheme: dark) {
   .pg-boleto {
     color: #5ab3d6;
