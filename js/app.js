@@ -168,7 +168,8 @@ const VIEWS = {
   repasse: "viewRepasse",
   agenda: "viewAgenda",
   vendas: "viewVendas",
-  comissoes: "viewVendas", // (29/11/2026) 💰 Comissões: o Dashboard já aberto na aba Comissões (só o admin)
+  pagamentos: "viewPagamentos", // (02/12/2026) 💳 Pagamentos: recebimentos + comissões (só o admin)
+  comissoes: "viewPagamentos", // endereço antigo: abre Pagamentos já na aba Comissões
   formaturas: "viewFormaturas",
   becas: "viewBecas",
   produtos: "viewProdutos",
@@ -192,6 +193,7 @@ let repasseMod = null,
   instMod = null,
   agendaMod = null,
   vendasMod = null,
+  pagMod = null,
   formMod = null,
   becasMod = null,
   prodMod = null,
@@ -396,6 +398,7 @@ async function route() {
   let key = VIEWS[r] ? r : "home";
   const modDe = {
     vendas: "vendas",
+    pagamentos: "comissoes",
     comissoes: "comissoes",
     formaturas: "formaturas",
     becas: "becas",
@@ -425,7 +428,8 @@ async function route() {
   $("btnBack").hidden = key === "home";
   $("btnBack").replaceChildren(icone("chevronLeft", 16), INST_NOMES[key] ? "Instituições" : "Início");
   if (agendaMod && key !== "agenda") agendaMod.hide();
-  if (vendasMod && key !== "vendas" && key !== "comissoes") vendasMod.hide();
+  if (vendasMod && key !== "vendas") vendasMod.hide();
+  if (pagMod && key !== "pagamentos" && key !== "comissoes") pagMod.hide();
   if (formMod && key !== "formaturas") formMod.hide();
   if (becasMod && key !== "becas") becasMod.hide();
   if (key === "produtos") {
@@ -461,15 +465,26 @@ async function route() {
       telaFalhou($("viewBecas"), "viewBecas", e);
     }
   }
-  if (key === "vendas" || key === "comissoes") {
+  if (key === "vendas") {
     try {
       if (!vendasMod) {
         vendasMod = await import("./vendas.js");
         vendasMod.init(ctx);
       }
-      vendasMod.show(key === "comissoes" ? "com" : null);
+      vendasMod.show(null);
     } catch (e) {
       telaFalhou($("viewVendas"), "viewVendas", e);
+    }
+  }
+  if (key === "pagamentos" || key === "comissoes") {
+    try {
+      if (!pagMod) {
+        pagMod = await import("./pagamentos.js");
+        pagMod.init(ctx);
+      }
+      pagMod.show(key === "comissoes" ? "com" : null);
+    } catch (e) {
+      telaFalhou($("viewPagamentos"), "viewPagamentos", e);
     }
   }
   if (key === "agenda") {

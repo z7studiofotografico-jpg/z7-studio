@@ -174,6 +174,8 @@ const SHELL = [
   "./js/vendas-modulos.js",
   "./js/vendas-partes.js",
   "./js/comissoes.js",
+  "./js/pagamentos.js",
+  "./js/pagamentos-coleta.js",
   "./js/ajuda-vendas.js",
   "./js/limpar-dados.js",
   "./js/alteracoes.js",

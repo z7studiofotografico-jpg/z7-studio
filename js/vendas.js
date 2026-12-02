@@ -13,7 +13,6 @@ import { areaHistorico } from "./vendas-historico.js";
 import { areaModulos } from "./vendas-modulos.js";
 import { FASES } from "./pr-fases.js";
 import { mesesAnteriores, rotuloAnterior, variacao, detalhe, alertas, rodape } from "./vendas-partes.js";
-import { areaComissoes, relatorioComissoes } from "./comissoes.js";
 let C,
   FS,
   db,
@@ -30,9 +29,8 @@ const AREAS = [
   ["alug", "👘 Aluguel"],
   ["funil", "💬 Funil"],
   ["hist", "📈 Histórico"],
-  // Equipe e Comissões por último (pedido do Adriano, 29/11/2026)
-  ["equipe", "👥 Equipe"],
-  ["com", "💰 Comissões"]
+  // Equipe por último. Comissões saiu daqui para o card 💳 Pagamentos (02/12/2026).
+  ["equipe", "👥 Equipe"]
 ];
 // o resumo se refaz sozinho ao abrir quando tem mais de 1 hora (o botão "Atualizar agora" saiu)
 const VELHO_MS = 60 * 60 * 1000;
@@ -226,20 +224,6 @@ function desenhar() {
   if (area === "pr") return areaPR(corpo, p, nomeP, a);
   if (area === "form") return areaForm(corpo, p, nomeP, a);
   if (area === "funil") return areaFunil(corpo, p, nomeP, a);
-  if (area === "com") {
-    return areaComissoes(corpo, p, nomeP, {
-      C,
-      resumo,
-      kpis,
-      caixa,
-      nomeDe,
-      todos: Object.keys(resumo.meses || {}),
-      meses: mesesDoPeriodo(),
-      somaPeriodo,
-      rodape: () => rodape(corpo, resumo),
-      redesenhar: desenhar
-    });
-  }
   if (area === "equipe") {
     equipe(corpo, p, nomeP);
     return rodape(corpo, resumo);
@@ -835,7 +819,6 @@ async function mostrarMeu(v) {
 
 // Relatório para reunião: o que está na tela (área e período escolhidos), com os gráficos como imagem
 function relatorioDash() {
-  if (C.isAdmin && area === "com") return relatorioComissoes(); // relatório completo das comissões
   const corpo = $("vdCorpo");
   if (!corpo) throw new Error("dashboard ainda não abriu");
   const nomeP = (PERIODOS.find(p => p[0] === periodo) || [])[1] || "";

@@ -1,0 +1,304 @@
+// 💳 Pagamentos (02/12/2026) — tela SÓ do administrador, com tudo de dinheiro num lugar:
+//   • Recebimentos: tudo o que entrou (venda antecipada, kit de fotos/PR, contrato do colégio, becas, ensaio),
+//     por forma (Boleto, Pix, Cartão, Dinheiro), com busca e filtro. Lido das fontes na hora (não mexe no Dashboard).
+//   • Comissões: a MESMA tela de comissões de antes (saiu do Dashboard e veio pra cá).
+// A equipe (ex.: Roberto) não entra aqui: a aba é só admin, e os dados sensíveis já são só-admin nas regras do Firebase.
+import { periodo as somaPeriodo } from "./calc.js";
+import { lerFontes } from "./fontes-resumo.js";
+import { coletarRecebimentos, resumoPorForma } from "./pagamentos-coleta.js";
+import { areaComissoes, relatorioComissoes } from "./comissoes.js";
+import { rodape } from "./vendas-partes.js";
+import { abrirRelatorio, botaoRelatorio } from "./relatorio.js";
+import { el, title } from "./ui.js";
+import * as U from "./util.js";
+import { brl, reais } from "./regras.js";
+
+let C, FS, db;
+let aba = "receb",
+  periodo = "mes",
+  resumo = null,
+  recs = null, // recebimentos já coletados (sessão)
+  filtroForma = "tudo",
+  busca = "";
+
+const $ = id => document.getElementById(id);
+const moeda = c => brl(reais(c)); // centavos → R$
+const SELO = {
+  Boleto: ["pg-boleto", "📄 Boleto"],
+  Pix: ["pg-pix", "⚡ Pix"],
+  Cartão: ["pg-cartao", "💳 Cartão"],
+  Dinheiro: ["pg-dinheiro", "💵 Dinheiro"],
+  Outro: ["pg-outro", "• Outro"]
+};
+const PERIODOS = [
+  ["mes", "Este mês"],
+  ["passado", "Mês passado"],
+  ["ano", "Este ano"],
+  ["12m", "Últimos 12 meses"]
+];
+const ABAS = [
+  ["receb", "💵 Recebimentos"],
+  ["com", "💰 Comissões"]
+];
+
+export function init(ctx) {
+  C = ctx;
+  FS = ctx.FS;
+  db = ctx.db;
+}
+export function hide() {}
+
+function mesesDoPeriodo() {
+  const t = U.todayStr(),
+    y = Number(t.slice(0, 4)),
+    m = Number(t.slice(5, 7));
+  const mm = (yy, mo) => {
+    const d = new Date(yy, mo - 1, 1);
+    return `${d.getFullYear()}-${U.pad(d.getMonth() + 1)}`;
+  };
+  if (periodo === "mes") return [mm(y, m)];
+  if (periodo === "passado") return [mm(y, m - 1)];
+  if (periodo === "ano") return Array.from({ length: m }, (_, i) => mm(y, i + 1));
+  return Array.from({ length: 12 }, (_, i) => mm(y, m - 11 + i));
+}
+const nomeDe = k => {
+  const u = (C.usuarios || {})[k];
+  return u && u.nome ? u.nome : k.includes("@") ? k.split("@")[0] : k;
+};
+// quadros de número, no padrão do app (sem comparação)
+function kpis(corpo, lista) {
+  const k = el("div", "kpis");
+  lista.forEach(([t, v, cls]) => {
+    const c = el("div", "kpi" + (cls ? " " + cls : ""));
+    c.append(el("small", null, t), el("b", null, v));
+    k.append(c);
+  });
+  corpo.append(k);
+}
+function caixa(pai, tit, sub) {
+  const b = el("section", "vdbox");
+  b.append(el("h3", null, tit));
+  if (sub) b.append(el("small", null, sub));
+  pai.append(b);
+  return b;
+}
+
+export async function show(abaInicial) {
+  if (abaInicial) aba = abaInicial;
+  const v = $("viewPagamentos");
+  if (!v) return;
+  v.innerHTML = "";
+  if (!C.isAdmin) {
+    v.append(el("div", "empty", "Esta área é só do administrador."));
+    return;
+  }
+  const head = el("div", "vhead");
+  head.append(el("h2", null, "💳 Pagamentos"));
+  v.append(head);
+
+  const abas = el("div", "vdareas");
+  abas.setAttribute("role", "tablist");
+  v.append(abas);
+  ABAS.forEach(([k, t]) => {
+    const b = el("button", "chip", t);
+    b.type = "button";
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", String(aba === k));
+    b.onclick = () => {
+      aba = k;
+      abas.querySelectorAll("button").forEach(x => x.setAttribute("aria-selected", String(x === b)));
+      desenhar();
+    };
+    abas.append(b);
+  });
+
+  const chips = el("div", "chips");
+  chips.id = "pgChips";
+  v.append(chips);
+  PERIODOS.forEach(([k, t]) => {
+    const b = el("button", "chip", t);
+    b.type = "button";
+    b.setAttribute("aria-pressed", String(periodo === k));
+    b.onclick = () => {
+      periodo = k;
+      chips.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+      desenhar();
+    };
+    chips.append(b);
+  });
+
+  const corpo = el("div");
+  corpo.id = "pgCorpo";
+  corpo.append(el("div", "empty", "Carregando…"));
+  v.append(corpo);
+
+  // carrega o resumo (para a aba Comissões) uma vez
+  if (!resumo) {
+    try {
+      const s = await FS.getDoc(FS.doc(db, "resumos", "dashboard"));
+      resumo = s.exists() ? s.data() : null;
+    } catch (e) {
+      console.warn("[Z7] pagamentos: resumo", e);
+    }
+  }
+  desenhar();
+}
+
+function desenhar() {
+  const corpo = $("pgCorpo");
+  if (!corpo) return;
+  corpo.innerHTML = "";
+  if (aba === "com") return desenharComissoes(corpo);
+  return desenharRecebimentos(corpo);
+}
+
+function desenharComissoes(corpo) {
+  if (!resumo) {
+    corpo.append(el("p", "hint", "Ainda não há números. Abra o Dashboard e toque em “Atualizar agora”."));
+    return;
+  }
+  const topo = el("div", "agact");
+  topo.append(botaoRelatorio(relatorioComissoes, () => C.me));
+  corpo.append(topo);
+  const nomeP = PERIODOS.find(p => p[0] === periodo)[1];
+  const p = somaPeriodo(resumo, mesesDoPeriodo());
+  return areaComissoes(corpo, p, nomeP, {
+    C,
+    resumo,
+    kpis,
+    caixa,
+    nomeDe,
+    todos: Object.keys(resumo.meses || {}),
+    meses: mesesDoPeriodo(),
+    somaPeriodo,
+    rodape: () => rodape(corpo, resumo),
+    redesenhar: desenhar
+  });
+}
+
+async function carregarRecebimentos() {
+  const ler = async (c, filtros) =>
+    (await FS.getDocs(FS.query(FS.collection(db, c), ...filtros.map(([a, o, vv]) => FS.where(a, o, vv))))).docs.map(d =>
+      Object.assign({ id: d.id }, d.data())
+    );
+  const fontes = await lerFontes(ler, U.todayStr(), Number((C.P || {}).versaoDados) || 0);
+  recs = coletarRecebimentos(fontes, U.todayStr());
+}
+
+async function desenharRecebimentos(corpo) {
+  const nomeP = PERIODOS.find(p => p[0] === periodo)[1];
+  if (!recs) {
+    corpo.append(el("div", "empty", "Carregando os recebimentos…"));
+    try {
+      await carregarRecebimentos();
+    } catch (e) {
+      corpo.innerHTML = "";
+      corpo.append(el("p", "hint", "Não foi possível carregar os recebimentos agora. Verifique a internet e abra de novo."));
+      console.warn("[Z7] pagamentos: recebimentos", e);
+      return;
+    }
+    corpo.innerHTML = "";
+  }
+  const meses = new Set(mesesDoPeriodo());
+  const noPeriodo = (recs || []).filter(r => meses.has(r.data.slice(0, 7)));
+  const t = resumoPorForma(noPeriodo);
+  kpis(corpo, [
+    ["Total recebido", moeda(t.total), "total"],
+    ["📄 Boleto", moeda(t.Boleto)],
+    ["⚡ Pix", moeda(t.Pix)],
+    ["💳 Cartão", moeda(t.Cartão)]
+  ]);
+  if (t.Dinheiro || t.Outro)
+    corpo.append(el("p", "hint", `Também: 💵 Dinheiro ${moeda(t.Dinheiro)}${t.Outro ? ` · • Outro ${moeda(t.Outro)}` : ""}`));
+
+  const b = caixa(corpo, "Pagamentos recebidos", `${nomeP} · ${noPeriodo.length} ${noPeriodo.length === 1 ? "pagamento" : "pagamentos"}`);
+
+  // filtros: forma + busca (numa linha, sem rolar pro lado)
+  const fil = el("div", "pgfiltros");
+  const grupos = [
+    ["tudo", "Todas"],
+    ["Boleto", "📄 Boleto"],
+    ["Pix", "⚡ Pix"],
+    ["Cartão", "💳 Cartão"],
+    ["Dinheiro", "💵 Dinheiro"]
+  ];
+  grupos.forEach(([k, txt]) => {
+    const cb = el("button", "chip", txt);
+    cb.type = "button";
+    cb.setAttribute("aria-pressed", String(filtroForma === k));
+    cb.onclick = () => {
+      filtroForma = k;
+      desenhar();
+    };
+    fil.append(cb);
+  });
+  const inp = el("input", "pgbusca");
+  inp.type = "search";
+  inp.placeholder = "🔎 digite o nome…";
+  inp.value = busca;
+  inp.oninput = () => {
+    busca = inp.value;
+    pintarLista();
+  };
+  fil.append(inp);
+  b.append(fil);
+
+  const lista = el("div", "pglista");
+  b.append(lista);
+
+  // botão imprimir (no padrão: usa abrirRelatorio)
+  const barra = el("div", "actions");
+  barra.append(U.mkBtn("🖨 Imprimir o período", "btn-sm", () => imprimir(noPeriodo, nomeP, t)));
+  corpo.append(barra);
+
+  const pintarLista = () => {
+    lista.innerHTML = "";
+    const q = U.chave(busca);
+    const vis = noPeriodo.filter(
+      r => (filtroForma === "tudo" || r.grupo === filtroForma) && (!q || U.chave(r.quem + " " + r.codigo).includes(q))
+    );
+    if (!vis.length) {
+      lista.append(el("p", "hint", "Nenhum pagamento com esse filtro."));
+      return;
+    }
+    vis.forEach(r => {
+      const row = el("div", "pgrow");
+      const data = el("span", "pgdata", U.fmtDate(r.data));
+      const quem = el("div", "pgquem");
+      if (r.codigo) quem.append(el("span", "lc-id", r.codigo));
+      quem.append(el("b", null, title(r.quem)));
+      quem.append(el("small", null, r.origem));
+      const [cls, txt] = SELO[r.grupo] || SELO.Outro;
+      const selo = el("span", "pg-selo " + cls, txt);
+      const val = el("b", "pgvalor", moeda(r.valorC));
+      row.append(data, quem, selo, val);
+      lista.append(row);
+    });
+  };
+  pintarLista();
+}
+
+function imprimir(noPeriodo, nomeP, t) {
+  abrirRelatorio(
+    {
+      titulo: "Recebimentos",
+      subtitulo: `${nomeP} · total ${moeda(t.total)} (Boleto ${moeda(t.Boleto)} · Pix ${moeda(t.Pix)} · Cartão ${moeda(t.Cartão)}${t.Dinheiro ? ` · Dinheiro ${moeda(t.Dinheiro)}` : ""})`,
+      secoes: [
+        {
+          tabela: {
+            cols: ["Data", "Quem", "Origem", "Forma", "Valor"],
+            linhas: noPeriodo.map(r => [
+              String(r.data).split("-").reverse().join("/"),
+              [r.codigo, r.quem].filter(Boolean).join(" · "),
+              r.origem,
+              r.forma,
+              moeda(r.valorC)
+            ])
+          },
+          vazio: "Nenhum recebimento no período."
+        }
+      ]
+    },
+    C.me
+  );
+}
