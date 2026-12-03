@@ -72,7 +72,7 @@ test("texto e forma do pagamento", () => {
   assert.equal(u.searchParams.get("p"), "PIX CODE");
   assert.equal(u.searchParams.get("l"), linha);
   assert.equal(u.searchParams.get("v"), "300");
-  assert.equal(u.searchParams.get("n"), "maria");
+  assert.equal(u.searchParams.get("n"), "Maria");
   assert.doesNotMatch(t, /PIX CODE/);
   const sp = textoPagarInter({ pix: "PIXCODE", linha }, { boleto: false });
   assert.match(sp, /pagar por Pix/);

@@ -134,7 +134,10 @@ export function linkPagar(o = {}) {
   q.set("t", boleto ? "boleto" : "pix");
   if (Number(o.valor) > 0) q.set("v", String(Math.round(Number(o.valor) * 100)));
   if (o.venc) q.set("d", String(o.venc).slice(0, 10));
-  if (o.nome) q.set("n", String(o.nome).trim().split(/\s+/)[0]);
+  if (o.nome) {
+    const n = String(o.nome).trim().split(/\s+/)[0].toLowerCase();
+    q.set("n", n.charAt(0).toUpperCase() + n.slice(1));
+  }
   if (o.pix) q.set("p", o.pix);
   if (boleto) q.set("l", soDigitos(o.linha));
   if (boleto && o.codigo) q.set("c", o.codigo);
