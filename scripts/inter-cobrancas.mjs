@@ -21,6 +21,7 @@ import {
   cobInterDe,
   formaInter,
   aberta,
+  patchPagoInter,
   JANELA_DIAS
 } from "../js/inter-regras.js";
 
@@ -50,71 +51,150 @@ const avisos = [];
 const resumo = { em: agora(), ambiente, ligado: LIGADO, gerar: [], faltaCadastro: [], baixas: [], canceladas: [], erros: [] };
 
 // ---------- 1. BAIXA: o que o Inter recebeu nos últimos 3 dias ----------
+// (03/12/2026) a baixa roda SEMPRE (mesmo com a chave geral desligada): os Pix e boletos gerados na hora pelo site
+// (inter.php) já são de verdade. A chave geral vale só para o robô GERAR as parcelas sozinho.
+// as cobranças feitas na hora pelo site (quem é cada uma)
+const SITE = "https://z7studio.com.br/previas-api/inter.php";
+const tokenSite = (await cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)).getAccessToken()).access_token;
+let doSite = new Map();
+try {
+  const r = await fetch(SITE, { headers: { Authorization: "Bearer " + tokenSite } });
+  const j = r.ok ? await r.json() : { cobrancas: [] };
+  doSite = new Map((j.cobrancas || []).map(c => [String(c.ref), c]));
+  console.log(`${doSite.size} cobrança(s) feitas na hora pelo site em aberto.`);
+} catch (e) {
+  console.warn("Lista do site:", e.message);
+}
+const feitoNoSite = ref => {
+  const f = new FormData();
+  f.append("feito", ref);
+  return fetch(SITE, { method: "POST", body: f, headers: { Authorization: "Bearer " + tokenSite } }).catch(() => {});
+};
+
+// registra a parcela n do formando (venda antecipada)
+async function baixaParcela(id, n, valorPago, forma, data) {
+  const ref = db.collection("formandos").doc(id);
+  const res = await db.runTransaction(async tx => {
+    const s = await tx.get(ref);
+    if (!s.exists) return { sem: true };
+    const f = Object.assign({ id: s.id }, s.data());
+    const patchCob = { "cobInter.situacao": "RECEBIDO" };
+    if (pagasDe(f) + 1 !== n || quitado(f)) {
+      tx.update(ref, Object.assign(patchCob, { atualizadoEm: agora() }));
+      return { f, dobro: pagasDe(f) >= n };
+    }
+    const lst = pagamentosDe(f).slice();
+    const valor = Number(valorPago) > 0 ? Number(valorPago) : valorParcela(f, n);
+    lst.push({ data, valor, por: "Inter (automático)", forma });
+    const novo = Object.assign({}, f, { pagamentos: lst });
+    tx.update(ref, Object.assign(patchCob, { pagamentos: lst, pagas: lst.length, proxVenc: proxVenc(novo), ultimoPag: data, atualizadoEm: agora() }));
+    return { f, valor, forma };
+  });
+  if (res.sem) return;
+  const quem = [...DONOS, String(res.f.respEmail || "").toLowerCase()].filter(Boolean);
+  if (res.dobro)
+    avisos.push({
+      para: DONOS,
+      title: `⚠️ ${primeiro(res.f.nome)}: parcela ${n} paga no Inter, mas já estava registrada`,
+      body: "Pode ter pago duas vezes. Confira na Venda Antecipada."
+    });
+  else if (res.valor) {
+    avisos.push({
+      para: quem,
+      title: `🏦 ${primeiro(res.f.nome)} pagou a parcela ${n}/${nParcelas(res.f)} (${res.forma} ${brl(res.valor)})`,
+      body: `${res.f.instNome || ""}. Já está registrada no app.`
+    });
+    resumo.baixas.push({ id, n, forma: res.forma, valor: res.valor });
+  }
+  console.log("Baixa:", id, "parcela", n, res.forma || "(já registrada)");
+}
+
+// PR, Paspatur, Formatura, sinal do ensaio e becas: marca como pago
+async function baixaVenda(c, forma, valor, data) {
+  const ref = db.collection(c.col).doc(c.id);
+  const pg = { forma, valor, ref: c.ref, data };
+  const r = await db.runTransaction(async tx => {
+    const s = await tx.get(ref);
+    if (!s.exists) return null;
+    const it = s.data();
+    const patch = patchPagoInter(c.col, it, pg);
+    if (patch) tx.update(ref, Object.assign(patch, { atualizadoEm: agora() }));
+    return patch ? it : null;
+  });
+  if (!r) return;
+  const nome = primeiro(r.nome || r.cliente);
+  const oque = c.col === "leads" ? "o sinal do ensaio" : c.col === "becas" ? "o aluguel de becas" : "o kit";
+  avisos.push({
+    para: [...DONOS, String(r.respEmail || "").toLowerCase()].filter(Boolean),
+    title: `🏦 ${nome} pagou ${oque} (${forma} ${brl(valor)})`,
+    body: `${r.escola || r.instNome || ""}${c.col === "leads" ? "A venda já está como Fechado no Funil." : " Já está como pago no app."}`.trim()
+  });
+  if (["repasse", "paspatur", "formaturaAlunos"].includes(c.col))
+    await db
+      .collection("atividades")
+      .add({
+        tipo: "venda",
+        texto: `vendeu para ${String(r.nome || "").toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase())} · pago no ${forma} (Inter)`.slice(0, 200),
+        n: 1,
+        lista: c.col === "formaturaAlunos" ? "formatura" : r.vendaComo === "paspatur" ? "paspatur" : "pr",
+        por: String(r.resp || "Pelo Inter").slice(0, 80),
+        email: String(r.respEmail || "").toLowerCase(),
+        dia: hoje,
+        em: agora()
+      })
+      .catch(() => {});
+  resumo.baixas.push({ id: c.id, col: c.col, forma, valor });
+  console.log("Pago:", c.col, c.id, forma);
+}
+
+// um pagamento que o Inter confirmou: acha de quem é e registra (uma vez só)
+async function baixa(refInter, forma, valor, data) {
+  const mRef = db.collection("interCobrancas").doc(refInter);
+  const m = (await mRef.get()).data();
+  if (m && m.baixado) return;
+  const site = doSite.get(refInter);
+  if (!m && !site) return; // não é do app
+  if (m && (m.col || "formandos") === "formandos") await baixaParcela(m.id, m.n, valor, forma, data);
+  else if (site && site.col === "formandos") await baixaParcela(site.id, Number(site.n) || 0, valor, forma, data);
+  else if (site) await baixaVenda(site, forma, valor, data);
+  await mRef.set({ baixado: true, situacao: "RECEBIDO", baixadoEm: agora(), col: (m || site).col || "formandos", id: (m || site).id }, { merge: true });
+  if (site) await feitoNoSite(refInter);
+}
+
+// boletos (e o Pix que vem dentro do boleto)
 const recebidas = await api.listar({ dataInicial: somaDias(hoje, -3), dataFinal: hoje, situacao: "RECEBIDO" });
 for (const r of recebidas) {
   const c = r.cobranca || r;
   const sn = String(c.seuNumero || "");
   if (!sn.startsWith("Z7")) continue;
   try {
-    const mRef = db.collection("interCobrancas").doc(sn);
-    const m = (await mRef.get()).data();
-    if (!m || m.baixado) continue;
-    if (!LIGADO) {
-      resumo.baixas.push({ id: m.id, n: m.n, simulado: true });
-      continue;
-    }
-    const ref = db.collection(m.col || "formandos").doc(m.id);
-    const forma = formaInter(c.origemRecebimento);
-    const data = String(c.dataSituacao || hoje).slice(0, 10);
-    const res = await db.runTransaction(async tx => {
-      const s = await tx.get(ref);
-      if (!s.exists) return { sem: true };
-      const f = Object.assign({ id: s.id }, s.data());
-      const patchCob = { "cobInter.situacao": "RECEBIDO" };
-      if (pagasDe(f) + 1 !== m.n || quitado(f)) {
-        // a parcela já estava registrada (pagou por fora também?): só marca, e avisa o admin
-        tx.update(ref, Object.assign(patchCob, { atualizadoEm: agora() }));
-        return { f, dobro: pagasDe(f) >= m.n };
-      }
-      const lst = pagamentosDe(f).slice();
-      const valor = Number(c.valorTotalRecebido) > 0 ? Number(c.valorTotalRecebido) : valorParcela(f, m.n);
-      lst.push({ data, valor, por: "Inter (automático)", forma });
-      const novo = Object.assign({}, f, { pagamentos: lst });
-      tx.update(
-        ref,
-        Object.assign(patchCob, {
-          pagamentos: lst,
-          pagas: lst.length,
-          proxVenc: proxVenc(novo),
-          ultimoPag: data,
-          atualizadoEm: agora()
-        })
-      );
-      return { f, valor, forma };
-    });
-    await mRef.update({ baixado: true, situacao: "RECEBIDO", baixadoEm: agora() });
-    if (res.sem) continue;
-    const quem = [...DONOS, String(res.f.respEmail || "").toLowerCase()].filter(Boolean);
-    if (res.dobro)
-      avisos.push({
-        para: DONOS,
-        title: `⚠️ ${primeiro(res.f.nome)}: parcela ${m.n} paga no Inter, mas já estava registrada`,
-        body: "Pode ter pago duas vezes. Confira na Venda Antecipada."
-      });
-    else if (res.valor) {
-      avisos.push({
-        para: quem,
-        title: `🏦 ${primeiro(res.f.nome)} pagou a parcela ${m.n}/${nParcelas(res.f)} (${res.forma} ${brl(res.valor)})`,
-        body: `${res.f.instNome || ""}. Já está registrada no app.`
-      });
-      resumo.baixas.push({ id: m.id, n: m.n, forma: res.forma, valor: res.valor });
-    }
-    console.log("Baixa:", m.id, "parcela", m.n, res.forma || "(já registrada)");
+    await baixa(sn, formaInter(c.origemRecebimento), Number(c.valorTotalRecebido) || 0, String(c.dataSituacao || hoje).slice(0, 10));
   } catch (e) {
     console.error("Baixa", sn, e.message);
     resumo.erros.push("baixa " + sn + ": " + e.message);
     process.exitCode = 1;
   }
+}
+// Pix na hora (API Pix): só se a permissão "API Pix" estiver ligada no Inter
+try {
+  const apiPix = await conectar("cob.read");
+  const fim = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+  const inicio = new Date(Date.now() - 3 * 864e5).toISOString().replace(/\.\d+Z$/, "Z");
+  const pix = await apiPix.listarPix({ inicio, fim });
+  for (const p of pix) {
+    const txid = String(p.txid || "");
+    if (!txid.startsWith("z7")) continue;
+    const pago = (p.pix && p.pix[0]) || {};
+    try {
+      await baixa(txid, "Pix", Number(pago.valor || (p.valor && p.valor.original)) || 0, String(pago.horario || hoje).slice(0, 10));
+    } catch (e) {
+      console.error("Baixa Pix", txid, e.message);
+      resumo.erros.push("baixa pix " + txid + ": " + e.message);
+      process.exitCode = 1;
+    }
+  }
+} catch (e) {
+  console.warn("Pix do Inter (API Pix):", e.message.slice(0, 200));
 }
 
 // ---------- 2. CANCELA: parcela registrada à mão com cobrança do Inter em aberto ----------

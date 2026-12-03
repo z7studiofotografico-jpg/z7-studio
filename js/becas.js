@@ -374,6 +374,10 @@ function card(x) {
   const bm = blocoMedidas(x, salvar);
   if (bm) e.append(bm);
   const act = el("div", "actions");
+  // (03/12/2026) falta receber: 💠 Pix · 📄 Boleto (Inter, na hora) · 💳 Cartão, com baixa automática
+  if (pend > 0 && x.status !== "cancelado")
+    import("./becas-pagar.js")
+      .then(m => act.prepend(...m.botoesPagarBecas(C, x, pend, salvar, wa)), e => console.warn("[Z7] pagamento", e));
   act.append(
     U.mkBtn("🆘 Ajuda de vendas", "", () =>
       import("./ajuda-vendas.js")
@@ -422,6 +426,7 @@ function card(x) {
 const wa = (x, msg) => abrirWa(x.tel, msg, U.toast);
 // quanto falta receber, em reais (conta em centavos)
 const falta = x => reais(Math.max(0, centavos(x.valor) - centavos(x.pago)));
+
 async function salvar(x, patch, msg) {
   if (!C.isAdmin) return U.toast("Depois da reserva, só a Luciana e o Adriano mudam a beca.");
   try {

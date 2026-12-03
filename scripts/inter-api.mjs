@@ -74,7 +74,7 @@ function pedir(ag, metodo, caminho, { corpo, headers = {}, form } = {}) {
 const dorme = ms => new Promise(r => setTimeout(r, ms));
 
 // cliente da API: pega o token na primeira chamada (vale 1h; o robô roda e termina, então um token por execução basta)
-export async function conectar() {
+export async function conectar(escopos = ESCOPOS) {
   const f = faltando();
   if (f.length) throw new Error("Faltam os segredos do Inter no GitHub: " + f.join(", "));
   const ag = agente();
@@ -90,7 +90,7 @@ export async function conectar() {
   }
   console.log(`Client-id: ${id.slice(0, 6)}… (${id.length} letras) · ambiente ${AMB}${conta ? ` · conta ${conta}` : ""}`);
   const t = await pedir(ag, "POST", "/oauth/v2/token", {
-    form: { grant_type: "client_credentials", client_id: id, client_secret: secret, scope: ESCOPOS }
+    form: { grant_type: "client_credentials", client_id: id, client_secret: secret, scope: escopos }
   });
   // cabeçalhos fixos de toda chamada autenticada (x-conta-corrente só quando a aplicação tem mais de uma conta)
   const auth = Object.assign({ Authorization: "Bearer " + t.access_token }, conta ? { "x-conta-corrente": conta } : {});
@@ -123,6 +123,18 @@ export async function conectar() {
         const r = await pedir(ag, "GET", `${base}?${q}`, { headers: auth });
         todas.push(...((r && r.cobrancas) || []));
         if (!r || !r.totalPaginas || pg + 1 >= r.totalPaginas) break;
+      }
+      return todas;
+    },
+    // (03/12/2026) Pix na hora (API Pix): as cobranças imediatas pagas (CONCLUIDA) entre inicio e fim (ISO)
+    async listarPix({ inicio, fim }) {
+      const todas = [];
+      for (let pg = 0; pg < 20; pg++) {
+        const q = new URLSearchParams({ inicio, fim, status: "CONCLUIDA", "paginacao.paginaAtual": String(pg), "paginacao.itensPorPagina": "1000" });
+        const r = await pedir(ag, "GET", `/pix/v2/cob?${q}`, { headers: auth });
+        todas.push(...((r && r.cobs) || []));
+        const tot = r && r.parametros && r.parametros.paginacao && r.parametros.paginacao.quantidadeDePaginas;
+        if (!tot || pg + 1 >= tot) break;
       }
       return todas;
     },

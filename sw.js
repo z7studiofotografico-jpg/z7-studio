@@ -38,6 +38,8 @@ const SHELL = [
   "./js/va-pagar.js",
   "./js/inter-regras.js",
   "./js/inter-painel.js",
+  "./js/inter-cobrar.js",
+  "./js/becas-pagar.js",
   "./js/va-linha-frente.js",
   "./js/fichas-impressao.js",
   "./js/conferir-fotos.js",

@@ -5,7 +5,7 @@
 import * as U from "./util.js";
 import { API_SITE } from "./site-previas.js";
 import { pagamentosDe, quitado, valorParcela, proxVenc } from "./regras.js";
-import { aberta } from "./inter-regras.js";
+import { aberta, patchPagoInter } from "./inter-regras.js";
 
 const LISTAS = ["repasse", "paspatur"];
 const COMPROU = ["PAGO", "ENTREGUE"];
@@ -45,7 +45,10 @@ export function patchPago(p, hoje = U.todayStr()) {
 }
 
 // (25/11/2026) o sinal do ensaio (Funil) também paga pelo site: o lead guarda o código em "linkSinal"
-export const ONDE = [...LISTAS.map(col => [col, "linkPrevia"]), ["leads", "linkSinal"], ["formandos", "linkParcela"]];
+export const ONDE = [...LISTAS.map(col => [col, "linkPrevia"]), ["leads", "linkSinal"], ["formandos", "linkParcela"], ["becas", "linkPag"]];
+// (03/12/2026) aluguel de becas pago no cartão pelo link (💳 Cartão)
+export const patchBecasSite = (it, p, hoje = U.todayStr()) =>
+  patchPagoInter("becas", it, { forma: p.forma === "pix" ? "Pix" : "Cartão", valor: Math.round(Number(p.valor) || 0) / 100, ref: String(p.transaction_nsu || ""), data: hoje });
 
 // (03/12/2026) parcela da formatura paga no cartão pelo link da parcela (💳 Cartão): registra a próxima parcela.
 // Devolve null se esse pagamento já foi registrado (o app e o robô podem ver o mesmo) ou se o aluno está quitado.
@@ -116,7 +119,14 @@ export async function registrarPagamentos(C) {
         console.warn("[Z7] pagamento do site sem aluno com o link", p.codigo);
         continue; // fica na lista do site até o link aparecer em um aluno
       }
-      if (a.col === "formandos") {
+      if (a.col === "becas") {
+        const patch = patchBecasSite(a.it, p);
+        if (patch) {
+          await C.FS.updateDoc(C.FS.doc(C.db, "becas", a.id), Object.assign(patch, { atualizadoEm: new Date().toISOString() }));
+          U.toast(`💳 ${U.first(a.it.cliente || "")} pagou o aluguel das becas ✅`);
+          n++;
+        }
+      } else if (a.col === "formandos") {
         const patch = patchParcela(Object.assign({ id: a.id }, a.it), p);
         if (patch) {
           await C.FS.updateDoc(C.FS.doc(C.db, "formandos", a.id), Object.assign(patch, { atualizadoEm: new Date().toISOString() }));

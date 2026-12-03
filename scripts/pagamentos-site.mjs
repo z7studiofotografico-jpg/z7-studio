@@ -6,7 +6,7 @@ import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { DONOS } from "./config.mjs";
-import { patchPago, patchSinal, patchParcela, ONDE, atividadeDoPagamento } from "../js/pagamentos-site.js";
+import { patchPago, patchSinal, patchParcela, patchBecasSite, ONDE, atividadeDoPagamento } from "../js/pagamentos-site.js";
 
 const API = "https://z7studio.com.br/previas-api/pagamentos.php";
 const COMPROU = ["PAGO", "ENTREGUE"];
@@ -52,7 +52,20 @@ for (const p of pagamentos) {
       console.warn("Pagamento sem aluno com o link", p.codigo, "(fica na lista do site)");
       continue;
     }
-    if (achou.col === "formandos") {
+    if (achou.col === "becas") {
+      const r = await db.runTransaction(async tx => {
+        const s = await tx.get(achou.ref);
+        const patch = patchBecasSite(s.data() || {}, p, hoje);
+        if (patch) tx.update(achou.ref, Object.assign(patch, { atualizadoEm: new Date().toISOString() }));
+        return patch;
+      });
+      if (r)
+        avisos.push({
+          para: DONOS,
+          title: `💳 ${primeiro(achou.it.cliente)} pagou o aluguel das becas (${p.forma === "pix" ? "Pix" : "cartão"} ${brl(Number(p.valor) / 100)})`,
+          body: "Já está como pago no app."
+        });
+    } else if (achou.col === "formandos") {
       // parcela da formatura no cartão (💳 Cartão): numa transação, para não registrar duas vezes
       const r = await db.runTransaction(async tx => {
         const s = await tx.get(achou.ref);

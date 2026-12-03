@@ -32,4 +32,10 @@ jobs:
           FTP_PASS: ${{ secrets.FTP_PASS }}
           INFINITEPAY_KEY: ${{ secrets.INFINITEPAY_KEY }}
           WA_APP_SECRET: ${{ secrets.WA_APP_SECRET }}
+          INTER_CLIENT_ID: ${{ secrets.INTER_CLIENT_ID }}
+          INTER_CLIENT_SECRET: ${{ secrets.INTER_CLIENT_SECRET }}
+          INTER_CERT: ${{ secrets.INTER_CERT }}
+          INTER_KEY: ${{ secrets.INTER_KEY }}
+          INTER_CONTA_CORRENTE: ${{ secrets.INTER_CONTA_CORRENTE }}
+          INTER_PIX_CHAVE: ${{ secrets.INTER_PIX_CHAVE }}
         run: node subir-site.mjs

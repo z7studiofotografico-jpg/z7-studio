@@ -350,7 +350,35 @@ function card(l) {
       );
       // (25/11/2026) o sinal é pelo link deste cliente (Pix ou cartão): quando ele paga, o lead fecha sozinho
       if (C.P.sinal && d && ["QUALIFICADO", "PROPOSTA ENVIADA", "FOLLOW-UP"].includes(l.etapa)) {
-        const b = mkBtn(`💳 Link do sinal (${money(C.P.sinal)})`, "", async () => {
+        // (03/12/2026) 💠 Pix · 📄 Boleto do sinal pelo Banco Inter, na hora; 💳 Cartão pelo link da InfinitePay
+        const alvoSinal = () => ({
+          col: "leads",
+          id: l.id,
+          nome: l.nome,
+          tel: d,
+          valor: C.P.sinal,
+          desc: "Sinal do ensaio - " + (l.nome || ""),
+          oque: "do sinal do ensaio",
+          cpf: l.cpf,
+          endereco: l.endereco,
+          salvar: patch => save(l.id, patch, "Dados do pagamento anotados")
+        });
+        [
+          ["💠 Pix", "pix"],
+          ["📄 Boleto", "boleto"]
+        ].forEach(([t, tipo]) => {
+          const x = mkBtn(t, "btn-pagar", async () => {
+            try {
+              const { cobrarInter } = await import("./inter-cobrar.js");
+              await cobrarInter(C, alvoSinal(), tipo);
+            } catch (e) {
+              handleErr(e);
+            }
+          });
+          x.dataset.pagar = tipo;
+          row.appendChild(x);
+        });
+        const b = mkBtn(`💳 Cartão (${money(C.P.sinal)})`, "btn-pagar", async () => {
           b.disabled = true;
           try {
             const { mandarLinkSinal } = await import("./sinal-link.js");
@@ -362,6 +390,7 @@ function card(l) {
           }
         });
         b.title = "Cria o link deste cliente: quando ele pagar, o lead vira Fechado sozinho";
+        b.dataset.pagar = "cartao";
         row.appendChild(b);
       }
       if (ns.then)

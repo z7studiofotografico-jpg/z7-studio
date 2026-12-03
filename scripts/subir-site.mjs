@@ -37,11 +37,30 @@ if (process.env.WA_APP_SECRET) {
   const w = limpo(process.env.WA_APP_SECRET);
   console.log(`WA_APP_SECRET: ${w.length} caracteres, ${/^[0-9a-f]{32}$/.test(w) ? "formato certo" : "FORMATO ESTRANHO"}`);
 }
+// (03/12/2026) Banco Inter na hora: credenciais em segredo.php e o certificado/chave numa pasta fechada (.z7inter)
+if (process.env.INTER_CLIENT_ID && process.env.INTER_CLIENT_SECRET) {
+  linhas.push(`const Z7_INTER_CLIENT_ID = '${limpo(process.env.INTER_CLIENT_ID)}';`);
+  linhas.push(`const Z7_INTER_CLIENT_SECRET = '${limpo(process.env.INTER_CLIENT_SECRET)}';`);
+  linhas.push(`const Z7_INTER_CONTA = '${String(process.env.INTER_CONTA_CORRENTE || "").replace(/\D/g, "")}';`);
+  // chave Pix do Inter: a do segredo INTER_PIX_CHAVE; sem ela, o CNPJ do estúdio
+  const chavePix = String(process.env.INTER_PIX_CHAVE || "28336346000184").replace(/[^A-Za-z0-9@.+_-]/g, "");
+  linhas.push(`const Z7_INTER_PIX_CHAVE = '${chavePix}';`);
+}
 if (linhas.length) {
   const { Readable } = await import("node:stream");
   await ftp.cd(raizSite);
   await ftp.ensureDir("previas-api");
   await ftp.uploadFrom(Readable.from([Buffer.from(`<?php\n${linhas.join("\n")}\n`)]), "segredo.php");
   console.log(`Subiu: previas-api/segredo.php (${linhas.length} segredo${linhas.length > 1 ? "s" : ""})`);
+}
+if (process.env.INTER_CERT && process.env.INTER_KEY) {
+  const { Readable } = await import("node:stream");
+  const pem = v => Buffer.from(String(v).replace(/\\n/g, "\n").trim() + "\n");
+  await ftp.cd(raizSite);
+  await ftp.ensureDir("previas-api/.z7inter");
+  await ftp.uploadFrom(Readable.from([Buffer.from("Require all denied\n")]), ".htaccess");
+  await ftp.uploadFrom(Readable.from([pem(process.env.INTER_CERT)]), "cert.pem");
+  await ftp.uploadFrom(Readable.from([pem(process.env.INTER_KEY)]), "key.pem");
+  console.log("Subiu: certificado e chave do Inter (pasta fechada)");
 }
 ftp.close();

@@ -131,3 +131,43 @@ export function textoPagarInter(c, o = {}) {
   if (o.boleto !== false && c.linha) partes.push(`*Boleto* (linha digitável):\n${c.linha}`);
   return partes.length ? "\n\n" + partes.join("\n\n") : "";
 }
+
+// ---------- baixa das cobranças feitas NA HORA pelo site (03/12/2026) ----------
+// pg = { forma: "Pix" | "Boleto", valor (reais), ref (txid ou seuNumero), data (AAAA-MM-DD) }
+// Devolve o que gravar no documento, ou null se já estava pago (o robô pode ver o mesmo pagamento duas vezes).
+const COMPROU = ["PAGO", "ENTREGUE"];
+export function patchPagoInter(col, it, pg) {
+  const conf = { conferido: true, conferidoPor: "Banco Inter (automático)", conferidoEm: pg.data };
+  if (["repasse", "paspatur", "formaturaAlunos"].includes(col)) {
+    if (COMPROU.includes(it.etapa)) return null;
+    return Object.assign(
+      {
+        etapa: "PAGO",
+        valor: Number(pg.valor),
+        formaPag: pg.forma,
+        comprovante: `Inter ${pg.forma} ${pg.ref}`.slice(0, 80),
+        valorForaTabela: false,
+        pagoEm: pg.data,
+        followup: null,
+        atendendo: null,
+        "cobInter.situacao": "PAGO"
+      },
+      conf
+    );
+  }
+  if (col === "leads") {
+    if (it.sinalPago) return null;
+    const sinal = { valor: Number(pg.valor), forma: pg.forma, transacao: pg.ref, recibo: "", em: pg.data };
+    return it.etapa === "FECHADO"
+      ? { sinalPago: sinal }
+      : { etapa: "FECHADO", fechadoEm: pg.data, conferido: true, sinalPago: sinal, followup: "", atendendo: null };
+  }
+  if (col === "becas") {
+    const valor = Number(it.valor) || 0,
+      pago = Number(it.pago) || 0;
+    if (valor && pago >= valor) return null;
+    const novo = Math.round((pago + Number(pg.valor)) * 100) / 100;
+    return { pago: valor ? Math.min(valor, novo) : novo, formaPag: pg.forma, "cobInter.situacao": "PAGO" };
+  }
+  return null;
+}

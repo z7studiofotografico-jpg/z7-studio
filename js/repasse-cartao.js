@@ -270,8 +270,39 @@ export function desenharProximo(box, it, escolhido, blocked, li) {
   if (it.etapa === "INTERESSADO" && d) {
     // (25/11/2026) o botão cria (ou renova, com o valor do momento) o link deste aluno: a mesma página da prévia, com
     // o botão Pagar. O link fixo da InfinitePay não dizia quem pagou, e o aluno não virava Pago sozinho
+    // (03/12/2026) as três formas, nesta ordem: 💠 Pix · 📄 Boleto (Banco Inter, na hora) · 💳 Cartão (InfinitePay)
     const pc = parcDe(it);
-    const b = U.mkBtn(ultima ? "💳 Link da última oferta" : "💳 Mandar link de pagamento", "btn-sm", async () => {
+    const colecao = colNome();
+    const alvoInter = () => ({
+      col: colecao,
+      id: it.id,
+      nome: it.nome,
+      tel: (contatoAtual(it) || {}).tel,
+      valor: pixVal,
+      desc: `${NOME_VENDA[vendaDe(it)] || "Kit"} - ${title(it.nome)}`.slice(0, 120),
+      oque: `do ${NOME_VENDA[vendaDe(it)] || "kit"}`,
+      cpf: it.cpf,
+      endereco: it.endereco,
+      cepColegio: () => import("./inter-cobrar.js").then(m => m.enderecoDoColegio(C, it.escola)),
+      salvar: patch => save(it, patch, "Dados do pagamento anotados")
+    });
+    const inter = tipo => async () => {
+      try {
+        const { cobrarInter } = await import("./inter-cobrar.js");
+        await cobrarInter(C, alvoInter(), tipo);
+      } catch (e) {
+        C.handleErr(e);
+      }
+    };
+    [
+      ["💠 Pix", "pix"],
+      ["📄 Boleto", "boleto"]
+    ].forEach(([t, tipo]) => {
+      const x = U.mkBtn(t, "btn-sm btn-pagar", inter(tipo));
+      x.dataset.pagar = tipo;
+      row.append(x);
+    });
+    const b = U.mkBtn(ultima ? "💳 Cartão (última oferta)" : "💳 Cartão", "btn-sm btn-pagar", async () => {
       b.disabled = true;
       try {
         const { mandarLinkPagamento } = await import("./link-pagamento.js");
@@ -292,6 +323,7 @@ export function desenharProximo(box, it, escolhido, blocked, li) {
       }
     });
     b.title = "Cria o link deste aluno: quando a família pagar, ele vira Pago sozinho";
+    b.dataset.pagar = "cartao";
     row.append(b);
   }
   // (25/11/2026) sem Pix Copia e Cola fixo nem link fixo da InfinitePay: o pagamento é sempre pela página do aluno

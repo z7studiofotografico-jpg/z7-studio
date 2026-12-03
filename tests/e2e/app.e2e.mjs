@@ -751,14 +751,14 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
     await f.getByLabel("Parcelas", { exact: true }).fill("3");
     await f.getByLabel("Parcelas", { exact: true }).dispatchEvent("input");
     // a conta aparece depois do "input" (no GitHub, mais lento, às vezes ainda não tinha aparecido): espera até 3 s
-    await f
-      .locator(".hint")
-      .first()
+    // (03/12/2026) a conta das parcelas é o aviso que fala de "x de R$" (acima dele agora tem o aviso do CEP)
+    const contaParc = f.locator(".hint", { hasText: /x de R\$/ }).first();
+    await contaParc
       .filter({ hasText: /3x de R\$ 133,33/ })
       .waitFor({ timeout: 3000 })
       .catch(() => {});
     ok(
-      /3x de R\$ 133,33 \(a 1ª de R\$ 133,34\)/.test(await f.locator(".hint").first().textContent()),
+      /3x de R\$ 133,33 \(a 1ª de R\$ 133,34\)/.test(await contaParc.textContent()),
       "divide 400 em 3x sem perder centavo"
     );
     await f.locator("button[type=submit]").click();
@@ -2910,7 +2910,7 @@ await cenario("ID do ensaio fechado e WhatsApp certo no celular", async () => {
       (await cardAna.getByRole("button", { name: "Fechou" }).count()) === 0,
       "equipe: sem o Fechou (venda à mão só o Adriano e a Luciana)"
     );
-    const bSinal = cardAna.getByRole("button", { name: /Link do sinal/ });
+    const bSinal = cardAna.getByRole("button", { name: /Cartão \(/ });
     if (await bSinal.count()) {
       await bSinal.click();
       await calmo(pg);
@@ -2922,7 +2922,12 @@ await cenario("ID do ensaio fechado e WhatsApp certo no celular", async () => {
         "equipe: o link do sinal fica guardado no lead (para a baixa automática) " +
           JSON.stringify([la.linkSinal, la.etapa, erros.slice(-2), toastTxt])
       );
-    } else ok(false, "equipe: botão 💳 Link do sinal no card");
+    } else ok(false, "equipe: botão 💳 Cartão do sinal no card");
+    ok(
+      (await cardAna.getByRole("button", { name: "💠 Pix" }).count()) === 1 && (await cardAna.getByRole("button", { name: "📄 Boleto" }).count()) === 1,
+      "sinal do ensaio: 💠 Pix e 📄 Boleto do Inter junto do 💳 Cartão"
+    );
+    if (process.env.FOTOS) await cardAna.screenshot({ path: process.env.FOTOS + "/inter-sinal.png" });
     ok(erros.length === 0, "sem erros no console" + (erros.length ? ": " + erros.slice(0, 3).join(" | ") : ""));
   }
   {
@@ -6006,9 +6011,12 @@ await cenario("Registrar venda: endereço completo obrigatório e CEP preenche a
     const art = pg.locator("article", { hasText: "Luana" }).first();
     ok(
       (await art.getByRole("button", { name: "Pagou 💰" }).count()) === 0 &&
-        (await art.getByRole("button", { name: /Mandar link de pagamento/ }).count()) === 1,
-      "equipe: sem o Pagou 💰, só o link de pagamento do aluno"
+        (await art.getByRole("button", { name: "💳 Cartão" }).count()) === 1 &&
+        (await art.getByRole("button", { name: "💠 Pix" }).count()) === 1 &&
+        (await art.getByRole("button", { name: "📄 Boleto" }).count()) === 1,
+      "equipe: sem o Pagou 💰, só Pix · Boleto · Cartão do aluno (baixa sozinha)"
     );
+    if (process.env.FOTOS) await art.screenshot({ path: process.env.FOTOS + "/inter-pr.png" });
   }
   // (o Adriano vê o ano atual na lista)
   Object.assign(d["repasse/v1"], { resp: "Adriano", respEmail: ADRIANO, ano: Y });
@@ -6757,6 +6765,23 @@ await cenario("Venda Antecipada · Pix, Boleto e Cartão pelo Inter (03/12/2026)
   const { pg, erros, store } = await abrir(ADRIANO, dados);
   // nas fotos, sem o aviso rápido por cima
   if (process.env.FOTOS) await pg.addStyleTag({ content: "#toast{display:none!important}" });
+  // o site gera o Pix/boleto no Inter na hora (aqui, uma resposta falsa)
+  const pedidosInter = [];
+  await pg.route(/previas-api\/inter\.php/, async rt => {
+    const corpo = rt.request().postData() || "";
+    pedidosInter.push(corpo);
+    const pix = /name="acao"\r\n\r\npix/.test(corpo);
+    await rt.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify(
+        pix
+          ? { tipo: "pix", ref: "z7teste", pix: "00020101PIXNAHORA", linha: "", venc: dia(0) }
+          : { tipo: "boleto", ref: "Z7TESTE", codigo: "c1", pix: "00020101PIXBOLETO", linha: "07790.99999 NAHORA", venc: dia(3) }
+      )
+    });
+  });
   await ir(pg, "#formaturas");
   await calmo(pg);
   await pg.locator("#viewFormaturas .seg", { hasText: "Venda Antecipada" }).click();
@@ -6800,10 +6825,25 @@ await cenario("Venda Antecipada · Pix, Boleto e Cartão pelo Inter (03/12/2026)
   // sem CPF: explica o que falta
   const card2 = await cartaoDe(/Taiane/i);
   {
+    // ainda sem cobrança gerada: o Pix sai NA HORA pelo site, sem CPF
     await card2.getByRole("button", { name: "💠 Pix" }).click();
     await calmo(pg);
-    ok(/falta CPF/.test(await pg.locator(".sheet").last().innerText()), "sem CPF: avisa que falta o CPF");
-    if (process.env.FOTOS) await pg.locator(".sheet .panel").last().screenshot({ path: process.env.FOTOS + "/inter-sem-cpf.png" });
+    await pg.locator(".sheet:visible textarea").last().waitFor();
+    ok((await pg.locator(".sheet:visible textarea").last().inputValue()) === "00020101PIXNAHORA", "Pix na hora: sai sem CPF, gerado pelo site");
+    await pg.evaluate(() => document.querySelectorAll(".sheet:not([id])").forEach(x => x.remove()));
+    // o boleto pede o CPF e o CEP de quem paga
+    await card2.getByRole("button", { name: "📄 Boleto" }).click();
+    await calmo(pg);
+    const sc = pg.locator(".sheet:visible").last();
+    ok(/CPF de quem paga/.test(await sc.innerText()), "boleto sem CPF: pede o CPF e o CEP");
+    if (process.env.FOTOS) await sc.locator(".panel, form").first().screenshot({ path: process.env.FOTOS + "/inter-sem-cpf.png" });
+    await sc.getByLabel("CPF de quem paga").fill("529.982.247-25");
+    await sc.getByLabel("CEP").fill("26510-000");
+    await sc.getByRole("button", { name: /Gerar o boleto/ }).click();
+    await calmo(pg);
+    await pg.locator(".sheet:visible textarea").last().waitFor();
+    ok((await pg.locator(".sheet:visible textarea").last().inputValue()).includes("NAHORA"), "boleto na hora: mostra a linha");
+    ok(pedidosInter.some(c => /52998224725/.test(c) && /26510000/.test(c)), "boleto: vai com o CPF e o CEP de quem paga");
     await pg.evaluate(() => document.querySelectorAll(".sheet:not([id])").forEach(x => x.remove()));
   }
   // pagou por fora: a cobrança do Inter fica marcada para o robô cancelar

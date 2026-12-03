@@ -3,7 +3,8 @@
 // Cartão = link da InfinitePay só desta parcela (o código fica no formando em "linkParcela").
 // Todos dão baixa sozinhos: ninguém precisa marcar a parcela como paga.
 import { pagasDe, nParcelas, valorParcela, vencDa, quitado, brl } from "./regras.js";
-import { cobrancaAtual, faltaParaEmitir, textoPagarInter, JANELA_DIAS } from "./inter-regras.js";
+import { cobrancaAtual, textoPagarInter } from "./inter-regras.js";
+import { lerCep } from "./cep.js";
 import { API_SITE } from "./site-previas.js";
 import { codigoNovo } from "./link-previa.js";
 import { noComputador, abrirWhatsAppWeb } from "./enviar-computador.js";
@@ -33,49 +34,54 @@ function infoParcela(f) {
   return { n, total: nParcelas(f), valor: valorParcela(f, n), venc: vencDa(f, n) };
 }
 
-// a cobrança ainda não foi gerada: explica e (admin) "Gerar agora"
-function aindaNao(C, f, p, b) {
-  const c = f.cobInter || {};
-  const falta = faltaParaEmitir(f);
-  if (falta.length)
-    b.append(el("p", "hint", `Não dá para gerar o Pix e o boleto do Inter: falta ${falta.join(" e ")} no cadastro do aluno.`));
-  else if (c.pedido && c.n === p.n)
-    b.append(el("p", "hint", c.erro ? `O Inter recusou: ${c.erro}` : "⏳ Pedido feito. O Pix e o boleto chegam em até 10 minutos."));
-  else
-    b.append(
-      el(
-        "p",
-        "hint",
-        `O Pix e o boleto desta parcela ainda não foram gerados. O app gera sozinho até ${JANELA_DIAS} dias antes do vencimento (${U.fmtDate(p.venc)}).`
-      )
-    );
-  if (C.isAdmin && !falta.length && !(c.pedido && c.n === p.n && !c.erro))
-    b.append(
-      U.mkBtn("⚡ Gerar agora", "btn-primary", async () => {
-        await C.FS.updateDoc(C.FS.doc(C.db, "formandos", f.id), {
-          "cobInter.pedido": true,
-          "cobInter.n": p.n,
-          "cobInter.erro": null,
-          atualizadoEm: new Date().toISOString()
-        });
-        U.toast("Pedido feito: o Pix e o boleto chegam em até 10 minutos ✅");
-        b.closest(".sheet") && b.closest(".sheet").remove();
-      })
-    );
-}
-
 // 💠 Pix e 📄 Boleto: mostra o código, copia e manda no WhatsApp
-export function abrirInter(C, f, tipo) {
+export async function abrirInter(C, f, tipo) {
   if (quitado(f)) return U.toast("Este aluno já está quitado ✓");
   const p = infoParcela(f),
     c = cobrancaAtual(f),
     pix = tipo === "pix";
+  // (03/12/2026) ainda não gerada pelo robô: gera NA HORA pelo site
+  if (!c || !(pix ? c.pix : c.linha)) {
+    let inst = null;
+    try {
+      const s = f.instId ? await C.FS.getDoc(C.FS.doc(C.db, "instituicoes", f.instId)) : null;
+      inst = s && s.exists() ? s.data() : null;
+    } catch (_) {
+      // sem acesso ao colégio: o boleto pede o CEP
+    }
+    const ec = inst && inst.endereco && lerCep(inst.endereco.cep) ? inst.endereco : null;
+    const { cobrarInter } = await import("./inter-cobrar.js");
+    return cobrarInter(
+      C,
+      {
+        col: "formandos",
+        id: f.id,
+        n: p.n,
+        nome: f.nome,
+        tel: f.tel,
+        valor: p.valor,
+        desc: `Formatura - parcela ${p.n}/${p.total}`,
+        oque: `da parcela ${p.n}/${p.total}`,
+        cpf: f.cpf,
+        endereco: f.endereco,
+        cepColegio: ec,
+        salvar: patch => {
+          const x = Object.assign({}, patch);
+          if (!C.isAdmin) delete x.cobInter; // a cobrança no aluno, só o admin grava (regra do banco)
+          if (x.cobInter) x.cobInter = Object.assign({ n: p.n }, x.cobInter);
+          return Object.keys(x).length
+            ? C.FS.updateDoc(C.FS.doc(C.db, "formandos", f.id), Object.assign(x, { atualizadoEm: new Date().toISOString() }))
+            : null;
+        }
+      },
+      tipo
+    );
+  }
   sheet(
     `${pix ? "💠 Pix" : "📄 Boleto"} · ${primeiro(f)} · parcela ${p.n}/${p.total}`,
     b => {
       b.append(el("p", "hint", `${brl(p.valor)} · vence ${U.fmtDate(c ? c.venc : p.venc)} · pelo Banco Inter, com baixa automática`));
       const codigo = c && (pix ? c.pix : c.linha);
-      if (!codigo) return aindaNao(C, f, p, b);
       const caixa = el("textarea");
       caixa.readOnly = true;
       caixa.rows = pix ? 5 : 3;
