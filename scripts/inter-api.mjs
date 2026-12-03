@@ -114,6 +114,18 @@ export async function conectar() {
     emitir: corpo => pedir(ag, "POST", base, { corpo, headers: auth }),
     esperarEmitido,
     detalhes,
+    // lista as cobranças (ex.: as RECEBIDAS nos últimos dias, filtrando pela data da situação), todas as páginas
+    async listar({ dataInicial, dataFinal, situacao, filtrarDataPor = "SITUACAO" }) {
+      const todas = [];
+      for (let pg = 0; pg < 20; pg++) {
+        const q = new URLSearchParams({ dataInicial, dataFinal, filtrarDataPor, itensPorPagina: "1000", paginaAtual: String(pg) });
+        if (situacao) q.set("situacao", situacao);
+        const r = await pedir(ag, "GET", `${base}?${q}`, { headers: auth });
+        todas.push(...((r && r.cobrancas) || []));
+        if (!r || !r.totalPaginas || pg + 1 >= r.totalPaginas) break;
+      }
+      return todas;
+    },
     pdf: cod => pedir(ag, "GET", `${base}/${encodeURIComponent(cod)}/pdf`, { headers: auth }),
     cancelar: (cod, motivo = "pedido cancelado pelo cliente") =>
       pedir(ag, "POST", `${base}/${encodeURIComponent(cod)}/cancelar`, { corpo: { motivoCancelamento: motivo }, headers: auth })

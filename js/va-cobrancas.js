@@ -1,7 +1,7 @@
 // Formaturas → Venda Antecipada → Cobranças (18/11/2026: no mesmo desenho das outras listas do app).
 // Em cima: a busca (nome, ID ou telefone) e o colégio; os botões da régua ("📣 Lembretes de hoje" / "Todas do mês");
 // embaixo, uma linha por aluno (ID, nome, colégio · turma · kit, a parcela e o selo). Tocar abre o cartão com os botões.
-import { cobrarWa, pagaParcela, pagaPorPix, umaVez, atrasado, retornoFormando } from "./turma.js";
+import { cobrarWa, pagaParcela, umaVez, atrasado, retornoFormando, botoesPagar } from "./turma.js";
 import { linhasRetorno } from "./retorno.js";
 import { brl, pagasDe, nParcelas, valorParcela, esperadas, ehKit01, quitado, vencDa, somar, recebido, emAberto } from "./regras.js";
 import { etapaHoje, filtroLembretes } from "./va-regua.js";
@@ -91,6 +91,14 @@ function lista(corpo, cob, o, cfg) {
     if (cfg.regua) {
       const caixa = el("div");
       l = filtroLembretes(caixa, l, hoje, o.soHoje, o.mudarHoje);
+      // (03/12/2026) admin: o painel do Banco Inter (ligar, e o que o robô gerou ou geraria)
+      if (o.C && o.C.isAdmin) {
+        const fil = caixa.querySelector(".chips") || caixa;
+        const bi = el("button", "chip", "🏦 Inter");
+        bi.type = "button";
+        bi.onclick = () => import("./inter-painel.js").then(m => m.abrirPainelInter(o.C)).catch(e => o.C.handleErr(e));
+        fil.append(bi);
+      }
       lista.append(caixa);
       if (!l) return;
     } else {
@@ -173,23 +181,21 @@ function cartao(f, venc, et, at, o) {
       )
     );
   const act = el("div", "actions");
+  // (03/12/2026) as três formas de pagar, sempre nesta ordem, todas com baixa automática
+  if (!quitado(f)) act.append(...botoesPagar(C, f));
+  if (f.tel && !quitado(f))
+    act.append(
+      U.mkBtn(et && !et.enviado ? "💬 Mandar lembrete" : "💬 Cobrar", at || (et && !et.enviado) ? "btn-primary" : "", () =>
+        cobrarWa(C, f, et)
+      )
+    );
+  // pagou por fora (dinheiro no estúdio, Pix na chave antiga): só o admin registra à mão
   if (C.isAdmin && !quitado(f))
     act.append(
       U.mkBtn(
         "✅ Parcela paga",
         "btn-ok",
         umaVez(() => pagaParcela(C, f))
-      ),
-      U.mkBtn(
-        "💠 Paga por Pix",
-        "",
-        umaVez(() => pagaPorPix(C, f))
-      )
-    );
-  if (f.tel && !quitado(f))
-    act.append(
-      U.mkBtn(et && !et.enviado ? "💬 Mandar lembrete" : "💬 Cobrar", at || (et && !et.enviado) ? "btn-primary" : "", () =>
-        cobrarWa(C, f, et)
       )
     );
   act.append(o.ajuda(f));

@@ -1,0 +1,71 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { cpfValido, parcelaParaEmitir, cobrancaAtual, corpoCobranca, faltaParaEmitir, textoPagarInter, formaInter } from "../js/inter-regras.js";
+import { patchParcela } from "../js/pagamentos-site.js";
+
+const base = { nome: "MARIA DA SILVA", cpf: "529.982.247-25", valor: 300, parcelas: 3, primeiroVenc: "2026-12-10", status: "ativo" };
+
+test("CPF: valida os dígitos", () => {
+  assert.equal(cpfValido("529.982.247-25"), true);
+  assert.equal(cpfValido("111.111.111-11"), false);
+  assert.equal(cpfValido("12345678900"), false);
+  assert.deepEqual(faltaParaEmitir({ nome: "A" }), ["CPF"]);
+  assert.deepEqual(faltaParaEmitir({ nome: "A", cpf: "123" }), ["CPF inválido"]);
+});
+
+test("gera a próxima parcela só dentro da janela de 10 dias", () => {
+  assert.equal(parcelaParaEmitir(base, "2026-11-20"), null);
+  const p = parcelaParaEmitir(base, "2026-12-01");
+  assert.deepEqual(p, { n: 1, venc: "2026-12-10", vencOriginal: "2026-12-10", valor: 100 });
+  // já gerada e em aberto: não gera de novo
+  assert.equal(parcelaParaEmitir(Object.assign({}, base, { cobInter: { n: 1, situacao: "A_RECEBER" } }), "2026-12-01"), null);
+  // "Gerar agora" fora da janela
+  assert.equal(parcelaParaEmitir(Object.assign({}, base, { cobInter: { pedido: true } }), "2026-11-01").n, 1);
+});
+
+test("parcela atrasada vence hoje + 3 (o Inter não aceita data passada)", () => {
+  const p = parcelaParaEmitir(base, "2026-12-20");
+  assert.equal(p.venc, "2026-12-23");
+  assert.equal(p.vencOriginal, "2026-12-10");
+});
+
+test("não gera para quitado, desistente ou sem valor", () => {
+  assert.equal(parcelaParaEmitir(Object.assign({}, base, { status: "desistiu" }), "2026-12-05"), null);
+  const pagos = [{ valor: 100 }, { valor: 100 }, { valor: 100 }];
+  assert.equal(parcelaParaEmitir(Object.assign({}, base, { pagamentos: pagos }), "2026-12-05"), null);
+  assert.equal(parcelaParaEmitir(Object.assign({}, base, { valor: 0 }), "2026-12-05"), null);
+});
+
+test("cobrança atual só vale para a parcela devida e em aberto", () => {
+  const c = { n: 1, situacao: "A_RECEBER", pix: "000201...", linha: "0779..." };
+  assert.equal(cobrancaAtual(Object.assign({}, base, { cobInter: c })), c);
+  assert.equal(cobrancaAtual(Object.assign({}, base, { cobInter: Object.assign({}, c, { situacao: "RECEBIDO" }) })), null);
+  assert.equal(cobrancaAtual(Object.assign({}, base, { pagamentos: [{ valor: 100 }], cobInter: c })), null);
+});
+
+test("corpo da cobrança: CPF só dígitos, endereço do colégio e CEP do estúdio quando falta", () => {
+  const c = corpoCobranca(base, { endereco: { rua: "Rua São João", numero: "10", bairro: "Centro", cidade: "Mesquita" } }, { n: 1, venc: "2026-12-10", valor: 100 }, "Z7abc");
+  assert.equal(c.pagador.cpfCnpj, "52998224725");
+  assert.equal(c.pagador.endereco, "Rua Sao Joao");
+  assert.equal(c.pagador.cidade, "Mesquita");
+  assert.equal(c.pagador.cep, "26510000");
+  assert.equal(c.valorNominal, 100);
+  assert.deepEqual(c.formasRecebimento, ["BOLETO", "PIX"]);
+});
+
+test("texto e forma do pagamento", () => {
+  assert.match(textoPagarInter({ pix: "PIXCODE", linha: "LINHA" }), /PIXCODE[\s\S]*LINHA/);
+  assert.doesNotMatch(textoPagarInter({ pix: "PIXCODE", linha: "LINHA" }, { boleto: false }), /LINHA/);
+  assert.equal(formaInter("PIX"), "Pix");
+  assert.equal(formaInter("BOLETO"), "Boleto");
+});
+
+test("cartão da parcela: registra uma vez e pede para cancelar o boleto do Inter", () => {
+  const f = Object.assign({}, base, { cobInter: { n: 1, situacao: "A_RECEBER" } });
+  const p = { transaction_nsu: "abc", valor: 10000, forma: "credit_card" };
+  const patch = patchParcela(f, p, "2026-12-05");
+  assert.equal(patch.pagas, 1);
+  assert.equal(patch.pagamentos[0].forma, "Cartão");
+  assert.equal(patch["cobInter.cancelar"], true);
+  assert.equal(patchParcela(Object.assign({}, f, { pagamentos: patch.pagamentos }), p, "2026-12-05"), null);
+});

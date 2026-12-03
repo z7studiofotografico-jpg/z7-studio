@@ -42,6 +42,7 @@ import * as U from "./util.js";
 import { ordemCodigo, avisoTel, telRelatorio, contatoRel } from "./aluno-id.js";
 import { abrirRelatorio } from "./relatorio.js";
 import { formFormando } from "./turma-formando.js";
+import { cobrancaAtual, textoPagarInter, aberta } from "./inter-regras.js";
 let C,
   FS,
   db,
@@ -73,13 +74,21 @@ export async function registrarPagamento(ctx, f, o = {}) {
       n = lst.length + 1;
     lst.push(Object.assign({ data: dataPag, valor: valorParcela(atual, n), por: C.email || "" }, o.forma ? { forma: o.forma } : {}));
     const novo = Object.assign({}, atual, { pagamentos: lst });
-    tx.update(ref, {
-      pagamentos: lst,
-      pagas: lst.length,
-      proxVenc: proxVenc(novo),
-      ultimoPag: dataPag,
-      atualizadoEm: new Date().toISOString()
-    });
+    const ci = atual.cobInter;
+    tx.update(
+      ref,
+      Object.assign(
+        {
+          pagamentos: lst,
+          pagas: lst.length,
+          proxVenc: proxVenc(novo),
+          ultimoPag: dataPag,
+          atualizadoEm: new Date().toISOString()
+        },
+        // pagou por fora: a cobrança do Inter desta parcela é cancelada pelo robô (a família não paga duas vezes)
+        ci && ci.n === n && aberta(ci.situacao) ? { "cobInter.cancelar": true } : {}
+      )
+    );
     return { n };
   });
   U.toast(
@@ -96,6 +105,22 @@ export async function pagaParcela(ctx, f) {
 export async function pagaPorPix(ctx, f) {
   const d = await pedirData("Paga por Pix", "Data do Pix", { padrao: hoje(), max: hoje(), ok: "Registrar" });
   if (d) await registrarPagamento(ctx, f, { forma: "Pix", data: d });
+}
+// (03/12/2026) 💠 Pix · 📄 Boleto (Banco Inter) · 💳 Cartão (InfinitePay): as três formas de pagar a parcela, nesta
+// ordem, em todas as telas. Todas dão baixa sozinhas.
+export function botoesPagar(ctx, f) {
+  usar(ctx);
+  const ir = fn => () => import("./va-pagar.js").then(m => fn(m)).catch(e => C.handleErr(e));
+  const b = (txt, tipo, fn) => {
+    const x = U.mkBtn(txt, "btn-pagar", ir(fn));
+    x.dataset.pagar = tipo;
+    return x;
+  };
+  return [
+    b("💠 Pix", "pix", m => m.abrirInter(C, f, "pix")),
+    b("📄 Boleto", "boleto", m => m.abrirInter(C, f, "boleto")),
+    b("💳 Cartão", "cartao", m => m.pagarCartao(C, f))
+  ];
 }
 // botão de dinheiro: fica desligado até terminar (dois toques seguidos não registram duas parcelas)
 export const umaVez = fn => async ev => {
@@ -132,8 +157,13 @@ export function cobrarWa(ctx, f, et) {
     col = ehKit01(f);
   const item = col ? "da adesão da formatura (Kit 01)" : `do ${f.kit || "kit da formatura"}`;
   const chave = C.P.pix || CHAVE_PIX;
-  const pagar =
-    f.formaPag === "Boleto" ? `\nO pagamento é pelo boleto. Se preferir, pague por Pix: chave ${chave}` : `\nChave Pix: ${chave}`;
+  // (03/12/2026) com a cobrança do Inter gerada, vai o Pix Copia e Cola e a linha do boleto (com baixa automática)
+  const ci = cobrancaAtual(f);
+  const pagar = ci
+    ? textoPagarInter(ci)
+    : f.formaPag === "Boleto"
+      ? `\nO pagamento é pelo boleto. Se preferir, pague por Pix: chave ${chave}`
+      : `\nChave Pix: ${chave}`;
   const msg = msgCobranca({
     nome: title(f.nome),
     parcela: `${prox}/${nParcelas(f)}`,
@@ -561,20 +591,16 @@ function card(T, f, candSet) {
   if (f.obs) e.append(el("p", "notes", f.obs));
   linhasRetorno(f).forEach(x => e.append(x));
   const act = el("div", "actions");
+  if (comprou && !q0) act.append(...botoesPagar(C, f));
+  if (comprou && !q0 && f.tel) act.append(U.mkBtn("💬 Cobrar", at ? "btn-primary" : "", () => cobrarWa(C, f)));
   if (C.isAdmin && comprou && !q0)
     act.append(
       U.mkBtn(
         "✅ Parcela paga",
         "btn-ok",
         umaVez(() => pagaParcela(C, f))
-      ),
-      U.mkBtn(
-        "💠 Paga por Pix",
-        "",
-        umaVez(() => pagaPorPix(C, f))
       )
     );
-  if (comprou && !q0 && f.tel) act.append(U.mkBtn("💬 Cobrar", at ? "btn-primary" : "", () => cobrarWa(C, f)));
   act.append(
     U.mkBtn("🆘 Ajuda de vendas", "", () =>
       import("./ajuda-vendas.js").then(m => m.abrirAjuda(C, { card: "va", aluno: f.nome, colegio: T.inst.nome })).catch(e => C.handleErr(e))

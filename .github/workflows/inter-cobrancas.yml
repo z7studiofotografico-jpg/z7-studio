@@ -1,0 +1,38 @@
+name: Inter · cobranças (gera, cancela e dá baixa)
+
+on:
+  schedule:
+    # a cada 10 minutos: a parcela paga no Inter vira paga no app mesmo com o app fechado
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: inter-cobrancas
+  cancel-in-progress: false
+
+jobs:
+  cobrancas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar
+        working-directory: scripts
+        run: npm install --no-audit --no-fund
+      - name: Cobranças do Inter
+        working-directory: scripts
+        run: node inter-cobrancas.mjs
+        env:
+          # rodado à mão (botão "Run workflow"), faz a varredura completa na hora
+          VARRER: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+          INTER_AMBIENTE: prod
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          APP_URL: ${{ vars.APP_URL }}
+          INTER_CLIENT_ID: ${{ secrets.INTER_CLIENT_ID }}
+          INTER_CLIENT_SECRET: ${{ secrets.INTER_CLIENT_SECRET }}
+          INTER_CERT: ${{ secrets.INTER_CERT }}
+          INTER_KEY: ${{ secrets.INTER_KEY }}
+          INTER_CONTA_CORRENTE: ${{ secrets.INTER_CONTA_CORRENTE }}

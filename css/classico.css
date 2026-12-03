@@ -779,3 +779,21 @@ th {
     justify-self: start;
   }
 }
+
+/* (03/12/2026, pedido do Adriano) as três formas de pagar ficam juntas, sempre nesta ordem: Pix · Boleto · Cartão,
+   logo depois do botão principal, na cor do dinheiro (verde) */
+.btn.btn-pagar.btn-pagar[data-pagar]:not(.btn-primary):not(.btn-verde) {
+  background: var(--t-verde-bg) !important;
+  border-color: var(--t-verde-bd) !important;
+  color: var(--t-verde-fg) !important;
+  font-weight: 500;
+}
+:is(.agact, .quick:not(:has(> :not(.btn))), .actions:not(:has(> :not(.btn))), .cmsbts) > .btn-pagar[data-pagar="pix"] {
+  order: 5 !important;
+}
+:is(.agact, .quick:not(:has(> :not(.btn))), .actions:not(:has(> :not(.btn))), .cmsbts) > .btn-pagar[data-pagar="boleto"] {
+  order: 6 !important;
+}
+:is(.agact, .quick:not(:has(> :not(.btn))), .actions:not(:has(> :not(.btn))), .cmsbts) > .btn-pagar[data-pagar="cartao"] {
+  order: 7 !important;
+}

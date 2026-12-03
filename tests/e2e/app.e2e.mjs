@@ -5038,16 +5038,21 @@ await cenario("Formaturas · abas Linha de Frente / Repasse / Venda Antecipada, 
     .getByRole("button", { name: /Todas do mês/ })
     .click();
   await pg.locator("#fmCorpo .lc-linha", { hasText: "Lucas" }).click();
-  await pg.locator("#fmCorpo .card").filter({ hasText: "Colegio Alfa" }).getByRole("button", { name: "💠 Paga por Pix" }).click();
+  await pg.locator("#fmCorpo .card").filter({ hasText: "Colegio Alfa" }).getByRole("button", { name: "✅ Parcela paga" }).click();
   await pg.locator(".sheet").last().locator("input[type=date]").fill(dia(-2));
   await pg.locator(".sheet").last().locator("button[type=submit]").click();
   await calmo(pg);
   st = await store();
   const pgs = st["formandos/f1"].pagamentos || [];
-  ok(
-    pgs.length && pgs[pgs.length - 1].forma === "Pix" && pgs[pgs.length - 1].data === dia(-2),
-    "Paga por Pix: grava a forma e a data do Pix"
-  );
+  ok(pgs.length && pgs[pgs.length - 1].data === dia(-2), "Parcela paga (por fora): grava a data escolhida");
+  // (03/12/2026) as três formas de pagar, nesta ordem, com baixa automática
+  const nomes = await pg
+    .locator("#fmCorpo .card")
+    .filter({ hasText: "Colegio Alfa" })
+    .locator(".actions button")
+    .allTextContents();
+  const i = ["Pix", "Boleto", "Cartão"].map(t => nomes.findIndex(n => n.includes(t)));
+  ok(i.every(x => x >= 0) && i[0] < i[1] && i[1] < i[2], "cobrança: botões Pix · Boleto · Cartão, nesta ordem (" + nomes.join(" | ") + ")");
   ok(!erros.length, "sem erros no console: " + erros.join(" | "));
 });
 await cenario("Venda Antecipada · importar a planilha do colégio (meses, OBS e Linha de Frente)", async () => {
@@ -6702,6 +6707,109 @@ await cenario("📲 Lead automático do WhatsApp do estúdio no Funil (28/11/202
   await pg.locator("#list").getByText("João Pedro").first().click();
   await calmo(pg);
   if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/lead-auto-aberto.png" });
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
+
+await cenario("Venda Antecipada · Pix, Boleto e Cartão pelo Inter (03/12/2026)", async () => {
+  const f = Object.assign({}, base["formandos/f1"], {
+    instNome: "C.E. PROFESSOR NEY CIDADE PALMEIRO",
+    nome: "JULIA VITORIA BELEM DE OLIVEIRA GONÇALVES",
+    cpf: "529.982.247-25",
+    tel: "21969891124",
+    kit: "Kit 02",
+    valor: 328,
+    parcelas: 8,
+    pagas: 4,
+    pagamentos: [1, 2, 3, 4].map(i => ({ data: dia(-130 + i * 30), valor: 41 })),
+    primeiroVenc: dia(-150),
+    formaPag: "Boleto",
+    cobInter: {
+      n: 5,
+      seuNumero: "Z7abc",
+      codigo: "a1b2",
+      venc: dia(3),
+      valor: 41,
+      situacao: "A_RECEBER",
+      linha: "07790.00116 12345.678901 23456.789012 1 99990000004100",
+      pix: "00020101021226930014br.gov.bcb.pix2571spi-qrcode.bancointer.com.br/spi/pj/v2/a1b2c3d4e5f6520400005303986540541.005802BR5924STUDIO Z7 PRODUCOES LTDA6008NILOPOLIS62070503***6304ABCD"
+    }
+  });
+  f.proxVenc = (await import("../../js/regras.js")).proxVenc(f);
+  const f2 = Object.assign({}, base["formandos/f1"], { nome: "TAIANE SANTOS FIDELIS", tel: "21988887766", cpf: "", pagas: 0, pagamentos: [], primeiroVenc: dia(12), proxVenc: dia(12) });
+  const dados = Object.assign({}, base, {
+    "formandos/f1": f,
+    "formandos/f2": f2,
+    "config/inter": {
+      ligado: false,
+      simulacao: {
+        em: new Date().toISOString(),
+        gerar: [{ id: "f3", nome: "MARIA DA SILVA", inst: "CIEP 156", n: 2, venc: dia(6), valor: 41 }],
+        faltaCadastro: [{ id: "f2", nome: "TAIANE SANTOS FIDELIS", inst: "COLEGIO ALFA", falta: ["CPF"] }]
+      }
+    }
+  });
+  const { pg, erros, store } = await abrir(ADRIANO, dados);
+  // nas fotos, sem o aviso rápido por cima
+  if (process.env.FOTOS) await pg.addStyleTag({ content: "#toast{display:none!important}" });
+  await ir(pg, "#formaturas");
+  await calmo(pg);
+  await pg.locator("#viewFormaturas .seg", { hasText: "Venda Antecipada" }).click();
+  await calmo(pg);
+  await pg.locator("#fmChips button", { hasText: "Cobranças" }).click();
+  await calmo(pg);
+  await pg.locator("#fmCorpo").getByRole("button", { name: /Todas do mês/ }).click();
+  await calmo(pg);
+  await pg.locator("#fmCorpo .lc-linha", { hasText: /Julia/i }).click();
+  await calmo(pg);
+  const card = pg.locator("#fmCorpo .lc-cartao").first();
+  await card.scrollIntoViewIfNeeded();
+  if (process.env.FOTOS) await card.screenshot({ path: process.env.FOTOS + "/inter-cartao.png" });
+  // a mensagem de lembrete leva o Pix e a linha do boleto do Inter
+  await card.getByRole("button", { name: /Mandar lembrete|Cobrar/ }).first().click();
+  const aberto = await pg.evaluate(() => decodeURIComponent(String(window.__aberto || "")));
+  ok(/Pix Copia e Cola/.test(aberto) && /07790\.00116/.test(aberto), "lembrete: vai com o Pix e o boleto do Inter");
+  // 💠 Pix: mostra o código e manda no WhatsApp
+  await card.getByRole("button", { name: "💠 Pix" }).click();
+  await calmo(pg);
+  const sh = pg.locator(".sheet").last();
+  ok((await sh.locator("textarea").inputValue()).startsWith("000201"), "Pix: mostra o Pix Copia e Cola da parcela");
+  if (process.env.FOTOS) await sh.locator(".panel").screenshot({ path: process.env.FOTOS + "/inter-pix.png" });
+  await sh.getByRole("button", { name: /Mandar no WhatsApp/ }).click();
+  await pg.keyboard.press("Escape");
+  await pg.evaluate(() => document.querySelectorAll(".sheet:not([id])").forEach(x => x.remove()));
+  // 📄 Boleto
+  await card.getByRole("button", { name: "📄 Boleto" }).click();
+  await calmo(pg);
+  const sb = pg.locator(".sheet").last();
+  ok((await sb.locator("textarea").inputValue()).startsWith("07790"), "Boleto: mostra a linha digitável");
+  if (process.env.FOTOS) await sb.locator(".panel").screenshot({ path: process.env.FOTOS + "/inter-boleto.png" });
+  await pg.evaluate(() => document.querySelectorAll(".sheet:not([id])").forEach(x => x.remove()));
+  // sem CPF: explica o que falta
+  if (await pg.locator("#fmCorpo .lc-linha", { hasText: /Taiane/i }).count()) {
+    await pg.locator("#fmCorpo .lc-linha", { hasText: /Taiane/i }).click();
+    await calmo(pg);
+  }
+  const card2 = pg.locator("#fmCorpo .lc-cartao").nth(1);
+  if (await card2.count()) {
+    await card2.getByRole("button", { name: "💠 Pix" }).click();
+    await calmo(pg);
+    ok(/falta CPF/.test(await pg.locator(".sheet").last().innerText()), "sem CPF: avisa que falta o CPF");
+    if (process.env.FOTOS) await pg.locator(".sheet .panel").last().screenshot({ path: process.env.FOTOS + "/inter-sem-cpf.png" });
+    await pg.evaluate(() => document.querySelectorAll(".sheet:not([id])").forEach(x => x.remove()));
+  }
+  // pagou por fora: a cobrança do Inter fica marcada para o robô cancelar
+  await card.getByRole("button", { name: "✅ Parcela paga" }).click();
+  await pg.locator(".sheet").last().locator("button[type=submit]").click();
+  await calmo(pg);
+  const st = await store();
+  ok(st["formandos/f1"].pagas === 5 && st["formandos/f1"].cobInter.cancelar === true, "pago por fora: pede para cancelar o boleto do Inter");
+  // painel do Inter (admin)
+  await pg.locator("#fmCorpo .chip", { hasText: "🏦 Inter" }).click();
+  await calmo(pg);
+  const sp = pg.locator(".sheet").last();
+  ok(/DESLIGADO/.test(await sp.innerText()), "painel do Inter: mostra que está desligado e a simulação");
+  await sp.locator("details").evaluateAll(ds => ds.forEach(d => (d.open = true)));
+  if (process.env.FOTOS) await sp.locator(".panel").screenshot({ path: process.env.FOTOS + "/inter-painel.png" });
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 

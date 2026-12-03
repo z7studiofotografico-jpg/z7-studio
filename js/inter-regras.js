@@ -1,0 +1,126 @@
+// Cobrança pelo Banco Inter (03/12/2026): boleto com QR Code Pix, com baixa automática.
+// Decisão do Adriano: Pix e Boleto pelo Inter (o Inter zerou a tarifa de boleto pago para empresas), Cartão pela
+// InfinitePay. O robô do GitHub (scripts/inter-cobrancas.mjs) gera a cobrança de cada parcela sozinho, alguns dias
+// antes de vencer, e dá baixa quando o Inter diz que foi paga. Funções puras: usadas pelo app e pelo robô.
+//
+// No formando fica "cobInter" = { n, seuNumero, codigo, venc, valor, linha, pix, situacao, emitidoEm, pedido?, cancelar? }
+//   n = número da parcela · linha = linha digitável do boleto · pix = Pix Copia e Cola · situacao = a do Inter
+// e na coleção "interCobrancas/{seuNumero}" = { col, id, n, codigo, situacao, baixado } (para achar o aluno na baixa).
+import { pagasDe, nParcelas, quitado, ativo, vencDa, valorParcela, somaDias } from "./regras.js";
+
+// quantos dias antes do vencimento o robô gera a cobrança (o lembrete de 3 dias antes já vai com o Pix e o boleto)
+export const JANELA_DIAS = 10;
+// dias que o boleto aceita pagamento depois de vencido (depois disso o Inter dá baixa por decurso)
+export const DIAS_APOS_VENC = 60;
+// sem CEP do aluno nem do colégio: o do estúdio (Nilópolis)
+export const CEP_ESTUDIO = "26510000";
+
+const ABERTAS = ["A_RECEBER", "ATRASADO", "EM_PROCESSAMENTO", "PEDIDO"];
+export const PAGAS = ["RECEBIDO", "MARCADO_RECEBIDO"];
+export const aberta = s => ABERTAS.includes(String(s || ""));
+export const paga = s => PAGAS.includes(String(s || ""));
+
+export const soDigitos = s => String(s || "").replace(/\D/g, "");
+// CPF válido (dígitos verificadores): o Inter recusa a cobrança com CPF errado
+export function cpfValido(c) {
+  const d = soDigitos(c);
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+  const dv = n => {
+    let s = 0;
+    for (let i = 0; i < n; i++) s += Number(d[i]) * (n + 1 - i);
+    const r = (s * 10) % 11;
+    return r === 10 ? 0 : r;
+  };
+  return dv(9) === Number(d[9]) && dv(10) === Number(d[10]);
+}
+
+// a cobrança do Inter guardada no formando vale para a parcela que ele deve agora?
+export function cobrancaAtual(f) {
+  const c = f && f.cobInter;
+  if (!c || !c.n || quitado(f)) return null;
+  return c.n === pagasDe(f) + 1 && aberta(c.situacao) && (c.pix || c.linha) ? c : null;
+}
+
+// a parcela que o robô deve gerar agora (ou null): a próxima não paga, quando vence em até JANELA_DIAS dias
+// (ou já venceu), ou quando o admin pediu "Gerar agora"
+export function parcelaParaEmitir(f, hoje) {
+  if (!f || !ativo(f) || quitado(f) || !f.primeiroVenc || !(Number(f.valor) > 0)) return null;
+  const n = pagasDe(f) + 1,
+    c = f.cobInter || {};
+  if (c.n === n && (aberta(c.situacao) || paga(c.situacao))) return null; // já gerada (ou paga, esperando a baixa)
+  const venc = vencDa(f, n);
+  if (!c.pedido && venc > somaDias(hoje, JANELA_DIAS)) return null;
+  // o Inter não aceita vencimento no passado: parcela atrasada vence hoje + 3 dias
+  return { n, venc: venc < hoje ? somaDias(hoje, 3) : venc, vencOriginal: venc, valor: valorParcela(f, n) };
+}
+
+// o que falta no cadastro para gerar a cobrança (vazio = pode gerar)
+export function faltaParaEmitir(f) {
+  const falta = [];
+  if (!cpfValido(f.cpf)) falta.push(f.cpf ? "CPF inválido" : "CPF");
+  if (!String(f.nome || "").trim()) falta.push("nome");
+  return falta;
+}
+
+const limpa = (s, max) =>
+  String(s || "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[^\w\s.,\-/]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+
+// corpo da cobrança na API v3 do Inter (valor em reais). Endereço: o do aluno; sem ele, o do colégio; sem CEP, o do estúdio.
+export function corpoCobranca(f, inst, p, seuNumero) {
+  const e = (f.endereco && f.endereco.rua ? f.endereco : (inst && inst.endereco) || {}) || {};
+  return {
+    seuNumero,
+    valorNominal: Number(p.valor),
+    dataVencimento: p.venc,
+    numDiasAgenda: DIAS_APOS_VENC,
+    pagador: {
+      cpfCnpj: soDigitos(f.cpf),
+      tipoPessoa: "FISICA",
+      nome: limpa(f.nome, 100),
+      endereco: limpa(e.rua, 90) || "Nao informado",
+      numero: limpa(e.numero, 10) || "S/N",
+      bairro: limpa(e.bairro, 60) || "Centro",
+      cidade: limpa(e.cidade, 60) || "Nilopolis",
+      uf: (String(e.uf || "RJ").toUpperCase().match(/^[A-Z]{2}$/) || ["RJ"])[0],
+      cep: soDigitos(e.cep).length === 8 ? soDigitos(e.cep) : CEP_ESTUDIO
+    },
+    mensagem: { linha1: limpa(`Z7 Studio - formatura - parcela ${p.n}/${nParcelas(f)}`, 78) },
+    formasRecebimento: ["BOLETO", "PIX"]
+  };
+}
+
+// o que gravar no formando quando o Inter devolve a cobrança emitida (detalhes da API v3)
+export function cobInterDe(d, p, seuNumero, agoraIso) {
+  const c = (d && d.cobranca) || d || {},
+    b = (d && d.boleto) || {},
+    x = (d && d.pix) || {};
+  return {
+    n: p.n,
+    seuNumero,
+    codigo: String(c.codigoSolicitacao || ""),
+    venc: p.venc,
+    valor: Number(p.valor),
+    linha: String(b.linhaDigitavel || ""),
+    pix: String(x.pixCopiaECola || ""),
+    situacao: String(c.situacao || "A_RECEBER"),
+    emitidoEm: agoraIso
+  };
+}
+
+// forma do pagamento que o Inter recebeu ("PIX" ou "BOLETO")
+export const formaInter = origem => (/pix/i.test(String(origem || "")) ? "Pix" : "Boleto");
+
+// texto para o WhatsApp: Pix Copia e Cola e/ou linha digitável
+export function textoPagarInter(c, o = {}) {
+  if (!c) return "";
+  const partes = [];
+  if (o.pix !== false && c.pix) partes.push(`*Pix Copia e Cola* (copie tudo e cole no app do banco, em Pix → Copia e Cola):\n${c.pix}`);
+  if (o.boleto !== false && c.linha) partes.push(`*Boleto* (linha digitável):\n${c.linha}`);
+  return partes.length ? "\n\n" + partes.join("\n\n") : "";
+}

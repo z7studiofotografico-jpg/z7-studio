@@ -4,6 +4,8 @@
 // (o que tem aquele link da prévia) como Pago, com a forma, as parcelas e o comprovante. Ninguém precisa digitar.
 import * as U from "./util.js";
 import { API_SITE } from "./site-previas.js";
+import { pagamentosDe, quitado, valorParcela, proxVenc } from "./regras.js";
+import { aberta } from "./inter-regras.js";
 
 const LISTAS = ["repasse", "paspatur"];
 const COMPROU = ["PAGO", "ENTREGUE"];
@@ -43,7 +45,24 @@ export function patchPago(p, hoje = U.todayStr()) {
 }
 
 // (25/11/2026) o sinal do ensaio (Funil) também paga pelo site: o lead guarda o código em "linkSinal"
-export const ONDE = [...LISTAS.map(col => [col, "linkPrevia"]), ["leads", "linkSinal"]];
+export const ONDE = [...LISTAS.map(col => [col, "linkPrevia"]), ["leads", "linkSinal"], ["formandos", "linkParcela"]];
+
+// (03/12/2026) parcela da formatura paga no cartão pelo link da parcela (💳 Cartão): registra a próxima parcela.
+// Devolve null se esse pagamento já foi registrado (o app e o robô podem ver o mesmo) ou se o aluno está quitado.
+export function patchParcela(f, p, hoje = U.todayStr()) {
+  const transacao = String(p.transaction_nsu || "");
+  const lst = pagamentosDe(f).slice();
+  if (quitado(f) || (transacao && lst.some(x => x.transacao === transacao))) return null;
+  const n = lst.length + 1;
+  const valor = Math.round(Number(p.valor) || 0) / 100 || valorParcela(f, n);
+  lst.push({ data: hoje, valor, por: "InfinitePay (automático)", forma: p.forma === "pix" ? "Pix" : "Cartão", transacao });
+  const ci = f.cobInter;
+  return Object.assign(
+    { pagamentos: lst, pagas: lst.length, proxVenc: proxVenc(Object.assign({}, f, { pagamentos: lst })), ultimoPag: hoje },
+    // a cobrança do Inter desta parcela é cancelada pelo robô (não paga duas vezes)
+    ci && ci.n === n && aberta(ci.situacao) ? { "cobInter.cancelar": true } : {}
+  );
+}
 export function patchSinal(p, hoje = U.todayStr(), lead = {}) {
   const sinal = {
     valor: Math.round(Number(p.valor) || 0) / 100,
@@ -97,7 +116,14 @@ export async function registrarPagamentos(C) {
         console.warn("[Z7] pagamento do site sem aluno com o link", p.codigo);
         continue; // fica na lista do site até o link aparecer em um aluno
       }
-      if (a.col === "leads") {
+      if (a.col === "formandos") {
+        const patch = patchParcela(Object.assign({ id: a.id }, a.it), p);
+        if (patch) {
+          await C.FS.updateDoc(C.FS.doc(C.db, "formandos", a.id), Object.assign(patch, { atualizadoEm: new Date().toISOString() }));
+          U.toast(`💳 ${U.first(a.it.nome || "")} pagou a parcela ${patch.pagas} no ${p.forma === "pix" ? "Pix" : "cartão"} ✅`);
+          n++;
+        }
+      } else if (a.col === "leads") {
         if (!a.it.sinalPago) {
           await C.FS.updateDoc(
             C.FS.doc(C.db, "leads", a.id),

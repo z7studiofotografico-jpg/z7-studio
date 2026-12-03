@@ -139,12 +139,14 @@ service cloud.firestore {
       // depois de cadastrado, a equipe só corrige contato e observação;
       // quem ainda não comprou ("semkit"), a equipe pode registrar a venda depois das fotos (sem pagamento)
       allow update: if admin() || ((pode('colegios') || pode('formaturas')) && minha() && exclusaoOk() && (
-        !mudou(['valor', 'parcelas', 'pagas', 'pagamentos', 'formaPag', 'contrato', 'kit', 'kitId', 'venda', 'resp', 'respEmail', 'primeiroVenc', 'instId', 'status', 'vendidoEm', 'proxVenc', 'entregueEm', 'devolucao'])
+        !mudou(['valor', 'parcelas', 'pagas', 'pagamentos', 'formaPag', 'contrato', 'kit', 'kitId', 'venda', 'resp', 'respEmail', 'primeiroVenc', 'instId', 'status', 'vendidoEm', 'proxVenc', 'entregueEm', 'devolucao', 'cobInter'])
         || (resource.data.get('status', '') == 'semkit' && request.resource.data.get('pagamentos', []).size() == 0
           && request.resource.data.get('status', '') in ['semkit', 'ativo'] && !mudou(['resp', 'respEmail', 'instId', 'entregueEm', 'devolucao']))));
       // apagar de verdade: só o admin (a equipe pede a exclusão, Regra 4)
       allow delete: if admin();
     }
+    // Cobranças do Banco Inter (03/12/2026): só o robô do GitHub grava (conta de serviço); o admin consulta
+    match /interCobrancas/{id} { allow read: if admin(); allow write: if false; }
     // Aluguel de becas
     // (11/11/2026: cada um da equipe vê só os aluguéis que registrou e os antigos sem dono; o estoque vem de becasUso)
     match /becas/{id} {
