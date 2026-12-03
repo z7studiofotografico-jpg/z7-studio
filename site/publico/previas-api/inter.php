@@ -83,24 +83,33 @@ $valor = (int) ($_POST['valor'] ?? 0);
 if (!in_array($acao, ['pix', 'boleto'], true) || !in_array($col, Z7I_COLS, true) || !$id) z7_resposta(400, ['erro' => 'Pedido inválido.']);
 if ($valor < 100 || $valor > 2000000) z7_resposta(400, ['erro' => 'Valor inválido.']);
 $desc = z7i_texto($_POST['desc'] ?? 'Z7 Studio', 120) ?: 'Z7 Studio';
-$chave = substr(sha1("$col|$id|$acao|$valor|$n" . ($q > 1 ? "|$q" : '')), 0, 24);
 $hoje = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
+// (03/12/2026) o vencimento que a equipe escolheu (hoje até 60 dias); sem ele, o boleto vence em 3 dias e o Pix em 24 h
+$vencPed = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($_POST['venc'] ?? '')) && $_POST['venc'] >= $hoje
+  && $_POST['venc'] <= (new DateTime($hoje))->modify('+60 days')->format('Y-m-d') ? (string) $_POST['venc'] : '';
+$chave = substr(sha1("$col|$id|$acao|$valor|$n" . ($q > 1 ? "|$q" : '') . ($vencPed ? "|$vencPed" : '')), 0, 24);
 $ja = z7i_ler($chave);
 
 if ($acao === 'pix') {
   // o mesmo Pix vale por 24 horas
-  if ($ja && !empty($ja['pix']) && (time() - ($ja['t'] ?? 0)) < 23 * 3600) z7_resposta(200, $ja);
+  if ($ja && !empty($ja['pix']) && ($vencPed ? ($ja['venc'] ?? '') >= $hoje : (time() - ($ja['t'] ?? 0)) < 23 * 3600)) z7_resposta(200, $ja);
+  // com dia escolhido: vale até o fim daquele dia
+  $exp = 86400;
+  if ($vencPed) {
+    $fim = new DateTime($vencPed . ' 23:59:00', new DateTimeZone('America/Sao_Paulo'));
+    $exp = max(3600, $fim->getTimestamp() - time());
+  }
   if (!defined('Z7_INTER_PIX_CHAVE') || !Z7_INTER_PIX_CHAVE) z7_resposta(503, ['erro' => 'Falta a chave Pix do Inter no site.']);
   $tok = z7i_token('cob.write cob.read');
   $txid = 'z7' . bin2hex(random_bytes(14)); // 30 letras/números (o Inter aceita de 26 a 35)
   [$st, $r, $er] = z7i_curl('PUT', '/pix/v2/cob/' . $txid, [
-    'calendario' => ['expiracao' => 86400],
+    'calendario' => ['expiracao' => $exp],
     'valor' => ['original' => number_format($valor / 100, 2, '.', '')],
     'chave' => Z7_INTER_PIX_CHAVE,
     'solicitacaoPagador' => $desc,
   ], $tok);
   if ($st >= 300 || empty($r['pixCopiaECola'])) z7_resposta(502, ['erro' => 'O Inter não gerou o Pix agora. Tente de novo.', 'detalhe' => $st . ' ' . $er]);
-  $d = ['tipo' => 'pix', 'ref' => $txid, 'col' => $col, 'id' => $id, 'n' => $n, 'q' => $q, 'valor' => $valor, 'pix' => $r['pixCopiaECola'], 'linha' => '', 'venc' => $hoje, 't' => time()];
+  $d = ['tipo' => 'pix', 'ref' => $txid, 'col' => $col, 'id' => $id, 'n' => $n, 'q' => $q, 'valor' => $valor, 'pix' => $r['pixCopiaECola'], 'linha' => '', 'venc' => $vencPed ?: $hoje, 't' => time()];
   z7i_gravar($chave, $d);
   z7_resposta(200, $d);
 }
@@ -120,9 +129,7 @@ $cpf = z7i_digitos($_POST['cpf'] ?? '');
 $cep = z7i_digitos($_POST['cep'] ?? '');
 if (strlen($cpf) !== 11) z7_resposta(400, ['erro' => 'Falta o CPF de quem paga.']);
 if (strlen($cep) !== 8) z7_resposta(400, ['erro' => 'Falta o CEP.']);
-$venc = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($_POST['venc'] ?? '')) && $_POST['venc'] >= $hoje
-  ? $_POST['venc']
-  : (new DateTime($hoje))->modify('+3 days')->format('Y-m-d');
+$venc = $vencPed ?: (new DateTime($hoje))->modify('+3 days')->format('Y-m-d');
 $seu = 'Z7' . substr(strtoupper(sha1("site|$chave|$venc")), 0, 13);
 $uf = strtoupper(preg_replace('/[^A-Za-z]/', '', (string) ($_POST['uf'] ?? 'RJ')));
 $tok = z7i_token('boleto-cobranca.write boleto-cobranca.read');

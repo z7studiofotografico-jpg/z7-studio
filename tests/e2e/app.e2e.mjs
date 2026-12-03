@@ -6948,10 +6948,14 @@ await cenario("Venda Antecipada · parcelas atrasadas juntas no boleto do Inter 
   const opts = await sq.locator("select option").allInnerTexts();
   ok(opts.some(o => /Parcelas 3 a 6 · ago a nov\/2026|Parcelas 3 a 6 ·/.test(o) && /todas as atrasadas/.test(o)) && opts.some(o => /^Parcela 3 ·/.test(o)), "mostra de 1 até todas, com os meses");
   if (process.env.FOTOS) await sq.locator(".panel, form").first().screenshot({ path: process.env.FOTOS + "/inter-juntar.png" });
+  // (03/12/2026) o vencimento: o dia que quiser (aqui, hoje)
+  ok(/Vencimento do boleto/.test(txt), "pede o vencimento do boleto");
+  await sq.locator("input[type=date]").fill(dia(0));
   await sq.getByRole("button", { name: /Gerar o boleto/ }).click();  await calmo(pg);
   await pg.locator(".sheet:visible textarea").last().waitFor();
   const ped = pedidos[pedidos.length - 1] || "";
   ok(/name="q"\r\n\r\n4/.test(ped) && /name="valor"\r\n\r\n16400/.test(ped) && /name="n"\r\n\r\n3/.test(ped), "pede ao Inter 1 boleto das parcelas 3 a 6 (R$ 164)");
+  ok(new RegExp('name="venc"\\r\\n\\r\\n' + dia(0)).test(ped), "com o vencimento escolhido (hoje)");
   const sb = pg.locator(".sheet:visible").last();
   if (process.env.FOTOS) await sb.locator(".panel").screenshot({ path: process.env.FOTOS + "/inter-juntas-boleto.png" });
   ok(/Parcelas 3 a 6 de 10/.test(await sb.innerText()), "o boleto mostra em destaque as parcelas 3 a 6");

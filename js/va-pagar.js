@@ -2,7 +2,7 @@
 // Pix e Boleto = a cobrança do Banco Inter que o robô gera sozinho até 10 dias antes de vencer (js/inter-regras.js);
 // Cartão = link da InfinitePay só desta parcela (o código fica no formando em "linkParcela").
 // Todos dão baixa sozinhos: ninguém precisa marcar a parcela como paga.
-import { pagasDe, nParcelas, valorParcela, vencDa, quitado, brl, lerReais } from "./regras.js";
+import { pagasDe, nParcelas, valorParcela, vencDa, quitado, brl, lerReais, somaDias } from "./regras.js";
 import { cobrancaAtual, textoPagarInter, opcoesParcelas, refParcelas } from "./inter-regras.js";
 import { lerCep } from "./cep.js";
 import { API_SITE } from "./site-previas.js";
@@ -70,12 +70,21 @@ export function pedirParcelasValor(f, o = {}) {
           if (x) v.value = inpReais(x.valor).value;
         });
         fp.append(field("Referente a", s), field("Valor (R$) — dá para mudar para negociar", v));
+        // (03/12/2026) o vencimento do Pix/boleto: o dia que quiser (hoje até 60 dias)
+        let vc = null;
+        if (o.comVenc) {
+          vc = el("input");
+          vc.type = "date";
+          vc.min = U.todayStr();
+          vc.max = somaDias(U.todayStr(), 60);
+          vc.value = o.comVenc === "pix" ? U.todayStr() : somaDias(U.todayStr(), 3);
+          fp.append(field(o.comVenc === "pix" ? "Pix vale até" : "Vencimento do boleto", vc));
+        }
         let d = null;
         if (o.comData) {
           d = el("input");
           d.type = "date";
           d.value = U.todayStr();
-          d.max = U.todayStr();
           fp.append(field("Data do pagamento", d));
         }
         const err = el("p", "err");
@@ -100,9 +109,14 @@ export function pedirParcelasValor(f, o = {}) {
             err.hidden = false;
             return;
           }
+          if (vc && (!vc.value || vc.value < U.todayStr())) {
+            err.textContent = "Escolha um vencimento de hoje em diante.";
+            err.hidden = false;
+            return;
+          }
           feito = true;
           fechar();
-          res(Object.assign({}, x, { valor, data: d ? d.value : "" }));
+          res(Object.assign({}, x, { valor, data: d ? d.value : "", venc: vc ? vc.value : "" }));
         });
       },
       { onClose: () => !feito && res(null) }
@@ -130,7 +144,8 @@ async function gerarDoAluno(C, f, tipo) {
   const pix = tipo === "pix";
   const e = await pedirParcelasValor(f, {
     titulo: `${pix ? "💠 Pix" : "📄 Boleto"} · ${primeiro(f)}`,
-    ok: pix ? "💠 Gerar o Pix" : "📄 Gerar o boleto"
+    ok: pix ? "💠 Gerar o Pix" : "📄 Gerar o boleto",
+    comVenc: pix ? "pix" : "boleto"
   });
   if (!e) return;
   const total = nParcelas(f),
@@ -152,6 +167,7 @@ async function gerarDoAluno(C, f, tipo) {
       id: f.id,
       n: e.de,
       q,
+      venc: e.venc,
       nome: f.nome,
       tel: f.tel,
       valor: e.valor,

@@ -116,6 +116,7 @@ export async function cobrarInter(C, alvo0, tipo) {
     id: alvo.id,
     n: alvo.n || "",
     q: alvo.q > 1 ? alvo.q : "",
+    venc: alvo.venc || "",
     valor: Math.round(valor * 100),
     desc: alvo.desc || "Z7 Studio"
   };
@@ -191,7 +192,7 @@ function mostrar(C, alvo, tipo, codigo, j) {
         el(
           "p",
           "hint",
-          `${brl(alvo.valor)}${pix ? " · vale por 24 horas" : " · vence " + U.fmtDate(j.venc)} · Banco Inter, com baixa automática`
+          `${brl(alvo.valor)}${pix ? (alvo.venc ? " · vale até " + U.fmtDate(alvo.venc) : " · vale por 24 horas") : " · vence " + U.fmtDate(j.venc)} · Banco Inter, com baixa automática`
         )
       );
       if (!codigo) {
