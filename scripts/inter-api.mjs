@@ -148,6 +148,12 @@ export async function conectar(escopos = ESCOPOS) {
       }
       return todas;
     },
+    // (03/12/2026) tira do ar um Pix na hora que não vale mais (a parcela já foi paga de outro jeito)
+    cancelarPix: txid =>
+      pedir(ag, "PATCH", `/pix/v2/cob/${encodeURIComponent(txid)}`, {
+        corpo: { status: "REMOVIDA_PELO_USUARIO_RECEBEDOR" },
+        headers: auth
+      }),
     pdf: cod => pedir(ag, "GET", `${base}/${encodeURIComponent(cod)}/pdf`, { headers: auth }),
     cancelar: (cod, motivo = "pedido cancelado pelo cliente") =>
       pedir(ag, "POST", `${base}/${encodeURIComponent(cod)}/cancelar`, { corpo: { motivoCancelamento: motivo }, headers: auth })

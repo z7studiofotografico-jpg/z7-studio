@@ -166,7 +166,44 @@ async function baixa(refInter, forma, valor, data) {
     { baixado: true, situacao: "RECEBIDO", baixadoEm: agora(), col: (m || site).col || "formandos", id: (m || site).id },
     { merge: true }
   );
-  if (site) await feitoNoSite(refInter);
+  if (site) {
+    await feitoNoSite(refInter);
+    pagasAgora.add(refInter);
+    irmas.push(site);
+  }
+}
+// (03/12/2026) paga uma, as outras da MESMA venda/parcela feitas pelo site (o boleto quando pagou o Pix, e o
+// contrário) saem do ar no Inter, para a família não pagar duas vezes
+const pagasAgora = new Set();
+const irmas = [];
+async function cancelarIrmas() {
+  const alvo = [];
+  for (const s of irmas)
+    for (const [ref, c] of doSite)
+      if (!pagasAgora.has(ref) && c.col === s.col && c.id === s.id && Number(c.n || 0) === Number(s.n || 0)) alvo.push(c);
+  // e as de parcelas que já estão pagas no app (pagas antes, por qualquer meio)
+  for (const [ref, c] of doSite) {
+    if (pagasAgora.has(ref) || c.col !== "formandos" || !(Number(c.n) > 0) || alvo.includes(c)) continue;
+    const d = await db.collection("formandos").doc(String(c.id)).get();
+    if (d.exists && pagasDe(Object.assign({ id: d.id }, d.data())) >= Number(c.n)) alvo.push(c);
+  }
+  if (!alvo.length) return;
+  let apiPix = null;
+  for (const c of alvo) {
+    try {
+      if (c.tipo === "boleto" && c.codigo) await api.cancelar(c.codigo, "pago por outro meio");
+      else if (c.tipo === "pix") {
+        apiPix = apiPix || (await conectar("cob.write cob.read"));
+        await apiPix.cancelarPix(c.ref);
+      }
+      await feitoNoSite(c.ref);
+      doSite.delete(c.ref);
+      resumo.canceladas.push({ id: c.id, n: c.n, ref: c.ref, porque: "a outra forma foi paga" });
+      console.log("Cancelada (já pago de outro jeito):", c.col, c.id, "parcela", c.n, c.tipo);
+    } catch (e) {
+      console.warn("Cancelar", c.ref, e.message.slice(0, 200));
+    }
+  }
 }
 
 // boletos (e o Pix que vem dentro do boleto)
@@ -185,7 +222,7 @@ for (const r of recebidas) {
 }
 // Pix na hora (API Pix): só se a permissão "API Pix" estiver ligada no Inter
 try {
-  const apiPix = await conectar("cob.read");
+  const apiPix = await conectar("cob.write cob.read");
   const fim = new Date().toISOString().replace(/\.\d+Z$/, "Z");
   const inicio = new Date(Date.now() - 3 * 864e5).toISOString().replace(/\.\d+Z$/, "Z");
   const pix = await apiPix.listarPix({ inicio, fim });
@@ -204,6 +241,8 @@ try {
 } catch (e) {
   console.warn("Pix do Inter (API Pix):", e.message.slice(0, 200));
 }
+
+await cancelarIrmas();
 
 // ---------- 2. CANCELA: parcela registrada à mão com cobrança do Inter em aberto ----------
 const paraCancelar = await db.collection("formandos").where("cobInter.cancelar", "==", true).get();
