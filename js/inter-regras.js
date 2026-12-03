@@ -52,11 +52,11 @@ export function parcelaParaEmitir(f, hoje) {
   return { n, venc: venc < hoje ? somaDias(hoje, 3) : venc, vencOriginal: venc, valor: valorParcela(f, n) };
 }
 
-// endereço do pagador (03/12/2026, regra do Adriano): o do aluno; quando o aluno não deu o dele, SEMPRE o do
-// colégio, com o CEP do colégio. Nunca o do estúdio.
+// endereço do pagador (03/12/2026, regra do Adriano): o do aluno (o CEP que ele passou); só quando o aluno não
+// passou o CEP (poucos casos), o do colégio, com o CEP do colégio. Nunca o do estúdio.
 export function enderecoPagador(f, inst) {
   const a = f && f.endereco;
-  if (a && a.rua && soDigitos(a.cep).length === 8) return a;
+  if (a && soDigitos(a.cep).length === 8) return a;
   return (inst && inst.endereco) || {};
 }
 
@@ -65,7 +65,7 @@ export function faltaParaEmitir(f, inst) {
   const falta = [];
   if (!cpfValido(f.cpf)) falta.push(f.cpf ? "CPF inválido" : "CPF");
   if (!String(f.nome || "").trim()) falta.push("nome");
-  if (inst !== undefined && soDigitos(enderecoPagador(f, inst).cep).length !== 8) falta.push("CEP do colégio");
+  if (inst !== undefined && soDigitos(enderecoPagador(f, inst).cep).length !== 8) falta.push("CEP (do aluno ou do colégio)");
   return falta;
 }
 

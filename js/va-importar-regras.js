@@ -100,6 +100,7 @@ export function lerPlanilhaVA(cab, linhas, { kits, ano, hoje, sigla }) {
     compl: coluna(cab, "COMPLEMENTO"),
     bairro: coluna(cab, "BAIRRO"),
     cidade: coluna(cab, "CIDADE"),
+    cep: coluna(cab, "CEP"),
     quadro: coluna(cab, "QUADRO A3", "QUADRO"),
     pr: coluna(cab, "PR 10X15", "PR"),
     album: coluna(cab, "ALBUM"),
@@ -192,7 +193,9 @@ export function lerPlanilhaVA(cab, linhas, { kits, ano, hoje, sigla }) {
         numero: vazio(v(r, "numero")) ? "" : txt(v(r, "numero")).replace(/\.0+$/, ""),
         complemento: vazio(v(r, "compl")) ? "" : txt(v(r, "compl")),
         bairro: vazio(v(r, "bairro")) ? "" : txt(v(r, "bairro")),
-        cidade: vazio(v(r, "cidade")) ? "" : txt(v(r, "cidade"))
+        cidade: vazio(v(r, "cidade")) ? "" : txt(v(r, "cidade")),
+        // (03/12/2026) o CEP vai no Pix e no boleto do Inter
+        cep: vazio(v(r, "cep")) ? "" : fone(v(r, "cep")).padStart(8, "0").replace(/^0{8}$/, "")
       },
       beca: /FALT/.test(beca) || vazio(v(r, "beca")) ? "" : beca,
       fotoEscola: /^SIM/.test(chave(v(r, "fotoEscola"))) ? "fez" : vazio(v(r, "fotoEscola")) ? "" : "faltou",

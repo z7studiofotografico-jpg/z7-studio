@@ -195,6 +195,14 @@ for (const d of candidatos.values()) {
     if (f.cobInter && f.cobInter.pedido && LIGADO) await d.ref.update({ "cobInter.pedido": FieldValue.delete() });
     continue;
   }
+  // aluno com endereço (da planilha) mas sem CEP: procura o CEP pelo endereço dele e grava no aluno
+  if (f.endereco && String(f.endereco.cep || "").replace(/\D/g, "").length !== 8 && f.endereco.rua) {
+    const cep = await acharCep(f.endereco);
+    if (cep.length === 8) {
+      f.endereco = Object.assign({}, f.endereco, { cep });
+      if (LIGADO) await d.ref.update({ "endereco.cep": cep }).catch(() => {});
+    }
+  }
   const falta = faltaParaEmitir(f, await instDe(f.instId));
   if (falta.length) {
     resumo.faltaCadastro.push({ id: f.id, nome: f.nome, inst: f.instNome || "", falta });
@@ -206,6 +214,17 @@ for (const d of candidatos.values()) {
     continue;
   }
   try {
+    // aluno que passou só o CEP (sem internet na hora): completa rua, bairro e cidade pelo CEP
+    const ea = f.endereco;
+    if (ea && String(ea.cep || "").length === 8 && !ea.rua) {
+      try {
+        const r = await fetch(`https://viacep.com.br/ws/${ea.cep}/json/`);
+        const j = r.ok ? await r.json() : null;
+        if (j && !j.erro) f.endereco = Object.assign({}, ea, { rua: j.logradouro || "", bairro: j.bairro || "", cidade: j.localidade || "", uf: j.uf || "" });
+      } catch (_) {
+        // sem resposta do ViaCEP: segue com o CEP do aluno
+      }
+    }
     const corpo = corpoCobranca(f, await instDe(f.instId), p, sn);
     const nova = await api.emitir(corpo);
     const cod = nova && nova.codigoSolicitacao;

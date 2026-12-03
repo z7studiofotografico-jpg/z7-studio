@@ -6,6 +6,8 @@ import { kitsDe, plano, ehAdesao, anoDaTurma, vendaSugerida, proximoVenc, devolu
 import { el, title, field, inp, inpReais, sel, sheet, botoes, blocosDesde } from "./ui.js";
 import * as U from "./util.js";
 import { siglaDe, siglaUsada, reservarCodigo, comAno, avisoTel } from "./aluno-id.js";
+import { lerCep, mostrarCep, buscarCep } from "./cep.js";
+import { cpfValido, soDigitos } from "./inter-regras.js";
 let C, FS, db;
 const n0 = v => Number(v) || 0;
 const hoje = () => U.todayStr();
@@ -79,6 +81,47 @@ export function formFormando(ctx, T, f, preset) {
     };
     tel.addEventListener("input", conferirTel);
     conferirTel();
+    // (03/12/2026) CPF e CEP de quem paga: vão no Pix e no boleto do Inter. Sem o CEP do aluno, o boleto usa o
+    // CEP do colégio (poucos casos). O CEP preenche rua, bairro e cidade sozinho.
+    const e0 = (f && f.endereco) || (pre && pre.endereco) || {};
+    const fmtCpf = c => {
+      const d = soDigitos(c);
+      return d.length === 11 ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}` : String(c || "");
+    };
+    const cpfIn = inp(fmtCpf(f ? f.cpf : pre ? pre.cpf : ""), "000.000.000-00", 14);
+    cpfIn.inputMode = "numeric";
+    const cepIn = inp(mostrarCep(e0.cep), "00000-000", 9);
+    cepIn.inputMode = "numeric";
+    const numIn = inp(e0.numero || "", "nº", 10);
+    const rEnd = el("div", "row3");
+    rEnd.append(field("CPF de quem paga", cpfIn), field("CEP", cepIn), field("Número", numIn));
+    fp.append(rEnd);
+    let endAuto = { rua: e0.rua || "", bairro: e0.bairro || "", cidade: e0.cidade || "", uf: e0.uf || "" };
+    const endTxt = el("p", "hint");
+    const mostrarEnd = () => {
+      endTxt.textContent = lerCep(cepIn.value)
+        ? [endAuto.rua, endAuto.bairro, endAuto.cidade].filter(Boolean).join(" · ") || "CEP anotado"
+        : "Sem o CEP do aluno, o Pix e o boleto saem com o CEP do colégio.";
+    };
+    cepIn.addEventListener("change", async () => {
+      const d = lerCep(cepIn.value);
+      if (!d) return mostrarEnd();
+      cepIn.value = mostrarCep(d);
+      try {
+        const e = await buscarCep(d);
+        if (e) endAuto = e;
+        else U.toast("CEP não encontrado");
+      } catch (_) {
+        // sem internet: fica só o CEP; o robô completa o endereço depois
+      }
+      mostrarEnd();
+    });
+    mostrarEnd();
+    fp.append(endTxt);
+    const enderecoDoForm = () => {
+      const d = lerCep(cepIn.value);
+      return d ? Object.assign({}, endAuto, { cep: d, numero: numIn.value.trim() }) : null;
+    };
     // ID do aluno (separação das fotos): o app dá o próximo número da turma; o admin pode trocar
     const codigoIn = inp(f ? f.codigo || "" : pre ? pre.codigo || "" : "", f ? "ex.: 26CEPNCP-07" : "automático (ex.: 26CEPNCP-07)", 30);
     codigoIn.disabled = (!!f || !!pre) && !adm;
@@ -288,10 +331,20 @@ export function formFormando(ctx, T, f, preset) {
       err.hidden = true;
       const agora = new Date().toISOString();
       try {
+        if (cpfIn.value.trim() && !cpfValido(cpfIn.value)) {
+          err.textContent = "Confira o CPF: os números não batem (o banco recusa o boleto com CPF errado).";
+          err.hidden = false;
+          return;
+        }
+        const cpfNovo = soDigitos(cpfIn.value),
+          endNovo = enderecoDoForm();
         if (f && !adm && !preset.venda) {
           const novoTel = tel.value.trim(),
             novaObs = obs.value.trim();
-          await FS.updateDoc(FS.doc(db, "formandos", f.id), comAlteracao(f, { tel: novoTel, obs: novaObs, atualizadoEm: agora }, C.me));
+          await FS.updateDoc(
+            FS.doc(db, "formandos", f.id),
+            comAlteracao(f, { tel: novoTel, obs: novaObs, cpf: cpfNovo, endereco: endNovo, atualizadoEm: agora }, C.me)
+          );
           const campos = [
             novoTel !== (f.tel || "") ? `WhatsApp: ${f.tel || "—"} → ${novoTel || "—"}` : "",
             novaObs !== (f.obs || "") ? "observação" : ""
@@ -350,6 +403,8 @@ export function formFormando(ctx, T, f, preset) {
           venda: venda.value,
           nome: nome.value.trim(),
           tel: tel.value.trim(),
+          cpf: cpfNovo,
+          endereco: endNovo,
           serie: serie.value,
           valor: v,
           parcelas: P,

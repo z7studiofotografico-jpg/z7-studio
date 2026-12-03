@@ -6812,6 +6812,22 @@ await cenario("Venda Antecipada · Pix, Boleto e Cartão pelo Inter (03/12/2026)
   await calmo(pg);
   const st = await store();
   ok(st["formandos/f1"].pagas === 5 && st["formandos/f1"].cobInter.cancelar === true, "pago por fora: pede para cancelar o boleto do Inter");
+  // cadastro do aluno: CPF e CEP de quem paga (03/12/2026)
+  await card.getByRole("button", { name: "Ver turma" }).click();
+  await calmo(pg);
+  const ed = pg.locator(".card", { hasText: /Julia/i }).getByRole("button", { name: "Editar", exact: true }).first();
+  if (await ed.count()) {
+    await ed.click();
+    await calmo(pg);
+    const fe = pg.locator(".sheet:visible").last();
+    ok(/CPF de quem paga/.test(await fe.innerText()) && /CEP/.test(await fe.innerText()), "cadastro do aluno: pede CPF e CEP de quem paga");
+    if (process.env.FOTOS) await fe.locator(".panel, form").first().screenshot({ path: process.env.FOTOS + "/inter-cadastro.png" });
+    await pg.evaluate(() => document.querySelectorAll(".sheet:not([id])").forEach(x => x.remove()));
+  } else ok(false, "achei o Editar do aluno na turma");
+  await ir(pg, "#formaturas");
+  await calmo(pg);
+  await pg.locator("#fmChips button", { hasText: "Cobranças" }).click();
+  await calmo(pg);
   // painel do Inter (admin)
   await pg.locator("#fmCorpo .chip", { hasText: "🏦 Inter" }).click();
   await calmo(pg);
