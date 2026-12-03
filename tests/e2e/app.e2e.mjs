@@ -1052,9 +1052,12 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
       "Pedro aparece uma vez, comissão R$ 70 (PR Pix 20%) + R$ 12,75 (parcela 85 × 15%): " + tab.replace(/\s+/g, " ").slice(0, 160)
     );
     // 💰 Comissões: todas as comissões da equipe numa tela
-    await pg.locator(".vdareas").getByText("💰 Comissões").click();
+    // (02/12/2026) as Comissões saíram do Dashboard e foram para o card 💳 Pagamentos
+    await ir(pg, "#pagamentos");
     await calmo(pg);
-    const ct = await pg.textContent("#vdCorpo");
+    await pg.locator("#viewPagamentos .vdareas").getByText("💰 Comissões").click();
+    await calmo(pg);
+    const ct = await pg.textContent("#pgCorpo");
     if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/dash-comissoes.png", fullPage: true });
     ok(
       /Comissão de cada pessoa/.test(ct) &&
@@ -1097,7 +1100,7 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
     await jp.getByRole("button", { name: "💸 Registrar pagamento" }).click();
     await calmo(pg);
     await pg.waitForTimeout(600);
-    const ct2 = await pg.textContent("#vdCorpo");
+    const ct2 = await pg.textContent("#pgCorpo");
     if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/dash-comissoes-pago.png", fullPage: true });
     ok(
       /Pagamentos de comissão/.test(ct2) &&
@@ -1147,7 +1150,10 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
     await pg.locator(".sheet").last().getByRole("button", { name: "Sim" }).click();
     await calmo(pg);
     await pg.waitForTimeout(600);
-    ok(!/comissão de teste/.test(await pg.textContent("#vdCorpo")), "Desfazer tira o pagamento e o saldo volta");
+    ok(!/comissão de teste/.test(await pg.textContent("#pgCorpo")), "Desfazer tira o pagamento e o saldo volta");
+    // de volta ao Dashboard
+    await ir(pg, "#vendas");
+    await calmo(pg);
     // um card de cada vez
     await pg.locator(".vdareas").getByText("🖼️ PR").click();
     await calmo(pg);
@@ -6759,9 +6765,16 @@ await cenario("Venda Antecipada · Pix, Boleto e Cartão pelo Inter (03/12/2026)
   await calmo(pg);
   await pg.locator("#fmCorpo").getByRole("button", { name: /Todas do mês/ }).click();
   await calmo(pg);
-  await pg.locator("#fmCorpo .lc-linha", { hasText: /Julia/i }).click();
-  await calmo(pg);
-  const card = pg.locator("#fmCorpo .lc-cartao").first();
+  // abre o cartão do aluno (a linha compacta abre e fecha no toque)
+  const cartaoDe = async nome => {
+    const item = pg.locator("#fmCorpo .lc-item", { hasText: nome });
+    if (!(await item.locator(".lc-cartao").count())) {
+      await item.locator(".lc-linha").click();
+      await calmo(pg);
+    }
+    return item.locator(".lc-cartao");
+  };
+  const card = await cartaoDe(/Julia/i);
   await card.scrollIntoViewIfNeeded();
   if (process.env.FOTOS) await card.screenshot({ path: process.env.FOTOS + "/inter-cartao.png" });
   // a mensagem de lembrete leva o Pix e a linha do boleto do Inter
@@ -6785,12 +6798,8 @@ await cenario("Venda Antecipada · Pix, Boleto e Cartão pelo Inter (03/12/2026)
   if (process.env.FOTOS) await sb.locator(".panel").screenshot({ path: process.env.FOTOS + "/inter-boleto.png" });
   await pg.evaluate(() => document.querySelectorAll(".sheet:not([id])").forEach(x => x.remove()));
   // sem CPF: explica o que falta
-  if (await pg.locator("#fmCorpo .lc-linha", { hasText: /Taiane/i }).count()) {
-    await pg.locator("#fmCorpo .lc-linha", { hasText: /Taiane/i }).click();
-    await calmo(pg);
-  }
-  const card2 = pg.locator("#fmCorpo .lc-cartao").nth(1);
-  if (await card2.count()) {
+  const card2 = await cartaoDe(/Taiane/i);
+  {
     await card2.getByRole("button", { name: "💠 Pix" }).click();
     await calmo(pg);
     ok(/falta CPF/.test(await pg.locator(".sheet").last().innerText()), "sem CPF: avisa que falta o CPF");

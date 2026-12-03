@@ -12,8 +12,6 @@ import { pagasDe, nParcelas, quitado, ativo, vencDa, valorParcela, somaDias } fr
 export const JANELA_DIAS = 10;
 // dias que o boleto aceita pagamento depois de vencido (depois disso o Inter dá baixa por decurso)
 export const DIAS_APOS_VENC = 60;
-// sem CEP do aluno nem do colégio: o do estúdio (Nilópolis)
-export const CEP_ESTUDIO = "26510000";
 
 const ABERTAS = ["A_RECEBER", "ATRASADO", "EM_PROCESSAMENTO", "PEDIDO"];
 export const PAGAS = ["RECEBIDO", "MARCADO_RECEBIDO"];
@@ -54,11 +52,20 @@ export function parcelaParaEmitir(f, hoje) {
   return { n, venc: venc < hoje ? somaDias(hoje, 3) : venc, vencOriginal: venc, valor: valorParcela(f, n) };
 }
 
-// o que falta no cadastro para gerar a cobrança (vazio = pode gerar)
-export function faltaParaEmitir(f) {
+// endereço do pagador (03/12/2026, regra do Adriano): o do aluno; quando o aluno não deu o dele, SEMPRE o do
+// colégio, com o CEP do colégio. Nunca o do estúdio.
+export function enderecoPagador(f, inst) {
+  const a = f && f.endereco;
+  if (a && a.rua && soDigitos(a.cep).length === 8) return a;
+  return (inst && inst.endereco) || {};
+}
+
+// o que falta no cadastro para gerar a cobrança (vazio = pode gerar). inst = o colégio do aluno (opcional no app)
+export function faltaParaEmitir(f, inst) {
   const falta = [];
   if (!cpfValido(f.cpf)) falta.push(f.cpf ? "CPF inválido" : "CPF");
   if (!String(f.nome || "").trim()) falta.push("nome");
+  if (inst !== undefined && soDigitos(enderecoPagador(f, inst).cep).length !== 8) falta.push("CEP do colégio");
   return falta;
 }
 
@@ -71,9 +78,9 @@ const limpa = (s, max) =>
     .trim()
     .slice(0, max);
 
-// corpo da cobrança na API v3 do Inter (valor em reais). Endereço: o do aluno; sem ele, o do colégio; sem CEP, o do estúdio.
+// corpo da cobrança na API v3 do Inter (valor em reais). Endereço: o do aluno; sem ele, o do colégio (com o CEP dele).
 export function corpoCobranca(f, inst, p, seuNumero) {
-  const e = (f.endereco && f.endereco.rua ? f.endereco : (inst && inst.endereco) || {}) || {};
+  const e = enderecoPagador(f, inst);
   return {
     seuNumero,
     valorNominal: Number(p.valor),
@@ -88,7 +95,7 @@ export function corpoCobranca(f, inst, p, seuNumero) {
       bairro: limpa(e.bairro, 60) || "Centro",
       cidade: limpa(e.cidade, 60) || "Nilopolis",
       uf: (String(e.uf || "RJ").toUpperCase().match(/^[A-Z]{2}$/) || ["RJ"])[0],
-      cep: soDigitos(e.cep).length === 8 ? soDigitos(e.cep) : CEP_ESTUDIO
+      cep: soDigitos(e.cep)
     },
     mensagem: { linha1: limpa(`Z7 Studio - formatura - parcela ${p.n}/${nParcelas(f)}`, 78) },
     formasRecebimento: ["BOLETO", "PIX"]

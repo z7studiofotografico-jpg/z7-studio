@@ -3,6 +3,7 @@ import { el, emBlocos, blocosDesde, title, field, inp, sel, sheet, botoes as act
 import { reservarVarios, msgErroData, camposEvento, produtos, avisarColegioPorEmail } from "./eventos.js";
 import * as U from "./util.js";
 import { siglaDe } from "./aluno-id.js";
+import { lerCep, mostrarCep, buscarCep } from "./cep.js";
 import { TIPOS, CARTOES, CARGOS, FOTOGRAFO, RESULTADOS, PASSOS, SEGMENTOS, semSeries, norm, anoQueVem } from "./instituicoes-dados.js";
 import { C, FS, db, col, tipo, items } from "./instituicoes-estado.js";
 import { cadastroFalta, cadastroPendente } from "./instituicao-cadastro.js";
@@ -70,6 +71,27 @@ export function openForm(it) {
       num = inp(a.numero, "", 20),
       bai = inp(title(a.bairro)),
       cid = inp(title(a.cidade));
+    // (03/12/2026) CEP do colégio: vai no Pix e no boleto do Inter do aluno que não deu o próprio endereço.
+    // Digitar o CEP preenche rua, bairro e cidade.
+    const cep = inp(mostrarCep(a.cep), "00000-000", 9);
+    cep.inputMode = "numeric";
+    let uf = a.uf || "";
+    cep.addEventListener("change", async () => {
+      const d = lerCep(cep.value);
+      if (!d) return;
+      cep.value = mostrarCep(d);
+      try {
+        const e = await buscarCep(d);
+        if (!e) return U.toast("CEP não encontrado");
+        if (e.rua) rua.value = title(e.rua);
+        if (e.bairro) bai.value = title(e.bairro);
+        if (e.cidade) cid.value = title(e.cidade);
+        uf = e.uf || uf;
+      } catch (_) {
+        // sem internet: a pessoa digita o endereço
+      }
+    });
+    p.append(field("CEP do colégio", cep));
     const r1 = el("div", "row2");
     r1.append(field("Endereço", rua), field("Número", num));
     const r2 = el("div", "row2");
@@ -194,7 +216,14 @@ export function openForm(it) {
         nomeBusca: norm(nome.value),
         sigla: sigla.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase(),
         tipo: tipoK,
-        endereco: { rua: rua.value.trim(), numero: num.value.trim(), bairro: bai.value.trim(), cidade: cid.value.trim() },
+        endereco: {
+          cep: lerCep(cep.value),
+          rua: rua.value.trim(),
+          numero: num.value.trim(),
+          bairro: bai.value.trim(),
+          cidade: cid.value.trim(),
+          uf: uf || "RJ"
+        },
         cnpj: cnpj.value.trim(),
         mediaAlunos: somar() || null,
         alunosPorSerie: Object.fromEntries(segChk.map(([k, c, q]) => [k, c.checked ? Number(q.value) || 0 : 0])),

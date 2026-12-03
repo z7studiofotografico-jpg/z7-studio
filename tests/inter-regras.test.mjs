@@ -43,12 +43,19 @@ test("cobrança atual só vale para a parcela devida e em aberto", () => {
   assert.equal(cobrancaAtual(Object.assign({}, base, { pagamentos: [{ valor: 100 }], cobInter: c })), null);
 });
 
-test("corpo da cobrança: CPF só dígitos, endereço do colégio e CEP do estúdio quando falta", () => {
-  const c = corpoCobranca(base, { endereco: { rua: "Rua São João", numero: "10", bairro: "Centro", cidade: "Mesquita" } }, { n: 1, venc: "2026-12-10", valor: 100 }, "Z7abc");
+test("corpo da cobrança: CPF só dígitos e, sem endereço do aluno, o endereço e o CEP do colégio", () => {
+  const inst = { endereco: { cep: "26553-090", rua: "Rua São João", numero: "10", bairro: "Centro", cidade: "Mesquita" } };
+  const c = corpoCobranca(base, inst, { n: 1, venc: "2026-12-10", valor: 100 }, "Z7abc");
   assert.equal(c.pagador.cpfCnpj, "52998224725");
   assert.equal(c.pagador.endereco, "Rua Sao Joao");
   assert.equal(c.pagador.cidade, "Mesquita");
-  assert.equal(c.pagador.cep, "26510000");
+  assert.equal(c.pagador.cep, "26553090");
+  // colégio sem CEP: não gera (nunca usa o CEP do estúdio)
+  assert.deepEqual(faltaParaEmitir(base, { endereco: { rua: "Rua X" } }), ["CEP do colégio"]);
+  assert.deepEqual(faltaParaEmitir(base, inst), []);
+  // aluno com endereço completo: vale o dele
+  const al = Object.assign({}, base, { endereco: { cep: "26510000", rua: "Rua A", numero: "1", bairro: "B", cidade: "Nilópolis" } });
+  assert.equal(corpoCobranca(al, inst, { n: 1, venc: "2026-12-10", valor: 100 }, "Z7abc").pagador.cep, "26510000");
   assert.equal(c.valorNominal, 100);
   assert.deepEqual(c.formasRecebimento, ["BOLETO", "PIX"]);
 });

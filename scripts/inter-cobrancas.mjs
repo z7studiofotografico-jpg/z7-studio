@@ -154,9 +154,38 @@ if (varrer) {
   s.docs.forEach(d => candidatos.set(d.id, d));
 }
 const insts = new Map();
+// colégio sem CEP mas com rua e cidade: procura o CEP pelo endereço (ViaCEP) e grava no cadastro do colégio
+async function acharCep(e) {
+  const rua = String(e.rua || "").trim(),
+    cid = String(e.cidade || "").trim();
+  if (rua.length < 3 || cid.length < 3) return "";
+  try {
+    const r = await fetch(`https://viacep.com.br/ws/${e.uf || "RJ"}/${encodeURIComponent(cid)}/${encodeURIComponent(rua)}/json/`);
+    const l = r.ok ? await r.json() : [];
+    if (!Array.isArray(l) || !l.length) return "";
+    const b = String(e.bairro || "").toLowerCase();
+    const x = l.find(c => b && String(c.bairro || "").toLowerCase() === b) || l[0];
+    return String(x.cep || "").replace(/\D/g, "");
+  } catch (_) {
+    return "";
+  }
+}
 const instDe = async id => {
   if (!id) return null;
-  if (!insts.has(id)) insts.set(id, (await db.collection("instituicoes").doc(id).get()).data() || null);
+  if (!insts.has(id)) {
+    const ref = db.collection("instituicoes").doc(id);
+    const it = (await ref.get()).data() || null;
+    const e = (it && it.endereco) || null;
+    if (e && String(e.cep || "").replace(/\D/g, "").length !== 8) {
+      const cep = await acharCep(e);
+      if (cep.length === 8) {
+        e.cep = cep;
+        if (LIGADO) await ref.update({ "endereco.cep": cep }).catch(() => {});
+        console.log("CEP do colégio achado pelo endereço:", it.nome, cep);
+      }
+    }
+    insts.set(id, it);
+  }
   return insts.get(id);
 };
 for (const d of candidatos.values()) {
@@ -166,7 +195,7 @@ for (const d of candidatos.values()) {
     if (f.cobInter && f.cobInter.pedido && LIGADO) await d.ref.update({ "cobInter.pedido": FieldValue.delete() });
     continue;
   }
-  const falta = faltaParaEmitir(f);
+  const falta = faltaParaEmitir(f, await instDe(f.instId));
   if (falta.length) {
     resumo.faltaCadastro.push({ id: f.id, nome: f.nome, inst: f.instNome || "", falta });
     continue;
