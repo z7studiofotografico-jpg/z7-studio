@@ -37,6 +37,38 @@ if ($metodo === 'GET' || isset($_POST['feito'])) {
   z7_resposta(200, ['cobrancas' => $out]);
 }
 
+// ---------- (03/12/2026) o admin cancela um boleto ou Pix (troca de kit, negociação nova) ----------
+//   POST acao=cancelar  codigo=<código do boleto>  e/ou  ref=<txid do Pix | seuNumero>
+if ($metodo === 'POST' && ($_POST['acao'] ?? '') === 'cancelar') {
+  z7_exigir('admin');
+  if (!z7i_pronto()) z7_resposta(503, ['erro' => 'O Inter ainda não está configurado no site.']);
+  $cod = (string) ($_POST['codigo'] ?? '');
+  $ref = substr(preg_replace('/[^A-Za-z0-9]/', '', (string) ($_POST['ref'] ?? '')), 0, 40);
+  if ($cod !== '' && !preg_match('/^[0-9a-f-]{36}$/i', $cod)) z7_resposta(400, ['erro' => 'Código inválido.']);
+  if ($cod === '' && $ref === '') z7_resposta(400, ['erro' => 'Pedido inválido.']);
+  if ($cod !== '') {
+    // boleto (o Pix que vem nele cai junto)
+    $tok = z7i_token('boleto-cobranca.write');
+    [$st, $r] = z7i_curl('POST', '/cobranca/v3/cobrancas/' . $cod . '/cancelar', ['motivoCancelamento' => 'Cancelado pelo Z7 Studio'], $tok);
+    if ($st >= 300) {
+      $msg = is_array($r) ? ($r['detail'] ?? $r['title'] ?? '') : '';
+      z7_resposta(502, ['erro' => 'O Inter não cancelou o boleto' . ($msg ? ": $msg" : '.')]);
+    }
+  } else {
+    // Pix na hora (txid "z7...")
+    $tok = z7i_token('cob.write');
+    [$st, $r] = z7i_curl('PATCH', '/pix/v2/cob/' . $ref, ['status' => 'REMOVIDA_PELO_USUARIO_RECEBEDOR'], $tok);
+    if ($st >= 300) z7_resposta(502, ['erro' => 'O Inter não cancelou o Pix.']);
+  }
+  // sai da lista do robô e libera gerar de novo
+  foreach (glob(z7i_pasta() . '/cob/*.json') as $f) {
+    $d = json_decode((string) file_get_contents($f), true);
+    if (!is_array($d)) continue;
+    if (($cod !== '' && ($d['codigo'] ?? '') === $cod) || ($ref !== '' && ($d['ref'] ?? '') === $ref)) rename($f, "$f.cancelado");
+  }
+  z7_resposta(200, ['ok' => true]);
+}
+
 // ---------- a equipe pede o Pix ou o boleto ----------
 if ($metodo !== 'POST') z7_resposta(405, ['erro' => 'Use POST.']);
 z7_exigir('equipe');

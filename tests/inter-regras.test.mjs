@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  opcoesJuntar,
+  opcoesParcelas,
+  refParcelas,
+  dividirValor,
   cpfValido,
   parcelaParaEmitir,
   cobrancaAtual,
@@ -100,20 +102,20 @@ test("cartão da parcela: registra uma vez e pede para cancelar o boleto do Inte
   assert.equal(patchParcela(Object.assign({}, f, { pagamentos: patch.pagamentos }), p, "2026-12-05"), null);
 });
 
-test("parcelas atrasadas: escolhe quantas juntar (a mais antiga primeiro), até todas + a do mês", () => {
+test("de quais parcelas é o pagamento: atrasadas, meses e divisão do valor negociado", () => {
   // 10 x R$ 41, 1º vencimento 05/06, pagou 2: em 03/12 venceram 6 (jun a nov) → 4 atrasadas (3, 4, 5 e 6)
   const f = { valor: 410, parcelas: 10, primeiroVenc: "2026-06-05", pagamentos: [{ valor: 41 }, { valor: 41 }], status: "ativo" };
-  const o = opcoesJuntar(f, "2026-12-03");
-  assert.deepEqual(
-    o.map(x => [x.q, x.de, x.ate, x.valor, x.comProxima]),
-    [
-      [1, 3, 3, 41, false],
-      [2, 3, 4, 82, false],
-      [3, 3, 5, 123, false],
-      [4, 3, 6, 164, false],
-      [5, 3, 7, 205, true]
-    ]
-  );
-  // só 1 atrasada: não pergunta (vai a parcela de sempre)
-  assert.deepEqual(opcoesJuntar(Object.assign({}, f, { pagamentos: new Array(5).fill({ valor: 41 }) }), "2026-12-03"), []);
+  const { atras, ops } = opcoesParcelas(f, "2026-12-03");
+  assert.equal(atras, 4);
+  assert.equal(ops.length, 8);
+  assert.deepEqual([ops[3].q, ops[3].de, ops[3].ate, ops[3].valor, ops[3].meses], [4, 3, 6, 164, "ago a nov/2026"]);
+  assert.equal(ops[0].meses, "ago/2026");
+  assert.equal(ops[7].meses, "ago/2026 a mar/2027");
+  assert.equal(refParcelas(f, 3, 6), "Parcelas 3 a 6 de 10 · ago a nov/2026");
+  assert.equal(refParcelas(f, 3, 3), "Parcela 3 de 10 · ago/2026");
+  assert.deepEqual(dividirValor(f, 3, 4, 164), [41, 41, 41, 41]);
+  assert.deepEqual(dividirValor(f, 3, 3, 100), [33.33, 33.33, 33.34]);
+  // o link leva a referência
+  const t = textoPagarInter({ pix: "P", valor: 164 }, { ref: refParcelas(f, 3, 6) });
+  assert.equal(new URL(t.match(/https:\S+/)[0]).searchParams.get("r"), "Parcelas 3 a 6 de 10 · ago a nov/2026");
 });

@@ -39,22 +39,47 @@ export function cobrancaAtual(f) {
   return c.n === pagasDe(f) + 1 && aberta(c.situacao) && (c.pix || c.linha) ? c : null;
 }
 
-// (03/12/2026) parcelas atrasadas: quantas juntar numa cobrança só (a mais antiga primeiro). Devolve as opções
-// [{ q, de, ate, valor }] — de 1 até todas as atrasadas e, se ainda tiver, mais a próxima (a do mês).
-export function opcoesJuntar(f, hoje) {
+// (03/12/2026) de quais parcelas é o pagamento (Pix, boleto ou "Parcela paga"): de 1 até todas as que faltam, a partir
+// da mais antiga. Devolve { atras, ops: [{ q, de, ate, valor, meses }] }; atras = quantas já venceram e não foram pagas.
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const mesAno = iso => (iso ? `${MESES[Number(iso.slice(5, 7)) - 1]}/${iso.slice(0, 4)}` : "");
+export function mesesRef(f, de, ate) {
+  const a = vencDa(f, de),
+    b = vencDa(f, ate || de);
+  if (!a) return "";
+  if (!b || b.slice(0, 7) === a.slice(0, 7)) return mesAno(a);
+  return a.slice(0, 4) === b.slice(0, 4) ? `${MESES[Number(a.slice(5, 7)) - 1]} a ${mesAno(b)}` : `${mesAno(a)} a ${mesAno(b)}`;
+}
+// "Parcela 3 de 10 · ago/2026" ou "Parcelas 3 a 6 de 10 · ago a nov/2026" (vai na página de pagamento, em destaque)
+export function refParcelas(f, de, ate) {
+  const t = nParcelas(f),
+    m = mesesRef(f, de, ate);
+  return (ate && ate > de ? `Parcelas ${de} a ${ate} de ${t}` : `Parcela ${de} de ${t}`) + (m ? ` · ${m}` : "");
+}
+export function opcoesParcelas(f, hoje) {
   const n = pagasDe(f) + 1,
     total = nParcelas(f),
-    atras = Math.max(0, esperadas(f, hoje) - pagasDe(f));
-  if (atras < 2) return [];
-  const max = Math.min(total - n + 1, atras + 1);
-  const out = [];
+    atras = Math.max(0, Math.min(total - n + 1, esperadas(f, hoje) - pagasDe(f)));
+  const ops = [];
   let soma = 0;
-  for (let q = 1; q <= max; q++) {
+  for (let q = 1; q <= Math.min(total - n + 1, 36); q++) {
     soma = Math.round((soma + valorParcela(f, n + q - 1)) * 100) / 100;
-    out.push({ q, de: n, ate: n + q - 1, valor: soma, atrasadas: Math.min(q, atras), comProxima: q > atras });
+    ops.push({ q, de: n, ate: n + q - 1, valor: soma, meses: mesesRef(f, n, n + q - 1) });
   }
-  return out;
+  return { atras, ops };
 }
+// quanto fica em cada parcela quando paga q de uma vez: o valor certo de cada uma; se pagou outro valor (negociação),
+// divide igual e a última fica com os centavos que sobrarem
+export function dividirValor(f, n, q, valor) {
+  const certos = [];
+  for (let i = 0; i < q; i++) certos.push(valorParcela(f, n + i));
+  const soma = certos.reduce((x, y) => x + y, 0);
+  if (!(Number(valor) > 0) || Math.abs(Number(valor) - soma) < 0.005) return certos;
+  const cent = Math.round(Number(valor) * 100),
+    cada = Math.floor(cent / q);
+  return certos.map((_, i) => (i === q - 1 ? cent - cada * (q - 1) : cada) / 100);
+}
+
 // a parcela que o robô deve gerar agora (ou null): a próxima não paga, quando vence em até JANELA_DIAS dias
 // (ou já venceu), ou quando o admin pediu "Gerar agora"
 export function parcelaParaEmitir(f, hoje) {
@@ -154,6 +179,7 @@ export function linkPagar(o = {}) {
     const n = String(o.nome).trim().split(/\s+/)[0].toLowerCase();
     q.set("n", n.charAt(0).toUpperCase() + n.slice(1));
   }
+  if (o.ref) q.set("r", String(o.ref).slice(0, 90));
   if (o.pix) q.set("p", o.pix);
   if (boleto) q.set("l", soDigitos(o.linha));
   if (boleto && o.codigo) q.set("c", o.codigo);
@@ -165,7 +191,7 @@ export function textoPagarInter(c, o = {}) {
   if (!c || (!c.pix && !c.linha)) return "";
   const soPix = o.boleto === false || !c.linha;
   if (soPix && !c.pix) return "";
-  const link = linkPagar({ ...c, tipo: soPix ? "pix" : "boleto", nome: o.nome });
+  const link = linkPagar({ ...c, tipo: soPix ? "pix" : "boleto", nome: o.nome, ref: o.ref || c.ref });
   return soPix
     ? `\n\n👉 *Toque no link para pagar por Pix* (lá tem o botão para copiar o código):\n${link}`
     : `\n\n👉 *Toque no link para abrir o boleto* (PDF, código de barras e também Pix):\n${link}`;

@@ -56,6 +56,8 @@ if (!preg_match('/^[0-9a-f-]{36}$/i', $cod)) $cod = '';
 if (!$pix && !$linha) z7p_sai('Link inválido', 'Peça o pagamento de novo para a gente no WhatsApp.');
 $valor = max(0, (int) ($_GET['v'] ?? 0));
 $venc = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($_GET['d'] ?? '')) ? $_GET['d'] : '';
+// (03/12/2026) de quais parcelas/meses é este pagamento (em destaque, para a família saber o que está pagando)
+$ref = mb_substr(trim(preg_replace('/[^\p{L}\p{N} ·\/,()+-]/u', '', (string) ($_GET['r'] ?? ''))), 0, 90);
 $nome = mb_substr(preg_replace('/[^\p{L} ]/u', '', (string) ($_GET['n'] ?? '')), 0, 30);
 $h = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES);
 $brl = $valor ? 'R$ ' . number_format($valor / 100, 2, ',', '.') : '';
@@ -84,6 +86,9 @@ header('X-Robots-Tag: noindex');
   .cod{width:100%;font-family:ui-monospace,monospace;font-size:12px;border:1px solid #ddd;border-radius:8px;padding:8px;color:#555;resize:none;margin-top:10px}
   .ok{display:none;text-align:center;color:#0a8f4f;font-weight:700;margin-top:8px}
   h2{font-size:18px;margin:0 0 4px}
+  .ref{background:#fff4c2;border:2px solid #f0b400;border-radius:14px;padding:14px 16px;margin:12px 0 0}
+  .ref small{display:block;font-size:12px;font-weight:800;letter-spacing:.06em;color:#8a5a00;text-transform:uppercase}
+  .ref b{display:block;font-size:20px;line-height:1.25;margin-top:4px;color:#1d1a18}
   .rodape{text-align:center;color:#8a837c;font-size:13px}
 </style></head><body><main>
 <div class="topo"><b>Z7 <span>Studio</span></b></div>
@@ -93,6 +98,7 @@ header('X-Robots-Tag: noindex');
   <?php if ($brl): ?><p class="valor"><?= $brl ?></p><?php endif; ?>
   <?php if ($tipo === 'boleto' && $vencBr): ?><p class="cinza">Vence em <?= $vencBr ?></p><?php endif; ?>
   <?php if ($tipo === 'pix'): ?><p class="cinza">Este Pix vale por 24 horas.</p><?php endif; ?>
+  <?php if ($ref): ?><div class="ref"><small>📌 Este pagamento é referente a</small><b><?= $h($ref) ?></b></div><?php endif; ?>
 </div>
 
 <?php if ($tipo === 'boleto' && ($cod || $linha)): ?>

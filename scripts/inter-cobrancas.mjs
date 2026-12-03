@@ -22,7 +22,8 @@ import {
   formaInter,
   aberta,
   patchPagoInter,
-  JANELA_DIAS
+  JANELA_DIAS,
+  dividirValor
 } from "../js/inter-regras.js";
 
 const APP_URL = (process.env.APP_URL || "").replace(/\/?$/, "/");
@@ -87,13 +88,8 @@ async function baixaParcela(id, n, valorPago, forma, data, q = 1) {
     const lst = pagamentosDe(f).slice();
     const qq = Math.max(1, Math.min(Number(q) || 1, nParcelas(f) - n + 1));
     const valor = Number(valorPago) > 0 ? Number(valorPago) : 0;
-    // cada parcela com o seu valor; a última fica com o que sobrar (se pagou centavos a mais ou a menos)
-    let resto = Math.round((valor || 0) * 100);
-    for (let i = 0; i < qq; i++) {
-      const v = i === qq - 1 && valor ? resto / 100 : valorParcela(f, n + i);
-      resto -= Math.round(v * 100);
-      lst.push({ data, valor: v, por: "Inter (automático)", forma });
-    }
+    // cada parcela com o seu valor; se pagou outro valor (negociação), divide igual (js/inter-regras.js)
+    dividirValor(f, n, qq, valor).forEach(v => lst.push({ data, valor: v, por: "Inter (automático)", forma }));
     const novo = Object.assign({}, f, { pagamentos: lst });
     tx.update(
       ref,

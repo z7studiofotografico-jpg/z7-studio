@@ -725,7 +725,8 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
     );
     await pg.locator("#fmCorpo .lc-item").filter({ hasText: "Lucas" }).getByText("✅ Parcela paga").click();
     // (01/12/2026) agora pergunta a data (já vem hoje) — confirma em Registrar
-    await pg.locator(".sheet").last().locator("button[type=submit]").click();
+    // (03/12/2026) e de quais parcelas e o valor (já vem a atrasada, com o valor dela)
+    await pg.locator(".sheet:visible", { hasText: "Referente a" }).last().locator("button[type=submit]").click();
     await calmo(pg);
     s = await store();
     ok(
@@ -5050,8 +5051,11 @@ await cenario("Formaturas · abas Linha de Frente / Repasse / Venda Antecipada, 
     .click();
   await pg.locator("#fmCorpo .lc-linha", { hasText: "Lucas" }).click();
   await pg.locator("#fmCorpo .card").filter({ hasText: "Colegio Alfa" }).getByRole("button", { name: "✅ Parcela paga" }).click();
-  await pg.locator(".sheet").last().locator("input[type=date]").fill(dia(-2));
-  await pg.locator(".sheet").last().locator("button[type=submit]").click();
+  // (03/12/2026) Parcela paga pergunta de quais parcelas, o valor e a data
+  const spp = pg.locator(".sheet:visible", { hasText: "Referente a" }).last();
+  await spp.waitFor();
+  await spp.locator("input[type=date]").fill(dia(-2));
+  await spp.locator("button[type=submit]").click();
   await calmo(pg);
   st = await store();
   const pgs = st["formandos/f1"].pagamentos || [];
@@ -6831,11 +6835,16 @@ await cenario("Venda Antecipada · Pix, Boleto e Cartão pelo Inter (03/12/2026)
     // ainda sem cobrança gerada: o Pix sai NA HORA pelo site, sem CPF
     await card2.getByRole("button", { name: "💠 Pix" }).click();
     await calmo(pg);
+    // (03/12/2026) antes de gerar: de quais parcelas e quanto
+    await pg.locator(".sheet:visible").last().getByRole("button", { name: /Gerar o Pix/ }).click();
+    await calmo(pg);
     await pg.locator(".sheet:visible textarea").last().waitFor();
     ok((await pg.locator(".sheet:visible textarea").last().inputValue()) === "00020101PIXNAHORA", "Pix na hora: sai sem CPF, gerado pelo site");
     await pg.evaluate(() => document.querySelectorAll(".sheet:not([id])").forEach(x => x.remove()));
     // o boleto pede o CPF e o CEP de quem paga
     await card2.getByRole("button", { name: "📄 Boleto" }).click();
+    await calmo(pg);
+    await pg.locator(".sheet:visible").last().getByRole("button", { name: /Gerar o boleto/ }).click();
     await calmo(pg);
     const sc = pg.locator(".sheet:visible").last();
     ok(/CPF de quem paga/.test(await sc.innerText()), "boleto sem CPF: pede o CPF e o CEP");
@@ -6851,7 +6860,15 @@ await cenario("Venda Antecipada · Pix, Boleto e Cartão pelo Inter (03/12/2026)
   }
   // pagou por fora: a cobrança do Inter fica marcada para o robô cancelar
   await card.getByRole("button", { name: "✅ Parcela paga" }).click();
-  await pg.locator(".sheet").last().locator("button[type=submit]").click();
+  await calmo(pg);
+  {
+    // (03/12/2026) Parcela paga: de quais parcelas (meses) e quanto
+    const sp = pg.locator(".sheet:visible").last();
+    ok(/Referente a/.test(await sp.innerText()) && /Valor/.test(await sp.innerText()) && /Data do pagamento/.test(await sp.innerText()), "Parcela paga: pede parcelas, valor e data");
+    if (process.env.FOTOS) await sp.locator(".panel, form").first().screenshot({ path: process.env.FOTOS + "/parcela-paga.png" });
+    await sp.locator("select").first().selectOption("1");
+    await sp.locator("button[type=submit]").click();
+  }
   await calmo(pg);
   const st = await store();
   ok(st["formandos/f1"].pagas === 5 && st["formandos/f1"].cobInter.cancelar === true, "pago por fora: pede para cancelar o boleto do Inter");
@@ -6874,8 +6891,9 @@ await cenario("Venda Antecipada · Pix, Boleto e Cartão pelo Inter (03/12/2026)
   // painel do Inter (admin)
   await pg.locator("#fmCorpo .chip", { hasText: "🏦 Inter" }).click();
   await calmo(pg);
-  const sp = pg.locator(".sheet").last();
-  ok(/DESLIGADO/.test(await sp.innerText()), "painel do Inter: mostra que está desligado e a simulação");
+  const sp = pg.locator(".sheet:visible", { hasText: "DESLIGADO" }).last();
+  await sp.waitFor({ timeout: 8000 }).catch(() => {});
+  ok(/DESLIGADO/.test(await sp.innerText().catch(() => "")), "painel do Inter: mostra que está desligado e a simulação");
   await sp.locator("details").evaluateAll(ds => ds.forEach(d => (d.open = true)));
   if (process.env.FOTOS) await sp.locator(".panel").screenshot({ path: process.env.FOTOS + "/inter-painel.png" });
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
@@ -6900,7 +6918,7 @@ await cenario("Venda Antecipada · parcelas atrasadas juntas no boleto do Inter 
   });
   delete f.cobInter;
   f.proxVenc = regras.proxVenc(f);
-  const { pg, erros } = await abrir(ADRIANO, Object.assign({}, base, { "formandos/f1": f }));
+  const { pg, erros, store } = await abrir(ADRIANO, Object.assign({}, base, { "formandos/f1": f }));
   if (process.env.FOTOS) await pg.addStyleTag({ content: "#toast{display:none!important}" });
   const pedidos = [];
   await pg.route(/previas-api\/inter\.php/, async rt => {
@@ -6925,17 +6943,30 @@ await cenario("Venda Antecipada · parcelas atrasadas juntas no boleto do Inter 
   await calmo(pg);
   const sq = pg.locator(".sheet:visible").last();
   const txt = await sq.innerText();
-  ok(/4 parcelas atrasadas/.test(txt) && /Quantas/.test(txt), "4 atrasadas: pergunta quantas juntar");
-  ok(/Todas as 4 atrasadas \(3 a 6\)/.test(txt) && /Só a mais antiga \(parcela 3\)/.test(txt) && /a do mês \(3 a 7\)/.test(txt), "mostra de 1 até todas (e + a do mês)");
-  if (process.env.FOTOS) await sq.locator(".panel").screenshot({ path: process.env.FOTOS + "/inter-juntar.png" });
-  await sq.locator('button[data-q="4"]').click();
-  await calmo(pg);
+  ok(/4 parcelas atrasadas \(3 a 6/.test(txt) && /Referente a/.test(txt), "4 atrasadas: avisa e pergunta de quais parcelas");
+  ok((await sq.locator("select").first().inputValue()) === "4", "já vem com todas as atrasadas escolhidas");
+  const opts = await sq.locator("select option").allInnerTexts();
+  ok(opts.some(o => /Parcelas 3 a 6 · ago a nov\/2026|Parcelas 3 a 6 ·/.test(o) && /todas as atrasadas/.test(o)) && opts.some(o => /^Parcela 3 ·/.test(o)), "mostra de 1 até todas, com os meses");
+  if (process.env.FOTOS) await sq.locator(".panel, form").first().screenshot({ path: process.env.FOTOS + "/inter-juntar.png" });
+  await sq.getByRole("button", { name: /Gerar o boleto/ }).click();  await calmo(pg);
   await pg.locator(".sheet:visible textarea").last().waitFor();
   const ped = pedidos[pedidos.length - 1] || "";
   ok(/name="q"\r\n\r\n4/.test(ped) && /name="valor"\r\n\r\n16400/.test(ped) && /name="n"\r\n\r\n3/.test(ped), "pede ao Inter 1 boleto das parcelas 3 a 6 (R$ 164)");
   const sb = pg.locator(".sheet:visible").last();
   if (process.env.FOTOS) await sb.locator(".panel").screenshot({ path: process.env.FOTOS + "/inter-juntas-boleto.png" });
-  ok(/parcelas 3 a 6/.test(await sb.innerText()), "o boleto mostra as parcelas 3 a 6");
+  ok(/Parcelas 3 a 6 de 10/.test(await sb.innerText()), "o boleto mostra em destaque as parcelas 3 a 6");
+  ok(/Cancelar boleto/.test(await sb.innerText()), "o admin tem o Cancelar boleto");
+  // cancelar (troca de kit): cancela no Inter e tira a cobrança do aluno
+  {
+    ok(((await store())["formandos/f1"].cobInter || {}).q === 4, "a cobrança fica no aluno, com as 4 parcelas");
+    pg.once("dialog", d => d.accept());
+    await sb.getByRole("button", { name: /Cancelar boleto/ }).click();
+    for (let i = 0; i < 50 && !pedidos.some(c => /cancelar/.test(c)); i++) await pg.waitForTimeout(100);
+    await calmo(pg);
+    for (let i = 0; i < 30 && (await store())["formandos/f1"].cobInter; i++) await pg.waitForTimeout(100);
+    ok(pedidos.some(c => /name="acao"\r\n\r\ncancelar/.test(c) && /name="codigo"/.test(c)), "Cancelar boleto: pede ao Inter para cancelar pelo código");
+    ok(!(await store())["formandos/f1"].cobInter, "e sai do aluno (pode gerar outra)");
+  }
   ok(!erros.length, "sem erros");
 });
 

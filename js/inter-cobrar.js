@@ -166,19 +166,32 @@ export async function cobrarInter(C, alvo0, tipo) {
         )
       })
     ).catch(() => {});
-  mostrar(alvo, tipo, codigo, j);
+  mostrar(C, alvo, tipo, codigo, j);
 }
 
-function mostrar(alvo, tipo, codigo, j) {
+// (03/12/2026) cancela no Inter (só o admin): troca de kit, negociação nova. Boleto pelo código; Pix na hora pelo txid.
+export async function cancelarNoInter(C, c) {
+  const fd = new FormData();
+  fd.append("acao", "cancelar");
+  if (c.codigo) fd.append("codigo", c.codigo);
+  if (c.ref) fd.append("ref", c.ref);
+  const t = C.token ? await C.token() : "";
+  const r = await fetch(API_SITE + "/inter.php", { method: "POST", body: fd, headers: { Authorization: "Bearer " + t } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erro || "Não consegui cancelar (" + r.status + ").");
+}
+
+function mostrar(C, alvo, tipo, codigo, j) {
   const pix = tipo === "pix";
   sheet(
     `${pix ? "💠 Pix" : "📄 Boleto"} · ${primeiro(alvo.nome)}`,
-    b => {
+    (b, fechar) => {
+      if (alvo.ref) b.append(el("p", "aviso-ref", `📌 ${alvo.ref}`));
       b.append(
         el(
           "p",
           "hint",
-          `${brl(alvo.valor)}${alvo.q > 1 ? " " + alvo.oque : ""}${pix ? " · vale por 24 horas" : " · vence " + U.fmtDate(j.venc)} · Banco Inter, com baixa automática`
+          `${brl(alvo.valor)}${pix ? " · vale por 24 horas" : " · vence " + U.fmtDate(j.venc)} · Banco Inter, com baixa automática`
         )
       );
       if (!codigo) {
@@ -196,7 +209,7 @@ function mostrar(alvo, tipo, codigo, j) {
         }).` +
         textoPagarInter(
           { pix: j.pix || (pix ? codigo : ""), linha: pix ? "" : codigo, codigo: j.codigo, valor: alvo.valor, venc: j.venc },
-          { nome: alvo.nome, boleto: !pix }
+          { nome: alvo.nome, boleto: !pix, ref: alvo.ref }
         ) +
         "\n\nA confirmação chega para a gente sozinha 😊";
       const act = el("div", "actions");
@@ -207,6 +220,26 @@ function mostrar(alvo, tipo, codigo, j) {
         }),
         U.mkBtn(pix ? "📋 Copiar o Pix" : "📋 Copiar a linha", "", () => copiar(codigo))
       );
+      // (03/12/2026) troca de kit, outro valor: o admin cancela no Inter (e pode gerar outra)
+      const c = { codigo: pix ? "" : j.codigo, ref: j.ref };
+      if (C.isAdmin && (c.codigo || c.ref))
+        act.append(
+          U.mkBtn(`🚫 Cancelar ${pix ? "Pix" : "boleto"}`, "btn-danger", async () => {
+            if (!confirm(`Cancelar ${pix ? "este Pix" : "este boleto"} no Banco Inter? A família não vai mais conseguir pagar por ele.`))
+              return;
+            try {
+              if (alvo.cancelar) await alvo.cancelar(c);
+              else {
+                await cancelarNoInter(C, c);
+                if (alvo.salvar) await Promise.resolve(alvo.salvar({ cobInter: null })).catch(() => {});
+              }
+              fechar();
+              U.toast(`${pix ? "Pix" : "Boleto"} cancelado no Inter ✅`);
+            } catch (e) {
+              C.handleErr(e);
+            }
+          })
+        );
       b.append(act);
     },
     { div: true }

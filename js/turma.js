@@ -42,7 +42,7 @@ import * as U from "./util.js";
 import { ordemCodigo, avisoTel, telRelatorio, contatoRel } from "./aluno-id.js";
 import { abrirRelatorio } from "./relatorio.js";
 import { formFormando } from "./turma-formando.js";
-import { cobrancaAtual, textoPagarInter, aberta } from "./inter-regras.js";
+import { cobrancaAtual, textoPagarInter, aberta, dividirValor, refParcelas } from "./inter-regras.js";
 let C,
   FS,
   db,
@@ -71,8 +71,11 @@ export async function registrarPagamento(ctx, f, o = {}) {
     const atual = Object.assign({ id: f.id }, s.data());
     if (quitado(atual)) return { ja: true, n: pagasDe(atual) };
     const lst = pagamentosDe(atual).slice(),
-      n = lst.length + 1;
-    lst.push(Object.assign({ data: dataPag, valor: valorParcela(atual, n), por: C.email || "" }, o.forma ? { forma: o.forma } : {}));
+      n = lst.length + 1,
+      // (03/12/2026) várias parcelas de uma vez e/ou outro valor (negociação): cada parcela com a sua parte
+      q = Math.max(1, Math.min(Number(o.q) || 1, nParcelas(atual) - n + 1)),
+      valores = o.valor ? dividirValor(atual, n, q, o.valor) : [valorParcela(atual, n)];
+    valores.forEach(v => lst.push(Object.assign({ data: dataPag, valor: v, por: C.email || "" }, o.forma ? { forma: o.forma } : {})));
     const novo = Object.assign({}, atual, { pagamentos: lst });
     const ci = atual.cobInter;
     tx.update(
@@ -86,20 +89,26 @@ export async function registrarPagamento(ctx, f, o = {}) {
           atualizadoEm: new Date().toISOString()
         },
         // pagou por fora: a cobrança do Inter desta parcela é cancelada pelo robô (a família não paga duas vezes)
-        ci && ci.n === n && aberta(ci.situacao) ? { "cobInter.cancelar": true } : {}
+        ci && ci.n >= n && ci.n < n + q && aberta(ci.situacao) ? { "cobInter.cancelar": true } : {}
       )
     );
-    return { n };
+    return { n, q };
   });
   U.toast(
-    r.ja ? "Esse aluno já está quitado" : `Parcela ${r.n} de ${U.first(title(f.nome))} registrada` + (o.forma ? ` (${o.forma})` : "")
+    r.ja
+      ? "Esse aluno já está quitado"
+      : `${r.q > 1 ? `Parcelas ${r.n} a ${r.n + r.q - 1}` : `Parcela ${r.n}`} de ${U.first(title(f.nome))} registrada` +
+          (o.forma ? ` (${o.forma})` : "")
   );
 }
 // Parcela paga: pergunta a data (hoje já preenchida) para lançar pagamentos em dias diferentes
 // (ex.: o aluno pagou a de outubro dia 28 e a de novembro dia 30, e depois segue mensal)
+// (03/12/2026) e também de quais parcelas (meses) e quanto pagou: negociação, várias atrasadas de uma vez
 export async function pagaParcela(ctx, f) {
-  const d = await pedirData("Parcela paga", "Data do pagamento", { padrao: hoje(), max: hoje(), ok: "Registrar" });
-  if (d) await registrarPagamento(ctx, f, { data: d });
+  usar(ctx);
+  const { pedirParcelasValor } = await import("./va-pagar.js");
+  const e = await pedirParcelasValor(f, { titulo: `✅ Parcela paga · ${U.first(title(f.nome))}`, ok: "Registrar", comData: true });
+  if (e) await registrarPagamento(ctx, f, { data: e.data, q: e.q, valor: e.valor });
 }
 // Venda Antecipada: a parcela do boleto foi paga por Pix (com a data do Pix)
 export async function pagaPorPix(ctx, f) {
@@ -160,7 +169,7 @@ export function cobrarWa(ctx, f, et) {
   // (03/12/2026) com a cobrança do Inter gerada, vai o Pix Copia e Cola e a linha do boleto (com baixa automática)
   const ci = cobrancaAtual(f);
   const pagar = ci
-    ? textoPagarInter(ci, { nome: f.nome })
+    ? textoPagarInter(ci, { nome: f.nome, ref: ci.referente || refParcelas(f, ci.n, ci.n + (Number(ci.q) || 1) - 1) })
     : f.formaPag === "Boleto"
       ? `\nO pagamento é pelo boleto. Se preferir, pague por Pix: chave ${chave}`
       : `\nChave Pix: ${chave}`;

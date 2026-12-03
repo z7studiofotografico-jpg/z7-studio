@@ -797,3 +797,27 @@ th {
 :is(.agact, .quick:not(:has(> :not(.btn))), .actions:not(:has(> :not(.btn))), .cmsbts) > .btn-pagar[data-pagar="cartao"] {
   order: 7 !important;
 }
+/* (03/12/2026) Pix/boleto do Inter: aviso de atraso, de quais parcelas é a cobrança e o cancelar */
+.aviso-atraso {
+  background: #fdecec;
+  border: 1px solid #e7a3a3;
+  color: #9b1c1c;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-weight: 700;
+  margin: 0 0 10px;
+}
+.aviso-ref {
+  background: #fff4c2;
+  border: 2px solid #f0b400;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-weight: 700;
+  margin: 0 0 8px;
+}
+.btn.btn-danger {
+  background: #fdecec;
+  color: #9b1c1c;
+  border-color: #e7a3a3;
+  order: 9 !important;
+}

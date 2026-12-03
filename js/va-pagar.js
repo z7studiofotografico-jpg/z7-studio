@@ -2,13 +2,13 @@
 // Pix e Boleto = a cobrança do Banco Inter que o robô gera sozinho até 10 dias antes de vencer (js/inter-regras.js);
 // Cartão = link da InfinitePay só desta parcela (o código fica no formando em "linkParcela").
 // Todos dão baixa sozinhos: ninguém precisa marcar a parcela como paga.
-import { pagasDe, nParcelas, valorParcela, vencDa, quitado, brl } from "./regras.js";
-import { cobrancaAtual, textoPagarInter, opcoesJuntar } from "./inter-regras.js";
+import { pagasDe, nParcelas, valorParcela, vencDa, quitado, brl, lerReais } from "./regras.js";
+import { cobrancaAtual, textoPagarInter, opcoesParcelas, refParcelas } from "./inter-regras.js";
 import { lerCep } from "./cep.js";
 import { API_SITE } from "./site-previas.js";
 import { codigoNovo } from "./link-previa.js";
 import { noComputador, abrirWhatsAppWeb } from "./enviar-computador.js";
-import { el, sheet, title, field } from "./ui.js";
+import { el, sheet, title, field, sel, inpReais } from "./ui.js";
 import * as U from "./util.js";
 
 const primeiro = f => U.first(title(f.nome || ""));
@@ -36,119 +36,168 @@ function infoParcela(f) {
 
 const quaisParc = o => (o.q > 1 ? `das parcelas ${o.de} a ${o.ate}` : `da parcela ${o.de}`);
 
-function escolherQuantas(f, ops, tipo) {
+// (03/12/2026) de quais parcelas e quanto: para o Pix, o boleto e o "Parcela paga". Começa nas atrasadas (todas) ou
+// na do mês; o valor muda sozinho com as parcelas e dá para mudar à mão (negociação). Com comData, pede a data também.
+export function pedirParcelasValor(f, o = {}) {
+  const { atras, ops } = opcoesParcelas(f, U.todayStr());
+  if (!ops.length) return Promise.resolve(null);
   return new Promise(res => {
     let feito = false;
-    const atras = ops.filter(o => !o.comProxima).length;
     sheet(
-      `${tipo === "pix" ? "💠 Pix" : "📄 Boleto"} · ${primeiro(f)} · ${atras} parcelas atrasadas`,
-      (b, fechar) => {
-        b.append(
-          el(
-            "p",
-            "hint",
-            `Quantas ${primeiro(f)} vai pagar agora? Vai tudo numa cobrança só, a partir da mais antiga. ` +
-              `${tipo === "pix" ? "O Pix vale por 24 horas." : "O boleto vence em 3 dias."}`
-          )
+      o.titulo || `Pagamento · ${primeiro(f)}`,
+      (fp, fechar) => {
+        if (atras)
+          fp.append(
+            el(
+              "p",
+              "aviso-atraso",
+              `⚠️ ${atras === 1 ? "1 parcela atrasada" : atras + " parcelas atrasadas"} (${
+                atras === 1 ? "a " + ops[0].de : ops[0].de + " a " + ops[atras - 1].ate
+              } · ${ops[atras - 1].meses})`
+            )
+          );
+        const s = sel(
+          ops.map(x => [
+            String(x.q),
+            `${x.q === 1 ? "Parcela " + x.de : "Parcelas " + x.de + " a " + x.ate} · ${x.meses} · ${brl(x.valor)}` +
+              (atras > 1 && x.q === atras ? " (todas as atrasadas)" : "")
+          ]),
+          String(Math.max(1, atras))
         );
-        // uma opção por linha, da menor para a maior; à direita, quanto fica
-        const lista = el("div");
-        lista.style.cssText = "display:grid;gap:8px;margin-top:10px";
-        ops.forEach(o => {
-          const rot =
-            o.q === 1
-              ? `Só a mais antiga (parcela ${o.de})`
-              : o.comProxima
-                ? `As ${atras} atrasadas + a do mês (${o.de} a ${o.ate})`
-                : `${o.q === atras ? "Todas as " : ""}${o.q} atrasadas (${o.de} a ${o.ate})`;
-          const bt = el("button", "btn" + (o.q === atras ? " btn-primary" : ""));
-          bt.type = "button";
-          bt.dataset.q = String(o.q);
-          bt.style.cssText = "display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left";
-          bt.append(el("span", null, rot), el("strong", null, brl(o.valor)));
-          bt.addEventListener("click", () => {
-            feito = true;
-            fechar();
-            res(o);
-          });
-          lista.append(bt);
+        const v = inpReais(ops[Math.max(1, atras) - 1].valor);
+        s.addEventListener("change", () => {
+          const x = ops[Number(s.value) - 1];
+          if (x) v.value = inpReais(x.valor).value;
         });
-        b.append(lista);
+        fp.append(field("Referente a", s), field("Valor (R$) — dá para mudar para negociar", v));
+        let d = null;
+        if (o.comData) {
+          d = el("input");
+          d.type = "date";
+          d.value = U.todayStr();
+          d.max = U.todayStr();
+          fp.append(field("Data do pagamento", d));
+        }
+        const err = el("p", "err");
+        err.hidden = true;
+        fp.append(err);
+        const act = el("div", "actions");
+        const ok = el("button", "btn btn-primary", o.ok || "Continuar");
+        ok.type = "submit";
+        act.append(ok);
+        fp.append(act);
+        fp.addEventListener("submit", ev => {
+          ev.preventDefault();
+          const x = ops[Number(s.value) - 1],
+            valor = lerReais(v.value);
+          if (!(valor > 0)) {
+            err.textContent = "Coloque o valor.";
+            err.hidden = false;
+            return;
+          }
+          if (o.comData && !d.value) {
+            err.textContent = "Coloque a data.";
+            err.hidden = false;
+            return;
+          }
+          feito = true;
+          fechar();
+          res(Object.assign({}, x, { valor, data: d ? d.value : "" }));
+        });
       },
-      { div: true, onClose: () => !feito && res(null) }
+      { onClose: () => !feito && res(null) }
     );
   });
 }
 
-// 💠 Pix e 📄 Boleto: mostra o código, copia e manda no WhatsApp
+async function cancelarDoAluno(C, f, c) {
+  const { cancelarNoInter } = await import("./inter-cobrar.js");
+  await cancelarNoInter(C, c);
+  await C.FS.updateDoc(C.FS.doc(C.db, "formandos", f.id), { cobInter: C.FS.deleteField(), atualizadoEm: new Date().toISOString() });
+  f.cobInter = null;
+}
+
+// 💠 Pix e 📄 Boleto: mostra a cobrança que já existe (mandar, copiar, cancelar) ou gera outra na hora
 export async function abrirInter(C, f, tipo) {
   if (quitado(f)) return U.toast("Este aluno já está quitado ✓");
-  let p = infoParcela(f),
-    c = cobrancaAtual(f),
-    q = 1;
+  const pix = tipo === "pix",
+    c = cobrancaAtual(f);
+  if (c && (pix ? c.pix : c.linha)) return mostrarDoAluno(C, f, c, tipo);
+  return gerarDoAluno(C, f, tipo);
+}
+
+async function gerarDoAluno(C, f, tipo) {
   const pix = tipo === "pix";
-  // (03/12/2026) com 2 ou mais atrasadas, pergunta quantas juntar
-  const ops = opcoesJuntar(f, U.todayStr());
-  if (ops.length) {
-    const o = await escolherQuantas(f, ops, tipo);
-    if (!o) return;
-    q = o.q;
-    if (q > 1) p = Object.assign({}, p, { valor: o.valor, ate: o.ate });
-    if ((Number(c && c.q) || 1) !== q) c = null;
+  const e = await pedirParcelasValor(f, {
+    titulo: `${pix ? "💠 Pix" : "📄 Boleto"} · ${primeiro(f)}`,
+    ok: pix ? "💠 Gerar o Pix" : "📄 Gerar o boleto"
+  });
+  if (!e) return;
+  const total = nParcelas(f),
+    q = e.q,
+    ref = refParcelas(f, e.de, e.ate);
+  let inst = null;
+  try {
+    const s = f.instId ? await C.FS.getDoc(C.FS.doc(C.db, "instituicoes", f.instId)) : null;
+    inst = s && s.exists() ? s.data() : null;
+  } catch (_) {
+    // sem acesso ao colégio: o boleto pede o CEP
   }
-  const oque = q > 1 ? quaisParc({ q, de: p.n, ate: p.ate }) : `da parcela ${p.n}/${p.total}`;
-  // (03/12/2026) ainda não gerada pelo robô: gera NA HORA pelo site
-  if (!c || !(pix ? c.pix : c.linha)) {
-    let inst = null;
-    try {
-      const s = f.instId ? await C.FS.getDoc(C.FS.doc(C.db, "instituicoes", f.instId)) : null;
-      inst = s && s.exists() ? s.data() : null;
-    } catch (_) {
-      // sem acesso ao colégio: o boleto pede o CEP
-    }
-    const ec = inst && inst.endereco && lerCep(inst.endereco.cep) ? inst.endereco : null;
-    const { cobrarInter } = await import("./inter-cobrar.js");
-    return cobrarInter(
-      C,
-      {
-        col: "formandos",
-        id: f.id,
-        n: p.n,
-        q,
-        nome: f.nome,
-        tel: f.tel,
-        valor: p.valor,
-        desc: q > 1 ? `Formatura - parcelas ${p.n} a ${p.ate} de ${p.total}` : `Formatura - parcela ${p.n}/${p.total}`,
-        oque,
-        cpf: f.cpf,
-        endereco: f.endereco,
-        cepColegio: ec,
-        salvar: patch => {
-          const x = Object.assign({}, patch);
-          if (!C.isAdmin) delete x.cobInter; // a cobrança no aluno, só o admin grava (regra do banco)
-          if (x.cobInter) x.cobInter = Object.assign({ n: p.n }, x.cobInter, q > 1 ? { q } : {});
-          return Object.keys(x).length
-            ? C.FS.updateDoc(C.FS.doc(C.db, "formandos", f.id), Object.assign(x, { atualizadoEm: new Date().toISOString() }))
-            : null;
-        }
-      },
-      tipo
-    );
-  }
+  const ec = inst && inst.endereco && lerCep(inst.endereco.cep) ? inst.endereco : null;
+  const { cobrarInter } = await import("./inter-cobrar.js");
+  return cobrarInter(
+    C,
+    {
+      col: "formandos",
+      id: f.id,
+      n: e.de,
+      q,
+      nome: f.nome,
+      tel: f.tel,
+      valor: e.valor,
+      ref,
+      desc: q > 1 ? `Formatura - parcelas ${e.de} a ${e.ate} de ${total}` : `Formatura - parcela ${e.de}/${total}`,
+      oque: q > 1 ? quaisParc(e) + ` (${e.meses})` : `da parcela ${e.de}/${total} (${e.meses})`,
+      cpf: f.cpf,
+      endereco: f.endereco,
+      cepColegio: ec,
+      cancelar: C.isAdmin ? c => cancelarDoAluno(C, f, c) : null,
+      salvar: patch => {
+        const x = Object.assign({}, patch);
+        if (!C.isAdmin) delete x.cobInter; // a cobrança no aluno, só o admin grava (regra do banco)
+        if (x.cobInter)
+          x.cobInter = Object.assign({ n: e.de }, x.cobInter, q > 1 ? { q } : {}, { ref: x.cobInter.ref || "", referente: ref });
+        return Object.keys(x).length
+          ? C.FS.updateDoc(C.FS.doc(C.db, "formandos", f.id), Object.assign(x, { atualizadoEm: new Date().toISOString() }))
+          : null;
+      }
+    },
+    tipo
+  );
+}
+
+function mostrarDoAluno(C, f, c, tipo) {
+  const pix = tipo === "pix",
+    q = Number(c.q) || 1,
+    de = c.n,
+    ate = c.n + q - 1,
+    ref = c.referente || refParcelas(f, de, ate),
+    valor = Number(c.valor) || valorParcela(f, de);
   sheet(
-    `${pix ? "💠 Pix" : "📄 Boleto"} · ${primeiro(f)} · ${q > 1 ? `parcelas ${p.n} a ${p.ate}` : `parcela ${p.n}/${p.total}`}`,
-    b => {
-      b.append(el("p", "hint", `${brl(p.valor)} · vence ${U.fmtDate(c ? c.venc : p.venc)} · pelo Banco Inter, com baixa automática`));
-      const codigo = c && (pix ? c.pix : c.linha);
+    `${pix ? "💠 Pix" : "📄 Boleto"} · ${primeiro(f)}`,
+    (b, fechar) => {
+      b.append(el("p", "aviso-ref", `📌 ${ref}`));
+      b.append(el("p", "hint", `${brl(valor)} · vence ${U.fmtDate(c.venc)} · pelo Banco Inter, com baixa automática`));
+      const codigo = pix ? c.pix : c.linha;
       const caixa = el("textarea");
       caixa.readOnly = true;
       caixa.rows = pix ? 5 : 3;
       caixa.value = codigo;
       b.append(field(pix ? "Pix Copia e Cola" : "Linha digitável do boleto", caixa));
       const texto =
-        `Oi, ${primeiro(f)}! Aqui é do Z7 Studio 📸 Segue ${pix ? "o Pix" : "o boleto"} ${oque} ` +
-        `(${brl(p.valor)}, vence ${U.fmtDate(c.venc)}).` +
-        textoPagarInter(c, { nome: f.nome, boleto: !pix }) +
+        `Oi, ${primeiro(f)}! Aqui é do Z7 Studio 📸 Segue ${pix ? "o Pix" : "o boleto"} ${quaisParc({ q, de, ate })} ` +
+        `(${brl(valor)}, vence ${U.fmtDate(c.venc)}).` +
+        textoPagarInter(c, { nome: f.nome, boleto: !pix, ref }) +
         "\n\nA confirmação chega para a gente sozinha 😊";
       const act = el("div", "actions");
       act.append(
@@ -158,6 +207,34 @@ export async function abrirInter(C, f, tipo) {
         }),
         U.mkBtn(pix ? "📋 Copiar o Pix" : "📋 Copiar a linha", "", () => copiar(codigo))
       );
+      // (03/12/2026) troca de kit, outro valor ou outras parcelas: cancela esta e gera outra
+      if (C.isAdmin)
+        act.append(
+          U.mkBtn("✏️ Mudar parcelas ou valor", "", async () => {
+            if (!confirm("Cancelar esta cobrança no Inter e gerar outra?")) return;
+            try {
+              await cancelarDoAluno(C, f, c);
+              fechar();
+              U.toast("Cobrança cancelada no Inter");
+              await gerarDoAluno(C, f, tipo);
+            } catch (e) {
+              C.handleErr(e);
+            }
+          }),
+          U.mkBtn(`🚫 Cancelar ${c.linha ? "boleto" : "Pix"}`, "btn-danger", async () => {
+            if (
+              !confirm(`Cancelar ${c.linha ? "este boleto" : "este Pix"} no Banco Inter? A família não vai mais conseguir pagar por ele.`)
+            )
+              return;
+            try {
+              await cancelarDoAluno(C, f, c);
+              fechar();
+              U.toast(`${c.linha ? "Boleto" : "Pix"} cancelado no Inter ✅`);
+            } catch (e) {
+              C.handleErr(e);
+            }
+          })
+        );
       b.append(act);
     },
     { div: true }
