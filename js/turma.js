@@ -160,7 +160,7 @@ export function cobrarWa(ctx, f, et) {
   // (03/12/2026) com a cobrança do Inter gerada, vai o Pix Copia e Cola e a linha do boleto (com baixa automática)
   const ci = cobrancaAtual(f);
   const pagar = ci
-    ? textoPagarInter(ci)
+    ? textoPagarInter(ci, { nome: f.nome })
     : f.formaPag === "Boleto"
       ? `\nO pagamento é pelo boleto. Se preferir, pague por Pix: chave ${chave}`
       : `\nChave Pix: ${chave}`;

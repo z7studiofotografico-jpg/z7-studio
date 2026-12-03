@@ -6805,7 +6805,10 @@ await cenario("Venda Antecipada · Pix, Boleto e Cartão pelo Inter (03/12/2026)
   // a mensagem de lembrete leva o Pix e a linha do boleto do Inter
   await card.getByRole("button", { name: /Mandar lembrete|Cobrar/ }).first().click();
   const aberto = await pg.evaluate(() => decodeURIComponent(String(window.__aberto || "")));
-  ok(/Pix Copia e Cola/.test(aberto) && /07790\.00116/.test(aberto), "lembrete: vai com o Pix e o boleto do Inter");
+  ok(
+    /previas-api\/pague\.php\?t=boleto/.test(aberto) && /l=07790/.test(aberto) && !/\n000201/.test(aberto),
+    "lembrete: vai só o link da página de pagamento (boleto + Pix), sem o código solto"
+  );
   // 💠 Pix: mostra o código e manda no WhatsApp
   await card.getByRole("button", { name: "💠 Pix" }).click();
   await calmo(pg);

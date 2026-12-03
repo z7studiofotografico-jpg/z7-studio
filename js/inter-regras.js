@@ -125,13 +125,31 @@ export function cobInterDe(d, p, seuNumero, agoraIso) {
 // forma do pagamento que o Inter recebeu ("PIX" ou "BOLETO")
 export const formaInter = origem => (/pix/i.test(String(origem || "")) ? "Pix" : "Boleto");
 
-// texto para o WhatsApp: Pix Copia e Cola e/ou linha digitável
+// (03/12/2026) a família recebe só um LINK para a página de pagamento (botão "Copiar código Pix", QR Code, PDF do
+// boleto): o código colado direto do WhatsApp vinha com "https://" na frente e leigo não sabia apagar.
+export const PAGINA_PAGAR = "https://z7studio.com.br/previas-api/pague.php";
+export function linkPagar(o = {}) {
+  const q = new URLSearchParams();
+  const boleto = !!o.linha && o.tipo !== "pix";
+  q.set("t", boleto ? "boleto" : "pix");
+  if (Number(o.valor) > 0) q.set("v", String(Math.round(Number(o.valor) * 100)));
+  if (o.venc) q.set("d", String(o.venc).slice(0, 10));
+  if (o.nome) q.set("n", String(o.nome).trim().split(/\s+/)[0]);
+  if (o.pix) q.set("p", o.pix);
+  if (boleto) q.set("l", soDigitos(o.linha));
+  if (boleto && o.codigo) q.set("c", o.codigo);
+  return PAGINA_PAGAR + "?" + q.toString();
+}
+
+// texto para o WhatsApp: o link da página de pagamento (Pix e/ou boleto)
 export function textoPagarInter(c, o = {}) {
-  if (!c) return "";
-  const partes = [];
-  if (o.pix !== false && c.pix) partes.push(`*Pix Copia e Cola* (copie tudo e cole no app do banco, em Pix → Copia e Cola):\n${c.pix}`);
-  if (o.boleto !== false && c.linha) partes.push(`*Boleto* (linha digitável):\n${c.linha}`);
-  return partes.length ? "\n\n" + partes.join("\n\n") : "";
+  if (!c || (!c.pix && !c.linha)) return "";
+  const soPix = o.boleto === false || !c.linha;
+  if (soPix && !c.pix) return "";
+  const link = linkPagar({ ...c, tipo: soPix ? "pix" : "boleto", nome: o.nome });
+  return soPix
+    ? `\n\n👉 *Toque no link para pagar por Pix* (lá tem o botão para copiar o código):\n${link}`
+    : `\n\n👉 *Toque no link para abrir o boleto* (PDF, código de barras e também Pix):\n${link}`;
 }
 
 // ---------- baixa das cobranças feitas NA HORA pelo site (03/12/2026) ----------

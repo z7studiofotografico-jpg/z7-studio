@@ -3,7 +3,7 @@
 // O site (previas-api/inter.php) gera no Inter em segundos; o robô do GitHub dá a baixa quando a família paga.
 // Pix: sai sem CPF. Boleto: o banco exige o CPF de quem paga e o CEP (o do aluno; sem ele, o do colégio).
 import { API_SITE } from "./site-previas.js";
-import { cpfValido, soDigitos } from "./inter-regras.js";
+import { cpfValido, soDigitos, textoPagarInter } from "./inter-regras.js";
 import { lerCep, mostrarCep, buscarCep } from "./cep.js";
 import { noComputador, abrirWhatsAppWeb } from "./enviar-computador.js";
 import { el, sheet, title, field, inp } from "./ui.js";
@@ -191,11 +191,11 @@ function mostrar(alvo, tipo, codigo, j) {
       const texto =
         `Oi, ${primeiro(alvo.nome)}! Aqui é do Z7 Studio 📸 Segue ${pix ? "o Pix" : "o boleto"} ${alvo.oque || ""} (${brl(alvo.valor)}${
           pix ? "" : ", vence " + U.fmtDate(j.venc)
-        }).\n\n` +
-        (pix
-          ? `*Pix Copia e Cola* (copie tudo e cole no app do banco, em Pix → Copia e Cola):\n${codigo}`
-          : `*Boleto* (linha digitável):\n${codigo}` +
-            (j.pix ? `\n\nSe preferir, pague o mesmo boleto pelo *Pix Copia e Cola*:\n${j.pix}` : "")) +
+        }).` +
+        textoPagarInter(
+          { pix: j.pix || (pix ? codigo : ""), linha: pix ? "" : codigo, codigo: j.codigo, valor: alvo.valor, venc: j.venc },
+          { nome: alvo.nome, boleto: !pix }
+        ) +
         "\n\nA confirmação chega para a gente sozinha 😊";
       const act = el("div", "actions");
       act.append(

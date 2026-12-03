@@ -6,6 +6,6 @@
 </IfModule>
 SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
 Options -Indexes
-<FilesMatch "^(comum|pagamento-comum|segredo)\.php$">
+<FilesMatch "^(comum|pagamento-comum|inter-comum|segredo)\.php$">
   Require all denied
 </FilesMatch>

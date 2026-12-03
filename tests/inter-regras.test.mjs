@@ -62,8 +62,21 @@ test("corpo da cobrança: CPF só dígitos e, sem endereço do aluno, o endereç
 });
 
 test("texto e forma do pagamento", () => {
-  assert.match(textoPagarInter({ pix: "PIXCODE", linha: "LINHA" }), /PIXCODE[\s\S]*LINHA/);
-  assert.doesNotMatch(textoPagarInter({ pix: "PIXCODE", linha: "LINHA" }, { boleto: false }), /LINHA/);
+  // (03/12/2026) vai só o link da página de pagamento, nunca o código solto (colado do WhatsApp vinha com https://)
+  const linha = "07790001161234567890123456789012345678901234567";
+  const t = textoPagarInter({ pix: "PIX CODE", linha, codigo: "abc", valor: 3, venc: "2026-12-06" }, { nome: "maria da silva" });
+  assert.match(t, /abrir o boleto/);
+  const u = new URL(t.match(/https:\S+/)[0]);
+  assert.equal(u.origin + u.pathname, "https://z7studio.com.br/previas-api/pague.php");
+  assert.equal(u.searchParams.get("t"), "boleto");
+  assert.equal(u.searchParams.get("p"), "PIX CODE");
+  assert.equal(u.searchParams.get("l"), linha);
+  assert.equal(u.searchParams.get("v"), "300");
+  assert.equal(u.searchParams.get("n"), "maria");
+  assert.doesNotMatch(t, /PIX CODE/);
+  const sp = textoPagarInter({ pix: "PIXCODE", linha }, { boleto: false });
+  assert.match(sp, /pagar por Pix/);
+  assert.equal(new URL(sp.match(/https:\S+/)[0]).searchParams.get("l"), null);
   assert.equal(formaInter("PIX"), "Pix");
   assert.equal(formaInter("BOLETO"), "Boleto");
 });

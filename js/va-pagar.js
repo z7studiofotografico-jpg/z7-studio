@@ -90,7 +90,7 @@ export async function abrirInter(C, f, tipo) {
       const texto =
         `Oi, ${primeiro(f)}! Aqui é do Z7 Studio 📸 Segue ${pix ? "o Pix" : "o boleto"} da parcela ${p.n}/${p.total} ` +
         `(${brl(p.valor)}, vence ${U.fmtDate(c.venc)}).` +
-        textoPagarInter(c, { pix, boleto: !pix }) +
+        textoPagarInter(c, { nome: f.nome, boleto: !pix }) +
         "\n\nA confirmação chega para a gente sozinha 😊";
       const act = el("div", "actions");
       act.append(
