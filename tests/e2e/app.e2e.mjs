@@ -6881,6 +6881,64 @@ await cenario("Venda Antecipada · Pix, Boleto e Cartão pelo Inter (03/12/2026)
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 
+await cenario("Venda Antecipada · parcelas atrasadas juntas no boleto do Inter (03/12/2026)", async () => {
+  // 10 x R$ 41 a partir de ~6 meses atrás, pagou 2: 4 atrasadas
+  const regras = await import("../../js/regras.js");
+  const f = Object.assign({}, base["formandos/f1"], {
+    instNome: "CIEP 156 - DOUTOR ALBERT SABIN",
+    nome: "JULIA VICTORIA SOUZA",
+    cpf: "529.982.247-25",
+    endereco: { cep: "26510000", rua: "Rua A", numero: "1", bairro: "Centro", cidade: "Nilópolis", uf: "RJ" },
+    tel: "21969891124",
+    kit: "Kit 02",
+    valor: 410,
+    parcelas: 10,
+    pagas: 2,
+    pagamentos: [1, 2].map(i => ({ data: dia(-190 + i * 30), valor: 41 })),
+    primeiroVenc: regras.somaMeses(dia(0), -6).slice(0, 8) + "05",
+    formaPag: "Boleto"
+  });
+  delete f.cobInter;
+  f.proxVenc = regras.proxVenc(f);
+  const { pg, erros } = await abrir(ADRIANO, Object.assign({}, base, { "formandos/f1": f }));
+  if (process.env.FOTOS) await pg.addStyleTag({ content: "#toast{display:none!important}" });
+  const pedidos = [];
+  await pg.route(/previas-api\/inter\.php/, async rt => {
+    pedidos.push(rt.request().postData() || "");
+    await rt.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({ tipo: "boleto", ref: "Z7JUNTAS", codigo: "c9", pix: "00020101PIXJUNTAS", linha: "07790.99999 JUNTAS", venc: dia(3) })
+    });
+  });
+  await ir(pg, "#formaturas");
+  await calmo(pg);
+  await pg.locator("#viewFormaturas .seg", { hasText: "Venda Antecipada" }).click();
+  await calmo(pg);
+  const item = pg.locator("#fmCorpo .lc-item", { hasText: /Julia/i }).first();
+  if (!(await item.locator(".lc-cartao").count())) {
+    await item.locator(".lc-linha").click();
+    await calmo(pg);
+  }
+  await item.locator(".lc-cartao").getByRole("button", { name: "📄 Boleto" }).click();
+  await calmo(pg);
+  const sq = pg.locator(".sheet:visible").last();
+  const txt = await sq.innerText();
+  ok(/4 parcelas atrasadas/.test(txt) && /Quantas/.test(txt), "4 atrasadas: pergunta quantas juntar");
+  ok(/Todas as 4 atrasadas \(3 a 6\)/.test(txt) && /Só a mais antiga \(parcela 3\)/.test(txt) && /a do mês \(3 a 7\)/.test(txt), "mostra de 1 até todas (e + a do mês)");
+  if (process.env.FOTOS) await sq.locator(".panel").screenshot({ path: process.env.FOTOS + "/inter-juntar.png" });
+  await sq.locator('button[data-q="4"]').click();
+  await calmo(pg);
+  await pg.locator(".sheet:visible textarea").last().waitFor();
+  const ped = pedidos[pedidos.length - 1] || "";
+  ok(/name="q"\r\n\r\n4/.test(ped) && /name="valor"\r\n\r\n16400/.test(ped) && /name="n"\r\n\r\n3/.test(ped), "pede ao Inter 1 boleto das parcelas 3 a 6 (R$ 164)");
+  const sb = pg.locator(".sheet:visible").last();
+  if (process.env.FOTOS) await sb.locator(".panel").screenshot({ path: process.env.FOTOS + "/inter-juntas-boleto.png" });
+  ok(/parcelas 3 a 6/.test(await sb.innerText()), "o boleto mostra as parcelas 3 a 6");
+  ok(!erros.length, "sem erros");
+});
+
 await browser.close();
 srv.close();
 console.log(falhas ? `\n${falhas} falha(s)` : "\nTudo certo ✅");

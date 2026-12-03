@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cpfValido, parcelaParaEmitir, cobrancaAtual, corpoCobranca, faltaParaEmitir, textoPagarInter, formaInter } from "../js/inter-regras.js";
+import {
+  opcoesJuntar,
+  cpfValido,
+  parcelaParaEmitir,
+  cobrancaAtual,
+  corpoCobranca,
+  faltaParaEmitir,
+  textoPagarInter,
+  formaInter
+} from "../js/inter-regras.js";
 import { patchParcela } from "../js/pagamentos-site.js";
 
 const base = { nome: "MARIA DA SILVA", cpf: "529.982.247-25", valor: 300, parcelas: 3, primeiroVenc: "2026-12-10", status: "ativo" };
@@ -89,4 +98,22 @@ test("cartão da parcela: registra uma vez e pede para cancelar o boleto do Inte
   assert.equal(patch.pagamentos[0].forma, "Cartão");
   assert.equal(patch["cobInter.cancelar"], true);
   assert.equal(patchParcela(Object.assign({}, f, { pagamentos: patch.pagamentos }), p, "2026-12-05"), null);
+});
+
+test("parcelas atrasadas: escolhe quantas juntar (a mais antiga primeiro), até todas + a do mês", () => {
+  // 10 x R$ 41, 1º vencimento 05/06, pagou 2: em 03/12 venceram 6 (jun a nov) → 4 atrasadas (3, 4, 5 e 6)
+  const f = { valor: 410, parcelas: 10, primeiroVenc: "2026-06-05", pagamentos: [{ valor: 41 }, { valor: 41 }], status: "ativo" };
+  const o = opcoesJuntar(f, "2026-12-03");
+  assert.deepEqual(
+    o.map(x => [x.q, x.de, x.ate, x.valor, x.comProxima]),
+    [
+      [1, 3, 3, 41, false],
+      [2, 3, 4, 82, false],
+      [3, 3, 5, 123, false],
+      [4, 3, 6, 164, false],
+      [5, 3, 7, 205, true]
+    ]
+  );
+  // só 1 atrasada: não pergunta (vai a parcela de sempre)
+  assert.deepEqual(opcoesJuntar(Object.assign({}, f, { pagamentos: new Array(5).fill({ valor: 41 }) }), "2026-12-03"), []);
 });

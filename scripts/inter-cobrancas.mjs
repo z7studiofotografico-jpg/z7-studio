@@ -72,7 +72,8 @@ const feitoNoSite = ref => {
 };
 
 // registra a parcela n do formando (venda antecipada)
-async function baixaParcela(id, n, valorPago, forma, data) {
+// (03/12/2026) q > 1: as parcelas atrasadas pagas juntas numa cobrança só (n, n+1, ... n+q-1)
+async function baixaParcela(id, n, valorPago, forma, data, q = 1) {
   const ref = db.collection("formandos").doc(id);
   const res = await db.runTransaction(async tx => {
     const s = await tx.get(ref);
@@ -84,14 +85,21 @@ async function baixaParcela(id, n, valorPago, forma, data) {
       return { f, dobro: pagasDe(f) >= n };
     }
     const lst = pagamentosDe(f).slice();
-    const valor = Number(valorPago) > 0 ? Number(valorPago) : valorParcela(f, n);
-    lst.push({ data, valor, por: "Inter (automático)", forma });
+    const qq = Math.max(1, Math.min(Number(q) || 1, nParcelas(f) - n + 1));
+    const valor = Number(valorPago) > 0 ? Number(valorPago) : 0;
+    // cada parcela com o seu valor; a última fica com o que sobrar (se pagou centavos a mais ou a menos)
+    let resto = Math.round((valor || 0) * 100);
+    for (let i = 0; i < qq; i++) {
+      const v = i === qq - 1 && valor ? resto / 100 : valorParcela(f, n + i);
+      resto -= Math.round(v * 100);
+      lst.push({ data, valor: v, por: "Inter (automático)", forma });
+    }
     const novo = Object.assign({}, f, { pagamentos: lst });
     tx.update(
       ref,
       Object.assign(patchCob, { pagamentos: lst, pagas: lst.length, proxVenc: proxVenc(novo), ultimoPag: data, atualizadoEm: agora() })
     );
-    return { f, valor, forma };
+    return { f, valor: valor || valorParcela(f, n), forma, qq };
   });
   if (res.sem) return;
   const quem = [...DONOS, String(res.f.respEmail || "").toLowerCase()].filter(Boolean);
@@ -104,7 +112,10 @@ async function baixaParcela(id, n, valorPago, forma, data) {
   else if (res.valor) {
     avisos.push({
       para: quem,
-      title: `🏦 ${primeiro(res.f.nome)} pagou a parcela ${n}/${nParcelas(res.f)} (${res.forma} ${brl(res.valor)})`,
+      title:
+        res.qq > 1
+          ? `🏦 ${primeiro(res.f.nome)} pagou as parcelas ${n} a ${n + res.qq - 1} de ${nParcelas(res.f)} (${res.forma} ${brl(res.valor)})`
+          : `🏦 ${primeiro(res.f.nome)} pagou a parcela ${n}/${nParcelas(res.f)} (${res.forma} ${brl(res.valor)})`,
       body: `${res.f.instNome || ""}. Já está registrada no app.`
     });
     resumo.baixas.push({ id, n, forma: res.forma, valor: res.valor });
@@ -160,7 +171,7 @@ async function baixa(refInter, forma, valor, data) {
   const site = doSite.get(refInter);
   if (!m && !site) return; // não é do app
   if (m && (m.col || "formandos") === "formandos") await baixaParcela(m.id, m.n, valor, forma, data);
-  else if (site && site.col === "formandos") await baixaParcela(site.id, Number(site.n) || 0, valor, forma, data);
+  else if (site && site.col === "formandos") await baixaParcela(site.id, Number(site.n) || 0, valor, forma, data, Number(site.q) || 1);
   else if (site) await baixaVenda(site, forma, valor, data);
   await mRef.set(
     { baixado: true, situacao: "RECEBIDO", baixadoEm: agora(), col: (m || site).col || "formandos", id: (m || site).id },

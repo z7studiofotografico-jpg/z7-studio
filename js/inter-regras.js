@@ -6,7 +6,7 @@
 // No formando fica "cobInter" = { n, seuNumero, codigo, venc, valor, linha, pix, situacao, emitidoEm, pedido?, cancelar? }
 //   n = número da parcela · linha = linha digitável do boleto · pix = Pix Copia e Cola · situacao = a do Inter
 // e na coleção "interCobrancas/{seuNumero}" = { col, id, n, codigo, situacao, baixado } (para achar o aluno na baixa).
-import { pagasDe, nParcelas, quitado, ativo, vencDa, valorParcela, somaDias } from "./regras.js";
+import { pagasDe, nParcelas, quitado, ativo, vencDa, valorParcela, somaDias, esperadas } from "./regras.js";
 
 // quantos dias antes do vencimento o robô gera a cobrança (o lembrete de 3 dias antes já vai com o Pix e o boleto)
 export const JANELA_DIAS = 10;
@@ -39,6 +39,22 @@ export function cobrancaAtual(f) {
   return c.n === pagasDe(f) + 1 && aberta(c.situacao) && (c.pix || c.linha) ? c : null;
 }
 
+// (03/12/2026) parcelas atrasadas: quantas juntar numa cobrança só (a mais antiga primeiro). Devolve as opções
+// [{ q, de, ate, valor }] — de 1 até todas as atrasadas e, se ainda tiver, mais a próxima (a do mês).
+export function opcoesJuntar(f, hoje) {
+  const n = pagasDe(f) + 1,
+    total = nParcelas(f),
+    atras = Math.max(0, esperadas(f, hoje) - pagasDe(f));
+  if (atras < 2) return [];
+  const max = Math.min(total - n + 1, atras + 1);
+  const out = [];
+  let soma = 0;
+  for (let q = 1; q <= max; q++) {
+    soma = Math.round((soma + valorParcela(f, n + q - 1)) * 100) / 100;
+    out.push({ q, de: n, ate: n + q - 1, valor: soma, atrasadas: Math.min(q, atras), comProxima: q > atras });
+  }
+  return out;
+}
 // a parcela que o robô deve gerar agora (ou null): a próxima não paga, quando vence em até JANELA_DIAS dias
 // (ou já venceu), ou quando o admin pediu "Gerar agora"
 export function parcelaParaEmitir(f, hoje) {

@@ -2,7 +2,7 @@
 // Z7 Studio · Pix e boleto do Banco Inter NA HORA (03/12/2026, pedido do Adriano: "todos devem sair na hora").
 // O app (qualquer pessoa da equipe logada) pede; este código fala com o Inter (certificado + chave guardados só no
 // site, fora do repositório, como a chave da InfinitePay) e devolve o Pix Copia e Cola ou a linha do boleto.
-//   POST acao=pix    col, id, n?, valor (centavos), desc            → { ref (txid), pix }
+//   POST acao=pix    col, id, n?, q?, valor (centavos), desc            → { ref (txid), pix }
 //   POST acao=boleto col, id, n?, valor, desc, nome, cpf, cep, rua, numero, bairro, cidade, uf, venc?
 //                                                                   → { ref (seuNumero), codigo, linha, pix, venc }
 //   GET  (só admin = o robô do GitHub)                              → { cobrancas: [...] } as que ainda não deram baixa
@@ -45,11 +45,13 @@ $acao = (string) ($_POST['acao'] ?? '');
 $col = (string) ($_POST['col'] ?? '');
 $id = substr(preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($_POST['id'] ?? '')), 0, 80);
 $n = (int) ($_POST['n'] ?? 0);
+// (03/12/2026) parcelas atrasadas juntas: q parcelas a partir da n (o robô registra todas)
+$q = max(1, min(36, (int) ($_POST['q'] ?? 1)));
 $valor = (int) ($_POST['valor'] ?? 0);
 if (!in_array($acao, ['pix', 'boleto'], true) || !in_array($col, Z7I_COLS, true) || !$id) z7_resposta(400, ['erro' => 'Pedido inválido.']);
 if ($valor < 100 || $valor > 2000000) z7_resposta(400, ['erro' => 'Valor inválido.']);
 $desc = z7i_texto($_POST['desc'] ?? 'Z7 Studio', 120) ?: 'Z7 Studio';
-$chave = substr(sha1("$col|$id|$acao|$valor|$n"), 0, 24);
+$chave = substr(sha1("$col|$id|$acao|$valor|$n" . ($q > 1 ? "|$q" : '')), 0, 24);
 $hoje = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
 $ja = z7i_ler($chave);
 
@@ -66,7 +68,7 @@ if ($acao === 'pix') {
     'solicitacaoPagador' => $desc,
   ], $tok);
   if ($st >= 300 || empty($r['pixCopiaECola'])) z7_resposta(502, ['erro' => 'O Inter não gerou o Pix agora. Tente de novo.', 'detalhe' => $st . ' ' . $er]);
-  $d = ['tipo' => 'pix', 'ref' => $txid, 'col' => $col, 'id' => $id, 'n' => $n, 'valor' => $valor, 'pix' => $r['pixCopiaECola'], 'linha' => '', 'venc' => $hoje, 't' => time()];
+  $d = ['tipo' => 'pix', 'ref' => $txid, 'col' => $col, 'id' => $id, 'n' => $n, 'q' => $q, 'valor' => $valor, 'pix' => $r['pixCopiaECola'], 'linha' => '', 'venc' => $hoje, 't' => time()];
   z7i_gravar($chave, $d);
   z7_resposta(200, $d);
 }
@@ -122,7 +124,7 @@ for ($i = 0; $i < 10 && !$linha; $i++) {
   $linha = $d2['boleto']['linhaDigitavel'] ?? '';
   $pix = $d2['pix']['pixCopiaECola'] ?? '';
 }
-$d = ['tipo' => 'boleto', 'ref' => $seu, 'codigo' => $cod, 'col' => $col, 'id' => $id, 'n' => $n, 'valor' => $valor, 'pix' => $pix, 'linha' => $linha, 'venc' => $venc, 't' => time()];
+$d = ['tipo' => 'boleto', 'ref' => $seu, 'codigo' => $cod, 'col' => $col, 'id' => $id, 'n' => $n, 'q' => $q, 'valor' => $valor, 'pix' => $pix, 'linha' => $linha, 'venc' => $venc, 't' => time()];
 z7i_gravar($chave, $d);
 if (!$linha) z7_resposta(202, $d + ['aviso' => 'O boleto foi gerado e o banco ainda está preparando a linha. Toque de novo em 1 minuto.']);
 z7_resposta(200, $d);
