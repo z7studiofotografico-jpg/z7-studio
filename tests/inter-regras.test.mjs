@@ -119,3 +119,20 @@ test("de quais parcelas é o pagamento: atrasadas, meses e divisão do valor neg
   const t = textoPagarInter({ pix: "P", valor: 164 }, { ref: refParcelas(f, 3, 6) });
   assert.equal(new URL(t.match(/https:\S+/)[0]).searchParams.get("r"), "Parcelas 3 a 6 de 10 · ago a nov/2026");
 });
+
+test("pagou fora de ordem (Cora: nov e dez pagos, jul a out em aberto)", async () => {
+  const { esperadas, proxVenc } = await import("../js/regras.js");
+  const f = {
+    valor: 328,
+    parcelas: 8,
+    primeiroVenc: "2026-07-05",
+    status: "ativo",
+    pagamentos: [{ valor: 41 }, { valor: 41 }],
+    vencs: ["2026-11-05", "2026-12-05", "2026-07-05", "2026-08-05", "2026-09-05", "2026-10-05", "2027-01-05", "2027-02-05"]
+  };
+  assert.equal(esperadas(f, "2026-12-03") - 2, 4);
+  assert.equal(proxVenc(f), "2026-07-05");
+  assert.equal(refParcelas(f, 3, 6), "Parcelas 3 a 6 de 8 · jul a out/2026");
+  const { atras } = opcoesParcelas(f, "2026-12-03");
+  assert.equal(atras, 4);
+});

@@ -87,10 +87,20 @@ export const valorParcela = (f, n) => dividir(f.valor, nParcelas(f))[Math.max(0,
 export const recebido = f => somar(pagamentosDe(f).map(p => p.valor));
 export const emAberto = f => reais(centavos(f.valor) - centavos(recebido(f)));
 // Vencimento da parcela n (1, 2, 3...): todo mês no mesmo dia do 1º vencimento
-export const vencDa = (f, n) => (f.primeiroVenc ? somaMeses(f.primeiroVenc, n - 1) : "");
+// (03/12/2026) f.vencs: os vencimentos na ordem em que a família paga, quando pagou fora de ordem (ex.: pagou os
+// boletos de novembro e dezembro do Cora e ficou devendo julho a outubro): vencs[0] = 1ª paga, e assim por diante
+export const vencDa = (f, n) =>
+  Array.isArray(f.vencs) && f.vencs[n - 1] ? f.vencs[n - 1] : f.primeiroVenc ? somaMeses(f.primeiroVenc, n - 1) : "";
 // Quantas parcelas já venceram (vencimento ANTES de hoje; no dia do vencimento ainda não está atrasada)
 export function esperadas(f, hoje) {
   if (!f.primeiroVenc) return 0;
+  if (Array.isArray(f.vencs) && f.vencs.length) {
+    // fora de ordem: as pagas + as que faltam e já venceram
+    const p = pagasDe(f);
+    let k = 0;
+    for (let n = p + 1; n <= nParcelas(f); n++) if (vencDa(f, n) < hoje) k++;
+    return p + k;
+  }
   let k = 0;
   while (k < nParcelas(f) && vencDa(f, k + 1) < hoje) k++;
   return k;
