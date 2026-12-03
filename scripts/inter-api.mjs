@@ -23,7 +23,11 @@ function faltando() {
   return ["INTER_CLIENT_ID", "INTER_CLIENT_SECRET", "INTER_CERT", "INTER_KEY"].filter(k => !String(process.env[k] || "").trim());
 }
 const agente = () =>
-  new https.Agent({ cert: process.env.INTER_CERT.replace(/\\n/g, "\n"), key: process.env.INTER_KEY.replace(/\\n/g, "\n"), keepAlive: true });
+  new https.Agent({
+    cert: process.env.INTER_CERT.replace(/\\n/g, "\n"),
+    key: process.env.INTER_KEY.replace(/\\n/g, "\n"),
+    keepAlive: true
+  });
 
 function pedir(ag, metodo, caminho, { corpo, headers = {}, form } = {}) {
   return new Promise((ok, erro) => {
@@ -130,7 +134,13 @@ export async function conectar(escopos = ESCOPOS) {
     async listarPix({ inicio, fim }) {
       const todas = [];
       for (let pg = 0; pg < 20; pg++) {
-        const q = new URLSearchParams({ inicio, fim, status: "CONCLUIDA", "paginacao.paginaAtual": String(pg), "paginacao.itensPorPagina": "1000" });
+        const q = new URLSearchParams({
+          inicio,
+          fim,
+          status: "CONCLUIDA",
+          "paginacao.paginaAtual": String(pg),
+          "paginacao.itensPorPagina": "1000"
+        });
         const r = await pedir(ag, "GET", `/pix/v2/cob?${q}`, { headers: auth });
         todas.push(...((r && r.cobs) || []));
         const tot = r && r.parametros && r.parametros.paginacao && r.parametros.paginacao.quantidadeDePaginas;

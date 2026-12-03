@@ -195,7 +195,11 @@ export function lerPlanilhaVA(cab, linhas, { kits, ano, hoje, sigla }) {
         bairro: vazio(v(r, "bairro")) ? "" : txt(v(r, "bairro")),
         cidade: vazio(v(r, "cidade")) ? "" : txt(v(r, "cidade")),
         // (03/12/2026) o CEP vai no Pix e no boleto do Inter
-        cep: vazio(v(r, "cep")) ? "" : fone(v(r, "cep")).padStart(8, "0").replace(/^0{8}$/, "")
+        cep: vazio(v(r, "cep"))
+          ? ""
+          : fone(v(r, "cep"))
+              .padStart(8, "0")
+              .replace(/^0{8}$/, "")
       },
       beca: /FALT/.test(beca) || vazio(v(r, "beca")) ? "" : beca,
       fotoEscola: /^SIM/.test(chave(v(r, "fotoEscola"))) ? "fez" : vazio(v(r, "fotoEscola")) ? "" : "faltou",

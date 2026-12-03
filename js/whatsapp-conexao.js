@@ -80,7 +80,11 @@ export function montar(C, barra, tela) {
       const b = el("div", "wa-bloqueio");
       b.append(
         el("h3", null, "🔒 Libere o seu WhatsApp para continuar"),
-        el("p", null, "Toque no botão abaixo, entre com o seu Facebook e confirme no WhatsApp Business do celular. A lista volta em até 10 minutos."),
+        el(
+          "p",
+          null,
+          "Toque no botão abaixo, entre com o seu Facebook e confirme no WhatsApp Business do celular. A lista volta em até 10 minutos."
+        ),
         U.mkBtn("📱 Liberar o WhatsApp", "btn-primary", () => conectar(C))
       );
       tela.classList.add("wa-travado");

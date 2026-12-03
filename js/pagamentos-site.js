@@ -48,7 +48,12 @@ export function patchPago(p, hoje = U.todayStr()) {
 export const ONDE = [...LISTAS.map(col => [col, "linkPrevia"]), ["leads", "linkSinal"], ["formandos", "linkParcela"], ["becas", "linkPag"]];
 // (03/12/2026) aluguel de becas pago no cartão pelo link (💳 Cartão)
 export const patchBecasSite = (it, p, hoje = U.todayStr()) =>
-  patchPagoInter("becas", it, { forma: p.forma === "pix" ? "Pix" : "Cartão", valor: Math.round(Number(p.valor) || 0) / 100, ref: String(p.transaction_nsu || ""), data: hoje });
+  patchPagoInter("becas", it, {
+    forma: p.forma === "pix" ? "Pix" : "Cartão",
+    valor: Math.round(Number(p.valor) || 0) / 100,
+    ref: String(p.transaction_nsu || ""),
+    data: hoje
+  });
 
 // (03/12/2026) parcela da formatura paga no cartão pelo link da parcela (💳 Cartão): registra a próxima parcela.
 // Devolve null se esse pagamento já foi registrado (o app e o robô podem ver o mesmo) ou se o aluno está quitado.

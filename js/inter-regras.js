@@ -94,7 +94,9 @@ export function corpoCobranca(f, inst, p, seuNumero) {
       numero: limpa(e.numero, 10) || "S/N",
       bairro: limpa(e.bairro, 60) || "Centro",
       cidade: limpa(e.cidade, 60) || "Nilopolis",
-      uf: (String(e.uf || "RJ").toUpperCase().match(/^[A-Z]{2}$/) || ["RJ"])[0],
+      uf: (String(e.uf || "RJ")
+        .toUpperCase()
+        .match(/^[A-Z]{2}$/) || ["RJ"])[0],
       cep: soDigitos(e.cep)
     },
     mensagem: { linha1: limpa(`Z7 Studio - formatura - parcela ${p.n}/${nParcelas(f)}`, 78) },

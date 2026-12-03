@@ -43,7 +43,9 @@ const c = d.cobranca || d;
 const bol = d.boleto || {};
 const pix = d.pix || {};
 console.log(`✓ Situação: ${c.situacao || "?"}`);
-console.log(`  linha digitável: ${bol.linhaDigitavel ? "ok" : "—"} · nossoNumero: ${bol.nossoNumero || "—"} · Pix copia-e-cola: ${pix.pixCopiaECola ? "ok" : "—"}`);
+console.log(
+  `  linha digitável: ${bol.linhaDigitavel ? "ok" : "—"} · nossoNumero: ${bol.nossoNumero || "—"} · Pix copia-e-cola: ${pix.pixCopiaECola ? "ok" : "—"}`
+);
 
 try {
   const p = await api.pdf(cod);

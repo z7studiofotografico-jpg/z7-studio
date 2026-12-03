@@ -189,7 +189,6 @@ function emUso(dia, ignora) {
   const { lista: _l, ...u } = usoNoDia(avulsosUso, dia, { ignora });
   return u;
 }
-
 function render() {
   const k = $("bcKpis"),
     chips = $("bcChips"),
@@ -267,7 +266,6 @@ function render() {
   }
   arr.forEach(x => corpo.append(linha(x)));
 }
-
 // (24/11/2026) o mesmo desenho das outras listas: uma linha por aluguel; tocar abre a janela com o cartão completo
 function seloDe(x, at) {
   if (x.status === "cancelado") return "CANCELADO";
@@ -376,8 +374,10 @@ function card(x) {
   const act = el("div", "actions");
   // (03/12/2026) falta receber: 💠 Pix · 📄 Boleto (Inter, na hora) · 💳 Cartão, com baixa automática
   if (pend > 0 && x.status !== "cancelado")
-    import("./becas-pagar.js")
-      .then(m => act.prepend(...m.botoesPagarBecas(C, x, pend, salvar, wa)), e => console.warn("[Z7] pagamento", e));
+    import("./becas-pagar.js").then(
+      m => act.prepend(...m.botoesPagarBecas(C, x, pend, salvar, wa)),
+      e => console.warn("[Z7] pagamento", e)
+    );
   act.append(
     U.mkBtn("🆘 Ajuda de vendas", "", () =>
       import("./ajuda-vendas.js")

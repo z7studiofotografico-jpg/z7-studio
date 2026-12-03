@@ -150,7 +150,16 @@ export async function cobrarInter(C, alvo0, tipo) {
     Promise.resolve(
       alvo.salvar({
         cobInter: Object.assign(
-          { tipo, ref: j.ref, codigo: j.codigo || "", pix: j.pix || "", linha: j.linha || "", venc: j.venc || "", valor, situacao: "A_RECEBER" },
+          {
+            tipo,
+            ref: j.ref,
+            codigo: j.codigo || "",
+            pix: j.pix || "",
+            linha: j.linha || "",
+            venc: j.venc || "",
+            valor,
+            situacao: "A_RECEBER"
+          },
           alvo.n ? { n: alvo.n } : {}
         )
       })
@@ -163,7 +172,13 @@ function mostrar(alvo, tipo, codigo, j) {
   sheet(
     `${pix ? "💠 Pix" : "📄 Boleto"} · ${primeiro(alvo.nome)}`,
     b => {
-      b.append(el("p", "hint", `${brl(alvo.valor)}${pix ? " · vale por 24 horas" : " · vence " + U.fmtDate(j.venc)} · Banco Inter, com baixa automática`));
+      b.append(
+        el(
+          "p",
+          "hint",
+          `${brl(alvo.valor)}${pix ? " · vale por 24 horas" : " · vence " + U.fmtDate(j.venc)} · Banco Inter, com baixa automática`
+        )
+      );
       if (!codigo) {
         b.append(el("p", "hint", j.aviso || "O banco ainda está preparando. Toque de novo em 1 minuto."));
         return;
@@ -179,7 +194,8 @@ function mostrar(alvo, tipo, codigo, j) {
         }).\n\n` +
         (pix
           ? `*Pix Copia e Cola* (copie tudo e cole no app do banco, em Pix → Copia e Cola):\n${codigo}`
-          : `*Boleto* (linha digitável):\n${codigo}` + (j.pix ? `\n\nSe preferir, pague o mesmo boleto pelo *Pix Copia e Cola*:\n${j.pix}` : "")) +
+          : `*Boleto* (linha digitável):\n${codigo}` +
+            (j.pix ? `\n\nSe preferir, pague o mesmo boleto pelo *Pix Copia e Cola*:\n${j.pix}` : "")) +
         "\n\nA confirmação chega para a gente sozinha 😊";
       const act = el("div", "actions");
       act.append(

@@ -35,13 +35,23 @@ export async function abrirPainelInter(C) {
             ? "✅ LIGADO: o app gera o Pix e o boleto de cada parcela sozinho, até 10 dias antes do vencimento, e dá baixa quando a família paga."
             : "⏸️ DESLIGADO: nada é gerado no Inter. O robô só simula, a cada hora, o que faria (abaixo), para você conferir antes de ligar."
         ),
-        el("p", "hint", `${ligado ? "Última rodada" : "Última simulação"}: ${quando(r.em)}${r.erros && r.erros.length ? ` · ⚠️ ${r.erros.length} erro(s)` : ""}`)
+        el(
+          "p",
+          "hint",
+          `${ligado ? "Última rodada" : "Última simulação"}: ${quando(r.em)}${r.erros && r.erros.length ? ` · ⚠️ ${r.erros.length} erro(s)` : ""}`
+        )
       );
-      lista(b, ligado ? "Pix e boletos gerados" : "Seriam gerados", r.gerar || [], x =>
-        `${title(x.nome || "")} · ${x.inst || ""} · parcela ${x.n} · ${brl(x.valor)} · vence ${U.fmtDate(x.venc)}`
+      lista(
+        b,
+        ligado ? "Pix e boletos gerados" : "Seriam gerados",
+        r.gerar || [],
+        x => `${title(x.nome || "")} · ${x.inst || ""} · parcela ${x.n} · ${brl(x.valor)} · vence ${U.fmtDate(x.venc)}`
       );
-      lista(b, "Sem CPF ou cadastro incompleto (não dá para gerar)", r.faltaCadastro || [], x =>
-        `${title(x.nome || "")} · ${x.inst || ""} · falta ${(x.falta || []).join(" e ")}`
+      lista(
+        b,
+        "Sem CPF ou cadastro incompleto (não dá para gerar)",
+        r.faltaCadastro || [],
+        x => `${title(x.nome || "")} · ${x.inst || ""} · falta ${(x.falta || []).join(" e ")}`
       );
       if (ligado) {
         lista(b, "Baixas automáticas", r.baixas || [], x => `parcela ${x.n} · ${x.forma || ""} ${x.valor ? brl(x.valor) : ""}`);
@@ -52,7 +62,12 @@ export async function abrirPainelInter(C) {
       act.append(
         ligado
           ? U.mkBtn("⏸️ Desligar", "", async () => {
-              if (!(await confirmar("Desligar o Inter?", "O app para de gerar Pix e boleto e de dar baixa sozinho.", { sim: "Desligar", perigo: true })))
+              if (
+                !(await confirmar("Desligar o Inter?", "O app para de gerar Pix e boleto e de dar baixa sozinho.", {
+                  sim: "Desligar",
+                  perigo: true
+                }))
+              )
                 return;
               await C.FS.setDoc(ref, { ligado: false, mudouEm: new Date().toISOString(), mudouPor: C.email || "" }, { merge: true });
               U.toast("Inter desligado");

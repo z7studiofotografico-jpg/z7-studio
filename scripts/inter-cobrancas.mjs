@@ -87,7 +87,10 @@ async function baixaParcela(id, n, valorPago, forma, data) {
     const valor = Number(valorPago) > 0 ? Number(valorPago) : valorParcela(f, n);
     lst.push({ data, valor, por: "Inter (automático)", forma });
     const novo = Object.assign({}, f, { pagamentos: lst });
-    tx.update(ref, Object.assign(patchCob, { pagamentos: lst, pagas: lst.length, proxVenc: proxVenc(novo), ultimoPag: data, atualizadoEm: agora() }));
+    tx.update(
+      ref,
+      Object.assign(patchCob, { pagamentos: lst, pagas: lst.length, proxVenc: proxVenc(novo), ultimoPag: data, atualizadoEm: agora() })
+    );
     return { f, valor, forma };
   });
   if (res.sem) return;
@@ -134,7 +137,9 @@ async function baixaVenda(c, forma, valor, data) {
       .collection("atividades")
       .add({
         tipo: "venda",
-        texto: `vendeu para ${String(r.nome || "").toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase())} · pago no ${forma} (Inter)`.slice(0, 200),
+        texto: `vendeu para ${String(r.nome || "")
+          .toLowerCase()
+          .replace(/(^|\s)\S/g, x => x.toUpperCase())} · pago no ${forma} (Inter)`.slice(0, 200),
         n: 1,
         lista: c.col === "formaturaAlunos" ? "formatura" : r.vendaComo === "paspatur" ? "paspatur" : "pr",
         por: String(r.resp || "Pelo Inter").slice(0, 80),
@@ -157,7 +162,10 @@ async function baixa(refInter, forma, valor, data) {
   if (m && (m.col || "formandos") === "formandos") await baixaParcela(m.id, m.n, valor, forma, data);
   else if (site && site.col === "formandos") await baixaParcela(site.id, Number(site.n) || 0, valor, forma, data);
   else if (site) await baixaVenda(site, forma, valor, data);
-  await mRef.set({ baixado: true, situacao: "RECEBIDO", baixadoEm: agora(), col: (m || site).col || "formandos", id: (m || site).id }, { merge: true });
+  await mRef.set(
+    { baixado: true, situacao: "RECEBIDO", baixadoEm: agora(), col: (m || site).col || "formandos", id: (m || site).id },
+    { merge: true }
+  );
   if (site) await feitoNoSite(refInter);
 }
 
@@ -300,7 +308,13 @@ for (const d of candidatos.values()) {
       try {
         const r = await fetch(`https://viacep.com.br/ws/${ea.cep}/json/`);
         const j = r.ok ? await r.json() : null;
-        if (j && !j.erro) f.endereco = Object.assign({}, ea, { rua: j.logradouro || "", bairro: j.bairro || "", cidade: j.localidade || "", uf: j.uf || "" });
+        if (j && !j.erro)
+          f.endereco = Object.assign({}, ea, {
+            rua: j.logradouro || "",
+            bairro: j.bairro || "",
+            cidade: j.localidade || "",
+            uf: j.uf || ""
+          });
       } catch (_) {
         // sem resposta do ViaCEP: segue com o CEP do aluno
       }
@@ -311,7 +325,10 @@ for (const d of candidatos.values()) {
     if (!cod) throw new Error("o Inter não devolveu o código da cobrança");
     const det = await api.esperarEmitido(cod);
     const cob = cobInterDe(det, p, sn, agora());
-    await db.collection("interCobrancas").doc(sn).set({ col: "formandos", id: f.id, n: p.n, codigo: cod, situacao: cob.situacao, baixado: false, em: agora() });
+    await db
+      .collection("interCobrancas")
+      .doc(sn)
+      .set({ col: "formandos", id: f.id, n: p.n, codigo: cod, situacao: cob.situacao, baixado: false, em: agora() });
     await d.ref.update({ cobInter: cob, atualizadoEm: agora() });
     resumo.gerar.push({ id: f.id, nome: f.nome, inst: f.instNome || "", n: p.n, venc: p.venc, valor: p.valor });
     console.log("Gerada:", f.id, "parcela", p.n, "vence", p.venc, cob.pix ? "com Pix" : "sem Pix ainda");
