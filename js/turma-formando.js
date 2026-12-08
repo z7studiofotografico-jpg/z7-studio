@@ -285,6 +285,14 @@ export function formFormando(ctx, T, f, preset) {
     obs.value = f ? f.obs || "" : "";
     const fObs = field("Observação", obs);
     fp.append(fObs);
+    // (08/12/2026) marcador por aluno: tirou as fotos do estúdio montado no colégio (fotos extras pra agregar quantidade).
+    // Quem não tirou fica só com as fotos do evento da formatura.
+    const fezFoto = el("input");
+    fezFoto.type = "checkbox";
+    fezFoto.checked = f ? !!f.fotoColegio : false;
+    const lFez = el("label", "chk");
+    lFez.append(fezFoto, document.createTextNode(" 📸 Fez foto no colégio (estúdio montado na escola)"));
+    fp.append(lFez);
     // blocos numerados, no padrão do ➕ Cadastrar aluno
     blocosDesde(fp, [
       [r1, "Aluno"],
@@ -343,11 +351,16 @@ export function formFormando(ctx, T, f, preset) {
             novaObs = obs.value.trim();
           await FS.updateDoc(
             FS.doc(db, "formandos", f.id),
-            comAlteracao(f, { tel: novoTel, obs: novaObs, cpf: cpfNovo, endereco: endNovo, atualizadoEm: agora }, C.me)
+            comAlteracao(
+              f,
+              { tel: novoTel, obs: novaObs, cpf: cpfNovo, endereco: endNovo, fotoColegio: fezFoto.checked, atualizadoEm: agora },
+              C.me
+            )
           );
           const campos = [
             novoTel !== (f.tel || "") ? `WhatsApp: ${f.tel || "—"} → ${novoTel || "—"}` : "",
-            novaObs !== (f.obs || "") ? "observação" : ""
+            novaObs !== (f.obs || "") ? "observação" : "",
+            !!fezFoto.checked !== !!f.fotoColegio ? `fez foto no colégio: ${fezFoto.checked ? "sim" : "não"}` : ""
           ].filter(Boolean);
           if (campos.length)
             FS.addDoc(FS.collection(db, "edicoes"), {
@@ -412,6 +425,7 @@ export function formFormando(ctx, T, f, preset) {
           formaPag: fpg.value,
           status: st.value,
           obs: obs.value.trim(),
+          fotoColegio: fezFoto.checked,
           atualizadoEm: agora
         };
         if (saiu && pago) {
