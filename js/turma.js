@@ -43,12 +43,69 @@ import { ordemCodigo, avisoTel, telRelatorio, contatoRel } from "./aluno-id.js";
 import { abrirRelatorio } from "./relatorio.js";
 import { formFormando } from "./turma-formando.js";
 import { cobrancaAtual, textoPagarInter, aberta, dividirValor, refParcelas } from "./inter-regras.js";
+import { fmtTel, normTel, EMPRESA_PADRAO, FRENTES } from "./numeros.js";
 let C,
   FS,
   db,
   unsub = null;
 const hoje = () => U.todayStr();
 export const atrasado = f => atrasadoEm(f, hoje());
+
+// (08/12/2026) Números do próprio aluno para a cobrança: contatos, telefones e o principal, sem repetir. Marca os
+// que são da empresa (os de Ajustes) para não mandar cobrança pro número do estúdio sem querer.
+function numerosDoAluno(f) {
+  const empresa = new Set();
+  Object.values(FRENTES).forEach(fr => {
+    const v = (C.P && C.P[fr.chave]) || EMPRESA_PADRAO[fr.chave];
+    if (v) empresa.add(normTel(v));
+  });
+  const lista = [];
+  const add = (tel, label) => {
+    const d = normTel(tel);
+    if (d.length < 10) return;
+    const ja = lista.find(x => normTel(x.tel) === d);
+    if (ja) {
+      if (!ja.label && label) ja.label = label;
+      return;
+    }
+    lista.push({ tel, label: label || "", empresa: empresa.has(d) });
+  };
+  (f.contatos || []).forEach(c => add(c.tel, [c.tipo, c.nome && title(c.nome)].filter(Boolean).join(" ").trim()));
+  (f.telefones || []).forEach(t => add(t, ""));
+  add(f.tel, "principal");
+  return lista;
+}
+// Manda a mensagem no WhatsApp do aluno. Com um número só (do aluno), vai direto. Com mais de um — ou quando o único
+// salvo é da empresa — pergunta para qual número enviar, marcando em vermelho os da empresa.
+function enviarWaAluno(f, msg, apos) {
+  const nums = numerosDoAluno(f);
+  const mandar = tel => {
+    if (wa(tel, msg, U.toast) && apos) apos();
+  };
+  if (!nums.length) return mandar(f.tel);
+  if (nums.length === 1 && !nums[0].empresa) return mandar(nums[0].tel);
+  const proprios = nums.filter(n => !n.empresa);
+  sheet(
+    "Para qual número enviar?",
+    (fp, fechar) => {
+      if (!proprios.length) fp.append(el("p", "wait", "⚠️ Só há número da empresa salvo neste aluno. Confira antes de enviar."));
+      nums.forEach(n =>
+        fp.append(
+          U.mkBtn(
+            (n.empresa ? "⚠️ " : "") + fmtTel(n.tel) + (n.label ? " · " + n.label : "") + (n.empresa ? " (número do estúdio)" : ""),
+            n.empresa ? "btn-danger" : "btn-primary",
+            () => {
+              fechar();
+              mandar(n.tel);
+            }
+          )
+        )
+      );
+      fp.append(U.mkBtn("Cancelar", "", fechar));
+    },
+    { div: true }
+  );
+}
 export { quitado, ehKit01, vencDa };
 
 // guarda o contexto para as funções internas desta tela; toda função exportada recebe o ctx e chama usar(ctx),
@@ -182,13 +239,14 @@ export function cobrarWa(ctx, f, et) {
     atrasada: atrasado(f),
     pagar
   });
-  wa(f.tel, msg, U.toast);
-  if (et && !et.enviado)
-    FS.updateDoc(FS.doc(db, "formandos", f.id), {
-      lembretes: [...(f.lembretes || []), { parcela: et.parcela, etapa: et.etapa, em: new Date().toISOString(), por: C.me || "" }].slice(
-        -30
-      )
-    }).catch(e => console.warn("[Z7] lembrete", e));
+  enviarWaAluno(f, msg, () => {
+    if (et && !et.enviado)
+      FS.updateDoc(FS.doc(db, "formandos", f.id), {
+        lembretes: [...(f.lembretes || []), { parcela: et.parcela, etapa: et.etapa, em: new Date().toISOString(), por: C.me || "" }].slice(
+          -30
+        )
+      }).catch(e => console.warn("[Z7] lembrete", e));
+  });
 }
 // Mensagem para quem tem só o Kit 01: as fotos ficaram prontas, kits no preço depois das fotos (tabela da turma)
 // Kits no preço depois das fotos (tabela da turma), uma linha por kit
@@ -223,7 +281,7 @@ export function oferecerKit(ctx, inst, f) {
     lin = linhasKitsPos(C.P, inst);
   if (!lin.length) return U.toast(`Defina os preços ${rep ? "de repasse" : "depois das fotos"} em “📋 Kits e preços” (card Formaturas)`);
   const msg = msgOfertaKit({ nome: title(f.nome), escola: title(inst.nome), linhas: lin, repasse: rep, ano: anoDaTurma(inst) });
-  wa(f.tel, msg, U.toast);
+  enviarWaAluno(f, msg);
 }
 // opcoes.novo = abre já com o formulário de formando novo (botão "+ Formando" do card Formaturas)
 // o formulário do formando fica em turma-formando.js
