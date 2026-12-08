@@ -1617,23 +1617,29 @@ details.tamtipo .estgrid {
   font-size: 0.9rem;
 }
 .rel-kpis {
+  /* (08/12/2026) todos os quadrados numa linha só, do mesmo tamanho (menores para caber) */
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 8px;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
   margin-bottom: 10px;
 }
 .rel-kpi {
   border: 1px solid #dedadb;
   border-radius: 8px;
-  padding: 8px 10px;
+  padding: 6px 8px;
+  min-width: 0;
 }
 .rel-kpi small {
   display: block;
   color: #6b6670;
-  font-size: 0.78rem;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .rel-kpi b {
-  font-size: 1.15rem;
+  font-size: clamp(0.75rem, 2.2vw, 1.1rem);
 }
 .rel-tab {
   width: 100%;
@@ -1743,7 +1749,6 @@ details.tamtipo .estgrid {
     break-inside: avoid;
     gap: 5px;
     margin-bottom: 6px;
-    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
   }
   .rel-kpi {
     padding: 4px 7px;
