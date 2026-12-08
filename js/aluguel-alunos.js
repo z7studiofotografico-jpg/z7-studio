@@ -545,7 +545,7 @@ function card(a) {
 
 const iStatus = a => STATUS_ALUGUEL.indexOf(a.status || "Cadastrado");
 async function salvar(a, patch, msg) {
-  if (!equipePode(C, a.status, patch.status || a.status)) return (U.toast(AVISO_RESERVA), false);
+  if (!equipePode(C, a.status, patch.status || a.status)) return U.toast(AVISO_RESERVA), false;
   try {
     await FS.updateDoc(FS.doc(db, "alugueis", a.id), Object.assign({ atualizadoEm: new Date().toISOString() }, patch));
     espelhar(C, "aluno", a.id, Object.assign({}, a, patch));
