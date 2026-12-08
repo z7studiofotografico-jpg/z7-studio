@@ -658,7 +658,7 @@ export function abrirCadastroAluno(C, o = {}) {
 // ---------- gravação em cada módulo ----------
 // Aluguel de becas: o aluno fica com quem fechou o contrato do colégio (o admin acerta os donos uma vez por dia)
 const kitSemBeca = p => (p || []).length > 0 && !(p || []).some(k => k === "beca" || k === "pelerine");
-async function criarAluguel(C, d, b) {
+export async function criarAluguel(C, d, b) {
   const { FS, db } = C;
   const { donoDoAluguel, espelhar } = await import("./becas-uso.js");
   let dono = await donoDoAluguel(C, d.inst.id, d.ano);

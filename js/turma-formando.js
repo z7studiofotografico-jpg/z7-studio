@@ -5,9 +5,10 @@ import { lerReais, brl, dividir, pagamentosDe, pagasDe, recebido, proxVenc, ehKi
 import { kitsDe, plano, ehAdesao, anoDaTurma, vendaSugerida, proximoVenc, devolucao, DEVOLVE_DESISTENCIA } from "./contrato.js";
 import { el, title, field, inp, inpReais, sel, sheet, botoes, blocosDesde } from "./ui.js";
 import * as U from "./util.js";
-import { siglaDe, siglaUsada, reservarCodigo, comAno, avisoTel } from "./aluno-id.js";
+import { siglaDe, siglaUsada, reservarCodigo, comAno, avisoTel, codigoBusca } from "./aluno-id.js";
 import { lerCep, mostrarCep, buscarCep } from "./cep.js";
 import { cpfValido, soDigitos } from "./inter-regras.js";
+import { BECAS, TAMANHOS, FAIXAS, CAPELOS, COM_MENOS_LONGA, semTamanho, ligarTamanhoUnico } from "./becas-estoque.js";
 let C, FS, db;
 const n0 = v => Number(v) || 0;
 const hoje = () => U.todayStr();
@@ -293,13 +294,112 @@ export function formFormando(ctx, T, f, preset) {
     const lFez = el("label", "chk");
     lFez.append(fezFoto, document.createTextNode(" 📸 Fez foto no colégio (estúdio montado na escola)"));
     fp.append(lFez);
+    // (08/12/2026) 👘 Beca direto no editor (só admin, aluno já cadastrado): lê e grava na ficha de Aluguel do
+    // aluno — é dela que sai o relatório de separação de becas. Se o aluno não tiver ficha, cria uma sem valor
+    // (R$ 0), porque a beca já está no kit da formatura (não cobra de novo).
+    let fichaBeca = null,
+      becaBloco = null,
+      bTipo,
+      bTam,
+      bFaixa,
+      bCap,
+      bMenos;
+    if (f && adm) {
+      bTipo = sel([["", "— sem beca —"], ...BECAS], "", "beca");
+      bTam = sel([["", "—"], ...TAMANHOS], "", "tamanho");
+      bFaixa = sel([["", "—"], ...FAIXAS], "", "faixa");
+      bCap = sel([["", "—"], ...CAPELOS], "", "capelo");
+      bMenos = el("input");
+      bMenos.type = "checkbox";
+      const lMenos = el("label", "chk");
+      lMenos.append(bMenos, document.createTextNode(" Menos longa (só a tradicional preta)"));
+      const rBeca1 = el("div", "row2");
+      rBeca1.append(field("Beca", bTipo), field("Tamanho", bTam));
+      const rBeca2 = el("div", "row2");
+      rBeca2.append(field("Faixa", bFaixa), field("Capelo", bCap));
+      becaBloco = el("div");
+      becaBloco.append(rBeca1, rBeca2, lMenos);
+      fp.append(becaBloco);
+      const travarTam = ligarTamanhoUnico(bTipo, bTam);
+      const ligarMenos = () => (lMenos.hidden = !COM_MENOS_LONGA.includes(bTipo.value));
+      bTipo.addEventListener("change", ligarMenos);
+      ligarMenos();
+      // lê a ficha de aluguel do aluno (por colégio + ID) e preenche
+      (async () => {
+        try {
+          const cb = codigoBusca(f.codigo || "");
+          const filtros = [FS.where("instId", "==", T.inst.id)];
+          if (cb) filtros.push(FS.where("codigoBusca", "==", cb));
+          const s = await FS.getDocs(FS.query(FS.collection(db, "alugueis"), ...filtros, FS.limit(5)));
+          let achou = null;
+          s.forEach(d => {
+            const x = Object.assign({ id: d.id }, d.data());
+            if (x.excluido && x.excluido.em) return;
+            if (!cb && U.chave(x.nome || "") !== U.chave(f.nome || "")) return;
+            if (!achou) achou = x;
+          });
+          if (achou) {
+            fichaBeca = achou;
+            bTipo.value = achou.becaTipo || "";
+            bTam.value = achou.tamanho || "";
+            bFaixa.value = achou.faixa || "";
+            bCap.value = achou.capelo || "";
+            bMenos.checked = !!achou.menosLonga;
+          }
+          travarTam();
+          ligarMenos();
+        } catch (e) {
+          console.warn("[Z7] ler beca do aluno", e);
+        }
+      })();
+    }
+    // grava a beca na ficha de aluguel (atualiza a existente ou cria uma sem valor)
+    async function salvarBeca(agora) {
+      if (!f || !adm || !becaBloco) return;
+      const tipo = bTipo.value;
+      const tam = semTamanho(tipo) ? "" : bTam.value;
+      const menos = COM_MENOS_LONGA.includes(tipo) && bMenos.checked;
+      if (!tipo && !fichaBeca) return; // nunca teve beca e continua sem: nada a gravar
+      const { espelhar } = await import("./becas-uso.js");
+      if (fichaBeca) {
+        const campos = { becaTipo: tipo, tamanho: tam, menosLonga: menos, faixa: bFaixa.value, capelo: bCap.value, atualizadoEm: agora };
+        await FS.updateDoc(FS.doc(db, "alugueis", fichaBeca.id), campos);
+        espelhar(C, "aluno", fichaBeca.id, Object.assign({}, fichaBeca, campos));
+      } else {
+        const { criarAluguel } = await import("./cadastro-aluno.js");
+        await criarAluguel(
+          C,
+          {
+            inst: T.inst,
+            ano: f.ano || anoTurma(T),
+            serie: f.serie || "",
+            turma: f.turma || "",
+            codigo: f.codigo || "",
+            nome: f.nome || "",
+            contatos: f.contatos || [],
+            tel: f.tel || "",
+            resp: f.resp || "",
+            endereco: f.endereco || {},
+            seg: ""
+          },
+          {
+            becaTipo: tipo,
+            tamanho: tam,
+            menosLonga: menos,
+            faixa: bFaixa.value,
+            capelo: bCap.value,
+            valor: 0,
+            pacote: ["beca"],
+            pacoteQtd: {}
+          }
+        );
+      }
+    }
     // blocos numerados, no padrão do ➕ Cadastrar aluno
-    blocosDesde(fp, [
-      [r1, "Aluno"],
-      [r0, "Kit e venda"],
-      [r3, "Pagamento"],
-      [fObs, "Observação"]
-    ]);
+    blocosDesde(
+      fp,
+      [[r1, "Aluno"], [r0, "Kit e venda"], [r3, "Pagamento"], [fObs, "Observação"], becaBloco && [becaBloco, "Beca"]].filter(Boolean)
+    );
     const err = el("p", "err");
     err.hidden = true;
     fp.append(err);
@@ -462,6 +562,13 @@ export function formFormando(ctx, T, f, preset) {
               outros.forEach(x => b.update(FS.doc(db, "formandos", x.id), { codigo, atualizadoEm: agora }));
               await b.commit();
             }
+          }
+          // beca na ficha de aluguel (não derruba o salvar do aluno se a beca falhar)
+          try {
+            await salvarBeca(agora);
+          } catch (eb) {
+            console.warn("[Z7] gravar beca do aluno", eb);
+            U.toast("Aluno salvo, mas a beca não gravou. Tente de novo.");
           }
         } else {
           const n = adm ? Math.min(P, n0(jaPagas.value)) : 0,
