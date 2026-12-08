@@ -109,8 +109,9 @@ export function seloPrazo(ctx, prazo, x, y, w, c = {}) {
     ctx.restore();
   }
   ctx.textAlign = "left";
+  // (08/12/2026) sem data: "SEU ATENDIMENTO TERMINA EM / 24 HORAS" — mais pressão sem dar um prazo de dias que faz adiar
   const a1 = "⏳ SEU ATENDIMENTO ",
-    a2 = "TERMINA";
+    a2 = "TERMINA EM";
   let t = 25;
   ctx.font = `800 ${t}px 'Source Sans 3', sans-serif`;
   while (t > 16 && ctx.measureText(a1 + a2).width > w - 44) ctx.font = `800 ${(t -= 1)}px 'Source Sans 3', sans-serif`;
@@ -120,6 +121,6 @@ export function seloPrazo(ctx, prazo, x, y, w, c = {}) {
   ctx.fillText(a2, x + 26 + ctx.measureText(a1).width, y + 38);
   ctx.fillStyle = "#fff";
   ctx.font = "700 54px 'Barlow Condensed', sans-serif";
-  ctx.fillText(String(prazo).toUpperCase(), x + 26, y + 92);
+  ctx.fillText("24 HORAS", x + 26, y + 92);
   return y + H;
 }

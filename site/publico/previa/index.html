@@ -608,25 +608,12 @@
             if (d.preco) h += '<p class="preco">' + esc(d.preco) + " <small>no Pix · o kit completo</small></p>";
             if (d.preco && d.cartao) h += '<p class="cartao-pag">' + esc(d.cartao) + "</p>";
           }
-          // o prazo da condição: 3 dias desde que o link foi mandado (o tempo do representante com o aluno)
-          // (o representante pode aumentar: vem em d.prazo; sem ele, 3 dias desde o envio, até o fim do dia)
-          var prazo = d.prazo ? new Date(d.prazo) : d.criadoEm ? new Date(new Date(d.criadoEm).getTime() + 2 * 864e5) : null;
-          if (prazo && !d.prazo) prazo.setHours(23, 59, 0, 0);
-          if (pix && prazo && prazo > new Date()) {
-            var faltam = prazo - new Date(),
-              dd = Math.floor(faltam / 864e5),
-              hh = Math.floor((faltam % 864e5) / 36e5);
+          // (08/12/2026) no link de pagamento NÃO sai data: "termina em 24 horas" (pressão sem dar um prazo de dias
+          // que a família usa para adiar). A data do atendimento continua na prévia (imagem do kit) e no app.
+          if (pix) {
             h +=
-              '<p class="prazo">⏳ SEU ATENDIMENTO <i>TERMINA</i><b>' +
-              ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"][prazo.getDay()] +
-              ", " +
-              String(prazo.getDate()).padStart(2, "0") +
-              "/" +
-              String(prazo.getMonth() + 1).padStart(2, "0") +
-              "</b><small>faltam " +
-              (dd ? dd + (dd > 1 ? " dias" : " dia") + " e " : "") +
-              hh +
-              "h</small></p>";
+              '<p class="prazo">⏳ SEU ATENDIMENTO <i>TERMINA EM 24 HORAS</i><b>Garanta o seu agora</b>' +
+              "<small>Feche pelo link abaixo para garantir o seu kit.</small></p>";
           }
           if (pix) {
             h += '<div class="pagar" id="pagar">';
