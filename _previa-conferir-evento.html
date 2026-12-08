@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prévia — 🔎 Conferir fotos do evento</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        background: #f4f5f7;
+        margin: 0;
+        padding: 20px;
+        color: #1a1a1a;
+      }
+      .sheet {
+        max-width: 540px;
+        margin: 0 auto;
+        background: #fafafa;
+        border: 1px solid #e3e3e8;
+        border-radius: 14px;
+        padding: 16px;
+      }
+      h2 {
+        margin: 0 0 4px;
+        font-size: 1.1rem;
+      }
+      .hint {
+        color: #777;
+        font-size: 0.88rem;
+        margin: 4px 0 10px;
+      }
+      .btn-sm {
+        font: inherit;
+        font-size: 0.82rem;
+        padding: 5px 9px;
+        border-radius: 8px;
+        border: 1px solid #e3e3e8;
+        background: #fff;
+        cursor: pointer;
+      }
+      .rec-grupo {
+        margin: 12px 0 4px;
+        font-size: 0.92rem;
+      }
+      .rec-grupo.ok {
+        color: #1a8a3a;
+      }
+      .rec-grupo.espera {
+        color: #b67b00;
+      }
+      .rec-grupo.falta {
+        color: #c0392b;
+      }
+      .rec-linha {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        border: 1px solid #e3e3e8;
+        border-radius: 8px;
+        margin-bottom: 4px;
+        background: #fff;
+      }
+      .rec-nome {
+        flex: 1;
+        min-width: 0;
+      }
+      .cap {
+        max-width: 540px;
+        margin: 12px auto 0;
+        color: #555;
+        font-size: 0.82rem;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="sheet">
+      <h2>🔎 Conferir fotos do evento</h2>
+      <p class="hint">Confere quem ficou sem foto do evento. Quem você marcar como “não foi à formatura” não entra como pendência.</p>
+      <div id="lista"></div>
+    </div>
+    <p class="cap">
+      Roda em cima das pastas do colégio no computador (o que de verdade tem ou não tem foto no “/evento”). O marcador “🚷 não
+      foi” some da pendência na hora. Clique nos botões pra ver.
+    </p>
+    <script>
+      const alunos = [
+        { nome: "27 -NEY- 01 - ANA LUIZA", fotos: 8, naoFoi: false },
+        { nome: "27 -NEY- 02 - BRUNO CARVALHO", fotos: 5, naoFoi: false },
+        { nome: "27 -NEY- 03 - CARLA DIAS", fotos: 0, naoFoi: true },
+        { nome: "27 -NEY- 04 - DANIEL ROCHA", fotos: 0, naoFoi: false },
+        { nome: "27 -NEY- 05 - EDUARDA LIMA", fotos: 0, naoFoi: false }
+      ];
+      const lista = document.getElementById("lista");
+      const btn = (t, fn) => {
+        const b = document.createElement("button");
+        b.className = "btn-sm";
+        b.textContent = t;
+        b.onclick = fn;
+        return b;
+      };
+      function desenhar() {
+        lista.textContent = "";
+        const com = alunos.filter(a => a.fotos > 0);
+        const ok = alunos.filter(a => a.fotos === 0 && a.naoFoi);
+        const falta = alunos.filter(a => a.fotos === 0 && !a.naoFoi);
+        const grupo = (titulo, itens, cls, acao) => {
+          if (!itens.length) return;
+          const h = document.createElement("h4");
+          h.className = "rec-grupo " + cls;
+          h.textContent = titulo + " (" + itens.length + ")";
+          lista.appendChild(h);
+          itens.forEach(a => {
+            const l = document.createElement("div");
+            l.className = "rec-linha";
+            const n = document.createElement("span");
+            n.className = "rec-nome";
+            n.textContent = a.nome + (a.fotos ? " · " + a.fotos + " foto(s)" : "");
+            l.appendChild(n);
+            if (acao) l.appendChild(acao(a));
+            lista.appendChild(l);
+          });
+        };
+        const marcar = (a, v) => {
+          a.naoFoi = v;
+          desenhar();
+        };
+        grupo("✅ Com foto do evento", com, "ok");
+        grupo("🚷 Não foi à formatura", ok, "espera", a => btn("↩ Desfazer", () => marcar(a, false)));
+        grupo("⚠️ Sem foto do evento", falta, "falta", a => btn("🚷 Não foi à formatura", () => marcar(a, true)));
+      }
+      desenhar();
+    </script>
+  </body>
+</html>

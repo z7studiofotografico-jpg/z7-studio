@@ -222,6 +222,12 @@ export function abrirPainelColegio(C) {
                 import("./reconhecimento-rosto.js").then(m => m.abrirReconhecimento(C, item)).catch(e => C.handleErr(e))
               )
             );
+          if (passo.n === 6)
+            acoes.append(
+              U.mkBtn("🔎 Conferir quem ficou sem foto do evento", "btn-sm btn-primary", () =>
+                import("./reconhecimento-rosto.js").then(m => m.conferirEvento(C, item)).catch(e => C.handleErr(e))
+              )
+            );
           if (acoes.children.length) meio.append(acoes);
         }
 

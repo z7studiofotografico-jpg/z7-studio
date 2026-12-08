@@ -6,7 +6,7 @@
 //   4) Gravar: COPIA (nunca move/apaga) para "pasta do aluno/evento", em sequência. As duvidosas vão para "_conferir".
 import { el, sheet } from "./ui.js";
 import * as U from "./util.js";
-import { lerPasta, chavePasta, liberar } from "./fichas-separar.js";
+import { lerPasta, chavePasta, liberar, abreviarNome } from "./fichas-separar.js";
 import { rostosDaFoto, abrirImagem } from "./rostos-motor.js";
 import { centro, maisParecido } from "./rostos-separar.js";
 
@@ -287,6 +287,131 @@ export function abrirReconhecimento(C, inst) {
           C.handleErr(e);
           bGravar.disabled = false;
         }
+      }
+    },
+    { div: true, wide: true }
+  );
+}
+
+// ---------- Passo 6: conferir quem ficou SEM foto do evento ----------
+// Trabalha em cima das pastas (o que de fato tem/não tem foto no "/evento"). Cruza com o marcador
+// "🚷 não foi à formatura" por nome; quando não casa, usa uma marca local do próprio colégio. Nunca quebra.
+const chaveNaoFoi = inst =>
+  "z7naoFoi:" + U.slug((inst && inst.escola) || "evento") + "|" + ((inst && inst.ano) || "") + "|" + ((inst && inst.colNome) || "");
+function lerLocal(inst) {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(chaveNaoFoi(inst)) || "[]") || []);
+  } catch (_) {
+    return new Set();
+  }
+}
+function gravarLocal(inst, set) {
+  try {
+    localStorage.setItem(chaveNaoFoi(inst), JSON.stringify([...set]));
+  } catch (_) {
+    /* sem espaço: segue */
+  }
+}
+async function contarEvento(h) {
+  try {
+    const e = await h.getDirectoryHandle("evento");
+    return (await fotosDaPasta(e)).length;
+  } catch (_) {
+    return 0;
+  }
+}
+// marcadores "não foi" vindos do cadastro (coleção formandos), por nome — melhor esforço
+async function flagsDoColegio(C, inst) {
+  const m = new Map();
+  if (!inst || !inst.escola) return m;
+  try {
+    const s = await C.FS.getDocs(C.FS.query(C.FS.collection(C.db, "formandos"), C.FS.limit(5000)));
+    s.forEach(d => {
+      const f = d.data();
+      if (U.chave(f.instNome || "") !== U.chave(inst.escola)) return;
+      const reg = { id: d.id, nao: !!f.naoFoiFormatura };
+      m.set(U.chave(f.nome || ""), reg);
+      m.set(U.chave(abreviarNome(f.nome || "")), reg);
+    });
+  } catch (_) {
+    /* sem acesso aos formandos: usa só a marca local */
+  }
+  return m;
+}
+const nomeDaPasta = p => {
+  const i = p.lastIndexOf(" - ");
+  return U.chave(i >= 0 ? p.slice(i + 3) : p);
+};
+
+export function conferirEvento(C, inst) {
+  if (!window.showDirectoryPicker) return U.toast("Use o Chrome ou o Edge no computador para conferir.");
+  sheet(
+    "🔎 Conferir fotos do evento",
+    (fp, fechar) => {
+      fp.append(
+        el("p", "hint", "Confere quem ficou sem foto do evento. Quem você marcar como “não foi à formatura” não entra como pendência.")
+      );
+      const b = U.mkBtn("📁 Escolher a pasta do colégio e conferir", "btn-primary", () => rodar());
+      const lista = el("div");
+      const rodape = el("div", "actions");
+      rodape.append(U.mkBtn("Fechar", "", fechar));
+      fp.append(b, lista, rodape);
+
+      async function rodar() {
+        b.disabled = true;
+        try {
+          const dir = await escolherPastaColegio(inst);
+          if (!dir) return (b.disabled = false);
+          lista.textContent = "Lendo as pastas…";
+          const subs = await subpastasDeAlunos(dir);
+          const flags = await flagsDoColegio(C, inst);
+          const local = lerLocal(inst);
+          const alunos = [];
+          for (const s of subs) {
+            const n = await contarEvento(s.h);
+            const reg = flags.get(nomeDaPasta(s.nome)) || null;
+            const naoFoi = local.has(s.nome) || (reg && reg.nao);
+            alunos.push({ nome: s.nome, fotos: n, reg, naoFoi });
+          }
+          desenhar(alunos, local);
+        } catch (e) {
+          C.handleErr(e);
+        }
+        b.disabled = false;
+      }
+
+      function desenhar(alunos, local) {
+        lista.textContent = "";
+        const com = alunos.filter(a => a.fotos > 0);
+        const ok = alunos.filter(a => a.fotos === 0 && a.naoFoi);
+        const falta = alunos.filter(a => a.fotos === 0 && !a.naoFoi);
+        const grupo = (titulo, itens, cls, acao) => {
+          if (!itens.length) return;
+          lista.append(el("h4", "rec-grupo " + cls, `${titulo} (${itens.length})`));
+          itens.forEach(a => {
+            const linha = el("div", "rec-linha");
+            linha.append(el("span", "rec-nome", a.nome + (a.fotos ? ` · ${a.fotos} foto(s)` : "")));
+            if (acao) linha.append(acao(a));
+            lista.append(linha);
+          });
+        };
+        const marcar = (a, v) => {
+          if (a.reg && a.reg.id) {
+            C.FS.updateDoc(C.FS.doc(C.db, "formandos", a.reg.id), { naoFoiFormatura: v, atualizadoEm: U.todayStr() }).catch(e =>
+              C.handleErr(e)
+            );
+            a.reg.nao = v;
+          }
+          if (v) local.add(a.nome);
+          else local.delete(a.nome);
+          gravarLocal(inst, local);
+          a.naoFoi = v;
+          desenhar(alunos, local);
+        };
+        grupo("✅ Com foto do evento", com, "ok");
+        grupo("🚷 Não foi à formatura", ok, "espera", a => U.mkBtn("↩ Desfazer", "btn-sm", () => marcar(a, false)));
+        grupo("⚠️ Sem foto do evento", falta, "falta", a => U.mkBtn("🚷 Não foi à formatura", "btn-sm", () => marcar(a, true)));
+        if (!alunos.length) lista.append(el("p", "hint", "Nenhuma pasta de aluno aqui. Rode antes o reconhecimento do evento."));
       }
     },
     { div: true, wide: true }
