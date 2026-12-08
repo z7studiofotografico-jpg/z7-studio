@@ -122,8 +122,9 @@ export function montarSelecao(C, o) {
         },
         onExcluir: async () => {
           const marcados = [...sel].map(id => porId.get(id)).filter(Boolean);
+          const col = typeof o.col === "function" ? o.col() : o.col;
           try {
-            if (await excluirEmMassa(C, o.col, marcados, { protegido: o.protegido })) {
+            if (await excluirEmMassa(C, col, marcados, { protegido: o.protegido })) {
               modo = false;
               sel.clear();
               redesenhar();

@@ -123,3 +123,20 @@ export async function listaParaBusca() {
   }
   return cacheBusca.docs;
 }
+
+// Mensagens de "lista vazia" de cada aba (extraído do repasse.js). admin = C.isAdmin; pessoaNome = nome curto da pessoa aberta.
+export function mensagensVazias(admin, pessoaNome) {
+  return {
+    caidos: ["Nenhum caído", "Quem não quer mais (com o motivo) aparece aqui."],
+    vendidos: ["Nenhuma venda entregue ainda", "Quem comprou e já recebeu o kit aparece aqui, só para consulta."],
+    conferir: ["Nenhuma venda para conferir ✓", "As vendas registradas pela equipe aparecem aqui até você conferir o comprovante."],
+    trabalhar: ["Nada a trabalhar", admin ? "Separe o lote do dia no quadro acima." : "O Adriano separa os alunos para você."],
+    aguardando: ["Ninguém aguardando resposta", "Depois da 1ª mensagem (ou da prévia), o aluno espera aqui a resposta."],
+    negociando: ["Ninguém negociando", "Quem respondeu e está conversando aparece aqui, com a objeção."],
+    retorno: ["Nenhum retorno marcado", "Quem pediu para falar em outro dia aparece aqui, pela data."],
+    equipe: [`Nada com ${pessoaNome}`, "Ninguém em andamento nem caído com essa pessoa nesta lista."],
+    interessados: ["Nenhuma provável venda", "Só entra quem disse SIM, com o kit, o valor, a forma e o dia do pagamento."],
+    entregas: ["Nenhuma entrega pendente", "Os kits pagos aparecem aqui, separados por cidade e bairro."],
+    buscar: ["Nada encontrado", "Tente outro nome ou telefone."]
+  };
+}

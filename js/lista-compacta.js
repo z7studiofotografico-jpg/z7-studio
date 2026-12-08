@@ -45,6 +45,20 @@ export function linhaCompacta(it, o) {
   if (fase && atrasadoFase(it, todayStr())) sl.append(el("span", "fase-ponto", " ●"));
   l.append(nome, sl);
   box.append(l);
+  // modo seleção (excluir em massa): a linha vira uma caixa de marcar; tocar marca/desmarca, não abre o cartão
+  if (o.selecao && o.selecao.ativo) {
+    const marcar = () => {
+      l.classList.toggle("lc-sel", o.selecao.marcado(it.id));
+      l.setAttribute("aria-pressed", String(o.selecao.marcado(it.id)));
+    };
+    l.prepend(el("span", "lc-check"));
+    marcar();
+    l.onclick = () => {
+      o.selecao.alternar(it.id);
+      marcar();
+    };
+    return box;
+  }
   let cartao = null;
   const abrir = sim => {
     l.setAttribute("aria-expanded", String(sim));

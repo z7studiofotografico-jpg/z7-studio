@@ -58,11 +58,18 @@ import { botoesEquipe, renderTrabalhar, recontarEquipe, ouvirJuntas } from "./re
 import { CHAVES_FASE, FASES, faseDe, ordemFase } from "./pr-fases.js";
 import { chipFase } from "./pr-fases-tela.js";
 import { renderPessoa } from "./pessoa-janela.js";
-import { consultaDaAba, consultasAbertas, ouvirContagemFases, LIMITE_ENTREGUES, listaParaBusca } from "./repasse-consultas.js";
-// Entregues (admin): 300 por vez; "Ver todos" lê até 5.000 (gasta leitura do Firebase)
-let verTodosEntregues = false;
+import {
+  consultaDaAba,
+  consultasAbertas,
+  ouvirContagemFases,
+  LIMITE_ENTREGUES,
+  listaParaBusca,
+  mensagensVazias
+} from "./repasse-consultas.js";
+import { montarSelecao } from "./selecao-massa.js";
+let verTodosEntregues = false,
+  selMass = null; // Entregues: "Ver todos" lê até 5.000; selMass = excluir em massa
 import { card } from "./repasse-cartao.js";
-// lista compacta: uma linha por aluno; tocar abre o cartão completo embaixo
 const linha = it =>
   linhaCompacta(it, {
     card,
@@ -70,7 +77,8 @@ const linha = it =>
     situacao: situacaoTxt,
     abrir: abrirJanela,
     // lista única: o selo mostra quem está sendo vendido como Paspatur
-    selo: x => (!ehFormatura() && vendaDe(x) === "paspatur" ? "🎞️ Paspatur" : "")
+    selo: x => (!ehFormatura() && vendaDe(x) === "paspatur" ? "🎞️ Paspatur" : ""),
+    selecao: selMass && selMass.paraLinha()
   });
 import { sheet, field, actions } from "./repasse-janelas.js";
 import {
@@ -317,10 +325,13 @@ function mount() {
     <select class="search" id="rEscola" aria-label="Filtrar por escola"><option value="">Ou escolha uma escola…</option></select>`;
   v.append(busca);
 
+  const selBar = Object.assign(el("div", "sel-bar"), { hidden: true });
+  selMass = montarSelecao(C, { col: colNome, box: selBar, protegido: it => it.etapa === "PAGO" || it.etapa === "ENTREGUE" || !!it.pagoEm });
+  if (C.isAdmin) hb.append(selMass.botao(() => renderList()));
   const list = el("section", "grid lc-lista");
   list.id = "rList";
   list.setAttribute("aria-live", "polite");
-  v.append(list);
+  v.append(selBar, list);
 
   $("rLoteBtn").onclick = separarLote;
   $("rLoteBusca").oninput = () => pintarEscolas();
@@ -699,6 +710,7 @@ function renderList(loading, emptyMsg) {
   }
   if (!ehFormatura()) renderTipos(); // as contagens dos filtros seguem a lista carregada
   const arr = naTela();
+  if (selMass) selMass.barra(arr, () => renderList());
   if (tab === "vendidos") {
     // total do mês (quantidade e valor pagos no mês, entregues ou não) no topo de Vendidos / Minhas vendas;
     // o admin vê ao lado o total geral de vendidos (pagos e entregues, de todos os anos desta lista)
@@ -731,19 +743,7 @@ function renderList(loading, emptyMsg) {
   if (!arr.length) {
     const e = el("div", "empty");
     e.style.gridColumn = "1/-1";
-    const msgs = {
-      caidos: ["Nenhum caído", "Quem não quer mais (com o motivo) aparece aqui."],
-      vendidos: ["Nenhuma venda entregue ainda", "Quem comprou e já recebeu o kit aparece aqui, só para consulta."],
-      conferir: ["Nenhuma venda para conferir ✓", "As vendas registradas pela equipe aparecem aqui até você conferir o comprovante."],
-      trabalhar: ["Nada a trabalhar", C.isAdmin ? "Separe o lote do dia no quadro acima." : "O Adriano separa os alunos para você."],
-      aguardando: ["Ninguém aguardando resposta", "Depois da 1ª mensagem (ou da prévia), o aluno espera aqui a resposta."],
-      negociando: ["Ninguém negociando", "Quem respondeu e está conversando aparece aqui, com a objeção."],
-      retorno: ["Nenhum retorno marcado", "Quem pediu para falar em outro dia aparece aqui, pela data."],
-      equipe: [`Nada com ${U.first(title(pessoaAberta.nome))}`, "Ninguém em andamento nem caído com essa pessoa nesta lista."],
-      interessados: ["Nenhuma provável venda", "Só entra quem disse SIM, com o kit, o valor, a forma e o dia do pagamento."],
-      entregas: ["Nenhuma entrega pendente", "Os kits pagos aparecem aqui, separados por cidade e bairro."],
-      buscar: ["Nada encontrado", emptyMsg || "Tente outro nome ou telefone."]
-    };
+    const msgs = mensagensVazias(C.isAdmin, U.first(title(pessoaAberta.nome)));
     const [a, b] = msgs[tab] || ["Nada aqui", ""];
     e.append(el("strong", null, a), el("span", null, emptyMsg || b));
     list.append(e);
