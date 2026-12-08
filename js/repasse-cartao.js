@@ -126,6 +126,17 @@ export function card(it) {
   const fu = el("div", "fu " + (s === "late" ? "late" : s === "today" ? "today" : it.followup ? "" : "none"));
   fu.textContent = situacaoTxt(it, s);
   e.append(fu);
+  // (08/12/2026) sinal pro vendedor: sem o CEP, lembrar de pedir ao mandar o link (precisa para a entrega/etiqueta)
+  const faltaCep = String((it.endereco || {}).cep || "").replace(/\D/g, "").length !== 8;
+  const lembrarCep = () => faltaCep && U.toast("📍 Peça o CEP do cliente — precisa para a entrega (etiqueta).");
+  if (faltaCep && ["INTERESSADO", "PAGO"].includes(it.etapa))
+    e.append(
+      el(
+        "p",
+        "wait",
+        it.etapa === "PAGO" ? "📍 Falta o CEP para enviar — peça ao cliente." : "📍 Peça o CEP junto com o link (precisa para a entrega)."
+      )
+    );
   const pz = prazoEntrega(it, U.todayStr());
   // (08/12/2026) entrega ainda não combinada: o tempo que falta pra entregar vai em vermelho, ao lado do aviso
   const semEntregaComb = it.etapa === "PAGO" && (!it.entregaTipo || it.entregaTipo.startsWith("A combinar"));
@@ -297,6 +308,7 @@ export function desenharProximo(box, it, escolhido, blocked, li) {
       try {
         const { cobrarInter } = await import("./inter-cobrar.js");
         await cobrarInter(C, alvoInter(), tipo);
+        lembrarCep();
       } catch (e) {
         C.handleErr(e);
       }
@@ -323,6 +335,7 @@ export function desenharProximo(box, it, escolhido, blocked, li) {
           parc: parcTxt(pc),
           salvar: (patch, msg) => save(it, patch, msg)
         });
+        lembrarCep();
       } catch (e) {
         C.handleErr(e);
       } finally {

@@ -298,6 +298,14 @@ function venda(box, it) {
   const ac = el("div", "actions");
   if (C.isAdmin && ABERTAS.includes(it.etapa)) ac.append(U.mkBtn("Pagou 💰", "btn-ok", () => openPago(it)));
   if (it.etapa === "PAGO") ac.append(U.mkBtn("📍 Endereço e data", "", () => openEntrega(it)));
+  if (it.etapa === "PAGO")
+    ac.append(
+      U.mkBtn("📦 Etiqueta / Entrega", "", () =>
+        import("./etiqueta-entrega.js")
+          .then(m => m.abrirEtiquetaEntrega(C, it, (patch, msg) => save(it, patch, msg)))
+          .catch(e => C.handleErr(e))
+      )
+    );
   if (vendido)
     ac.append(
       U.mkBtn(it.formaPag ? "✏️ Forma de pagamento" : "💳 Informar a forma de pagamento", it.formaPag ? "" : "btn-primary", () =>
