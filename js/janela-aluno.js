@@ -292,7 +292,9 @@ function venda(box, it) {
   linha("Entregue em", dataBR(it.entregueEm));
   box.append(lista);
   const pz = prazoEntrega(it, U.todayStr());
-  if (pz) box.append(el("p", "prazo " + pz.cor, pz.texto));
+  // entrega ainda não combinada: o prazo vai em vermelho (empurra a combinar a entrega)
+  const semEntregaComb = it.etapa === "PAGO" && (!it.entregaTipo || it.entregaTipo.startsWith("A combinar"));
+  if (pz) box.append(el("p", "prazo " + (semEntregaComb ? "vermelho" : pz.cor), pz.texto));
   const ac = el("div", "actions");
   if (C.isAdmin && ABERTAS.includes(it.etapa)) ac.append(U.mkBtn("Pagou 💰", "btn-ok", () => openPago(it)));
   if (it.etapa === "PAGO") ac.append(U.mkBtn("📍 Endereço e data", "", () => openEntrega(it)));

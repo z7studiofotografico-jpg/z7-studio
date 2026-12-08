@@ -127,7 +127,14 @@ export function card(it) {
   fu.textContent = situacaoTxt(it, s);
   e.append(fu);
   const pz = prazoEntrega(it, U.todayStr());
-  if (pz) e.append(el("p", "prazo " + pz.cor, pz.texto));
+  // (08/12/2026) entrega ainda não combinada: o tempo que falta pra entregar vai em vermelho, ao lado do aviso
+  const semEntregaComb = it.etapa === "PAGO" && (!it.entregaTipo || it.entregaTipo.startsWith("A combinar"));
+  if (pz && semEntregaComb) {
+    fu.append(document.createTextNode(" "));
+    fu.append(el("span", "prazo vermelho", pz.texto));
+  } else if (pz) {
+    e.append(el("p", "prazo " + pz.cor, pz.texto));
+  }
   // pediu contato depois (motivo e data) e o histórico de motivos
   linhasRetorno(it).forEach(x => e.append(x));
   const end = enderecoTxt(it);
