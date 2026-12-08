@@ -1,6 +1,8 @@
-// Excluir em massa nas listas (08/12/2026): a barra de seleção e a exclusão em lote, reutilizáveis.
-// A linha de cada aluno vira uma caixa de marcar (linhaGenerica com o.selecao); aqui ficam a barra e o excluir.
+// Excluir em massa nas listas (08/12/2026): modo seleção reutilizável + exclusão em lote com proteção.
+// A linha de cada aluno vira uma caixa de marcar (linhaGenerica com o.selecao). Quem já tem pagamento, cobrança ou
+// produto no estoque é protegido: fica de fora da exclusão (use o ✏️ Editar para mudar, ou apague um por um).
 import { el, title } from "./ui.js";
+import * as U from "./util.js";
 import { confirmar } from "./confirmar.js";
 
 // Desenha a barra da seleção dentro de `box`. Devolve atualizar() para refazer só a contagem ao marcar/desmarcar.
@@ -33,24 +35,104 @@ export function barraSelecao(box, o) {
   return atualizar;
 }
 
-// Exclui em lote os documentos marcados, com confirmação. itens = [{ id, nome }]; col = coleção do Firestore.
-// Devolve true quando excluiu, false quando a pessoa cancelou. Erros sobem para quem chamou tratar.
-export async function excluirEmMassa(C, col, itens) {
+// Exclui em lote os itens marcados, com confirmação e proteção. itens = objetos com { id, nome, ... }; col = coleção.
+// o.protegido(item) = true para quem não pode ser apagado em massa (pagamento, cobrança, beca fora). Mostra o toast
+// do resultado e devolve true quando apagou algo (para o chamador sair do modo seleção).
+export async function excluirEmMassa(C, col, itens, o = {}) {
   const lista = itens.filter(x => x && x.id);
   if (!lista.length) return false;
-  const nomes = lista.map(x => title(x.nome || "")).filter(Boolean);
+  const protegido = o.protegido || (() => false);
+  const presos = lista.filter(protegido);
+  const vai = lista.filter(x => !protegido(x));
+  if (!vai.length) {
+    U.toast("Todos os selecionados têm pagamento, cobrança ou produto no estoque — apague um por um, se precisar.");
+    return false;
+  }
+  const nomes = vai.map(x => title(x.nome || "")).filter(Boolean);
   const amostra = nomes.slice(0, 6).join(", ") + (nomes.length > 6 ? `… (+${nomes.length - 6})` : "");
+  const avisoPresos = presos.length ? `\n${presos.length} com pagamento/cobrança/produto ficam de fora (não dá para apagar em massa).` : "";
   const ok = await confirmar(
-    `Excluir ${lista.length} aluno${lista.length === 1 ? "" : "s"}?`,
-    `Vai excluir de vez: ${amostra || lista.length + " itens"}. Isso não dá para desfazer.`,
-    { sim: `Sim, excluir ${lista.length}`, nao: "Cancelar", perigo: true }
+    `Excluir ${vai.length} aluno${vai.length === 1 ? "" : "s"}?`,
+    `Vai excluir de vez: ${amostra || vai.length + " itens"}. Isso não dá para desfazer.${avisoPresos}`,
+    { sim: `Sim, excluir ${vai.length}`, nao: "Cancelar", perigo: true }
   );
   if (!ok) return false;
   const { FS, db } = C;
-  for (let i = 0; i < lista.length; i += 400) {
+  for (let i = 0; i < vai.length; i += 400) {
     const b = FS.writeBatch(db);
-    lista.slice(i, i + 400).forEach(x => b.delete(FS.doc(db, col, x.id)));
+    vai.slice(i, i + 400).forEach(x => b.delete(FS.doc(db, col, x.id)));
     await b.commit();
   }
+  U.toast(
+    `${vai.length} excluído${vai.length === 1 ? "" : "s"}` +
+      (presos.length ? ` · ${presos.length} protegido${presos.length === 1 ? "" : "s"} ficaram` : "")
+  );
   return true;
+}
+
+// Gerenciador do modo seleção de uma lista. Guarda o estado e entrega as peças prontas, para a tela usar pouquíssimas
+// linhas: botao() liga/desliga; paraLinha() vira o o.selecao da linhaGenerica; barra() desenha a barra no fim do desenho.
+// C = contexto; o = { col, box, protegido }. redesenhar = função que redesenha a lista da tela.
+export function montarSelecao(C, o) {
+  const sel = new Set();
+  let modo = false,
+    atualizar = null;
+  return {
+    get ativo() {
+      return modo;
+    },
+    botao(redesenhar) {
+      return U.mkBtn("☑️ Selecionar p/ excluir", "", () => {
+        modo = !modo;
+        sel.clear();
+        redesenhar();
+      });
+    },
+    paraLinha() {
+      if (!modo) return null;
+      return {
+        ativo: true,
+        marcado: id => sel.has(id),
+        alternar: id => {
+          sel.has(id) ? sel.delete(id) : sel.add(id);
+          if (atualizar) atualizar();
+        }
+      };
+    },
+    barra(itens, redesenhar) {
+      if (!o.box) return;
+      if (!modo || !C.isAdmin) {
+        o.box.hidden = true;
+        o.box.innerHTML = "";
+        atualizar = null;
+        return;
+      }
+      const porId = new Map(itens.map(i => [i.id, i]));
+      atualizar = barraSelecao(o.box, {
+        sel,
+        idsVisiveis: itens.map(i => i.id),
+        onMarcarTodos: todos => {
+          itens.forEach(i => (todos ? sel.delete(i.id) : sel.add(i.id)));
+          redesenhar();
+        },
+        onSair: () => {
+          modo = false;
+          sel.clear();
+          redesenhar();
+        },
+        onExcluir: async () => {
+          const marcados = [...sel].map(id => porId.get(id)).filter(Boolean);
+          try {
+            if (await excluirEmMassa(C, o.col, marcados, { protegido: o.protegido })) {
+              modo = false;
+              sel.clear();
+              redesenhar();
+            }
+          } catch (e) {
+            C.handleErr(e);
+          }
+        }
+      });
+    }
+  };
 }

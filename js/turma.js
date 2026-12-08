@@ -45,7 +45,7 @@ import { abrirRelatorio } from "./relatorio.js";
 import { formFormando } from "./turma-formando.js";
 import { cobrancaAtual, textoPagarInter, aberta, dividirValor, refParcelas } from "./inter-regras.js";
 import { fmtTel, normTel, EMPRESA_PADRAO, FRENTES } from "./numeros.js";
-import { barraSelecao, excluirEmMassa } from "./selecao-massa.js";
+import { montarSelecao } from "./selecao-massa.js";
 let C,
   FS,
   db,
@@ -297,7 +297,7 @@ export function openTurma(ctx, inst, kits, aoFechar, opcoes) {
   usar(ctx);
   const col = FS.collection(db, "formandos");
   // a turma aberta: o que as partes da tela (lista, cartões, formulário, relatório) compartilham
-  const T = { inst, opcoes: opcoes || {}, lista: [], filtro: "todos", busca: "", selMode: false, sel: new Set() };
+  const T = { inst, opcoes: opcoes || {}, lista: [], filtro: "todos", busca: "" };
   const close = sheet(
     null,
     (p, fechar) => {
@@ -326,20 +326,21 @@ export function openTurma(ctx, inst, kits, aoFechar, opcoes) {
           import("./contrato-ficha.js").then(m => m.abrirFicha(C, T.inst)).catch(e => C.handleErr(e))
         )
       );
+      // barra da seleção em massa (só admin): protege quem já tem pagamento ou cobrança do Inter
+      T.selBar = el("div", "sel-bar");
+      T.selBar.hidden = true;
+      T.selMass = montarSelecao(C, {
+        col: "formandos",
+        box: T.selBar,
+        protegido: f => pagasDe(f) > 0 || (f.cobInter && aberta(f.cobInter.situacao))
+      });
       if (C.isAdmin)
         bar.append(
           U.mkBtn("📅 Contrato da turma", "", () => contratoTurma(C, T.inst, () => desenhar(T))),
           U.mkBtn("📋 Kits desta turma", "", () => kitsTurma(C, T.inst, () => desenhar(T))),
-          U.mkBtn("☑️ Selecionar p/ excluir", "", () => {
-            T.selMode = !T.selMode;
-            T.sel.clear();
-            desenhar(T);
-          })
+          T.selMass.botao(() => desenhar(T))
         );
       p.append(bar);
-      // barra da seleção em massa (só admin): aparece quando o modo seleção está ligado
-      T.selBar = el("div", "sel-bar");
-      T.selBar.hidden = true;
       p.append(T.selBar);
       if (!C.isAdmin) p.append(el("p", "hint", "Você cadastra os alunos. Pagamentos e valores são lançados pelo Adriano ou pela Luciana."));
       T.chips = el("div", "T.chips");
@@ -553,7 +554,7 @@ function desenhar(T) {
             .replace(/\D/g, "")
             .includes(T.busca.replace(/\D/g, "")))
     );
-  desenharSelBar(T, arr);
+  if (T.selMass) T.selMass.barra(arr, () => desenhar(T));
   T.lst.innerHTML = "";
   if (!T.lista.length) {
     const e = el("div", "empty");
@@ -570,42 +571,6 @@ function desenhar(T) {
   }
   T.lst.classList.add("lc-lista");
   emPartes(T.lst, arr, f => linha(T, f, candSet));
-}
-const idDoFormando = f => f.id || f.codigo || f.nome;
-// barra do "excluir em massa" (só admin): usa o módulo reutilizável selecao-massa.js
-function desenharSelBar(T, visiveis) {
-  if (!T.selBar) return;
-  if (!T.selMode || !C.isAdmin) {
-    T.selBar.hidden = true;
-    T.selBar.innerHTML = "";
-    T.atualizarSel = null;
-    return;
-  }
-  T.atualizarSel = barraSelecao(T.selBar, {
-    sel: T.sel,
-    idsVisiveis: visiveis.map(idDoFormando),
-    onMarcarTodos: todos => {
-      visiveis.map(idDoFormando).forEach(id => (todos ? T.sel.delete(id) : T.sel.add(id)));
-      desenhar(T);
-    },
-    onSair: () => {
-      T.selMode = false;
-      T.sel.clear();
-      desenhar(T);
-    },
-    onExcluir: async () => {
-      const itens = [...T.sel].map(id => T.lista.find(f => idDoFormando(f) === id)).filter(Boolean);
-      try {
-        if (await excluirEmMassa(C, "formandos", itens)) {
-          U.toast(`${itens.length} aluno${itens.length === 1 ? "" : "s"} excluído${itens.length === 1 ? "" : "s"}`);
-          T.selMode = false;
-          T.sel.clear(); // o onSnapshot redesenha a lista sozinho
-        }
-      } catch (e) {
-        C.handleErr(e);
-      }
-    }
-  });
 }
 // uma linha por formando, no mesmo desenho do PR e do Funil; tocar abre o cartão completo embaixo
 function linha(T, f, candSet) {
@@ -643,16 +608,7 @@ function linha(T, f, candSet) {
     passoCls: at ? "late" : "",
     selo,
     card: () => card(T, f, candSet),
-    selecao: T.selMode
-      ? {
-          ativo: true,
-          marcado: id => T.sel.has(id),
-          alternar: id => {
-            T.sel.has(id) ? T.sel.delete(id) : T.sel.add(id);
-            if (T.atualizarSel) T.atualizarSel();
-          }
-        }
-      : null
+    selecao: T.selMass && T.selMass.paraLinha()
   });
 }
 function card(T, f, candSet) {

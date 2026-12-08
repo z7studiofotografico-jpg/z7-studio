@@ -36,6 +36,7 @@ import { relatorioAluguel, atrasadoAluguel } from "./aluguel-relatorio.js";
 import { corAluguel, infoAluguel } from "./aluguel-info.js";
 import { ITENS_PACOTE, nomeItem, lerPacote, valorDoPacote } from "./contrato-colegio-regras.js";
 import { linhaGenerica } from "./lista-compacta.js";
+import { montarSelecao } from "./selecao-massa.js";
 import { chipItem, lerQtd } from "./itens-qtd.js";
 import { avisoPrecoAluguel } from "./precos-colegio.js";
 import { ouvirUso, espelhar, donoDoAluguel, equipePode, AVISO_RESERVA, faltaDoAlunoNoDia } from "./becas-uso.js";
@@ -57,6 +58,9 @@ let lista = [],
 const $ = id => document.getElementById(id);
 // (23/11/2026) as becas valem por dia: confere só o dia das becas do colégio (ver becas-uso.js)
 let abrirEst = null; // abre o Estoque (vem do Aluguel de becas)
+let selMass = null; // excluir em massa (protege quem tem beca fora/reservada ou já retirou)
+const protegidoAluguel = a =>
+  a.status === "Retirou a beca" || (a.produtos || []).some(p => p.estado === "reservado" || p.estado === "baixado");
 const fmtDia = d => (d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "");
 export const faltaNoDia = a => faltaDoAlunoNoDia(C.P.estoque || {}, avulsosLista, lista, a);
 const avisoSemEstoque = (dia, falta, a, para) => import("./aluguel-lote.js").then(m => m.avisoSemEstoque(dia, falta, abrirEst, a, para, C));
@@ -126,7 +130,9 @@ export function mostrarAlunos(ctx, v, o) {
   const corpo = el("div", "grid lc-lista");
   corpo.id = "alLista";
   corpo.append(el("div", "empty", "Carregando…"));
-  v.append(k, filtros, resumo, chips, q, corpo);
+  const selBar = Object.assign(el("div", "sel-bar"), { hidden: true });
+  selMass = montarSelecao(C, { col: "alugueis", box: selBar, protegido: protegidoAluguel });
+  v.append(k, filtros, resumo, chips, q, ...(C.isAdmin ? [selMass.botao(render), selBar] : [selBar]), corpo);
   o.unsubs.push(
     FS.onSnapshot(
       // a equipe: só os alunos dos contratos dela (e os sem contrato) (11/11/2026)
@@ -342,6 +348,7 @@ function render() {
         ordemCodigo(a, b)
     );
   corpo.innerHTML = "";
+  if (selMass) selMass.barra(arr.slice(0, 400), render);
   if (!arr.length) {
     const e = el("div", "empty");
     e.append(el("strong", null, "Nenhum aluno aqui"), el("span", null, "Toque em “+ Aluno” ou importe a planilha do colégio."));
@@ -387,7 +394,8 @@ function linha(a) {
     passoCls: at || problemaCadastro(a, faltaNoDia) ? "late" : (a.status || "") === "Pronto para retirada" ? "today" : "",
     selo: at ? "ATRASADO" : a.naoParticipa ? "NÃO VAI PARTICIPAR" : nomeEtapa(a, a.status || "Cadastrado").toUpperCase(),
     card: () => card(a),
-    abrir: () => janela(a)
+    abrir: () => janela(a),
+    selecao: selMass && selMass.paraLinha()
   });
 }
 // abre o Contrato do colégio; ao fechar, os quadros de valor do topo leem os pagamentos de novo
@@ -537,7 +545,7 @@ function card(a) {
 
 const iStatus = a => STATUS_ALUGUEL.indexOf(a.status || "Cadastrado");
 async function salvar(a, patch, msg) {
-  if (!equipePode(C, a.status, patch.status || a.status)) return U.toast(AVISO_RESERVA), false;
+  if (!equipePode(C, a.status, patch.status || a.status)) return (U.toast(AVISO_RESERVA), false);
   try {
     await FS.updateDoc(FS.doc(db, "alugueis", a.id), Object.assign({ atualizadoEm: new Date().toISOString() }, patch));
     espelhar(C, "aluno", a.id, Object.assign({}, a, patch));
