@@ -12,27 +12,42 @@ import { pastasACriar } from "./fichas-separar.js";
 const ROTULO = { repasse: "PR", formaturaAlunos: "Formatura", paspatur: "Paspatur" };
 
 const PASSOS = [
-  { n: 1, emoji: "🪪", titulo: "Reconhecimento e cadastro da ficha", hint: "Ler as fichas do colégio e conferir os dados dos alunos." },
-  { n: 2, emoji: "📁", titulo: "Fazer as pastas dos alunos", hint: "Separar as fotos pela ficha e criar a pasta de cada aluno." },
+  {
+    n: 1,
+    emoji: "🪪",
+    titulo: "Reconhecimento e cadastro da ficha",
+    hint: "Abra o Cadastro automático, peça a leitura das fichas do colégio e confira nome, turma e contatos de cada aluno antes de confirmar."
+  },
+  {
+    n: 2,
+    emoji: "📁",
+    titulo: "Fazer as pastas dos alunos",
+    hint: "Separe as fotos pela ficha (uma pasta por aluno) e depois crie as pastas no computador, com as fotos renomeadas dentro."
+  },
   {
     n: 3,
     emoji: "🎨",
     titulo: "Editar as pastas no Photoshop (padrão Z7)",
-    hint: "Tratamento padrão Z7 das fotos de estúdio. Marque como feito quando terminar no Photoshop."
+    hint: "No Photoshop, abra a pasta de cada aluno e aplique o tratamento padrão Z7 (cor, pele, recorte). Ao terminar todas as pastas, marque este passo como feito."
   },
   {
     n: 4,
     emoji: "🧑‍🤝‍🧑",
     titulo: "Fotos do evento — reconhecimento facial",
-    hint: "Depois do evento, descarregue as fotos na pasta do colégio e reconheça cada aluno contra as pastas já separadas."
+    hint: "Depois do evento, descarregue as fotos na pasta do colégio e rode o reconhecimento: ele acha cada aluno e copia as fotos para a pasta /evento dele. As duvidosas vão para _conferir."
   },
   {
     n: 5,
     emoji: "🎨",
     titulo: "Editar as fotos do evento (padrão Z7)",
-    hint: "Tratamento das fotos do evento. Marque como feito quando terminar no Photoshop."
+    hint: "No Photoshop, edite as fotos que entraram em cada pasta /evento com o mesmo padrão Z7 das fotos de estúdio. Ao terminar todas, marque este passo como feito."
   },
-  { n: 6, emoji: "✅", titulo: "Separar para trabalhar", hint: "Conferência final e separação para montar os produtos." }
+  {
+    n: 6,
+    emoji: "✅",
+    titulo: "Separar para trabalhar",
+    hint: "Confira quem ficou sem foto do evento (marcando “não foi à formatura” quem for o caso) e separe tudo para montar os produtos."
+  }
 ];
 
 // progresso por colégio, neste computador

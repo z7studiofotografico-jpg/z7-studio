@@ -4125,8 +4125,11 @@ button.cad-op {
   border-left-color: var(--verde, #1a8a3a);
 }
 .painel-passo.trava {
-  opacity: 0.7;
+  opacity: 0.92;
   border-left-color: var(--line);
+}
+.painel-passo.trava .painel-num {
+  opacity: 0.6;
 }
 .painel-num {
   flex: none;
