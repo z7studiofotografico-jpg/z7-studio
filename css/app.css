@@ -4069,17 +4069,29 @@ button.cad-op {
 .painel-lc {
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
-  text-align: left;
+  gap: 6px;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 10px;
-  padding: 8px 10px;
-  cursor: pointer;
+  padding: 4px 6px 4px 10px;
 }
 .painel-lc:hover {
   border-color: var(--azul);
+}
+.painel-lc-abrir {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: none;
+  border: 0;
+  padding: 6px 4px;
+  cursor: pointer;
+}
+.painel-fix {
+  flex: none;
 }
 .painel-selo {
   flex: none;

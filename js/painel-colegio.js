@@ -8,6 +8,7 @@ import * as U from "./util.js";
 import { chaveGrupo } from "./fichas.js";
 import { META_DE } from "./juntar-colegio.js";
 import { pastasACriar } from "./fichas-separar.js";
+import { abrirJuntar } from "./juntar-colegio.js";
 
 const ROTULO = { repasse: "PR", formaturaAlunos: "Formatura", paspatur: "Paspatur" };
 
@@ -140,6 +141,30 @@ export function abrirPainelColegio(C) {
     const corpo = el("div");
     p.append(corpo, U.mkBtn("Fechar", "", close));
 
+    // monta os "grupos" (um por colégio|ano) a partir da lista guardada na meta, para o juntar/corrigir
+    function gruposDoMeta(m) {
+      const ea = (m && m.escolasAno) || {};
+      return Object.keys(ea)
+        .filter(k => ea[k])
+        .map(k => {
+          const i = k.lastIndexOf("|");
+          const escola = k.slice(0, i),
+            ano = Number(k.slice(i + 1)) || "";
+          return { valor: k, nome: escola, rotulo: (ano ? ano + " · " : "") + escola, nomes: [escola], ano, n: Number(ea[k]) || 0 };
+        });
+    }
+    async function corrigirNome(c) {
+      try {
+        const m = (await C.FS.getDoc(C.FS.doc(C.db, "config", META_DE[c.colNome]))).data() || {};
+        const grupos = gruposDoMeta(m);
+        const de = grupos.find(g => g.valor === c.escola + "|" + c.ano);
+        if (!de) return U.toast("Não achei este colégio na lista.");
+        abrirJuntar(C, { grupos, de, colNome: c.colNome, metaNome: META_DE[c.colNome], aoTerminar: () => telaColegios() });
+      } catch (e) {
+        C.handleErr(e);
+      }
+    }
+
     async function telaColegios() {
       corpo.textContent = "Carregando…";
       let cols;
@@ -158,13 +183,21 @@ export function abrirPainelColegio(C) {
         const vis = cols.filter(c => !f || U.chave(c.escola).includes(f) || String(c.ano).includes(f));
         if (!vis.length) return lista.append(el("p", "hint", "Nenhum colégio encontrado."));
         vis.forEach(c => {
-          const linha = el("button", "painel-lc");
-          linha.type = "button";
+          const linha = el("div", "painel-lc");
           const sit = situacao(c);
+          const abrir = el("button", "painel-lc-abrir");
+          abrir.type = "button";
           const esq = el("div", "lc-nome");
           esq.append(el("b", null, (c.ano ? c.ano + " · " : "") + c.escola), el("small", "lc-sit " + sit.cls, sit.txt));
-          linha.append(esq, el("span", "painel-selo", ROTULO[c.colNome] || c.colNome));
-          linha.onclick = () => telaPassos(c);
+          abrir.append(esq, el("span", "painel-selo", ROTULO[c.colNome] || c.colNome));
+          abrir.onclick = () => telaPassos(c);
+          linha.append(abrir);
+          // (08/12/2026) admin: corrigir o nome bagunçado — junta/renomeia para o nome certo e acerta a lista
+          if (C.isAdmin && META_DE[c.colNome]) {
+            const bFix = U.mkBtn("🔀", "btn-sm painel-fix", () => corrigirNome(c));
+            bFix.title = "Corrigir o nome do colégio (juntar com o nome certo)";
+            linha.append(bFix);
+          }
           lista.append(linha);
         });
       };

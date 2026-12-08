@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prévia — Corrigir nome do colégio</title>
+    <style>
+      body { font-family: system-ui, sans-serif; background: #f4f5f7; margin: 0; padding: 20px; color: #1a1a1a; }
+      .sheet { max-width: 540px; margin: 0 auto; background: #fafafa; border: 1px solid #e3e3e8; border-radius: 14px; padding: 16px; }
+      h2 { margin: 0 0 4px; font-size: 1.05rem; }
+      .hint { color: #777; font-size: 0.86rem; margin: 4px 0 10px; }
+      .painel-cols { display: flex; flex-direction: column; gap: 6px; }
+      .painel-lc { display: flex; align-items: center; gap: 6px; background: #fff; border: 1px solid #e3e3e8; border-radius: 10px; padding: 4px 6px 4px 10px; }
+      .painel-lc-abrir { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; text-align: left; background: none; border: 0; padding: 6px 4px; cursor: pointer; }
+      .lc-nome { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+      .lc-nome small { color: #777; font-size: 0.82rem; }
+      .painel-selo { flex: none; font-size: 0.72rem; font-weight: 700; color: #777; background: rgba(128,128,128,0.12); border-radius: 999px; padding: 2px 8px; }
+      .btn-sm { font: inherit; font-size: 0.85rem; padding: 6px 10px; border-radius: 8px; border: 1px solid #e3e3e8; background: #fff; cursor: pointer; }
+      .painel-fix { flex: none; }
+      .field { margin: 8px 0; }
+      select { width: 100%; padding: 8px; border: 1px solid #e3e3e8; border-radius: 8px; font: inherit; }
+      .acoes { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+      .btn-primary { background: #1763d6; color: #fff; border-color: #1763d6; }
+      .box { background: #fff; border: 1px solid #e3e3e8; border-radius: 10px; padding: 12px; margin-top: 10px; }
+      .cap { max-width: 540px; margin: 12px auto 0; color: #555; font-size: 0.82rem; }
+    </style>
+  </head>
+  <body>
+    <div class="sheet">
+      <h2>🚦 Painel do colégio</h2>
+      <p class="hint">Nomes bagunçados têm o <b>🔀</b> ao lado (só admin): junta/renomeia para o nome certo e some da lista.</p>
+      <div class="painel-cols" id="lista"></div>
+    </div>
+    <div id="dlg"></div>
+    <p class="cap">Exemplo: “JOÃO PAULO II”, “COLEGIO ESTADUAL JOAO PAULO II”, “M” e “G” são o mesmo problema. Toque no 🔀, escolha o nome certo e os alunos passam pra ele (nada é apagado — só o nome muda). Clique pra testar.</p>
+    <script>
+      let cols = [
+        { escola: "C.E. João Paulo II", ano: 2024, colNome: "Formatura", n: 38 },
+        { escola: "JOÃO PAULO II", ano: 2025, colNome: "Formatura", n: 12 },
+        { escola: "COLEGIO ESTADUAL JOAO PAULO II", ano: 2021, colNome: "PR", n: 6 },
+        { escola: "C.E. Roberto Lyra", ano: 2025, colNome: "PR", n: 41 },
+        { escola: "M", ano: 2025, colNome: "PR", n: 2 },
+        { escola: "G", ano: 2025, colNome: "Formatura", n: 1 }
+      ];
+      const lista = document.getElementById("lista");
+      const dlg = document.getElementById("dlg");
+      function desenhar() {
+        lista.textContent = "";
+        cols.forEach(c => {
+          const row = document.createElement("div");
+          row.className = "painel-lc";
+          const a = document.createElement("button");
+          a.className = "painel-lc-abrir";
+          a.innerHTML = "<div class='lc-nome'><b>" + c.ano + " · " + c.escola + "</b><small>Não começou</small></div><span class='painel-selo'>" + c.colNome + "</span>";
+          row.appendChild(a);
+          const fix = document.createElement("button");
+          fix.className = "btn-sm painel-fix";
+          fix.textContent = "🔀";
+          fix.title = "Corrigir o nome do colégio";
+          fix.onclick = () => abrirJuntar(c);
+          row.appendChild(fix);
+          lista.appendChild(row);
+        });
+      }
+      function abrirJuntar(de) {
+        const outros = cols.filter(c => c !== de && c.colNome === de.colNome);
+        const opts = outros.map((c, i) => "<option value='" + cols.indexOf(c) + "'>" + c.ano + " · " + c.escola + " (" + c.n + ")</option>").join("");
+        dlg.innerHTML =
+          "<div class='sheet box'><h2>🔀 Juntar com outro colégio</h2><p class='hint'>Os " + de.n + " alunos de “" + de.ano + " · " + de.escola +
+          "” passam para o colégio escolhido. Nada é apagado; só o nome muda.</p><div class='field'><label>Colégio certo</label><select id='alvo'>" + opts +
+          "</select></div><div class='acoes'><button class='btn-sm' id='cancelar'>Cancelar</button><button class='btn-sm btn-primary' id='ok'>Juntar</button></div></div>";
+        document.getElementById("cancelar").onclick = () => (dlg.innerHTML = "");
+        document.getElementById("ok").onclick = () => {
+          const alvo = cols[Number(document.getElementById("alvo").value)];
+          alvo.n += de.n;
+          cols = cols.filter(c => c !== de);
+          dlg.innerHTML = "";
+          desenhar();
+        };
+      }
+      desenhar();
+    </script>
+  </body>
+</html>
