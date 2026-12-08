@@ -209,7 +209,8 @@ const SHELL = [
   "./js/icones.js",
   "./js/rostos-motor.js",
   "./js/rostos-separar.js",
-  "./js/rostos-tela.js"
+  "./js/rostos-tela.js",
+  "./js/reconhecimento-rosto.js"
 ];
 
 importScripts("./config.js");

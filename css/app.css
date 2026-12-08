@@ -3978,3 +3978,62 @@ button.cad-op {
 .rr-card small {
   color: var(--muted);
 }
+
+/* Reconhecer fotos do evento: conferência referência × evento (08/12/2026) */
+.match {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px;
+  margin: 6px 0;
+}
+.match .thumb-img {
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--surface-2, #eee);
+}
+.match .vs {
+  color: var(--muted);
+  font-weight: 700;
+}
+.match .info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.match .info .nm {
+  font-size: 12px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.match .info select {
+  max-width: 100%;
+}
+.match .conf {
+  align-self: flex-start;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 6px;
+}
+.match .conf.alta {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.match .conf.media {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.match .conf.baixa {
+  background: var(--accent-soft);
+  color: var(--accent);
+}

@@ -338,8 +338,12 @@ export function abrirCadastroAutomatico(C, colNome = "") {
       const bRosto = U.mkBtn("🙂 Separar por rosto", "btn-sm", () =>
         import("./rostos-tela.js").then(m => m.abrirSepararPorRosto(C)).catch(e => C.handleErr(e))
       );
+      // 🧑‍🤝‍🧑 (08/12/2026) reconhecer as fotos do evento contra os alunos já separados e copiar para "aluno/evento"
+      const bEvento = U.mkBtn("🧑‍🤝‍🧑 Reconhecer fotos do evento", "btn-sm", () =>
+        import("./reconhecimento-rosto.js").then(m => m.abrirReconhecimento(C)).catch(e => C.handleErr(e))
+      );
       const acoes = el("div", "eb-bts");
-      acoes.append(bSep, bRosto, bAlu, bFaltou);
+      acoes.append(bSep, bRosto, bEvento, bAlu, bFaltou);
       p.append(acoes, bPastas, lista, U.mkBtn("Fechar", "", close));
       const { FS, db } = C;
       async function montar() {
