@@ -181,7 +181,7 @@ function render(corpo, st, inst, ano, ref) {
   corpo.append(dados);
   // ---- dinheiro
   const r = R.resumoDinheiro(st.pags, c, st.alunos, C.P, C.isDono);
-  const k = el("div", "kpis");
+  const k = el("div", "kpis compacto");
   const kpi = (t, v, cls) => {
     const b = el("div", "kpi" + (cls ? " " + cls : ""));
     b.append(el("small", null, t), el("b", null, v));
