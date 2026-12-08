@@ -2450,6 +2450,51 @@ button.lc-linha[aria-expanded="true"] {
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
 }
+/* excluir em massa: caixa de marcar na linha e linha marcada */
+.lc-check {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--muted);
+  border-radius: 5px;
+  background: var(--surface);
+}
+button.lc-linha.lc-sel {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+button.lc-linha.lc-sel .lc-check {
+  border-color: var(--accent);
+  background: var(--accent);
+  position: relative;
+}
+button.lc-linha.lc-sel .lc-check::after {
+  content: "✓";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -3px;
+  text-align: center;
+  color: var(--accent-fg);
+  font-size: 13px;
+  font-weight: 700;
+}
+.sel-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  padding: 8px 12px;
+  margin: 8px 0;
+}
+.sel-bar .sel-conta {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
 .lc-verde {
   border-left-color: var(--ok);
 }

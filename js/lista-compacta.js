@@ -85,6 +85,23 @@ export function linhaGenerica(o) {
   if (o.passo) nome.append(el("small", "lc-passo" + (o.passoCls ? " " + o.passoCls : ""), o.passo));
   l.append(nome, el("span", "lc-selo", o.selo || ""));
   box.append(l);
+  // modo seleção (excluir em massa): a linha vira uma caixa de marcar; tocar marca/desmarca, não abre o cartão
+  if (o.selecao && o.selecao.ativo) {
+    const marcar = () => {
+      const on = o.selecao.marcado(o.id);
+      l.classList.toggle("lc-sel", on);
+      l.setAttribute("aria-pressed", String(on));
+    };
+    const cx = el("span", "lc-check");
+    cx.setAttribute("aria-hidden", "true");
+    l.prepend(cx);
+    marcar();
+    l.onclick = () => {
+      o.selecao.alternar(o.id);
+      marcar();
+    };
+    return box;
+  }
   let cartao = null;
   const abrir = sim => {
     l.setAttribute("aria-expanded", String(sim));

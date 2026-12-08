@@ -181,6 +181,7 @@ const SHELL = [
   "./js/comissoes.js",
   "./js/pagamentos.js",
   "./js/pagamentos-coleta.js",
+  "./js/selecao-massa.js",
   "./js/ajuda-vendas.js",
   "./js/limpar-dados.js",
   "./js/alteracoes.js",
