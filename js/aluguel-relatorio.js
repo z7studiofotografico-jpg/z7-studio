@@ -223,6 +223,12 @@ export async function relatorioAluguel(C, lista, filtro, insts = []) {
     const k = title(a.instNome || "?") + (porTurma ? " · " + (turmaDe(a).replace(/°/g, "º") || "sem turma") : "");
     (porCol[k] = porCol[k] || []).push(a);
   });
+  // a conta de cada colégio (o pagamento é do colégio, não da turma), somada no Resumo
+  const porEsc = {};
+  arr.forEach(a => (porEsc[title(a.instNome || "?")] = porEsc[title(a.instNome || "?")] || []).push(a));
+  const conta = Object.values(porEsc)
+    .map(contaDe)
+    .reduce((t, c) => ({ total: t.total + c.total, rec: t.rec + c.rec, falta: t.falta + c.falta }), { total: 0, rec: 0, falta: 0 });
   const u = usoDosAlunos(arr);
   const nomeInst = f.inst ? title((arr[0] || base.find(a => a.instId === f.inst) || {}).instNome || "") : "";
   const sit = (SIT_REL.find(x => x[0] === f.sit) || [])[1];
@@ -250,9 +256,24 @@ export async function relatorioAluguel(C, lista, filtro, insts = []) {
             : []),
           ["Não vai participar", arr.filter(a => a.naoParticipa).length],
           ["Só o Paspatur", arr.filter(a => a.soPaspatur && !a.naoParticipa).length],
-          ["Valor total", brl(arr.filter(a => !a.naoParticipa).reduce((t, a) => t + (Number(a.valor) || 0), 0))]
+          // (08/12/2026) o que já foi pago e quanto falta fica só aqui, no total do colégio: quem recolhe é o diretor,
+          // com a lista dele; por turma o mesmo pagamento aparecia em todas as turmas e confundia
+          ["Valor total", brl(conta.total)],
+          ["Já pago", brl(conta.rec)],
+          ["Falta pagar", brl(conta.falta)]
         ]
       },
+      ...Object.entries(porEsc)
+        .sort((a, b) => a[0].localeCompare(b[0], "pt-BR"))
+        .map(([c, l]) => [c, contaDe(l).ps.filter(p => !p.alunoId)])
+        .filter(([, pagos]) => pagos.length)
+        .map(([c, pagos]) => ({
+          titulo: "Pagamentos recebidos" + (Object.keys(porEsc).length > 1 ? " · " + c : ""),
+          tabela: {
+            cols: ["Data", "Valor", "Forma", "Obs."],
+            linhas: pagos.map(p => [U.fmtDate(p.data), brl(Number(p.valor) || 0), p.forma || "", p.obs || p.descricao || ""])
+          }
+        })),
       // quantas becas de cada tamanho, infantil e adulto separados
       // (17/11/2026) a pelerine (tamanho único) entra também; quem não vai participar não conta
       ...(arr.some(a => a.tamanho || a.becaTipo === "pelerineAzul")
@@ -298,8 +319,6 @@ export async function relatorioAluguel(C, lista, filtro, insts = []) {
       ...Object.entries(porCol)
         .sort((a, b) => a[0].localeCompare(b[0], "pt-BR"))
         .flatMap(([c, l]) => {
-          const ct = contaDe(l);
-          const pagos = ct.ps.filter(p => !p.alunoId);
           return [
             {
               titulo: title(c),
@@ -307,24 +326,9 @@ export async function relatorioAluguel(C, lista, filtro, insts = []) {
               nota: [`${l.length} aluno${l.length === 1 ? "" : "s"}`, textoRecepcionista(contratos[idC(l[0])], false)]
                 .filter(Boolean)
                 .join(" · "),
-              // (30/11/2026) o que já foi pago e quanto falta, e os pagamentos com a data
-              kpis: [
-                ["Valor total", brl(ct.total)],
-                ["Já pago", brl(ct.rec)],
-                ["Falta pagar", brl(ct.falta)]
-              ]
+              // (08/12/2026) por turma, só o valor dos kits; o já pago e o que falta ficam no Resumo
+              kpis: [[porTurma ? "Valor da turma" : "Valor dos kits", brl(l.reduce((t, a) => t + valorDe(a), 0))]]
             },
-            ...(pagos.length
-              ? [
-                  {
-                    titulo: title(c) + " · pagamentos recebidos",
-                    tabela: {
-                      cols: ["Data", "Valor", "Forma", "Obs."],
-                      linhas: pagos.map(p => [U.fmtDate(p.data), brl(Number(p.valor) || 0), p.forma || "", p.obs || p.descricao || ""])
-                    }
-                  }
-                ]
-              : []),
             {
               titulo: title(c) + " · kits e valores",
               tabela: { cols: ["Kit", "Valor de cada", "Alunos", "Total"], linhas: kitsDe(l) }
