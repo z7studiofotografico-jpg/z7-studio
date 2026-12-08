@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prévia — 🚷 Não foi à formatura</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        background: #f4f5f7;
+        margin: 0;
+        padding: 20px;
+        color: #1a1a1a;
+      }
+      .box {
+        max-width: 520px;
+        margin: 0 auto 16px;
+        background: #fff;
+        border: 1px solid #e3e3e8;
+        border-radius: 12px;
+        padding: 16px;
+      }
+      h3 {
+        margin: 0 0 10px;
+        font-size: 1rem;
+      }
+      label.chk {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 10px;
+        border: 1px solid #e3e3e8;
+        border-radius: 8px;
+        margin: 6px 0;
+        font-size: 0.92rem;
+      }
+      .lc-linha {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border: 1px solid #e3e3e8;
+        border-left: 4px solid #aaa;
+        border-radius: 10px;
+        padding: 10px;
+        background: #fff;
+      }
+      .lc-id {
+        font-weight: 700;
+        color: #777;
+        font-size: 0.82rem;
+      }
+      .lc-nome b {
+        display: block;
+      }
+      .lc-nome small {
+        color: #777;
+        font-size: 0.82rem;
+      }
+      .stage {
+        margin-left: auto;
+        font-size: 0.7rem;
+        font-weight: 700;
+        color: #1a8a3a;
+        background: rgba(26, 138, 58, 0.12);
+        border-radius: 999px;
+        padding: 3px 9px;
+      }
+      .cap {
+        max-width: 520px;
+        margin: 0 auto 10px;
+        color: #555;
+        font-size: 0.86rem;
+      }
+    </style>
+  </head>
+  <body>
+    <p class="cap">No <b>✏️ Editar aluno</b> (turma), logo abaixo de "Fez foto no colégio":</p>
+    <div class="box">
+      <h3>Editar aluno — João Vitor</h3>
+      <label class="chk"><input type="checkbox" checked /> 📸 Fez foto no colégio (estúdio montado na escola)</label>
+      <label class="chk"><input type="checkbox" checked /> 🚷 Não foi à formatura (não espera fotos do evento)</label>
+    </div>
+    <p class="cap">Na lista da turma, o aluno marcado aparece assim:</p>
+    <div class="box">
+      <div class="lc-linha">
+        <span class="lc-id">2027ABC12</span>
+        <div class="lc-nome">
+          <b>João Vitor Pereira</b>
+          <small>3º ano · Kit 03 · R$ 1.200,00 · (21) 99999-0000 · 🚷 não foi à formatura</small>
+        </div>
+        <span class="stage">QUITADO</span>
+      </div>
+    </div>
+    <p class="cap">
+      Fica guardado no aluno (com registro na linha do tempo de alterações). No passo 4 do Painel, quando o reconhecimento das
+      fotos do evento rodar, esse aluno não é cobrado por falta de fotos do evento — ele fica só com as do colégio, mesmo tendo pago.
+    </p>
+  </body>
+</html>

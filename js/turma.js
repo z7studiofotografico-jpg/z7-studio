@@ -597,7 +597,13 @@ function linha(T, f, candSet) {
     cor: saiu ? "fim" : f.entregueEm ? "verde" : q0 ? "azul" : at ? "vermelho" : sem ? "amarelo" : "cinza",
     idAluno: f.codigo,
     titulo: title(f.nome),
-    sub: [f.serie, sem ? "" : f.kit || (ehKit01(f) ? "Kit 01" : "Kit"), f.valor && !sem ? brl(f.valor) : "", f.tel]
+    sub: [
+      f.serie,
+      sem ? "" : f.kit || (ehKit01(f) ? "Kit 01" : "Kit"),
+      f.valor && !sem ? brl(f.valor) : "",
+      f.tel,
+      f.naoFoiFormatura ? "🚷 não foi à formatura" : ""
+    ]
       .filter(Boolean)
       .join(" · "),
     passo: comprou

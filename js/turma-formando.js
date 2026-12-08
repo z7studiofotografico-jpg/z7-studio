@@ -294,6 +294,14 @@ export function formFormando(ctx, T, f, preset) {
     const lFez = el("label", "chk");
     lFez.append(fezFoto, document.createTextNode(" 📸 Fez foto no colégio (estúdio montado na escola)"));
     fp.append(lFez);
+    // (08/12/2026) marcador por aluno: pagou (ou está tudo certo) mas não foi à formatura (força maior). No
+    // reconhecimento das fotos do evento, o app não cobra as fotos dele — ele só tem as fotos do colégio.
+    const naoFoi = el("input");
+    naoFoi.type = "checkbox";
+    naoFoi.checked = f ? !!f.naoFoiFormatura : false;
+    const lNaoFoi = el("label", "chk");
+    lNaoFoi.append(naoFoi, document.createTextNode(" 🚷 Não foi à formatura (não espera fotos do evento)"));
+    fp.append(lNaoFoi);
     // (08/12/2026) 👘 Beca direto no editor (só admin, aluno já cadastrado): lê e grava na ficha de Aluguel do
     // aluno — é dela que sai o relatório de separação de becas. Se o aluno não tiver ficha, cria uma sem valor
     // (R$ 0), porque a beca já está no kit da formatura (não cobra de novo).
@@ -453,14 +461,23 @@ export function formFormando(ctx, T, f, preset) {
             FS.doc(db, "formandos", f.id),
             comAlteracao(
               f,
-              { tel: novoTel, obs: novaObs, cpf: cpfNovo, endereco: endNovo, fotoColegio: fezFoto.checked, atualizadoEm: agora },
+              {
+                tel: novoTel,
+                obs: novaObs,
+                cpf: cpfNovo,
+                endereco: endNovo,
+                fotoColegio: fezFoto.checked,
+                naoFoiFormatura: naoFoi.checked,
+                atualizadoEm: agora
+              },
               C.me
             )
           );
           const campos = [
             novoTel !== (f.tel || "") ? `WhatsApp: ${f.tel || "—"} → ${novoTel || "—"}` : "",
             novaObs !== (f.obs || "") ? "observação" : "",
-            !!fezFoto.checked !== !!f.fotoColegio ? `fez foto no colégio: ${fezFoto.checked ? "sim" : "não"}` : ""
+            !!fezFoto.checked !== !!f.fotoColegio ? `fez foto no colégio: ${fezFoto.checked ? "sim" : "não"}` : "",
+            !!naoFoi.checked !== !!f.naoFoiFormatura ? `não foi à formatura: ${naoFoi.checked ? "sim" : "não"}` : ""
           ].filter(Boolean);
           if (campos.length)
             FS.addDoc(FS.collection(db, "edicoes"), {
@@ -526,6 +543,7 @@ export function formFormando(ctx, T, f, preset) {
           status: st.value,
           obs: obs.value.trim(),
           fotoColegio: fezFoto.checked,
+          naoFoiFormatura: naoFoi.checked,
           atualizadoEm: agora
         };
         if (saiu && pago) {
