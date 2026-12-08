@@ -131,11 +131,30 @@ export function abrirReconhecimento(C, inst) {
               estado.centros.push(centro(embs));
             }
           }
+          // professores: pasta "Professores" com uma foto por professor (o nome do arquivo = o professor)
+          let profs = 0;
+          try {
+            const profDir = await dir.getDirectoryHandle("Professores");
+            estado.profDir = profDir;
+            for (const f of await fotosDaPasta(profDir)) {
+              const file = await f.fh.getFile();
+              const emb = await rostoPrincipal(file);
+              if (emb) {
+                estado.alunos.push({ nome: f.nome.replace(/\.[a-z0-9]+$/i, ""), capa: await mini(file, 120), professor: true });
+                estado.centros.push(centro([emb]));
+                profs++;
+              }
+            }
+          } catch (_) {
+            /* sem pasta "Professores": tudo bem */
+          }
           if (!estado.alunos.length) {
             aviso("Não consegui achar rostos nas pastas. As fotos têm o rosto visível?");
             return (b1.disabled = false);
           }
-          aviso(`Rostos cadastrados: ${estado.alunos.length} alunos. Agora escolha as fotos do evento.`);
+          aviso(
+            `Cadastrados: ${estado.alunos.length - profs} alunos${profs ? ` e ${profs} professores` : ""}. Agora escolha as fotos do evento.`
+          );
           b2.disabled = false;
           b1.textContent = "📁 1. Rostos cadastrados ✓ (refazer)";
           b1.disabled = false;
@@ -241,7 +260,10 @@ export function abrirReconhecimento(C, inst) {
           for (const [nome, rs] of porAluno) {
             const aluno = estado.alunos.find(a => a.nome === nome);
             if (!aluno) continue;
-            const destino = await aluno.h.getDirectoryHandle("evento", { create: true });
+            // professor vai para a pasta "Professores" (todos juntos, nomeados); aluno vai para a sua pasta/evento
+            const destino = aluno.professor
+              ? estado.profDir || (await estado.dir.getDirectoryHandle("Professores", { create: true }))
+              : await aluno.h.getDirectoryHandle("evento", { create: true });
             let n = (await fotosDaPasta(destino)).length;
             for (const r of rs) {
               n++;
