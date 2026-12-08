@@ -297,7 +297,7 @@ async function carregarTudo(forcar) {
 }
 // Abre a turma com os kits do tipo de colégio e, ao fechar, atualiza os números
 // (a sigla do ID dos alunos considera os outros colégios: iniciais repetidas usam o último nome inteiro)
-const abrirTurma = (i, novo) =>
+const abrirTurma = (i, novo, extra) =>
   openTurma(
     C,
     i,
@@ -308,9 +308,16 @@ const abrirTurma = (i, novo) =>
       sigla: siglaDe(
         i.nome,
         insts.filter(x => x.id !== i.id).map(x => x.sigla || siglaDe(x.nome))
-      )
+      ),
+      ...extra
     }
   );
+// editar um aluno direto do card: abre a turma dele já no formulário de editar
+const editarFormando = f => {
+  const i = insts.find(x => x.id === f.instId);
+  if (i) abrirTurma(i, false, { editarCodigo: f.codigo });
+  else U.toast("Abra a turma do colégio para editar este aluno.");
+};
 
 // ➕ Cadastrar aluno → Venda antecipada: abre a turma do colégio já no cadastro do aluno (kit e parcelas)
 export function abrirVendaAntecipada(ctx, inst, dados) {
@@ -461,7 +468,7 @@ function cobrancas(fs) {
     .sort((a, b) => a.venc.localeCompare(b.venc) || (a.f.nome || "").localeCompare(b.f.nome || ""));
 }
 function renderCobrancas(corpo, cob) {
-  renderCobrancasVA(corpo, cob, { C, soHoje, mudarHoje: v => ((soHoje = v), render()), insts, abrirTurma, ajuda });
+  renderCobrancasVA(corpo, cob, { C, soHoje, mudarHoje: v => ((soHoje = v), render()), insts, abrirTurma, editar: editarFormando, ajuda });
 }
 
 function resumoInst(i, lst) {
@@ -495,7 +502,7 @@ function renderContrato(corpo, tipo) {
   const fs = meusForms().filter(
     f => ids.has(f.instId) && ativo(f) && (!emdia || !atrasado(f)) && (todos || (adesao ? ehKit01(f) : !ehKit01(f)))
   );
-  renderAlunosVA(corpo, fs, { C, insts, abrirTurma, ajuda }, tipo);
+  renderAlunosVA(corpo, fs, { C, insts, abrirTurma, editar: editarFormando, ajuda }, tipo);
 }
 function renderTurmas(corpo) {
   const lst = minhasInsts();

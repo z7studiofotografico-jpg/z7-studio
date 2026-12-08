@@ -201,6 +201,8 @@ function cartao(f, venc, et, at, o) {
   act.append(o.ajuda(f));
   act.append(U.mkBtn("📅 Pediu contato depois", "", () => retornoFormando(C, f)));
   const inst = o.insts.find(i => i.id === f.instId);
+  // (08/12/2026) editar o aluno direto do card (kit, turma, telefone, valor, parcelas, situação…)
+  if (o.editar) act.append(U.mkBtn("✏️ Editar", "", () => o.editar(f)));
   if (inst) act.append(U.mkBtn("Ver turma", "", () => o.abrirTurma(inst)));
   e.append(act);
   return e;

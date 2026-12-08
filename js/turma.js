@@ -289,6 +289,12 @@ export function openTurma(ctx, inst, kits, aoFechar, opcoes) {
             .filter(f => f.instId === T.inst.id)
             .sort(ordemCodigo); // na ordem do ID (como na separação das fotos); sem ID, por nome no fim
           desenhar(T);
+          // (08/12/2026) veio do card com "✏️ Editar": abre o formulário do aluno já na primeira carga
+          if (T.opcoes.editarCodigo) {
+            const alvo = T.lista.find(f => f.codigo === T.opcoes.editarCodigo);
+            T.opcoes.editarCodigo = null;
+            if (alvo) setTimeout(() => abrirFormando(T, alvo), 0);
+          }
         },
         e => {
           avisoErro(e, "carregar os alunos");
