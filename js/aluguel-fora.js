@@ -5,9 +5,9 @@ import { el, sheet, title } from "./ui.js";
 import * as U from "./util.js";
 import { nomeBeca } from "./becas-estoque.js";
 
-export function abrirBecasFora(doAno, evsAno, cobre, hoje, linha) {
+export function abrirBecasFora(doAno, evsAno, cobre, hoje, linha, C, aoMudar) {
   const alunos = doAno.filter(a => a.status === "Retirou a beca" && !a.soPaspatur && !a.naoParticipa && !cobre.has(a.instId));
-  const eventos = evsAno.filter(e => e.retirada <= hoje && !(e.devolucao && e.devolucao < hoje));
+  const eventos = evsAno.filter(e => e.retirada <= hoje && !e.devolvidoEm && !(e.devolucao && e.devolucao < hoje));
   const atrasado = d => !!d && d < hoje;
   const al = alunos.slice().sort((a, b) => String(a.devolucao || "9").localeCompare(String(b.devolucao || "9")));
   const evs = eventos.slice().sort((a, b) => String(a.devolucao || "9").localeCompare(String(b.devolucao || "9")));
@@ -42,6 +42,23 @@ export function abrirBecasFora(doAno, evsAno, cobre, hoje, linha) {
             )
           );
           d.append(n, el("span", "lc-selo", `${totEv(e)} becas`));
+          // (08/12/2026) admin: restituir ao estoque direto daqui (marca o agendamento como devolvido hoje)
+          if (C && C.isAdmin) {
+            const bR = U.mkBtn("↩ Restituir ao estoque", "btn-sm", async () => {
+              bR.disabled = true;
+              try {
+                const m = await import("./evento-becas.js");
+                await m.restituirEvento(C, e);
+                U.toast("Becas restituídas ao estoque ✅");
+                d.remove();
+                if (aoMudar) aoMudar();
+              } catch (err) {
+                bR.disabled = false;
+                C.handleErr(err);
+              }
+            });
+            d.append(bR);
+          }
           p.append(d);
         });
       }

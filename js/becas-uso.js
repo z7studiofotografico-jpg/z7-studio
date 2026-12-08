@@ -81,6 +81,7 @@ export function usoDeEvento(inst, campo, ev) {
     campo,
     retirada: b.retirada || ev.data,
     devolucao: b.devolucao || "",
+    devolvidoEm: b.devolvidoEm || "",
     becasQtd,
     faixasQtd: n(b.faixasQtd),
     capelosQtd: n(b.capelosQtd),

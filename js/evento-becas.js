@@ -302,6 +302,32 @@ export function ligarSistema(C, ponto, p, it, kind, ev, campo, close) {
 }
 
 // grava ou apaga a cópia do estoque do agendamento
+// (08/12/2026) "Restituir ao estoque" direto do "Becas fora": marca o agendamento do colégio como devolvido hoje
+// (devolvidoEm) e atualiza a cópia do estoque. e = a cópia do evento (do USO), com instId, instNome, campo e as becas.
+export async function restituirEvento(C, e) {
+  const campo = e.campo;
+  if (!e.instId || !campo) return;
+  const hoje = U.todayStr();
+  await C.FS.updateDoc(C.FS.doc(C.db, "instituicoes", e.instId), {
+    [`${campo}.becas.devolvidoEm`]: hoje,
+    atualizadoEm: new Date().toISOString()
+  });
+  const ev = {
+    data: e.dataEvento || e.retirada,
+    status: "reservado",
+    becas: {
+      retirada: e.retirada,
+      devolucao: e.devolucao,
+      devolvidoEm: hoje,
+      becasQtd: e.becasQtd,
+      tamanhosQtd: e.tamanhosQtd,
+      faixasQtd: e.faixasQtd,
+      capelosQtd: e.capelosQtd
+    }
+  };
+  await espelharEvento(C, { id: e.instId, nome: e.instNome }, campo, ev);
+}
+
 export async function espelharEvento(C, it, campo, ev) {
   const ref = C.FS.doc(C.db, USO, idEvento(it.id, campo));
   const u = usoDeEvento(it, campo, ev);

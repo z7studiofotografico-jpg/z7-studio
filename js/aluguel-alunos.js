@@ -193,7 +193,7 @@ function render() {
   const u = usoDosAlunos(doAno.filter(a => !cobre.has(a.instId)));
   const totEv = e => Object.values(e.becasQtd || {}).reduce((s, v) => s + (Number(v) || 0), 0);
   evs.forEach(e => {
-    if (e.devolucao && e.devolucao < hoje) return;
+    if (e.devolvidoEm || (e.devolucao && e.devolucao < hoje)) return;
     if (e.retirada <= hoje) u.fora += totEv(e);
     else u.reservado += totEv(e);
   });
@@ -206,7 +206,7 @@ function render() {
     const c = el("div", "kpi" + (i === 2 && atr.length ? " late" : ""));
     c.append(el("small", null, t), el("b", null, val));
     clicavel(c, () => {
-      if (i === 2) return import("./aluguel-fora.js").then(m => m.abrirBecasFora(doAno, evs, cobre, hoje, linha));
+      if (i === 2) return import("./aluguel-fora.js").then(m => m.abrirBecasFora(doAno, evs, cobre, hoje, linha, C, () => render()));
       filtro.status = ["todos", "Beca medida"][i];
       render();
     });
