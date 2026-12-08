@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prévia · Para qual número enviar a cobrança</title>
+    <style>
+      :root {
+        --vermelho: #c01622;
+        --preto: #1b1b1b;
+        --cinza: #6b7280;
+        --linha: #e5e7eb;
+      }
+      * {
+        box-sizing: border-box;
+        font-family: "Segoe UI", system-ui, sans-serif;
+      }
+      body {
+        margin: 0;
+        background: #f3f4f6;
+        color: var(--preto);
+        padding: 20px;
+      }
+      .wrap {
+        max-width: 420px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 17px;
+        margin: 0 0 4px;
+      }
+      .nota {
+        color: var(--cinza);
+        font-size: 13px;
+        margin: 0 0 16px;
+      }
+      .card {
+        background: #fff;
+        border: 1px solid var(--linha);
+        border-radius: 14px;
+        padding: 14px;
+        margin-bottom: 18px;
+      }
+      .card h2 {
+        font-size: 14px;
+        margin: 0 0 10px;
+      }
+      .btn {
+        display: block;
+        width: 100%;
+        text-align: left;
+        border: 1px solid var(--linha);
+        border-radius: 10px;
+        padding: 11px 13px;
+        margin: 8px 0;
+        font-size: 14px;
+        cursor: pointer;
+        background: #fff;
+      }
+      .btn-primary {
+        background: var(--vermelho);
+        color: #fff;
+        border-color: var(--vermelho);
+        font-weight: 600;
+      }
+      .btn-danger {
+        background: #fff;
+        color: var(--vermelho);
+        border: 1.5px solid var(--vermelho);
+        font-weight: 600;
+      }
+      .btn-plain {
+        color: var(--cinza);
+        text-align: center;
+      }
+      .aviso {
+        color: var(--vermelho);
+        font-size: 13px;
+        margin: 0 0 6px;
+      }
+      .legenda {
+        font-size: 12.5px;
+        color: var(--cinza);
+        margin: 10px 2px 0;
+        line-height: 1.5;
+      }
+      .tag {
+        display: inline-block;
+        font-size: 11px;
+        background: #fee2e2;
+        color: var(--vermelho);
+        border-radius: 6px;
+        padding: 1px 6px;
+        margin-left: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>💬 Cobrar — para qual número enviar</h1>
+      <p class="nota">
+        Hoje a cobrança ia sempre pro número "principal" do aluno, e às vezes esse número é o do estúdio. Agora, quando o
+        aluno tem mais de um número (ou o único salvo é da empresa), aparece esta pergunta antes de abrir o WhatsApp.
+      </p>
+
+      <div class="card">
+        <h2>Para qual número enviar?</h2>
+        <button class="btn btn-primary">(21) 98888-1234 · Formando</button>
+        <button class="btn btn-primary">(21) 97777-5678 · Responsável Maria</button>
+        <button class="btn btn-danger">⚠️ (21) 99881-7771 · principal (número do estúdio)</button>
+        <button class="btn btn-plain">Cancelar</button>
+      </div>
+
+      <p class="legenda">
+        • Os números do <b>próprio aluno</b> (dos contatos e telefones dele) aparecem em vermelho cheio.<br />
+        • Os números <b>da empresa</b> (os de Ajustes: funil, cobrança, formatura…) aparecem com a borda vermelha e o aviso
+        <span class="tag">número do estúdio</span>, pra você não mandar a cobrança pro estúdio sem querer.<br />
+        • Quando o aluno tem <b>só um número</b> (e não é da empresa), vai direto, sem perguntar — igual hoje.
+      </p>
+
+      <div class="card">
+        <h2>Como fica quando só tem número da empresa salvo</h2>
+        <p class="aviso">⚠️ Só há número da empresa salvo neste aluno. Confira antes de enviar.</p>
+        <button class="btn btn-danger">⚠️ (21) 99881-7771 · principal (número do estúdio)</button>
+        <button class="btn btn-plain">Cancelar</button>
+      </div>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prévia · rodapé dos botões</title>
+<style>
+  :root{
+    --bg:#f6f4f0; --surface:#fff; --fg:#1d1a17; --muted:#6e675f;
+    --line:rgba(29,26,23,.1); --accent:#b4332a; --accent-fg:#fff; --ok:#1d6a40;
+  }
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,Segoe UI,Arial,sans-serif;padding:24px}
+  h2{font-family:Georgia,"Times New Roman",serif;font-weight:600;margin:0 0 4px}
+  .legenda{color:var(--muted);margin:0 0 12px;font-size:.92rem}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;max-width:680px;margin:0 0 28px}
+  .card .aluno{font-family:ui-monospace,Consolas,monospace;background:#eeebe5;border-radius:6px;padding:2px 8px;font-weight:700;font-size:.82rem}
+  .card .nome{margin:10px 0 2px;font-weight:600}
+  .card .sub{color:var(--muted);font-size:.86rem;margin:0 0 6px}
+
+  /* ---- base dos botões (igual ao app) ---- */
+  .btn{border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:8px;
+       padding:5px 9px;font-weight:600;font-size:.85rem;display:inline-flex;align-items:center;
+       justify-content:center;gap:4px;min-height:32px;cursor:pointer}
+  .btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+  .btn-ok{color:var(--ok);border-color:var(--ok)}
+
+  .actions{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+
+  /* ================= ANTES (como está hoje: tudo numa linha só) ================= */
+  .antes .actions{display:flex;flex-wrap:nowrap;overflow:hidden;gap:4px}
+  .antes .actions .btn{flex:1 1 auto;min-width:0;white-space:normal;line-height:1.15;
+       font-size:clamp(.66rem,1.1vw,.82rem);padding:4px 6px;min-height:30px}
+
+  /* ================= DEPOIS (correção: grade de botões do mesmo tamanho) ========= */
+  .depois .actions{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));
+       grid-auto-rows:1fr;gap:6px;align-items:stretch}
+  .depois .actions .btn{width:100%;height:100%;min-height:36px;white-space:normal;line-height:1.15;text-align:center}
+</style>
+</head>
+<body>
+
+<div class="antes">
+  <h2>Antes (como está agora)</h2>
+  <p class="legenda">13 botões espremidos numa linha só: ficam estreitos, o texto quebra torto e as alturas ficam diferentes.</p>
+  <div class="card">
+    <span class="aluno">26CIEP433-97</span>
+    <div class="nome">Thayanara</div>
+    <div class="sub">CIEP 433 - Togo Renan Soares Kanela · 3013 · 2026</div>
+    <div class="actions" id="a"></div>
+  </div>
+</div>
+
+<div class="depois">
+  <h2>Depois (correção)</h2>
+  <p class="legenda">Grade de botões do mesmo tamanho, alinhados. Quando não cabem, passam para a linha de baixo — sem espremer e sem rolagem lateral.</p>
+  <div class="card">
+    <span class="aluno">26CIEP433-97</span>
+    <div class="nome">Thayanara</div>
+    <div class="sub">CIEP 433 - Togo Renan Soares Kanela · 3013 · 2026</div>
+    <div class="actions" id="d"></div>
+  </div>
+</div>
+
+<script>
+  var botoes = [
+    ["📅 Data de retorno","btn-primary"],
+    ["Pagou 💰","btn-ok"],
+    ["📅 Pediu contato depois",""],
+    ["📤 Passar para a equipe",""],
+    ["⬇️ Caído",""],
+    ["Editar dados",""],
+    ["✋ Estou respondendo",""],
+    ["Quer ver a prévia ✓","btn-ok"],
+    ["🆘 Ajuda de vendas",""],
+    ["Remarcar +1d",""],
+    ["Não quer",""],
+    ["Número errado",""],
+    ["Notas",""]
+  ];
+  ["a","d"].forEach(function(id){
+    var box=document.getElementById(id);
+    botoes.forEach(function(b){
+      var el=document.createElement("button");
+      el.className="btn "+(b[1]||"");
+      el.textContent=b[0];
+      box.appendChild(el);
+    });
+  });
+</script>
+</body>
+</html>

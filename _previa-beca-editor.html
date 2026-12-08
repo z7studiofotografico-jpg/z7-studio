@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Prévia · Beca no Editar aluno</title>
+<style>
+  :root{--bg:#f6f4f0;--surface:#fff;--fg:#1d1a17;--muted:#6e675f;--line:rgba(29,26,23,.12);--chip:#eeebe5;--accent:#b3202a;
+    --ft:"Newsreader",Georgia,serif;--fb:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  @media(prefers-color-scheme:dark){:root{--bg:#141312;--surface:#1b1a18;--fg:#efebe4;--muted:#a39d94;--line:rgba(239,235,228,.1);--chip:#262422;--accent:#e0555e}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--fb);padding:18px;max-width:620px;margin:0 auto}
+  h2{font-family:var(--ft);font-weight:500;font-size:1.5rem;margin:.2em 0 .6em}
+  .aviso{background:#fff8e6;border:1px solid #e9d8a6;color:#7a5b00;border-radius:10px;padding:10px 12px;font-size:.88rem;margin-bottom:14px}
+  @media(prefers-color-scheme:dark){.aviso{background:#2a2410;border-color:#5a4a1a;color:#e0c56a}}
+  .ctx{opacity:.5;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:.9rem}
+  .bloco{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:14px}
+  .bloco h3{font-family:var(--ft);font-weight:500;margin:0 0 2px;font-size:1.1rem}
+  .bloco .sub{color:var(--muted);font-size:.84rem;margin:0 0 12px}
+  .g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  @media(max-width:560px){.g3{grid-template-columns:1fr 1fr}.g2{grid-template-columns:1fr}}
+  label.f{display:flex;flex-direction:column;gap:4px;font-size:.8rem;color:var(--muted)}
+  select,input{font-family:var(--fb);font-size:.95rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);padding:8px 10px}
+  .chk{display:flex;align-items:center;gap:8px;font-size:.9rem;color:var(--fg);margin-top:10px}
+  .nota{color:var(--muted);font-size:.84rem;line-height:1.5;background:var(--chip);border-radius:10px;padding:10px 12px;margin-top:12px}
+  .nota b{color:var(--fg)}
+</style></head>
+<body>
+  <div class="aviso">🔒 Prévia — nada publicado. É a nova seção <b>👘 Beca</b> dentro do <b>✏️ Editar aluno</b> (Venda Antecipada / Formatura).</div>
+  <h2>✏️ Editar aluno</h2>
+  <div class="ctx">… Aluno · Kit e venda · Pagamento · Observação · 📸 Fez foto no colégio … <i>(o que já existe)</i></div>
+
+  <div class="bloco">
+    <h3>👘 Beca</h3>
+    <p class="sub">Entra na ficha de Aluguel de becas e sai no relatório de separação.</p>
+    <div class="g3">
+      <label class="f">Beca
+        <select><option>Beca tradicional preta</option><option>Beca pelerine azul</option><option>Beca infantil azul</option><option>Beca infantil preta</option><option>Beca americana</option><option>— sem beca —</option></select>
+      </label>
+      <label class="f">Tamanho
+        <select><option value="">tamanho</option><option>PPP</option><option>PP</option><option>P</option><option selected>M</option><option>G</option><option>GG</option><option>XG</option><option>XXG</option><option>EXG</option></select>
+      </label>
+      <label class="f">Faixa
+        <select><option>Sem faixa</option><option>Faixa azul</option><option>Faixa vermelha</option></select>
+      </label>
+    </div>
+    <div class="g2">
+      <label class="f">Capelo
+        <select><option>Sem capelo</option><option>Capelo</option></select>
+      </label>
+    </div>
+    <label class="chk"><input type="checkbox"/> Menos longa (P1, M1…)</label>
+    <div class="nota">
+      <b>Como o salvar funciona:</b><br>
+      • Se o aluno <b>já tem ficha no Aluguel de becas</b> → eu só atualizo o tipo e o tamanho ali (aparece na medição e no relatório de separação).<br>
+      • Se <b>não tem</b> → eu crio a ficha de beca do aluno <b>sem valor</b> (R$ 0), só pra beca entrar no estoque/relatório — não cobra de novo, porque a beca já está no kit da formatura.<br>
+      • Se escolher <b>“— sem beca —”</b>, não cria nada.
+    </div>
+  </div>
+</body></html>

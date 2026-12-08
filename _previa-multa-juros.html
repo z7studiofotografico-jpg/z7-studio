@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prévia · Multa e juros na cobrança</title>
+    <style>
+      :root {
+        --vermelho: #c01622;
+        --preto: #1b1b1b;
+        --cinza: #6b7280;
+        --linha: #e5e7eb;
+        --verde: #15803d;
+      }
+      * { box-sizing: border-box; font-family: "Segoe UI", system-ui, sans-serif; }
+      body { margin: 0; background: #f3f4f6; color: var(--preto); padding: 20px; }
+      .wrap { max-width: 560px; margin: 0 auto; }
+      h1 { font-size: 18px; margin: 0 0 4px; }
+      h2 { font-size: 15px; margin: 0 0 10px; }
+      .nota { color: var(--cinza); font-size: 13px; margin: 0 0 16px; }
+      .card { background: #fff; border: 1px solid var(--linha); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
+      table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+      th, td { text-align: right; padding: 7px 8px; border-bottom: 1px solid var(--linha); }
+      th:first-child, td:first-child { text-align: left; }
+      th { color: var(--cinza); font-weight: 600; }
+      .tot { color: var(--vermelho); font-weight: 700; }
+      .regra { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 10px; padding: 10px 12px; font-size: 13px; margin: 0 0 14px; }
+      ul { margin: 6px 0 0; padding-left: 18px; font-size: 13.5px; line-height: 1.6; }
+      .msg { background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 12px; font-size: 13px; white-space: pre-wrap; line-height: 1.5; }
+      .sel { border: 1px solid var(--linha); border-radius: 8px; padding: 9px 11px; font-size: 13.5px; margin: 6px 0; }
+      .hint { color: var(--vermelho); font-size: 12.5px; margin: 4px 2px 0; }
+      .ok { color: var(--verde); font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>💰 Multa e juros na parcela em atraso</h1>
+      <p class="nota">Como ficou — ainda não publiquei. Igual regra jurídica que você pediu.</p>
+
+      <div class="regra">
+        <b>Regra:</b> multa de <b>2% uma vez</b> + juros de mora de <b>1% ao mês</b>, proporcional por dia (1% ÷ 30 por
+        dia de atraso), contando do <b>dia seguinte ao vencimento</b>. Em dia = sem acréscimo.
+      </div>
+
+      <div class="card">
+        <h2>Exemplo: parcela de R$ 150,00</h2>
+        <table>
+          <tr><th>Atraso</th><th>Multa 2%</th><th>Juros 1%/mês</th><th>Total a pagar</th></tr>
+          <tr><td>Em dia</td><td>—</td><td>—</td><td class="ok">R$ 150,00</td></tr>
+          <tr><td>10 dias</td><td>R$ 3,00</td><td>R$ 0,50</td><td class="tot">R$ 153,50</td></tr>
+          <tr><td>20 dias</td><td>R$ 3,00</td><td>R$ 1,00</td><td class="tot">R$ 154,00</td></tr>
+          <tr><td>30 dias</td><td>R$ 3,00</td><td>R$ 1,50</td><td class="tot">R$ 154,50</td></tr>
+          <tr><td>60 dias</td><td>R$ 3,00</td><td>R$ 3,00</td><td class="tot">R$ 156,00</td></tr>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>Onde entra</h2>
+        <ul>
+          <li><b>Boleto do Inter</b> (na hora e pelo robô): sai configurado com multa 2% + juros 1%/mês — o <b>banco cobra sozinho</b> depois do vencimento.</li>
+          <li><b>Pix que vem no boleto</b>: também já respeita multa/juros do banco.</li>
+          <li><b>Pix "pagar agora"</b>: valor cheio (é pra pagar na hora, sem atraso) — como você aprovou.</li>
+          <li><b>Parcela já atrasada que você gera agora</b>: como o banco não aceita vencimento no passado, o valor do boleto/Pix <b>já vem com a multa e os juros do atraso que já correu</b>, e o banco segue cobrando a partir do novo vencimento se atrasar de novo.</li>
+          <li><b>Botões 💠 Pix / 📄 Boleto</b>: o valor aparece já com multa e juros (dá pra mudar à mão numa negociação).</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <h2>No botão 💠 Pix / 📄 Boleto (parcela atrasada 20 dias)</h2>
+        <div class="sel">Referente a: <b>Parcela 3 de 10 · nov/2026 · R$ 154,00 (c/ multa e juros)</b></div>
+        <div class="sel">Valor (R$) — dá para mudar para negociar: <b>154,00</b></div>
+        <p class="hint">Inclui multa de 2% e juros de 1%/mês do atraso: +R$ 4,00.</p>
+      </div>
+
+      <div class="card">
+        <h2>Mensagem de cobrança (sem boleto gerado ainda)</h2>
+        <div class="msg">Oi, Maria! Aqui é do Z7 Studio 📸 Passando para lembrar da parcela 3/10 do kit da formatura, de R$ 154,00, que venceu dia 18/11.
+Chave Pix: 21998817771
+(O valor já inclui multa de 2% e juros de 20 dia(s) de atraso.)
+Pode me mandar o comprovante por aqui? Se já pagou, é só desconsiderar 😊</div>
+      </div>
+    </div>
+  </body>
+</html>

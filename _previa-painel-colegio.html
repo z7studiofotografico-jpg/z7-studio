@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prévia — 🚦 Painel do colégio</title>
+    <style>
+      :root {
+        --card: #fff;
+        --line: #e3e3e8;
+        --muted: #777;
+        --azul: #1763d6;
+        --verde: #1a8a3a;
+        --amarelo: #b67b00;
+        --chip: rgba(128, 128, 128, 0.12);
+        --fg: #1a1a1a;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+        background: #f4f5f7;
+        color: var(--fg);
+        margin: 0;
+        padding: 20px;
+      }
+      .sheet {
+        max-width: 560px;
+        margin: 0 auto;
+        background: #fafafa;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 16px;
+      }
+      h2 {
+        margin: 0 0 4px;
+        font-size: 1.1rem;
+      }
+      .hint {
+        color: var(--muted);
+        font-size: 0.88rem;
+        margin: 4px 0;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+      }
+      .btn-sm {
+        font-size: 0.85rem;
+        padding: 6px 10px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: #fff;
+      }
+      .btn-primary {
+        background: var(--azul);
+        color: #fff;
+        border-color: var(--azul);
+      }
+      /* === estilos do painel (iguais ao app.css) === */
+      .painel-cols {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin: 8px 0;
+      }
+      .painel-lc {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        text-align: left;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 8px 10px;
+      }
+      .painel-lc:hover {
+        border-color: var(--azul);
+      }
+      .lc-nome {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        flex: 1;
+        min-width: 0;
+      }
+      .lc-nome b {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .lc-nome small {
+        color: var(--muted);
+        font-size: 0.82rem;
+      }
+      .painel-selo {
+        flex: none;
+        font-size: 0.72rem;
+        font-weight: 700;
+        color: var(--muted);
+        background: var(--chip);
+        border-radius: 999px;
+        padding: 2px 8px;
+      }
+      .lc-sit.ok {
+        color: var(--verde);
+      }
+      .lc-sit.espera {
+        color: var(--amarelo);
+        font-weight: 600;
+      }
+      .painel-busca {
+        width: 100%;
+        margin-top: 4px;
+        padding: 8px 10px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+      }
+      .painel-topo {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 8px;
+      }
+      .painel-passo {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-left: 4px solid var(--line);
+        border-radius: 10px;
+        padding: 10px;
+        margin-bottom: 8px;
+      }
+      .painel-passo.ok {
+        border-left-color: var(--verde);
+      }
+      .painel-passo.trava {
+        opacity: 0.7;
+      }
+      .painel-num {
+        flex: none;
+        width: 26px;
+        height: 26px;
+        border-radius: 999px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        background: var(--chip);
+      }
+      .painel-passo.ok .painel-num {
+        background: var(--verde);
+        color: #fff;
+      }
+      .painel-meio {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .painel-meio b {
+        font-size: 0.95rem;
+      }
+      .painel-chip {
+        align-self: flex-start;
+        font-size: 0.8rem;
+        color: var(--muted);
+        background: var(--chip);
+        border-radius: 999px;
+        padding: 2px 8px;
+      }
+      .painel-acoes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 2px;
+      }
+      .nota {
+        max-width: 560px;
+        margin: 14px auto 0;
+        font-size: 0.82rem;
+        color: #555;
+        background: #fffbe9;
+        border: 1px solid #f0e3a8;
+        border-radius: 10px;
+        padding: 10px 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="sheet" id="app"></div>
+    <div class="nota">
+      Prévia com colégios de exemplo. O trava é <b>por colégio</b>: o Ney está adiantado e parado esperando as fotos do evento,
+      enquanto o João Paulo ainda está no começo — e você pode entrar em qualquer um sem que um prenda o outro. Clique nos colégios e nos
+      passos para ver o comportamento (o progresso fica guardado no navegador, igual ao app).
+    </div>
+    <script>
+      const ROTULO = { repasse: "PR", formaturaAlunos: "Formatura" };
+      const PASSOS = [
+        { n: 1, emoji: "🪪", titulo: "Reconhecimento e cadastro da ficha", hint: "Ler as fichas do colégio e conferir os dados dos alunos." },
+        { n: 2, emoji: "📁", titulo: "Fazer as pastas dos alunos", hint: "Separar as fotos pela ficha e criar a pasta de cada aluno." },
+        { n: 3, emoji: "🎨", titulo: "Editar as pastas no Photoshop (padrão Z7)", hint: "Tratamento padrão Z7 das fotos de estúdio. Marque como feito quando terminar no Photoshop." },
+        { n: 4, emoji: "🧑‍🤝‍🧑", titulo: "Fotos do evento — reconhecimento facial", hint: "Depois do evento, descarregue as fotos na pasta do colégio e reconheça cada aluno contra as pastas já separadas." },
+        { n: 5, emoji: "🎨", titulo: "Editar as fotos do evento (padrão Z7)", hint: "Tratamento das fotos do evento. Marque como feito quando terminar no Photoshop." },
+        { n: 6, emoji: "✅", titulo: "Separar para trabalhar", hint: "Conferência final e separação para montar os produtos." }
+      ];
+      const COLS = [
+        { escola: "Colégio Ney Pereira", ano: 2027, colNome: "formaturaAlunos" },
+        { escola: "Colégio João Paulo I", ano: 2027, colNome: "formaturaAlunos" },
+        { escola: "C.E. Roberto Lyra", ano: 2027, colNome: "repasse" }
+      ];
+      // progresso de exemplo pré-carregado (só na 1ª vez)
+      const chaveLocal = i => "z7painelPrev:" + i.escola + "|" + i.ano + "|" + i.colNome;
+      function seed() {
+        if (localStorage.getItem("z7painelPrevSeed")) return;
+        localStorage.setItem(chaveLocal(COLS[0]), JSON.stringify({ 1: 1, 2: 1, 3: 1 })); // Ney: adiantado, esperando evento
+        localStorage.setItem(chaveLocal(COLS[1]), JSON.stringify({ 1: 1 })); // João Paulo: no passo 2
+        localStorage.setItem("z7painelPrevSeed", "1");
+      }
+      const ler = i => {
+        try {
+          return JSON.parse(localStorage.getItem(chaveLocal(i)) || "{}") || {};
+        } catch (_) {
+          return {};
+        }
+      };
+      const grava = (i, p) => localStorage.setItem(chaveLocal(i), JSON.stringify(p));
+      function situacao(i) {
+        const prog = ler(i),
+          feito = n => !!prog[n],
+          total = PASSOS.filter(p => feito(p.n)).length;
+        if (!total) return { txt: "Não começou", cls: "" };
+        if (total === PASSOS.length) return { txt: "✅ Concluído", cls: "ok" };
+        if (feito(3) && !feito(4)) return { txt: "⏸ Adiantado — aguardando as fotos do evento", cls: "espera" };
+        const prox = PASSOS.find(p => !feito(p.n));
+        return { txt: "No passo " + (prox ? prox.n : "?") + " de " + PASSOS.length, cls: "" };
+      }
+      const app = document.getElementById("app");
+      const btn = (txt, cls, fn) => {
+        const b = document.createElement("button");
+        b.className = cls;
+        b.textContent = txt;
+        b.onclick = fn;
+        return b;
+      };
+      function telaColegios() {
+        app.innerHTML = "<h2>🚦 Painel do colégio</h2><p class='hint'>Escolha o colégio para seguir os 6 passos em ordem.</p>";
+        const lista = document.createElement("div");
+        lista.className = "painel-cols";
+        COLS.forEach(c => {
+          const sit = situacao(c);
+          const linha = document.createElement("button");
+          linha.className = "painel-lc";
+          linha.innerHTML =
+            "<div class='lc-nome'><b>" + c.ano + " · " + c.escola + "</b><small class='lc-sit " + sit.cls + "'>" + sit.txt + "</small></div><span class='painel-selo'>" + (ROTULO[c.colNome] || c.colNome) + "</span>";
+          linha.onclick = () => telaPassos(c);
+          lista.appendChild(linha);
+        });
+        app.appendChild(lista);
+        const busca = document.createElement("input");
+        busca.className = "painel-busca";
+        busca.placeholder = "Digite o nome do colégio";
+        app.appendChild(busca);
+      }
+      function telaPassos(item) {
+        const prog = ler(item),
+          feito = n => !!prog[n];
+        app.innerHTML = "<h2>🚦 Painel do colégio</h2>";
+        const topo = document.createElement("div");
+        topo.className = "painel-topo";
+        topo.innerHTML = "<b>" + item.ano + " · " + item.escola + " · " + (ROTULO[item.colNome] || item.colNome) + "</b>";
+        topo.appendChild(btn("↩ Trocar colégio", "btn-sm", telaColegios));
+        app.appendChild(topo);
+        const marcar = (n, v) => {
+          if (v) prog[n] = 1;
+          else delete prog[n];
+          grava(item, prog);
+          telaPassos(item);
+        };
+        PASSOS.forEach(passo => {
+          const travado = passo.n > 1 && !feito(passo.n - 1),
+            pronto = feito(passo.n);
+          const linha = document.createElement("div");
+          linha.className = "painel-passo" + (pronto ? " ok" : travado ? " trava" : "");
+          const meio = document.createElement("div");
+          meio.className = "painel-meio";
+          meio.innerHTML = "<b>" + passo.emoji + " " + passo.titulo + "</b><p class='hint'>" + passo.hint + "</p>";
+          let chip = "";
+          if (pronto) chip = "✅ Feito";
+          else if (travado) chip = "🔒 Conclua o passo " + (passo.n - 1);
+          else if (passo.n === 1) chip = "Sem fichas pendentes";
+          else if (passo.n === 2) chip = "3 pasta(s) para criar";
+          if (chip) {
+            const c = document.createElement("span");
+            c.className = "painel-chip";
+            c.textContent = chip;
+            meio.appendChild(c);
+          }
+          if (!travado && !pronto) {
+            const acoes = document.createElement("div");
+            acoes.className = "painel-acoes";
+            if (passo.n === 1) acoes.appendChild(btn("🤖 Abrir cadastro automático", "btn-sm btn-primary", () => {}));
+            if (passo.n === 2) {
+              acoes.appendChild(btn("📂 Separar pela ficha", "btn-sm", () => {}));
+              acoes.appendChild(btn("📁 Criar as pastas", "btn-sm btn-primary", () => {}));
+            }
+            if (passo.n === 4) acoes.appendChild(btn("🧑‍🤝‍🧑 Reconhecer fotos do evento", "btn-sm btn-primary", () => {}));
+            if (acoes.children.length) meio.appendChild(acoes);
+          }
+          const num = document.createElement("span");
+          num.className = "painel-num";
+          num.textContent = pronto ? "✓" : passo.n;
+          linha.appendChild(num);
+          linha.appendChild(meio);
+          if (pronto) linha.appendChild(btn("↩ Desfazer", "btn-sm", () => marcar(passo.n, false)));
+          else if (!travado) linha.appendChild(btn("✓ Marcar como feito", "btn-sm", () => marcar(passo.n, true)));
+          app.appendChild(linha);
+        });
+      }
+      seed();
+      telaColegios();
+    </script>
+  </body>
+</html>

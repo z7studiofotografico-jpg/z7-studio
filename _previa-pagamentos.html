@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Prévia · 💳 Pagamentos (Z7)</title>
+<style>
+  :root{
+    --bg:#f6f4f0; --surface:#fff; --fg:#1d1a17; --muted:#6e675f; --line:rgba(29,26,23,.1);
+    --chip:#eeebe5; --next:#faf8f4; --accent:#b3202a; --late:#b3202a;
+    --f-title:"Newsreader",Georgia,"Times New Roman",serif;
+    --f-body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --f-mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+    --boleto:#1e6b8c; --pix:#1f8a5b; --cartao:#7a4bbf; --dinheiro:#9a6b12;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{--bg:#141312;--surface:#1b1a18;--fg:#efebe4;--muted:#a39d94;--line:rgba(239,235,228,.09);--chip:#262422;--next:#201e1c;
+      --boleto:#5ab3d6;--pix:#4fd39a;--cartao:#b89be6;--dinheiro:#e0b85a;}
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body);font-weight:400;-webkit-font-smoothing:antialiased;padding:18px;max-width:900px;margin:0 auto}
+  h2{font-family:var(--f-title);font-weight:500;letter-spacing:-.01em;margin:.2em 0 .1em;font-size:1.7rem}
+  .sub{color:var(--muted);font-size:.92rem;margin:0 0 14px}
+  .tabs{display:flex;gap:8px;margin:8px 0 12px;flex-wrap:wrap}
+  .tab{font-family:var(--f-body);font-weight:500;font-size:.95rem;border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:8px;padding:7px 14px;cursor:pointer}
+  .tab[aria-selected=true]{background:var(--bar,#151413);color:#f2efe9;border-color:transparent}
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+  .chip{font-weight:500;font-size:.9rem;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:6px 12px;cursor:pointer}
+  .chip[aria-pressed=true]{background:var(--chip)}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0 0 16px}
+  .kpi{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+  .kpi small{font-weight:500;color:var(--muted);font-size:.82rem}
+  .kpi b{font-weight:500;font-size:1.5rem;font-variant-numeric:tabular-nums}
+  .kpi.total b{color:var(--accent)}
+  @media(max-width:600px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  .box{border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden;margin-bottom:16px}
+  .box-h{padding:12px 14px;border-bottom:1px solid var(--line)}
+  .box-h h3{font-family:var(--f-title);font-weight:500;margin:0;font-size:1.1rem}
+  .box-h small{color:var(--muted);font-size:.85rem}
+  .filtros{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+  .busca{flex:1;min-width:150px;border:1px solid var(--line);border-radius:8px;background:var(--next);padding:8px 10px;color:var(--fg);font-size:.9rem}
+  .row{display:grid;grid-template-columns:72px 1fr auto auto;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
+  .row:first-child{border-top:0}
+  .data{color:var(--muted);font-size:.82rem;font-variant-numeric:tabular-nums}
+  .quem{min-width:0}
+  .quem b{font-weight:600;font-size:.95rem}
+  .quem small{display:block;color:var(--muted);font-size:.8rem}
+  .id{font-family:var(--f-mono);font-size:.82rem;font-weight:600;background:var(--chip);border-radius:6px;padding:1px 6px;margin-right:6px}
+  .valor{font-weight:600;font-variant-numeric:tabular-nums;font-size:.98rem}
+  .selo{font-size:.78rem;font-weight:600;border-radius:999px;padding:3px 10px;white-space:nowrap;border:1px solid currentColor}
+  .s-boleto{color:var(--boleto)} .s-pix{color:var(--pix)} .s-cartao{color:var(--cartao)} .s-dinheiro{color:var(--dinheiro)}
+  @media(max-width:600px){
+    .row{grid-template-columns:1fr auto;grid-template-areas:"quem valor" "meta meta";row-gap:4px}
+    .row .data{grid-area:meta;order:3} .row .quem{grid-area:quem} .row .selo{grid-area:meta;justify-self:start}
+    .row .valor{grid-area:valor}
+    .row .data,.row .selo{display:inline-block;margin-right:8px}
+  }
+  .note{color:var(--muted);font-size:.85rem;line-height:1.5;background:var(--next);border:1px dashed var(--line);border-radius:10px;padding:12px 14px}
+  .aviso{background:#fff8e6;border:1px solid #e9d8a6;color:#7a5b00;border-radius:10px;padding:8px 12px;font-size:.85rem;margin-bottom:12px}
+  @media(prefers-color-scheme:dark){.aviso{background:#2a2410;border-color:#5a4a1a;color:#e0c56a}}
+</style>
+</head>
+<body>
+  <div class="aviso">🔒 Prévia — só exemplo de visual. Dados fictícios. A tela fica <b>só para admin</b> (você e a Luciana).</div>
+
+  <h2>💳 Pagamentos</h2>
+  <p class="sub">Tudo o que entra e o que sai de comissão, num lugar só.</p>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" aria-selected="true">💵 Recebimentos</button>
+    <button class="tab" role="tab" aria-selected="false">💰 Comissões</button>
+  </div>
+
+  <div class="chips">
+    <button class="chip" aria-pressed="true">Este mês</button>
+    <button class="chip" aria-pressed="false">Mês passado</button>
+    <button class="chip" aria-pressed="false">Este ano</button>
+    <button class="chip" aria-pressed="false">Últimos 12 meses</button>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi total"><small>Total recebido</small><b>R$ 18.430</b></div>
+    <div class="kpi"><small>📄 Boleto</small><b>R$ 9.120</b></div>
+    <div class="kpi"><small>⚡ Pix</small><b>R$ 5.260</b></div>
+    <div class="kpi"><small>💳 Cartão</small><b>R$ 4.050</b></div>
+  </div>
+
+  <div class="box">
+    <div class="box-h"><h3>Pagamentos recebidos</h3><small>Este mês · 24 pagamentos</small></div>
+    <div class="filtros">
+      <button class="chip" aria-pressed="true">Todas</button>
+      <button class="chip" aria-pressed="false">📄 Boleto</button>
+      <button class="chip" aria-pressed="false">⚡ Pix</button>
+      <button class="chip" aria-pressed="false">💳 Cartão</button>
+      <input class="busca" placeholder="🔎 digite o nome…" />
+    </div>
+
+    <div class="row">
+      <span class="data">05/12</span>
+      <span class="quem"><b><span class="id">26CEPNCP-26</span>Gabrielle de Oliveira</b><small>Venda antecipada · C.E. Ney Cidade Palmeiro</small></span>
+      <span class="selo s-boleto">📄 Boleto</span>
+      <span class="valor">R$ 41,00</span>
+    </div>
+    <div class="row">
+      <span class="data">04/12</span>
+      <span class="quem"><b><span class="id">26CIEP156-12</span>Katia Coelho (resp.)</b><small>Venda antecipada · CIEP 156 Dr. Albert Sabin</small></span>
+      <span class="selo s-pix">⚡ Pix</span>
+      <span class="valor">R$ 55,00</span>
+    </div>
+    <div class="row">
+      <span class="data">03/12</span>
+      <span class="quem"><b>Mariana Alves</b><small>Ensaio de formatura · sinal (site)</small></span>
+      <span class="selo s-cartao">💳 Cartão</span>
+      <span class="valor">R$ 150,00</span>
+    </div>
+    <div class="row">
+      <span class="data">03/12</span>
+      <span class="quem"><b>Colégio São José</b><small>Contrato do colégio · repasse</small></span>
+      <span class="selo s-pix">⚡ Pix</span>
+      <span class="valor">R$ 1.200,00</span>
+    </div>
+    <div class="row">
+      <span class="data">02/12</span>
+      <span class="quem"><b>Pedro Henrique</b><small>Kit de fotos · pago no site</small></span>
+      <span class="selo s-cartao">💳 Cartão</span>
+      <span class="valor">R$ 320,00</span>
+    </div>
+    <div class="row">
+      <span class="data">01/12</span>
+      <span class="quem"><b>Evento Beca Up</b><small>Aluguel de becas</small></span>
+      <span class="selo s-dinheiro">💵 Dinheiro</span>
+      <span class="valor">R$ 600,00</span>
+    </div>
+    <div class="row">
+      <span class="data">01/12</span>
+      <span class="quem"><b><span class="id">26CEPNCP-37</span>Izamara Vitória</b><small>Venda antecipada · C.E. Ney Cidade Palmeiro</small></span>
+      <span class="selo s-boleto">📄 Boleto</span>
+      <span class="valor">R$ 191,88</span>
+    </div>
+  </div>
+
+  <div class="note">
+    <b>💰 A aba "Comissões"</b> é a tela de comissões que você já usa hoje — igualzinha (pagar, extrato, recibo), só que agora mora aqui dentro de Pagamentos, não mais no Dashboard.<br><br>
+    <b>👤 Roberto e a equipe</b> não veem esta tela. Eles continuam vendo só o próprio em "Meu desempenho" (o que venderam e a comissão deles).
+  </div>
+</body>
+</html>

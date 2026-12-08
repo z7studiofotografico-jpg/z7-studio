@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prévia · Excluir em massa</title>
+    <style>
+      :root {
+        --surface: #fff; --fg: #1b1b1b; --muted: #6b6670; --line: #dedadb;
+        --accent: #b3202a; --accent-fg: #fff; --accent-soft: #f6e3e4;
+        --late: #b3202a;
+      }
+      * { box-sizing: border-box; font-family: "Segoe UI", system-ui, sans-serif; }
+      body { margin: 0; background: #f3f4f6; color: var(--fg); padding: 20px; }
+      .wrap { max-width: 460px; margin: 0 auto; }
+      h1 { font-size: 17px; margin: 0 0 4px; }
+      .nota { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+      .btn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 7px 11px; font-size: 13px; cursor: pointer; }
+      .btn-danger { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+      .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+      .bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+      .sel-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; justify-content: space-between;
+        background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 10px; padding: 8px 12px; margin: 8px 0; }
+      .sel-bar .sel-conta { font-weight: 600; font-size: 0.9rem; }
+      .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+      .lc-linha { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: var(--surface);
+        border: 1px solid var(--line); border-left: 5px solid #9b979e; border-radius: 10px; padding: 8px 12px; min-height: 48px; margin: 6px 0; }
+      .lc-check { flex: 0 0 auto; width: 20px; height: 20px; border: 2px solid var(--muted); border-radius: 5px; background: var(--surface); position: relative; }
+      .lc-linha.lc-sel { border-color: var(--accent); background: var(--accent-soft); }
+      .lc-linha.lc-sel .lc-check { border-color: var(--accent); background: var(--accent); }
+      .lc-linha.lc-sel .lc-check::after { content: "✓"; position: absolute; left: 0; right: 0; top: -3px; text-align: center; color: var(--accent-fg); font-size: 13px; font-weight: 700; }
+      .lc-id { font-size: 11px; color: var(--muted); display: block; }
+      .lc-nome b { font-size: 14px; }
+      .lc-nome small { display: block; color: var(--muted); font-size: 12px; }
+      .dlg { border: 1px solid var(--line); border-radius: 12px; background: #fff; padding: 16px; margin-top: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+      .dlg h2 { font-size: 15px; margin: 0 0 8px; }
+      .dlg p { font-size: 13px; color: #333; margin: 0 0 12px; }
+      .lbl { font-size: 12px; color: var(--muted); margin: 16px 2px 4px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>🗑️ Excluir em massa (na turma)</h1>
+      <p class="nota">Novo botão "☑️ Selecionar p/ excluir" (só admin). Liga o modo seleção: cada aluno vira uma caixa de
+        marcar; a barra mostra quantos, "Marcar todos", excluir e sair. Ainda não publiquei.</p>
+
+      <p class="lbl">Barra de botões da turma (com o botão novo)</p>
+      <div class="bar">
+        <button class="btn btn-primary">+ Aluno</button>
+        <button class="btn">🖨️ Lista da turma</button>
+        <button class="btn">📋 Kits desta turma</button>
+        <button class="btn">☑️ Selecionar p/ excluir</button>
+      </div>
+
+      <p class="lbl">Modo seleção ligado</p>
+      <div class="sel-bar">
+        <span class="sel-conta">2 selecionados</span>
+        <div class="actions">
+          <button class="btn">Marcar todos (4)</button>
+          <button class="btn btn-danger">🗑️ Excluir selecionados (2)</button>
+          <button class="btn">Sair da seleção</button>
+        </div>
+      </div>
+
+      <div class="lc-linha lc-sel">
+        <span class="lc-check"></span>
+        <div class="lc-nome"><span class="lc-id">26CEP-07</span><b>Maria Eduarda Santos</b><small>9º ano · Kit 02 · R$ 450,00</small></div>
+      </div>
+      <div class="lc-linha">
+        <span class="lc-check"></span>
+        <div class="lc-nome"><span class="lc-id">26CEP-08</span><b>João Pedro Lima</b><small>9º ano · Kit 01 · R$ 150,00</small></div>
+      </div>
+      <div class="lc-linha lc-sel">
+        <span class="lc-check"></span>
+        <div class="lc-nome"><span class="lc-id">26CEP-09</span><b>Ana Clara Souza</b><small>9º ano · Kit 02 · R$ 450,00</small></div>
+      </div>
+      <div class="lc-linha">
+        <span class="lc-check"></span>
+        <div class="lc-nome"><span class="lc-id">26CEP-10</span><b>Lucas Ferreira</b><small>9º ano · Kit 01 · R$ 150,00</small></div>
+      </div>
+
+      <p class="lbl">Ao tocar em "Excluir selecionados"</p>
+      <div class="dlg">
+        <h2>Excluir 2 alunos?</h2>
+        <p>Vai excluir de vez: Maria Eduarda Santos, Ana Clara Souza. Isso não dá para desfazer.</p>
+        <div class="actions">
+          <button class="btn btn-danger">Sim, excluir 2</button>
+          <button class="btn">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

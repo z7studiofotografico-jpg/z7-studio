@@ -160,19 +160,16 @@ export function abrirCadastroAluno(C, o = {}) {
         h.append(el("span", "cad-n", "📸"), el("b", null, "Fotos"), el("small", null, "do colégio inteiro, no computador"));
         const q = el("div", "quick");
         q.append(
+          U.mkBtn("🚦 Painel do colégio", "btn-sm btn-primary", () =>
+            import("./painel-colegio.js").then(m => m.abrirPainelColegio(C)).catch(e => C.handleErr(e))
+          ),
           U.mkBtn("🤖 Cadastro automático", "btn-sm", () =>
             import("./fichas.js").then(m => m.abrirCadastroAutomatico(C)).catch(e => C.handleErr(e))
           )
         );
-        f.append(
-          h,
-          el(
-            "p",
-            "hint",
-            "As prévias agora vão direto para o site pela janela do colégio (Instituições → colégio → aba Alunos → “📤 Enviar prévias para o site”). Aqui, o Cadastro automático lê as fichas. Aluguel de becas: no Cadastro automático, toque em “📤 Fichas do Aluguel de becas”."
-          ),
-          q
-        );
+        const dica =
+          "As prévias agora vão direto para o site pela janela do colégio (Instituições → colégio → aba Alunos → “📤 Enviar prévias para o site”). Aqui, o Cadastro automático lê as fichas. Aluguel de becas: no Cadastro automático, toque em “📤 Fichas do Aluguel de becas”.";
+        f.append(h, el("p", "hint", dica), q);
         p.append(f);
       }
       // ---------- 1. Colégio ----------

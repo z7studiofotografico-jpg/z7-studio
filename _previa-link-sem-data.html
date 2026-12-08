@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prévia · Banner do link de pagamento (sem data)</title>
+    <style>
+      :root { --grafite: #2b2d31; --vermelho: #d0202b; }
+      * { box-sizing: border-box; font-family: "Segoe UI", system-ui, sans-serif; }
+      body { margin: 0; background: #f3f4f6; color: #1b1b1b; padding: 20px; }
+      .wrap { max-width: 420px; margin: 0 auto; }
+      h1 { font-size: 17px; margin: 0 0 4px; }
+      .nota { color: #666; font-size: 13px; margin: 0 0 16px; }
+      .lbl { font-size: 12px; color: #666; margin: 16px 2px 2px; }
+      .rec { color: var(--vermelho); font-weight: 700; }
+      .prazo { display: block; margin: 6px 0 0; background: var(--grafite); color: #fff;
+        border-left: 7px solid var(--vermelho); border-radius: 14px; padding: 14px 18px; font-weight: 800; font-size: 17px; line-height: 1.2; }
+      .prazo i { font-style: normal; color: #ff5a63; }
+      .prazo b { display: block; font-size: 30px; letter-spacing: .5px; text-transform: uppercase; margin-top: 2px; }
+      .prazo small { display: block; font-weight: 400; font-size: 14px; color: #cfd1d4; margin-top: 2px; }
+      .antes { opacity: .6; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>Banner do link de pagamento — sem data</h1>
+      <p class="nota">Some a data "QUA, 09/12 · faltam 2 dias". A data (2 dias) continua na <b>prévia</b> (imagem do kit) e no app, só pro representante. Ainda não publiquei.</p>
+
+      <p class="lbl antes">Antes (o que dava margem pra adiar):</p>
+      <p class="prazo antes">⏳ SEU ATENDIMENTO <i>TERMINA</i><b>QUA, 09/12</b><small>faltam 2 dias e 1h</small></p>
+
+      <p class="lbl"><span class="rec">Opção 1 (recomendada)</span></p>
+      <p class="prazo">⏳ SEU ATENDIMENTO <i>TERMINA EM 24 HORAS</i><b>Garanta o seu agora</b><small>Feche pelo link abaixo para garantir o seu kit.</small></p>
+
+      <p class="lbl">Opção 2 (sem número, pressão máxima)</p>
+      <p class="prazo">⚠️ SEU ATENDIMENTO <i>TERMINA HOJE</i><b>Garanta agora</b><small>Feche pelo link abaixo para garantir o seu kit.</small></p>
+
+      <p class="lbl">Opção 3</p>
+      <p class="prazo">🔥 <i>ÚLTIMAS HORAS DE ATENDIMENTO</i><b>Feche o seu kit agora</b><small>Garanta pelo link abaixo.</small></p>
+    </div>
+  </body>
+</html>

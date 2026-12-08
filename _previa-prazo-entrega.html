@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prévia · Tempo até a entrega em vermelho</title>
+    <style>
+      :root {
+        --late: #c01622; --late-soft: #fde8e8;
+        --ok: #15803d; --ok-soft: #e7f6ec;
+        --warn: #b45309; --warn-soft: #fef3c7;
+        --muted: #6b7280; --linha: #e5e7eb;
+      }
+      * { box-sizing: border-box; font-family: "Segoe UI", system-ui, sans-serif; }
+      body { margin: 0; background: #f3f4f6; color: #1b1b1b; padding: 20px; }
+      .wrap { max-width: 460px; margin: 0 auto; }
+      h1 { font-size: 17px; margin: 0 0 4px; }
+      .nota { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+      .card { background: #fff; border: 1px solid var(--linha); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+      .nome { font-weight: 700; font-size: 15px; }
+      .phone { color: var(--muted); font-size: 13px; margin: 3px 0 8px; }
+      .fu { font-size: 0.9rem; font-weight: 600; }
+      .prazo { display: inline-block; margin: 4px 0; padding: 2px 8px; border-radius: 4px; font-size: 0.85rem; font-weight: 600; }
+      .prazo.verde { background: var(--ok-soft); color: var(--ok); }
+      .prazo.amarelo { background: var(--warn-soft); color: var(--warn); }
+      .prazo.vermelho { background: var(--late-soft); color: var(--late); }
+      .lbl { font-size: 12px; color: var(--muted); margin: 14px 2px 4px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>⏰ Tempo até a entrega, em vermelho</h1>
+      <p class="nota">Quando o aluno pagou mas a entrega/retirada ainda não foi combinada, o prazo pra entregar aparece
+        em vermelho, ao lado do aviso. Ainda não publiquei.</p>
+
+      <p class="lbl">Pagou, falta combinar — prazo ainda não estourou</p>
+      <div class="card">
+        <div class="nome">Maria Eduarda Santos</div>
+        <div class="phone">Mãe: (21) 98888-1234</div>
+        <div class="fu">Pago em 08/12 · ⚠️ falta combinar entrega ou retirada <span class="prazo vermelho">⏰ Entregar até 28/12 · faltam 12 dias</span></div>
+      </div>
+
+      <p class="lbl">Pagou, falta combinar — prazo estourado</p>
+      <div class="card">
+        <div class="nome">João Pedro Lima</div>
+        <div class="phone">Pai: (21) 97777-5678</div>
+        <div class="fu">Pago em 10/11 · ⚠️ falta combinar entrega ou retirada <span class="prazo vermelho">⏰ Entrega atrasada 3 dias (prazo era 05/12)</span></div>
+      </div>
+
+      <p class="lbl">Entrega já combinada — fica como era (verde/amarelo/vermelho pelo prazo, em linha própria)</p>
+      <div class="card">
+        <div class="nome">Ana Clara Souza</div>
+        <div class="phone">Aluna: (21) 96666-4321</div>
+        <div class="fu">Pago em 08/12 · entrega em casa em 15/12</div>
+        <p class="prazo verde">⏰ Entregar até 28/12 · faltam 12 dias</p>
+      </div>
+    </div>
+  </body>
+</html>
