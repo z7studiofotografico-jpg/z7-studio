@@ -6,7 +6,19 @@
 // No formando fica "cobInter" = { n, seuNumero, codigo, venc, valor, linha, pix, situacao, emitidoEm, pedido?, cancelar? }
 //   n = número da parcela · linha = linha digitável do boleto · pix = Pix Copia e Cola · situacao = a do Inter
 // e na coleção "interCobrancas/{seuNumero}" = { col, id, n, codigo, situacao, baixado } (para achar o aluno na baixa).
-import { pagasDe, nParcelas, quitado, ativo, vencDa, valorParcela, somaDias, esperadas } from "./regras.js";
+import {
+  pagasDe,
+  nParcelas,
+  quitado,
+  ativo,
+  vencDa,
+  valorParcela,
+  somaDias,
+  esperadas,
+  multaJuros,
+  MULTA_PCT,
+  JUROS_MES_PCT
+} from "./regras.js";
 
 // quantos dias antes do vencimento o robô gera a cobrança (o lembrete de 3 dias antes já vai com o Pix e o boleto)
 export const JANELA_DIAS = 10;
@@ -89,8 +101,22 @@ export function parcelaParaEmitir(f, hoje) {
   if (c.n === n && (aberta(c.situacao) || paga(c.situacao))) return null; // já gerada (ou paga, esperando a baixa)
   const venc = vencDa(f, n);
   if (!c.pedido && venc > somaDias(hoje, JANELA_DIAS)) return null;
-  // o Inter não aceita vencimento no passado: parcela atrasada vence hoje + 3 dias
-  return { n, venc: venc < hoje ? somaDias(hoje, 3) : venc, vencOriginal: venc, valor: valorParcela(f, n) };
+  // o Inter não aceita vencimento no passado: parcela atrasada vence hoje + 3 dias e o valor já leva a multa de 2%
+  // e os juros de 1%/mês do atraso que já correu (do vencimento original até hoje). O banco segue cobrando multa e
+  // juros a partir do novo vencimento, se atrasar de novo.
+  const principal = valorParcela(f, n);
+  const atrasada = venc < hoje;
+  const mj = atrasada ? multaJuros(principal, venc, hoje) : null;
+  return {
+    n,
+    venc: atrasada ? somaDias(hoje, 3) : venc,
+    vencOriginal: venc,
+    valor: mj ? mj.total : principal,
+    principal,
+    multa: mj ? mj.multa : 0,
+    juros: mj ? mj.juros : 0,
+    diasAtraso: mj ? mj.dias : 0
+  };
 }
 
 // endereço do pagador (03/12/2026, regra do Adriano): o do aluno (o CEP que ele passou); só quando o aluno não
@@ -141,6 +167,9 @@ export function corpoCobranca(f, inst, p, seuNumero) {
       cep: soDigitos(e.cep)
     },
     mensagem: { linha1: limpa(`Z7 Studio - formatura - parcela ${p.n}/${nParcelas(f)}`, 78) },
+    // multa de 2% uma vez e juros de 1% ao mês depois do vencimento (regra jurídica); o banco cobra sozinho
+    multa: { codigo: "PERCENTUAL", taxa: MULTA_PCT },
+    mora: { codigo: "TAXAMENSAL", taxa: JUROS_MES_PCT },
     formasRecebimento: ["BOLETO", "PIX"]
   };
 }

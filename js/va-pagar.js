@@ -2,7 +2,7 @@
 // Pix e Boleto = a cobrança do Banco Inter que o robô gera sozinho até 10 dias antes de vencer (js/inter-regras.js);
 // Cartão = link da InfinitePay só desta parcela (o código fica no formando em "linkParcela").
 // Todos dão baixa sozinhos: ninguém precisa marcar a parcela como paga.
-import { pagasDe, nParcelas, valorParcela, vencDa, quitado, brl, lerReais, somaDias } from "./regras.js";
+import { pagasDe, nParcelas, valorParcela, vencDa, quitado, brl, lerReais, somaDias, multaJuros } from "./regras.js";
 import { cobrancaAtual, textoPagarInter, opcoesParcelas, refParcelas } from "./inter-regras.js";
 import { lerCep } from "./cep.js";
 import { API_SITE } from "./site-previas.js";
@@ -39,8 +39,24 @@ const quaisParc = o => (o.q > 1 ? `das parcelas ${o.de} a ${o.ate}` : `da parcel
 // (03/12/2026) de quais parcelas e quanto: para o Pix, o boleto e o "Parcela paga". Começa nas atrasadas (todas) ou
 // na do mês; o valor muda sozinho com as parcelas e dá para mudar à mão (negociação). Com comData, pede a data também.
 export function pedirParcelasValor(f, o = {}) {
-  const { atras, ops } = opcoesParcelas(f, U.todayStr());
+  const hojeS = U.todayStr();
+  const { atras, ops } = opcoesParcelas(f, hojeS);
   if (!ops.length) return Promise.resolve(null);
+  // ao gerar boleto/Pix (o.comVenc), o valor já leva a multa de 2% e os juros de 1%/mês das parcelas em atraso
+  // (regra jurídica). No registro de dinheiro recebido (o.comData) fica o valor da tabela, pra digitar o que entrou.
+  const acrescimo = x => {
+    if (!o.comVenc) return 0;
+    let extra = 0;
+    for (let n = x.de; n <= x.ate; n++) {
+      const vc = vencDa(f, n);
+      if (vc && vc < hojeS) {
+        const m = multaJuros(valorParcela(f, n), vc, hojeS);
+        extra += m.multa + m.juros;
+      }
+    }
+    return Math.round(extra * 100) / 100;
+  };
+  const valorCom = x => Math.round((x.valor + acrescimo(x)) * 100) / 100;
   return new Promise(res => {
     let feito = false;
     sheet(
@@ -59,17 +75,29 @@ export function pedirParcelasValor(f, o = {}) {
         const s = sel(
           ops.map(x => [
             String(x.q),
-            `${x.q === 1 ? "Parcela " + x.de : "Parcelas " + x.de + " a " + x.ate} · ${x.meses} · ${brl(x.valor)}` +
-              (atras > 1 && x.q === atras ? " (todas as atrasadas)" : "")
+            `${x.q === 1 ? "Parcela " + x.de : "Parcelas " + x.de + " a " + x.ate} · ${x.meses} · ${brl(valorCom(x))}` +
+              (acrescimo(x) > 0 ? " (c/ multa e juros)" : "") +
+              (atras > 1 && x.q === atras ? " · todas as atrasadas" : "")
           ]),
           String(Math.max(1, atras))
         );
-        const v = inpReais(ops[Math.max(1, atras) - 1].valor);
+        const v = inpReais(valorCom(ops[Math.max(1, atras) - 1]));
+        const notaMj = el("p", "hint");
+        const mostrarNota = x => {
+          const a = acrescimo(x);
+          notaMj.textContent = a > 0 ? `Inclui multa de 2% e juros de 1%/mês do atraso: +${brl(a)}.` : "";
+          notaMj.hidden = !a;
+        };
         s.addEventListener("change", () => {
           const x = ops[Number(s.value) - 1];
-          if (x) v.value = inpReais(x.valor).value;
+          if (x) {
+            v.value = inpReais(valorCom(x)).value;
+            mostrarNota(x);
+          }
         });
         fp.append(field("Referente a", s), field("Valor (R$) — dá para mudar para negociar", v));
+        mostrarNota(ops[Math.max(1, atras) - 1]);
+        fp.append(notaMj);
         // (03/12/2026) o vencimento do Pix/boleto: o dia que quiser (hoje até 60 dias)
         let vc = null;
         if (o.comVenc) {

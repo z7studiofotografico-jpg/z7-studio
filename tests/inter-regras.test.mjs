@@ -27,17 +27,23 @@ test("CPF: valida os dígitos", () => {
 test("gera a próxima parcela só dentro da janela de 10 dias", () => {
   assert.equal(parcelaParaEmitir(base, "2026-11-20"), null);
   const p = parcelaParaEmitir(base, "2026-12-01");
-  assert.deepEqual(p, { n: 1, venc: "2026-12-10", vencOriginal: "2026-12-10", valor: 100 });
+  assert.deepEqual(p, { n: 1, venc: "2026-12-10", vencOriginal: "2026-12-10", valor: 100, principal: 100, multa: 0, juros: 0, diasAtraso: 0 });
   // já gerada e em aberto: não gera de novo
   assert.equal(parcelaParaEmitir(Object.assign({}, base, { cobInter: { n: 1, situacao: "A_RECEBER" } }), "2026-12-01"), null);
   // "Gerar agora" fora da janela
   assert.equal(parcelaParaEmitir(Object.assign({}, base, { cobInter: { pedido: true } }), "2026-11-01").n, 1);
 });
 
-test("parcela atrasada vence hoje + 3 (o Inter não aceita data passada)", () => {
+test("parcela atrasada vence hoje + 3 (o Inter não aceita data passada) e já leva multa/juros", () => {
   const p = parcelaParaEmitir(base, "2026-12-20");
   assert.equal(p.venc, "2026-12-23");
   assert.equal(p.vencOriginal, "2026-12-10");
+  // 10 dias de atraso: multa 2% (2,00) + juros 1%/mês pro rata (10/30 → 0,33) = 102,33
+  assert.equal(p.principal, 100);
+  assert.equal(p.multa, 2);
+  assert.equal(p.juros, 0.33);
+  assert.equal(p.valor, 102.33);
+  assert.equal(p.diasAtraso, 10);
 });
 
 test("não gera para quitado, desistente ou sem valor", () => {

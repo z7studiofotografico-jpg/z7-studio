@@ -51,12 +51,36 @@ export const pct = (valorReais, p) => reais(Math.round((centavos(valorReais) * (
 // Soma em centavos e devolve reais
 export const somar = lst => reais(lst.reduce((a, v) => a + centavos(v), 0));
 
+// ---------- Multa e juros de parcela em atraso (regra jurídica) ----------
+// Multa de 2% uma vez + juros de mora de 1% ao mês, pro rata (1%/30 por dia), contados do dia seguinte ao
+// vencimento. Em dia (ou vencimento no futuro): tudo zero. Devolve reais já arredondados ao centavo.
+export const MULTA_PCT = 2;
+export const JUROS_MES_PCT = 1;
+export function multaJuros(principalReais, vencIso, hojeIso) {
+  const base = centavos(principalReais);
+  const nada = { dias: 0, multa: 0, juros: 0, total: reais(base) };
+  if (!vencIso || !hojeIso || base <= 0) return nada;
+  const dias = diasEntre(vencIso, hojeIso); // dias corridos após o vencimento
+  if (dias <= 0) return nada;
+  const multa = Math.round((base * MULTA_PCT) / 100);
+  const juros = Math.round(base * (JUROS_MES_PCT / 100) * (dias / 30));
+  return { dias, multa: reais(multa), juros: reais(juros), total: reais(base + multa + juros) };
+}
+
 // ---------- Datas (texto AAAA-MM-DD, sem fuso) ----------
 const p2 = n => String(n).padStart(2, "0");
 export const iso = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
 export function somaDias(dataIso, n) {
   const [y, m, d] = dataIso.split("-").map(Number);
   return iso(new Date(y, m - 1, d + n));
+}
+// Dias corridos de a até b (texto AAAA-MM-DD); positivo se b for depois de a
+export function diasEntre(aIso, bIso) {
+  const ms = s => {
+    const [y, m, d] = String(s).split("-").map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.round((ms(bIso) - ms(aIso)) / 864e5);
 }
 export function fimDoMes(dataIso) {
   const [y, m] = dataIso.split("-").map(Number);

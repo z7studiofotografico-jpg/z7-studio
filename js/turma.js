@@ -22,6 +22,7 @@ import {
   proxVenc,
   ehKit01,
   ativo,
+  multaJuros,
   SITUACOES
 } from "./regras.js";
 import {
@@ -225,16 +226,21 @@ export function cobrarWa(ctx, f, et) {
   const chave = C.P.pix || CHAVE_PIX;
   // (03/12/2026) com a cobrança do Inter gerada, vai o Pix Copia e Cola e a linha do boleto (com baixa automática)
   const ci = cobrancaAtual(f);
-  const pagar = ci
+  let pagar = ci
     ? textoPagarInter(ci, { nome: f.nome, ref: ci.referente || refParcelas(f, ci.n, ci.n + (Number(ci.q) || 1) - 1) })
     : f.formaPag === "Boleto"
       ? `\nO pagamento é pelo boleto. Se preferir, pague por Pix: chave ${chave}`
       : `\nChave Pix: ${chave}`;
+  // parcela em atraso: o valor já leva a multa de 2% e os juros de 1%/mês (do dia seguinte ao vencimento).
+  // Com cobrança do Inter gerada, usa o valor dela (o banco cobra a multa/juros sozinho e a página mostra o total).
+  const mj = venc && venc < hoje() ? multaJuros(valorParcela(f, prox), venc, hoje()) : null;
+  const valorMostrar = ci && Number(ci.valor) > 0 ? Number(ci.valor) : mj ? mj.total : valorParcela(f, prox);
+  if (mj && mj.dias > 0 && !ci) pagar += `\n(O valor já inclui multa de 2% e juros de ${mj.dias} dia(s) de atraso.)`;
   const msg = msgCobranca({
     nome: title(f.nome),
     parcela: `${prox}/${nParcelas(f)}`,
     item,
-    valor: brl(valorParcela(f, prox)),
+    valor: brl(valorMostrar),
     venc: et && et.etapa === "d0" ? "hoje" : venc ? U.fmtDate(venc) : "",
     atrasada: atrasado(f),
     pagar

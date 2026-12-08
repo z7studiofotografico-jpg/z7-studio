@@ -150,6 +150,9 @@ $tok = z7i_token('boleto-cobranca.write boleto-cobranca.read');
     'cep' => $cep,
   ],
   'mensagem' => ['linha1' => substr($desc, 0, 78)],
+  // multa de 2% uma vez e juros de 1% ao mês depois do vencimento (regra jurídica); o banco cobra sozinho
+  'multa' => ['codigo' => 'PERCENTUAL', 'taxa' => 2],
+  'mora' => ['codigo' => 'TAXAMENSAL', 'taxa' => 1],
   'formasRecebimento' => ['BOLETO', 'PIX'],
 ], $tok);
 $cod = $r['codigoSolicitacao'] ?? '';

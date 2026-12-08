@@ -81,3 +81,31 @@ test("comissão da adesão lê a chave antiga 'colacao' até ser salva de novo",
   assert.equal(R.taxa({ comissao: { colacao: 18, adesao: 22 } }, "adesao"), 22);
   assert.ok(R.ehKit01({ contrato: "colacao" }) && R.ehKit01({ contrato: "adesao" }) && !R.ehKit01({ contrato: "album" }));
 });
+
+test("dias entre datas (texto AAAA-MM-DD, sem fuso)", () => {
+  assert.equal(R.diasEntre("2026-12-01", "2026-12-08"), 7);
+  assert.equal(R.diasEntre("2026-12-08", "2026-12-08"), 0);
+  assert.equal(R.diasEntre("2026-12-10", "2026-12-08"), -2);
+  assert.equal(R.diasEntre("2026-02-28", "2026-03-01"), 1); // 2026 não é bissexto
+});
+
+test("multa e juros (regra jurídica): 2% uma vez + 1%/mês pro rata por dia, do dia seguinte ao vencimento", () => {
+  // em dia ou futuro: nada
+  assert.deepEqual(R.multaJuros(100, "2026-12-10", "2026-12-10"), { dias: 0, multa: 0, juros: 0, total: 100 });
+  assert.deepEqual(R.multaJuros(100, "2026-12-20", "2026-12-10"), { dias: 0, multa: 0, juros: 0, total: 100 });
+  // 30 dias de atraso: multa 2% (2,00) + juros 1% do mês cheio (1,00) = 103,00
+  const m30 = R.multaJuros(100, "2026-11-08", "2026-12-08");
+  assert.equal(m30.dias, 30);
+  assert.equal(m30.multa, 2);
+  assert.equal(m30.juros, 1);
+  assert.equal(m30.total, 103);
+  // 15 dias: multa 2,00 + juros 0,50 = 102,50
+  const m15 = R.multaJuros(100, "2026-11-23", "2026-12-08");
+  assert.equal(m15.dias, 15);
+  assert.equal(m15.multa, 2);
+  assert.equal(m15.juros, 0.5);
+  assert.equal(m15.total, 102.5);
+  // valor inválido/sem data: total = principal, sem multa
+  assert.deepEqual(R.multaJuros(0, "2026-11-08", "2026-12-08"), { dias: 0, multa: 0, juros: 0, total: 0 });
+  assert.deepEqual(R.multaJuros(150, "", "2026-12-08"), { dias: 0, multa: 0, juros: 0, total: 150 });
+});
