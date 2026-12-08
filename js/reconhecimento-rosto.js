@@ -131,8 +131,10 @@ export function abrirReconhecimento(C, inst) {
               estado.centros.push(centro(embs));
             }
           }
-          // professores: pasta "Professores" com uma foto por professor (o nome do arquivo = o professor)
-          let profs = 0;
+          // professores: pasta "Professores" com uma foto por professor. O nome do arquivo vira o rótulo
+          // ("Diretor 1", "Coordenador"…); se o nome for genérico de câmera (IMG_1234) ou vazio, numera "Professor N".
+          let profs = 0,
+            genericos = 0;
           try {
             const profDir = await dir.getDirectoryHandle("Professores");
             estado.profDir = profDir;
@@ -140,7 +142,9 @@ export function abrirReconhecimento(C, inst) {
               const file = await f.fh.getFile();
               const emb = await rostoPrincipal(file);
               if (emb) {
-                estado.alunos.push({ nome: f.nome.replace(/\.[a-z0-9]+$/i, ""), capa: await mini(file, 120), professor: true });
+                const base = f.nome.replace(/\.[a-z0-9]+$/i, "").trim();
+                const generico = !base || /^(img|dsc|dscf|foto|pic|image|p)[\s_-]?\d+$/i.test(base) || /^\d+$/.test(base);
+                estado.alunos.push({ nome: generico ? "Professor " + ++genericos : base, capa: await mini(file, 120), professor: true });
                 estado.centros.push(centro([emb]));
                 profs++;
               }
