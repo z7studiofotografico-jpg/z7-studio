@@ -4037,3 +4037,24 @@ button.cad-op {
   background: var(--accent-soft);
   color: var(--accent);
 }
+
+/* Reconhecer evento: chips de alunos reconhecidos por foto (multi-aluno) */
+.chips-rec {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.chip-rec {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.chip-x {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 11px;
+  padding: 0 2px;
+  line-height: 1;
+}

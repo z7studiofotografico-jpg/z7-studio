@@ -161,18 +161,22 @@ export function abrirReconhecimento(C, inst) {
             aviso(`Reconhecendo: ${i} de ${estado.eventos.length}…`);
             await new Promise(r => setTimeout(r));
             const { rostos } = await rostosDaFoto(file);
-            let best = { qual: -1, nota: -1 };
+            // cada rosto da foto vira um aluno: foto de turma/dupla entra na pasta de TODOS os reconhecidos
+            const melhorPorAluno = new Map();
             for (const r of rostos || [])
               if (r.emb) {
                 const m = maisParecido(r.emb, estado.centros);
-                if (m.nota > best.nota) best = m;
+                if (m.qual >= 0 && (!melhorPorAluno.has(m.qual) || m.nota > melhorPorAluno.get(m.qual))) melhorPorAluno.set(m.qual, m.nota);
               }
-            const conf = best.nota >= N_ALTA ? "alta" : best.nota >= N_MEDIA ? "media" : "baixa";
-            const nome = conf === "baixa" || best.qual < 0 ? "" : estado.alunos[best.qual].nome;
-            estado.resultados.push({ file, nome, conf, nota: best.nota, capa: await mini(file, 120) });
+            const matches = [...melhorPorAluno.entries()]
+              .filter(([, nota]) => nota >= N_MEDIA)
+              .map(([qual, nota]) => ({ nome: estado.alunos[qual].nome, nota, conf: nota >= N_ALTA ? "alta" : "media" }))
+              .sort((a, b) => b.nota - a.nota);
+            estado.resultados.push({ file, matches, rostos: (rostos || []).length, capa: await mini(file, 120) });
           }
           desenharResultados();
-          aviso(`Pronto: ${estado.resultados.length} fotos. Confira e grave.`);
+          const vazias = estado.resultados.filter(r => !r.matches.length).length;
+          aviso(`Pronto: ${estado.resultados.length} fotos · ${vazias} sem certeza. Confira e grave.`);
           bGravar.disabled = false;
           b2.disabled = false;
         } catch (e) {
@@ -186,20 +190,40 @@ export function abrirReconhecimento(C, inst) {
         const nomes = estado.alunos.map(a => a.nome);
         estado.resultados.forEach(r => {
           const linha = el("div", "match");
-          const capaAluno = (estado.alunos.find(a => a.nome === r.nome) || {}).capa || "";
-          const ref = el("img", "thumb-img");
-          if (capaAluno) ref.src = capaAluno;
           const ev = el("img", "thumb-img");
           if (r.capa) ev.src = r.capa;
           const info = el("div", "info");
-          const sel = el("select");
-          sel.append(new Option("— pular (vai pra _conferir) —", ""));
-          nomes.forEach(n => sel.append(new Option(n, n)));
-          sel.value = r.nome;
-          sel.addEventListener("change", () => (r.nome = sel.value));
-          const tag = el("span", "conf " + r.conf, r.conf);
-          info.append(el("div", "nm", r.file.name), sel, tag);
-          linha.append(ref, el("span", "vs", "×"), ev, info);
+          info.append(el("div", "nm", r.file.name + (r.rostos > 1 ? ` · ${r.rostos} rostos` : "")));
+          const chips = el("div", "chips-rec");
+          const pintar = () => {
+            chips.replaceChildren();
+            if (!r.matches.length) chips.append(el("span", "conf baixa", "sem certeza → _conferir"));
+            r.matches.forEach(m => {
+              const c = el("span", "chip-rec conf " + m.conf);
+              c.append(document.createTextNode(m.nome + " "));
+              const x = el("button", "chip-x", "✕");
+              x.type = "button";
+              x.onclick = () => {
+                r.matches = r.matches.filter(y => y !== m);
+                pintar();
+              };
+              c.append(x);
+              chips.append(c);
+            });
+          };
+          pintar();
+          const add = el("select");
+          add.append(new Option("+ incluir aluno", ""));
+          nomes.forEach(n => add.append(new Option(n, n)));
+          add.onchange = () => {
+            if (add.value && !r.matches.some(m => m.nome === add.value)) {
+              r.matches.push({ nome: add.value, conf: "media", nota: 0 });
+              pintar();
+            }
+            add.value = "";
+          };
+          info.append(chips, add);
+          linha.append(ev, info);
           lista.append(linha);
         });
       }
@@ -210,7 +234,7 @@ export function abrirReconhecimento(C, inst) {
           const porAluno = new Map();
           const conferir = [];
           estado.resultados.forEach(r => {
-            if (r.nome) (porAluno.get(r.nome) || porAluno.set(r.nome, []).get(r.nome)).push(r);
+            if (r.matches.length) r.matches.forEach(m => (porAluno.get(m.nome) || porAluno.set(m.nome, []).get(m.nome)).push(r));
             else conferir.push(r);
           });
           let copiadas = 0;
