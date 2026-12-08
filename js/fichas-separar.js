@@ -162,12 +162,22 @@ export function abrirSepararPelaFicha(C, depois) {
         p.append(el("p", "err", "Use o Chrome ou o Edge no computador (este navegador não abre pastas)."), U.mkBtn("Fechar", "", close));
         return;
       }
-      const insts = [];
+      let insts = [];
       try {
         (await C.FS.getDocs(C.FS.collection(C.db, "instituicoes"))).forEach(d => insts.push({ id: d.id, ...d.data() }));
       } catch (e) {
         return C.handleErr(e);
       }
+      // (08/12/2026) só colégios ativos e sem nome repetido: arquivados/antigos não entram no seletor
+      // (era o caso do "E.M. Manoel Gomes" aparecendo 3×, o que fazia o cadastro ir para o colégio errado)
+      insts = insts.filter(i => !i.arquivado && !(i.excluido && i.excluido.em));
+      const vistos = new Set();
+      insts = insts.filter(i => {
+        const k = U.chave(i.nome || "");
+        if (!k || vistos.has(k)) return false;
+        vistos.add(k);
+        return true;
+      });
       insts.sort((a, b) => natural(a.nome, b.nome));
       const sInst = sel(
         insts.map(i => [i.id, title(i.nome)]),
