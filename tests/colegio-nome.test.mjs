@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { colegioNoCadastro, siglaDoColegio, nomeDoColegio } from "../js/colegio-nome.js";
+import { colegioNoCadastro, siglaDoColegio, nomeDoColegio, propostasPadrao } from "../js/colegio-nome.js";
 
 const insts = [
   { nome: "C.E. Nuta Bartlet James" },
@@ -38,4 +38,19 @@ test("sigla do colégio: a do cadastro ou a das iniciais do nome certo", () => {
   assert.equal(siglaDoColegio("Cyro Monteiro", insts), "EMCM");
   assert.equal(siglaDoColegio("Escola Legacy School - Nilópolis", insts), "LSN");
   assert.equal(siglaDoColegio("C.E Profª Diuma Madeira Sales", insts), "CEPDMS");
+});
+
+test("propostasPadrao: corrige grafias diferentes e separa o que não casa", () => {
+  const insts = [{ nome: "C.E. João Cardoso" }, { nome: "C.E. Nuta Bartlet James" }];
+  const escolasAno = {
+    "C.E JOAO CARDOSO|2025": 10, // grafia diferente -> troca
+    "C.E. João Cardoso|2024": 5, // já no padrão -> fica de fora
+    "C.E NUTA BARTLET|2023": 3, // casa pelo começo -> troca
+    "M|2025": 2, // não casa
+    "G|2025": 1 // não casa
+  };
+  const r = propostasPadrao(escolasAno, insts);
+  const trocas = r.trocar.map(t => `${t.escola}=>${t.certo}`).sort();
+  assert.deepEqual(trocas, ["C.E JOAO CARDOSO=>C.E. João Cardoso", "C.E NUTA BARTLET=>C.E. Nuta Bartlet James"]);
+  assert.deepEqual(r.semMatch.map(s => s.escola).sort(), ["G", "M"]);
 });

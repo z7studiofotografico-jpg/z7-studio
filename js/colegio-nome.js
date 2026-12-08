@@ -45,3 +45,23 @@ export const nomeDoColegio = (nome, insts) => {
   const i = colegioNoCadastro(nome, insts);
   return i ? i.nome : String(nome || "").trim();
 };
+
+// Padronizar em lote: a partir da lista escolasAno ("escola|ano" -> quantidade) e do cadastro de Instituições,
+// devolve { trocar: [{escola, ano, certo, n}], semMatch: [{escola, ano, n}] }. Só entra em "trocar" quem casa com
+// um colégio do cadastro e tem nome diferente do oficial. "semMatch" é quem o cadastro não reconhece (ex.: "M", "G").
+export function propostasPadrao(escolasAno, insts) {
+  const trocar = [],
+    semMatch = [];
+  for (const k of Object.keys(escolasAno || {})) {
+    const n = Number(escolasAno[k]) || 0;
+    if (!n) continue;
+    const i = k.lastIndexOf("|");
+    if (i < 0) continue;
+    const escola = k.slice(0, i),
+      ano = k.slice(i + 1);
+    const achou = colegioNoCadastro(escola, insts);
+    if (!achou) semMatch.push({ escola, ano, n });
+    else if (achou.nome !== escola) trocar.push({ escola, ano, certo: achou.nome, n });
+  }
+  return { trocar, semMatch };
+}

@@ -8,7 +8,8 @@ import * as U from "./util.js";
 import { chaveGrupo } from "./fichas.js";
 import { META_DE } from "./juntar-colegio.js";
 import { pastasACriar } from "./fichas-separar.js";
-import { abrirJuntar } from "./juntar-colegio.js";
+import { abrirJuntar, renomearGrupo } from "./juntar-colegio.js";
+import { propostasPadrao } from "./colegio-nome.js";
 
 const ROTULO = { repasse: "PR", formaturaAlunos: "Formatura", paspatur: "Paspatur" };
 
@@ -165,6 +166,93 @@ export function abrirPainelColegio(C) {
       }
     }
 
+    // 🔧 Padronizar em lote: usa o nome oficial do cadastro de Instituições e corrige todos de uma vez (com prévia)
+    async function abrirPadronizar() {
+      sheet("🔧 Padronizar nomes pelo cadastro", async (p, close) => {
+        p.append(el("p", "hint", "Lendo o cadastro de Instituições e comparando com os nomes dos colégios…"));
+        const corpoP = el("div");
+        p.append(corpoP);
+        let insts, trocar, semMatch;
+        try {
+          insts = (await C.FS.getDocs(C.FS.query(C.FS.collection(C.db, "instituicoes"), C.FS.limit(3000)))).docs.map(d => d.data());
+          trocar = [];
+          semMatch = [];
+          for (const colNome of Object.keys(META_DE)) {
+            const m = (await C.FS.getDoc(C.FS.doc(C.db, "config", META_DE[colNome]))).data() || {};
+            const r = propostasPadrao(m.escolasAno || {}, insts);
+            r.trocar.forEach(t => trocar.push({ ...t, colNome, metaNome: META_DE[colNome] }));
+            r.semMatch.forEach(s => semMatch.push({ ...s, colNome }));
+          }
+        } catch (e) {
+          corpoP.textContent = "Não consegui ler o cadastro agora.";
+          return C.handleErr(e);
+        }
+        p.firstChild.remove();
+        corpoP.textContent = "";
+        if (!trocar.length) corpoP.append(el("p", "hint", "Tudo que casa com o cadastro já está no padrão. 👍"));
+        if (trocar.length) {
+          corpoP.append(el("h4", "rec-grupo", `Vão ser corrigidos (${trocar.length})`));
+          trocar.forEach(t => {
+            const linha = el("div", "rec-linha");
+            linha.append(
+              el("span", "rec-nome", `${t.ano ? t.ano + " · " : ""}${t.escola} → ${t.certo}`),
+              el("span", "painel-selo", `${ROTULO[t.colNome] || t.colNome} · ${t.n}`)
+            );
+            corpoP.append(linha);
+          });
+          const prog = el("p", "hint");
+          const bAplicar = U.mkBtn(`✅ Aplicar tudo (${trocar.length})`, "btn-primary", async () => {
+            bAplicar.disabled = true;
+            let ok = 0;
+            for (const t of trocar) {
+              prog.textContent = `Corrigindo ${ok + 1} de ${trocar.length}: ${t.escola}…`;
+              try {
+                await renomearGrupo(C, {
+                  colNome: t.colNome,
+                  metaNome: t.metaNome,
+                  escola: t.escola,
+                  ano: Number(t.ano) || t.ano,
+                  nomeCerto: t.certo
+                });
+                ok++;
+              } catch (e) {
+                C.handleErr(e);
+              }
+            }
+            prog.textContent = `Pronto! ${ok} de ${trocar.length} corrigidos.`;
+            U.toast(`${ok} colégio(s) padronizado(s) ✅`);
+          });
+          corpoP.append(bAplicar, prog);
+        }
+        if (semMatch.length) {
+          corpoP.append(el("h4", "rec-grupo falta", `Sem correspondência no cadastro (${semMatch.length})`));
+          corpoP.append(
+            el(
+              "p",
+              "hint",
+              "O cadastro não reconhece estes nomes (ex.: “M”, “G”). Corrija pelo 🔀 na lista, ou cadastre o colégio em Instituições."
+            )
+          );
+          semMatch.forEach(s => {
+            const linha = el("div", "rec-linha");
+            linha.append(
+              el("span", "rec-nome", `${s.ano ? s.ano + " · " : ""}${s.escola}`),
+              el("span", "painel-selo", `${ROTULO[s.colNome] || s.colNome} · ${s.n}`)
+            );
+            corpoP.append(linha);
+          });
+        }
+        const rodape = el("div", "actions");
+        rodape.append(
+          U.mkBtn("Fechar e atualizar", "", () => {
+            close();
+            telaColegios();
+          })
+        );
+        corpoP.append(rodape);
+      });
+    }
+
     async function telaColegios() {
       corpo.textContent = "Carregando…";
       let cols;
@@ -176,6 +264,14 @@ export function abrirPainelColegio(C) {
       }
       corpo.textContent = "";
       corpo.append(el("p", "hint", "Escolha o colégio para seguir os 6 passos em ordem."));
+      if (C.isAdmin) {
+        const topoFix = el("div", "painel-topo");
+        topoFix.append(
+          U.mkBtn("🔧 Padronizar nomes pelo cadastro", "btn-sm", () => abrirPadronizar()),
+          el("span", "hint", "Corrige os nomes bagunçados de uma vez")
+        );
+        corpo.append(topoFix);
+      }
       const lista = el("div", "painel-cols");
       const desenhar = filtro => {
         lista.textContent = "";

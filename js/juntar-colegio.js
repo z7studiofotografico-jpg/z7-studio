@@ -245,3 +245,27 @@ export async function acertarLista(C, { colNome, aoTerminar }) {
   );
   if (aoTerminar) aoTerminar();
 }
+
+// Renomear um colégio (escola+ano) para o nome certo, movendo os alunos e acertando a lista. Reaproveita o mesmo
+// caminho do "juntar": se o nome certo já existir naquele ano, os alunos se somam a ele; senão, só troca o nome.
+// Usado pela padronização em lote (Painel do colégio). Devolve a quantidade de alunos movidos.
+export async function renomearGrupo(C, { colNome, metaNome, escola, ano, nomeCerto }) {
+  const { FS, db } = C;
+  const de = { nomes: [escola], ano };
+  const para = { nomes: [nomeCerto], ano };
+  const col = FS.collection(db, colNome);
+  let n = 0;
+  const q = await FS.getDocs(FS.query(col, FS.where("escola", "==", escola), FS.where("ano", "==", ano)));
+  for (let k = 0; k < q.docs.length; k += 400) {
+    const b = FS.writeBatch(db);
+    q.docs
+      .slice(k, k + 400)
+      .forEach(d => b.update(d.ref, { escola: nomeCerto, ano, escolaAntes: d.data().escola, atualizadoEm: new Date().toISOString() }));
+    await b.commit();
+  }
+  n += q.size;
+  const ref = FS.doc(db, "config", metaNome);
+  const m = (await FS.getDoc(ref)).data() || {};
+  await FS.setDoc(ref, Object.assign({}, m, metaJuntada(m, de, para)));
+  return n;
+}
