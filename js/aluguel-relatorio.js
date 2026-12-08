@@ -14,6 +14,10 @@ import { brl } from "./regras.js";
 export const atrasadoAluguel = (a, hoje = U.todayStr()) =>
   !a.soPaspatur && a.status === "Retirou a beca" && !!a.devolucao && a.devolucao < hoje;
 
+// (08/12/2026) a Turma do relatório é a turma/sala do aluno (ex.: "901"), não a série ("9º ano"). Registros
+// antigos sem turma caem na série, para a lista não ficar vazia. É por esta turma que se separam as becas.
+const turmaDe = a => (a && (a.turma || a.serie) ? String(a.turma || a.serie) : "");
+
 // Relatório: antes de gerar, escolhe ano, colégio, turma, situação e se separa por colégio ou por turma
 const SIT_REL = [
   ["", "todas"],
@@ -50,7 +54,7 @@ export function filtrarRelatorio(arr, f, hoje = U.todayStr()) {
       (!f.ano || String(a.ano) === String(f.ano)) &&
       (!f.tipo || (f.tipoDe && f.tipoDe(a) === f.tipo)) &&
       (!f.inst || a.instId === f.inst) &&
-      (!f.turma || (a.serie || "") === f.turma) &&
+      (!f.turma || turmaDe(a) === f.turma) &&
       (!f.sit ||
         (f.sit === "atrasados"
           ? atrasadoAluguel(a, hoje)
@@ -100,8 +104,7 @@ export async function relatorioAluguel(C, lista, filtro, insts = []) {
       k: "turma",
       rotulo: "Turma",
       vazio: "todas as turmas",
-      opcoes: v =>
-        unicos(filtrarRelatorio(base, { ano: v.ano, inst: v.inst, tipo: v.tipo, tipoDe }).map(a => a.serie || "")).map(x => [x, x])
+      opcoes: v => unicos(filtrarRelatorio(base, { ano: v.ano, inst: v.inst, tipo: v.tipo, tipoDe }).map(turmaDe)).map(x => [x, x])
     },
     { k: "sit", rotulo: "Situação", opcoes: () => SIT_REL },
     {
@@ -168,7 +171,7 @@ export async function relatorioAluguel(C, lista, filtro, insts = []) {
     a.codigo || "",
     title(a.nome || ""),
     contatoRel(a.tel, ""),
-    [a.serie, a.turma].filter(Boolean).join(" · "),
+    turmaDe(a),
     kit(a),
     valorDe(a) ? brl(valorDe(a)) : "",
     ...(comBeca ? [usaBeca(a) ? (a.becaTipo ? tamanhoBeca(a).replace(" · sem tamanho", " (sem tamanho)") : "a medir") : "—"] : []),
@@ -216,8 +219,8 @@ export async function relatorioAluguel(C, lista, filtro, insts = []) {
   };
   const porCol = {};
   arr.forEach(a => {
-    // "5° ano" e "5º ano" são a mesma série (17/11/2026)
-    const k = title(a.instNome || "?") + (porTurma ? " · " + (String(a.serie || "").replace(/°/g, "º") || "sem turma") : "");
+    // "5° ano" e "5º ano" viram iguais (acento do "º"); separa por colégio e turma de verdade (17/11/2026)
+    const k = title(a.instNome || "?") + (porTurma ? " · " + (turmaDe(a).replace(/°/g, "º") || "sem turma") : "");
     (porCol[k] = porCol[k] || []).push(a);
   });
   const u = usoDosAlunos(arr);
