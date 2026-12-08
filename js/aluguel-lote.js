@@ -6,6 +6,7 @@ import * as U from "./util.js";
 import { confirmar } from "./confirmar.js";
 import { USO, idUso } from "./becas-uso.js";
 import { STATUS_ALUGUEL, proximoStatus, anteriorStatus, faltaNoDia } from "./aluguel-alunos.js";
+import { precoAluno } from "./contrato-colegio-regras.js";
 
 // as etapas que têm alunos no colégio: [de, para, alunos]
 export function etapasDoColegio(alunos, voltar = false) {
@@ -200,7 +201,7 @@ export async function participacao(C, a, modo, salvar) {
   const nome = { nao: "Não vai participar", paspatur: "Só o Paspatur", vai: "Vai participar" }[modo];
   return salvar(a, await patchParticipacao(C, a, modo), "Marcado: " + nome);
 }
-// os preços do contrato do colégio (guardados enquanto o app está aberto: o lote não lê de novo para cada aluno)
+// o contrato do colégio (guardado enquanto o app está aberto: o lote não lê de novo para cada aluno)
 const precosContrato = new Map();
 async function precosDe(C, a) {
   const k = `${a.instId}_${Number(a.ano)}`;
@@ -208,21 +209,23 @@ async function precosDe(C, a) {
     precosContrato.set(
       k,
       C.FS.getDoc(C.FS.doc(C.db, "contratosColegio", k))
-        .then(c => (c.exists() && c.data().precos) || {})
+        .then(c => (c.exists() && c.data()) || {})
         .catch(() => ({}))
     );
   return precosContrato.get(k);
 }
 export async function patchParticipacao(C, a, modo) {
-  const pr = await precosDe(C, a);
+  const contrato = await precosDe(C, a);
   const de = a.status || "Cadastrado";
-  const vPas = Number(pr.paspatur) || 0;
+  const vPas = Number((contrato.precos || {}).paspatur) || 0;
+  // ao voltar a participar, restaura o pacote padrão do contrato e recalcula o valor (antes ficava em R$ 0)
+  const vVai = precoAluno({ serie: a.serie, pacote: [] }, contrato);
   const patch =
     modo === "nao"
       ? { naoParticipa: true, soPaspatur: false, status: "Cadastrado", pacote: [], valor: 0, contratoZerado: true }
       : modo === "paspatur"
         ? { naoParticipa: false, soPaspatur: true, status: "Cadastrado", pacote: ["paspatur"], valor: vPas, contratoZerado: !vPas }
-        : { naoParticipa: false, soPaspatur: false, status: "Cadastrado" };
+        : { naoParticipa: false, soPaspatur: false, status: "Cadastrado", pacote: [], valor: vVai, contratoZerado: !vVai };
   const nome = { nao: "Não vai participar", paspatur: "Só o Paspatur", vai: "Vai participar" }[modo];
   patch.historico = [...(a.historico || []), { de, para: nome, em: new Date().toISOString(), por: C.me || "" }].slice(-30);
   return patch;
