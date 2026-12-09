@@ -249,7 +249,7 @@ function mostrarDoAluno(C, f, c, tipo) {
         `Oi, ${primeiro(f)}! Aqui é do Z7 Studio 📸 Segue ${pix ? "o Pix" : "o boleto"} ${quaisParc({ q, de, ate })} ` +
         `(${brl(valor)}, vence ${U.fmtDate(c.venc)}).` +
         textoPagarInter(c, { nome: f.nome, boleto: !pix, ref }) +
-        "\n\nA confirmação chega para a gente sozinha 😊";
+        "\n\nDepois é só nos enviar o comprovante, por favor 😊";
       const act = el("div", "actions");
       act.append(
         U.mkBtn("💬 Mandar no WhatsApp", "btn-primary", () => {

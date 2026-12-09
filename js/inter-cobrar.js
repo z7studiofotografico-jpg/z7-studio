@@ -212,7 +212,7 @@ function mostrar(C, alvo, tipo, codigo, j) {
           { pix: j.pix || (pix ? codigo : ""), linha: pix ? "" : codigo, codigo: j.codigo, valor: alvo.valor, venc: j.venc },
           { nome: alvo.nome, boleto: !pix, ref: alvo.ref }
         ) +
-        "\n\nA confirmação chega para a gente sozinha 😊";
+        "\n\nDepois é só nos enviar o comprovante, por favor 😊";
       const act = el("div", "actions");
       act.append(
         U.mkBtn("💬 Mandar no WhatsApp", "btn-primary", () => {
