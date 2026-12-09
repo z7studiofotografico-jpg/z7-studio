@@ -1,6 +1,13 @@
 // Tela inicial: os números de cada cartão (para hoje, atrasados, pedidos), contados sem baixar coleções inteiras.
 import * as FS from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { collection, query, where, getCountFromServer } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {
+  collection,
+  query,
+  where,
+  getCountFromServer,
+  doc,
+  getDoc
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { avisoErro } from "./ui.js";
 import { cadastroPendente } from "./instituicao-cadastro.js";
 import { todayStr, addDays, first } from "./util.js";
@@ -17,6 +24,7 @@ export function criarInicio(ctx, Funil) {
     if ($("helloSub")) $("helloSub").textContent = dia.charAt(0).toUpperCase() + dia.slice(1) + (ctx.me ? " · " + first(ctx.me) : "");
     const { late, today } = Funil.contagem();
     $("tVendas").textContent = ctx.isAdmin ? "Abrir" : "Meu desempenho";
+    avisoConferir();
     // lista de nomes dos colégios para o cadastro de alunos (a equipe sem Instituições lê dela): o admin atualiza 1x por dia
     if (ctx.isAdmin && !ctx.verComo)
       try {
@@ -223,6 +231,31 @@ export function criarInicio(ctx, Funil) {
       })
       .catch(e => avisoErro(e, "contar os retornos das instituições"));
   }
+  // (09/12/2026) aviso na frente: dinheiro recebido esperando conferência (a comissão do representante só entra depois)
+  async function avisoConferir() {
+    if (!ctx.isAdmin || ctx.verComo) return;
+    let r;
+    try {
+      r = (await getDoc(doc(db, "resumos", "dashboard"))).data() || {};
+    } catch (_) {
+      return;
+    }
+    const n = (r.aConferir || 0) + (r.aConferirContrato || 0);
+    let av = document.getElementById("hConferir");
+    if (n && !av) {
+      av = document.createElement("a");
+      av.id = "hConferir";
+      av.className = "notice";
+      av.href = "#comissoes";
+      document.querySelector("#viewHome .tiles").before(av);
+    }
+    if (av) {
+      av.hidden = !n;
+      if (n)
+        av.textContent = `⏳ ${n} pagamento${n > 1 ? "s" : ""} recebido${n > 1 ? "s" : ""} esperando você conferir — a comissão do representante só entra depois. Toque aqui pra conferir.`;
+    }
+  }
+
   function paintInst() {
     const por = instCount.por || {};
     // aviso para o representante: colégios com o cadastro para completar
