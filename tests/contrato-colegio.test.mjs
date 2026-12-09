@@ -266,4 +266,13 @@ test("comissão da Formatura: venda antecipada é 20% em qualquer forma e Link 1
   assert.equal(taxa({}, "form", "Pix"), 15);
   assert.equal(taxa({}, "form", "Cartão"), 15);
   assert.equal(taxa({}, "form", "Link"), 14);
+  // venda posterior no Cartão/Link: até R$500 usa a taxa da antecipada (20%/18%); acima, a do pós (15%/14%)
+  assert.equal(formaForm({ formaPag: "Cartão", venda: "pos", valor: 400 }), "Cartão antecipada");
+  assert.equal(formaForm({ formaPag: "Cartão", venda: "pos", valor: 500 }), "Cartão antecipada");
+  assert.equal(formaForm({ formaPag: "Cartão", venda: "pos", valor: 900 }), "Cartão");
+  assert.equal(formaForm({ formaPag: "Link", venda: "pos", valor: 300 }), "Link antecipada");
+  assert.equal(formaForm({ formaPag: "Link", venda: "pos", valor: 900 }), "Link");
+  // Pix/Boleto do pós não têm a faixa de R$500
+  assert.equal(formaForm({ formaPag: "Pix", venda: "pos", valor: 100 }), "Pix");
+  assert.equal(formaForm({ formaPag: "Boleto", venda: "pos", valor: 100 }), "Boleto");
 });

@@ -55,7 +55,12 @@ const novoFunil = () => ({ criados: 0, fechados: 0, perdidos: 0, v: 0, origem: {
 // Boleto 9,5%…). O rótulo "<forma> antecipada" volta a virar a forma simples na tela de Pagamentos (passa por formaDe).
 export function formaForm(f) {
   const fp = formaDe(f.formaPag);
-  return fp && f.venda !== "pos" && f.venda !== "rep" ? fp + " antecipada" : fp;
+  if (!fp) return fp;
+  const antecip = f.venda !== "pos" && f.venda !== "rep";
+  // venda posterior (depois das fotos) no Cartão/Link: venda até R$500 usa a taxa da antecipada (20%/18%);
+  // acima de R$500 usa a do pós (15%/14%). Pix/Dinheiro/Boleto do pós não têm essa faixa.
+  const posAteQuinhentos = f.venda === "pos" && (fp === "Cartão" || fp === "Link") && centavos(f.valor) <= 50000;
+  return antecip || posAteQuinhentos ? fp + " antecipada" : fp;
 }
 export function resumir(fontes, hoje, emailPorNome) {
   const mapa = emailPorNome || {};
