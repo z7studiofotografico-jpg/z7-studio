@@ -49,11 +49,13 @@ const novoFunil = () => ({ criados: 0, fechados: 0, perdidos: 0, v: 0, origem: {
 // fontes = { leads, prs, forms, insts, ens, becas, contratos } (listas de documentos); hoje = "AAAA-MM-DD"
 // contratos = Contrato do colégio, cada um com os seus pagamentos ({ ..., pagamentos: [...] })
 // emailPorNome: { "Pedro Vendedor": "pedro@..." } para juntar registros antigos (só com o nome) na mesma pessoa
-// forma da comissão da Formatura: o boleto da venda antecipada (contrato com o colégio) tem taxa própria (20%);
-// o boleto da venda posterior (depois das fotos) fica com a taxa do Boleto (9,5%)
+// forma da comissão da Formatura. A venda antecipada (contrato com o colégio / boletos da Cora) tem taxa própria
+// por forma ("<forma> antecipada": tudo 20%, Link 18%), qualquer que seja a forma de pagamento (Boleto, Pix, Cartão…).
+// A venda posterior (depois das fotos / Linha de Frente) e o repasse usam a forma normal (Pix/Cartão 15%, Link 14%,
+// Boleto 9,5%…). O rótulo "<forma> antecipada" volta a virar a forma simples na tela de Pagamentos (passa por formaDe).
 export function formaForm(f) {
   const fp = formaDe(f.formaPag);
-  return fp === "Boleto" && f.venda !== "pos" && f.venda !== "rep" ? "Boleto antecipada" : fp;
+  return fp && f.venda !== "pos" && f.venda !== "rep" ? fp + " antecipada" : fp;
 }
 export function resumir(fontes, hoje, emailPorNome) {
   const mapa = emailPorNome || {};
@@ -462,3 +464,24 @@ export const idResumoPessoa = email =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
+
+// O Firestore (SDK do navegador) recusa array dentro de array. Os itens da comissão são listas
+// ([linha, forma, base, data, desc, paga]); ao GRAVAR, embrulhamos cada item em { v: [...] }, e ao LER,
+// desembrulhamos. (A gravação da madrugada, pelo SDK Admin, aceitava o array cru; isto faz o "Atualizar agora"
+// do app gravar igual, em vez de falhar calado com "Nested arrays are not supported".)
+// descompactar aceita os dois formatos (item cru e embrulhado), então os resumos antigos continuam sendo lidos.
+function mapearItens(r, fn) {
+  const ms = r && r.meses;
+  if (ms)
+    for (const m in ms) {
+      const mm = ms[m];
+      if (!mm) continue;
+      if (mm.pessoa && Array.isArray(mm.pessoa.itens)) mm.pessoa.itens = fn(mm.pessoa.itens);
+      if (mm.pessoas)
+        for (const k in mm.pessoas) if (mm.pessoas[k] && Array.isArray(mm.pessoas[k].itens)) mm.pessoas[k].itens = fn(mm.pessoas[k].itens);
+    }
+  return r;
+}
+export const compactarResumo = r =>
+  mapearItens(JSON.parse(JSON.stringify(r || {})), its => its.map(it => (Array.isArray(it) ? { v: it } : it)));
+export const descompactarResumo = r => mapearItens(r || {}, its => its.map(it => (Array.isArray(it) ? it : (it && it.v) || [])));

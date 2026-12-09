@@ -2,7 +2,7 @@
 // fatias por pessoa). Usado pelo Dashboard ("Atualizar agora") e pela aba Comissões (recalcular na hora, pra a
 // comissão conferida aparecer sem esperar a madrugada). Só o admin chama (as telas que usam já são só-admin).
 import { lerFontes } from "./fontes-resumo.js";
-import { resumir, pessoasDoResumo, fatiaDaPessoa, idResumoPessoa } from "./calc.js";
+import { resumir, pessoasDoResumo, fatiaDaPessoa, idResumoPessoa, compactarResumo } from "./calc.js";
 import * as U from "./util.js";
 
 // só calcula (lê as fontes e recalcula), sem gravar: a aba Comissões usa isto para mostrar o número certo na hora,
@@ -25,9 +25,10 @@ export async function calcularResumo(C) {
 // grava o resumo calculado em resumos/dashboard e nas fatias por pessoa (Dashboard e madrugada)
 export async function gravarResumo(C, resumo) {
   const { FS, db } = C;
-  await FS.setDoc(FS.doc(db, "resumos", "dashboard"), resumo);
+  // embrulha os itens (array dentro de array) para o Firestore aceitar; quem lê desembrulha (descompactarResumo)
+  await FS.setDoc(FS.doc(db, "resumos", "dashboard"), compactarResumo(resumo));
   const b = FS.writeBatch(db);
-  pessoasDoResumo(resumo).forEach(e => b.set(FS.doc(db, "resumos", idResumoPessoa(e)), fatiaDaPessoa(resumo, e)));
+  pessoasDoResumo(resumo).forEach(e => b.set(FS.doc(db, "resumos", idResumoPessoa(e)), compactarResumo(fatiaDaPessoa(resumo, e))));
   await b.commit();
 }
 

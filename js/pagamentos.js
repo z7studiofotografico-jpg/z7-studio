@@ -3,7 +3,7 @@
 //     por forma (Boleto, Pix, Cartão, Dinheiro), com busca e filtro. Lido das fontes na hora (não mexe no Dashboard).
 //   • Comissões: a MESMA tela de comissões de antes (saiu do Dashboard e veio pra cá).
 // A equipe (ex.: Roberto) não entra aqui: a aba é só admin, e os dados sensíveis já são só-admin nas regras do Firebase.
-import { periodo as somaPeriodo } from "./calc.js";
+import { periodo as somaPeriodo, descompactarResumo } from "./calc.js";
 import { lerFontes } from "./fontes-resumo.js";
 import { coletarRecebimentos, resumoPorForma, coletarAReceber, porOrigem } from "./pagamentos-coleta.js";
 import { areaComissoes, relatorioComissoes } from "./comissoes.js";
@@ -139,7 +139,7 @@ export async function show(abaInicial) {
   if (!resumo) {
     try {
       const s = await FS.getDoc(FS.doc(db, "resumos", "dashboard"));
-      resumo = s.exists() ? s.data() : null;
+      resumo = s.exists() ? descompactarResumo(s.data()) : null;
     } catch (e) {
       console.warn("[Z7] pagamentos: resumo", e);
     }

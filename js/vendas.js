@@ -2,7 +2,7 @@
 // Abre lendo 1 documento (resumos/dashboard), gerado toda madrugada pelo GitHub e sempre que
 // alguém toca em "Atualizar agora". O cálculo fica em js/calc.js (o mesmo no app e no script).
 // Valores em centavos até a hora de mostrar. Gráficos com Chart.js, carregado só aqui.
-import { periodo as somaPeriodo, comissaoDe, idResumoPessoa, periodoDaPessoa } from "./calc.js";
+import { periodo as somaPeriodo, comissaoDe, idResumoPessoa, periodoDaPessoa, descompactarResumo } from "./calc.js";
 import { brl, reais, taxa } from "./regras.js";
 import { el, title, carregarLib } from "./ui.js";
 import * as U from "./util.js";
@@ -110,7 +110,7 @@ export async function show(areaInicial) {
   carregarChart().catch(e => console.warn("[Z7] gráficos", e));
   try {
     const s = await FS.getDoc(FS.doc(db, "resumos", "dashboard"));
-    resumo = s.exists() ? s.data() : null;
+    resumo = s.exists() ? descompactarResumo(s.data()) : null;
     if (!resumo) await atualizar();
     else {
       await carregarChart().catch(() => {});
@@ -793,7 +793,7 @@ async function mostrarMeu(v) {
   });
   try {
     const s = await FS.getDoc(FS.doc(db, "resumos", idResumoPessoa(C.email)));
-    fatia = s.exists() ? s.data() : null;
+    fatia = s.exists() ? descompactarResumo(s.data()) : null;
   } catch (e) {
     console.warn("[Z7] meu desempenho", e);
     falhou = true;

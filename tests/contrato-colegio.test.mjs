@@ -50,8 +50,8 @@ test("resumo: falta repassar separado por colégio e representante; comissão s�
   assert.equal(r.combinado, 750);
   assert.equal(r.falta, 230);
   assert.equal(r.aConferir, 1);
-  // Link 13% de 80 = 10,40 + Dinheiro 15% de 120 = 18 → 28,40 (tabela padrão do Álbum de formatura)
-  assert.equal(r.comissao, 28.4);
+  // Link 14% de 80 = 11,20 + Dinheiro 15% de 120 = 18 → 29,20 (tabela padrão do Álbum de formatura, venda posterior)
+  assert.equal(r.comissao, 29.2);
   assert.deepEqual(R.pagoPorAluno(pags).a, 80);
 });
 
@@ -246,4 +246,24 @@ test("comissão da Formatura: boleto da venda antecipada (20%) separado do bolet
   assert.equal(formaForm({ formaPag: "Pix", venda: "pos" }), "Pix");
   assert.equal(taxa({}, "form", "Boleto antecipada"), 20);
   assert.equal(taxa({}, "form", "Boleto"), 9.5);
+});
+test("comissão da Formatura: venda antecipada é 20% em qualquer forma e Link 18%; posterior mantém 15%/14% (09/12/2026)", async () => {
+  const { formaForm } = await import("../js/calc.js");
+  const { taxa } = await import("../js/regras.js");
+  // antecipada (sem f.venda = antecipada): toda forma vira "<forma> antecipada"
+  assert.equal(formaForm({ formaPag: "Pix" }), "Pix antecipada");
+  assert.equal(formaForm({ formaPag: "Cartão" }), "Cartão antecipada");
+  assert.equal(formaForm({ formaPag: "Link" }), "Link antecipada");
+  assert.equal(formaForm({ formaPag: "Dinheiro" }), "Dinheiro antecipada");
+  // repasse usa a forma simples, como a posterior
+  assert.equal(formaForm({ formaPag: "Pix", venda: "rep" }), "Pix");
+  // taxas da antecipada: tudo 20%, Link 18%
+  assert.equal(taxa({}, "form", "Pix antecipada"), 20);
+  assert.equal(taxa({}, "form", "Cartão antecipada"), 20);
+  assert.equal(taxa({}, "form", "Dinheiro antecipada"), 20);
+  assert.equal(taxa({}, "form", "Link antecipada"), 18);
+  // taxas da venda posterior (depois das fotos)
+  assert.equal(taxa({}, "form", "Pix"), 15);
+  assert.equal(taxa({}, "form", "Cartão"), 15);
+  assert.equal(taxa({}, "form", "Link"), 14);
 });

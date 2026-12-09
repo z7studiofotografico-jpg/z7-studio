@@ -58,8 +58,8 @@ test("resume vendas, a receber e comissão em centavos", () => {
   assert.equal(pedro.visitas, 1);
   assert.equal(pedro.fechados, 1);
   const c = comissaoDe(pedro, (l, f) => taxa({}, l, f));
-  // 350*20% + 85*15% + 133,34*20% = 70 + 12,75 + 26,67
-  assert.equal(c.total, 7000 + 1275 + 2667);
+  // venda antecipada: todas as formas 20% (inclusive Cartão). 350*20% + 85*20% + 133,34*20% = 70 + 17 + 26,67
+  assert.equal(c.total, 7000 + 1700 + 2667);
 });
 
 test("venda de PR 'a conferir' entra no total, mas a comissão só depois de conferida", () => {
@@ -70,7 +70,7 @@ test("venda de PR 'a conferir' entra no total, mas a comissão só depois de con
   assert.equal(r.aConferir, 1);
   const pedro = periodo(r, ["2026-10"]).pessoas["pedro@x.com"];
   const c = comissaoDe(pedro, (l, fp) => taxa({}, l, fp));
-  assert.equal(c.total, 1275 + 2667); // sem os R$ 70 do PR
+  assert.equal(c.total, 1700 + 2667); // sem os R$ 70 do PR (Cartão antecipado a 20% = 17)
 });
 
 test("cada card tem os seus números: PR, Formaturas e Funil separados", () => {

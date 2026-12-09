@@ -3,7 +3,7 @@
 // Assim o Dashboard abre lendo 1 documento.
 import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { resumir, pessoasDoResumo, fatiaDaPessoa, idResumoPessoa } from "../js/calc.js";
+import { resumir, pessoasDoResumo, fatiaDaPessoa, idResumoPessoa, compactarResumo } from "../js/calc.js";
 import { lerFontes } from "../js/fontes-resumo.js";
 
 if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
@@ -25,16 +25,19 @@ const versao = Number(((await db.collection("config").doc("app").get()).data() |
 const fontes = await lerFontes((c, filtros) => ler(filtros.reduce((q, [a, o, v]) => q.where(a, o, v), db.collection(c))), hoje, versao);
 const porNome = Object.fromEntries((await ler(db.collection("usuarios"))).filter(u => u.nome).map(u => [u.nome, u.id]));
 const r = resumir(fontes, hoje, porNome);
+// embrulha os itens (array dentro de array) para o Firestore; o app desembrulha ao ler (descompactarResumo).
+// O mesmo formato do botão "Atualizar agora", para a comparação "mudou algo?" abaixo bater.
+const rc = compactarResumo(r);
 // cada pessoa da equipe vê só os próprios números (resumos/pessoa_...)
 const lote = db.batch();
-pessoasDoResumo(r).forEach(e => lote.set(db.collection("resumos").doc(idResumoPessoa(e)), fatiaDaPessoa(r, e)));
+pessoasDoResumo(r).forEach(e => lote.set(db.collection("resumos").doc(idResumoPessoa(e)), compactarResumo(fatiaDaPessoa(r, e))));
 await lote.commit();
 // só grava se mudou alguma coisa (além do horário)
 const semHora = x => JSON.stringify(Object.assign({}, x, { geradoEm: null, hoje: null }));
-if (atual && semHora(atual) === semHora(r)) {
+if (atual && semHora(atual) === semHora(rc)) {
   await db.collection("resumos").doc("dashboard").update({ hoje: r.hoje, geradoEm: r.geradoEm });
   console.log("Nada mudou nos números.");
   process.exit(0);
 }
-await db.collection("resumos").doc("dashboard").set(r);
+await db.collection("resumos").doc("dashboard").set(rc);
 console.log(`Resumo gravado: ${Object.keys(r.meses).length} meses, a receber R$ ${r.aReceber}.`);

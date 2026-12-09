@@ -143,9 +143,23 @@ export const ehKit01 = f => f.contrato === "adesao" || f.contrato === "colacao";
 export const FORMAS = ["Pix", "Cartão", "Link", "Recorrente", "Dinheiro", "Boleto"];
 export const COMISSAO_PADRAO = {
   pr: { Cartão: 20, Recorrente: 17, Link: 17, Dinheiro: 20, Pix: 20, Boleto: 9.5 },
-  // (29/11/2026) Boleto 9,5% = venda posterior (depois das fotos: risco de inadimplência); a venda antecipada por
-  // boleto (contrato com o colégio) é 20%
-  form: { Cartão: 15, Recorrente: 13, Link: 13, Dinheiro: 15, Pix: 15, Boleto: 9.5, "Boleto antecipada": 20 },
+  // Venda posterior (depois das fotos: risco de inadimplência): Cartão/Pix/Dinheiro 15%, Link 14%, Boleto 9,5%.
+  // (09/12/2026) Venda antecipada (contrato com o colégio / boletos da Cora): tudo 20%, Link 18% — para qualquer
+  // forma de pagamento. O rótulo "<forma> antecipada" vem de formaForm (calc.js).
+  form: {
+    Cartão: 15,
+    Recorrente: 13,
+    Link: 14,
+    Dinheiro: 15,
+    Pix: 15,
+    Boleto: 9.5,
+    "Cartão antecipada": 20,
+    "Recorrente antecipada": 20,
+    "Link antecipada": 18,
+    "Dinheiro antecipada": 20,
+    "Pix antecipada": 20,
+    "Boleto antecipada": 20
+  },
   adesao: 20
 };
 export function formaDe(s) {
