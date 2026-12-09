@@ -3897,6 +3897,21 @@ button.cad-op {
 .cmsval[data-l="Saldo a pagar"] {
   color: var(--late, #b0151f);
 }
+/* blocos por modalidade no diálogo de pagar comissão (PR · Formatura · Aluguel) */
+.cmspg {
+  margin: 10px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--linha, #e5e5e5);
+  border-radius: 10px;
+}
+.cmspg-cab {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
 .cmsdetrow {
   display: flex;
   justify-content: space-between;

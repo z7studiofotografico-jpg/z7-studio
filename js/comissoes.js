@@ -103,6 +103,53 @@ export async function areaComissoes(corpo, p, nomeP, D) {
         pagos
           .filter(x => !x.excluido && x.pessoa === k && String(x.data) >= desde)
           .reduce((t, x) => t + Math.round((Number(x.valor) || 0) * 100), 0) + pagoNoContrato;
+      // (09/12/2026) discriminação por modalidade (PR · Formatura · Aluguel): quanto é devido, quanto já foi pago e
+      // quanto falta de cada uma — para pagar parcial e separado, e saber o que está faltando.
+      const modDe = li => (LINHAS.pr.includes(li) ? "pr" : LINHAS.form.includes(li) ? "form" : LINHAS.alug.includes(li) ? "alug" : null);
+      const devMod = { pr: 0, form: 0, alug: 0 },
+        pagoContratoMod = { pr: 0, form: 0, alug: 0 };
+      if (itensK.length) {
+        itensK
+          .filter(i => i[3] >= desde && i[3] <= hoje)
+          .forEach(i => {
+            const m = modDe(i[0]);
+            if (!m) return;
+            const c = Math.round((i[2] * tx(i[0], i[1])) / 100);
+            devMod[m] += c;
+            if (i[5]) pagoContratoMod[m] += c;
+          });
+      } else {
+        const ms = D.todos.filter(m => m >= desde.slice(0, 7) && m <= hoje.slice(0, 7));
+        const x = porModalidade((D.somaPeriodo(resumo, ms).pessoas || {})[k], tx);
+        devMod.pr = x.pr;
+        devMod.form = x.form;
+        devMod.alug = x.alug;
+        pagoContratoMod.alug = x.alugPago;
+      }
+      const pagoRegMod = { pr: 0, form: 0, alug: 0, tudo: 0 };
+      pagos
+        .filter(x => !x.excluido && x.pessoa === k && String(x.data) >= desde)
+        .forEach(x => {
+          const c = Math.round((Number(x.valor) || 0) * 100);
+          pagoRegMod[x.modalidade === "pr" || x.modalidade === "form" || x.modalidade === "alug" ? x.modalidade : "tudo"] += c;
+        });
+      const pagoMod = {
+        pr: pagoRegMod.pr + pagoContratoMod.pr,
+        form: pagoRegMod.form + pagoContratoMod.form,
+        alug: pagoRegMod.alug + pagoContratoMod.alug
+      };
+      const faltaMod = {
+        pr: Math.max(0, devMod.pr - pagoMod.pr),
+        form: Math.max(0, devMod.form - pagoMod.form),
+        alug: Math.max(0, devMod.alug - pagoMod.alug)
+      };
+      // pagamentos antigos marcados como "Tudo junto" abatem do que falta (começa pelo maior), para a soma bater com o saldo
+      let sobraTudo = pagoRegMod.tudo;
+      ["alug", "form", "pr"].forEach(m => {
+        const tira = Math.min(sobraTudo, faltaMod[m]);
+        faltaMod[m] -= tira;
+        sobraTudo -= tira;
+      });
       return {
         k,
         nome: U.first(nomeDe(k)),
@@ -111,6 +158,9 @@ export async function areaComissoes(corpo, p, nomeP, D) {
         pagoPer,
         pago: pagoSempre,
         saldo: Math.max(0, devido - pagoSempre),
+        devMod,
+        pagoMod,
+        faltaMod,
         sempre: sempre.total,
         itensSempre: itensK.filter(i => i[3] >= desde && i[3] <= hoje),
         desde
@@ -258,7 +308,6 @@ function pagar(C, l, pagos, D) {
   sheet(
     `Pagar comissão · ${l.nome}`,
     (p, close) => {
-      p.append(el("p", "hint", `No período: PR ${moeda(l.per.pr)} · Formatura ${moeda(l.per.form)} · Aluguel ${moeda(l.per.alug)}.`));
       // "já recebeu" e "falta pagar" explícitos (desde o começo das comissões)
       const resumo2 = el("div", "kpis compacto");
       const kpi2 = (t, vlr, cls) => {
@@ -268,48 +317,81 @@ function pagar(C, l, pagos, D) {
       };
       resumo2.append(kpi2("Já recebeu", l.pago || 0), kpi2("Falta pagar", l.saldo, l.saldo ? "late" : ""));
       p.append(resumo2);
-      const valor = inpReais(l.saldo ? reais(l.saldo) : "", "0,00");
+      p.append(
+        el(
+          "p",
+          "hint",
+          "Pague separado por modalidade (pode ser parcial). O campo já vem com o que falta — zere o que não vai pagar agora."
+        )
+      );
+      // uma linha por modalidade com o que falta; sem modalidade (dados antigos), uma linha "Comissão"
+      const MODS = [
+        ["pr", "🖼️ PR"],
+        ["form", "🎓 Formatura"],
+        ["alug", "🏫 Aluguel"]
+      ].filter(([m]) => (l.devMod && l.devMod[m]) || (l.faltaMod && l.faltaMod[m]));
+      const usados = MODS.length ? MODS : [["tudo", "Comissão"]];
+      const campos = {};
+      usados.forEach(([m, rot]) => {
+        const falta = m === "tudo" ? l.saldo : (l.faltaMod && l.faltaMod[m]) || 0;
+        const dev = m === "tudo" ? l.sempre : (l.devMod && l.devMod[m]) || 0;
+        const pago = m === "tudo" ? l.pago : (l.pagoMod && l.pagoMod[m]) || 0;
+        const inp2 = inpReais(falta ? reais(falta) : "", "0,00");
+        campos[m] = inp2;
+        const box = el("div", "cmspg");
+        box.append(
+          el(
+            "div",
+            "cmspg-cab",
+            el("b", null, rot),
+            el("small", "hint", `falta ${moeda(falta)} · de ${moeda(dev)}, já pago ${moeda(pago)}`)
+          ),
+          field("Pagar agora (R$)", inp2)
+        );
+        p.append(box);
+      });
       const data = inp(U.todayStr());
       data.type = "date";
       const adiant = el("input");
       adiant.type = "checkbox";
       const lAd = el("label", "chk");
       lAd.append(adiant, document.createTextNode(" Pagamento adiantado (anota o dia e a hora que ele recebeu)"));
-      const mod = sel(MODALIDADES, "tudo");
       const forma = sel(FORMAS, "Pix");
       const obs = inp("", "ex.: comissão de novembro");
       const r1 = el("div", "row2");
-      r1.append(field("Valor pago (R$)", valor), field("Data", data));
-      const r2 = el("div", "row2");
-      r2.append(field("De qual modalidade", mod), field("Forma", forma));
+      r1.append(field("Data", data), field("Forma", forma));
       const err = el("p", "err");
       err.hidden = true;
-      p.append(r1, r2, lAd, field("Observação", obs), err);
+      p.append(r1, lAd, field("Observação", obs), err);
       const a = el("div", "actions");
       a.append(
         U.mkBtn("Cancelar", "", close),
         U.mkBtn("💸 Registrar pagamento", "btn-ok", async () => {
-          const v = lerReais(valor.value);
-          if (!(v > 0) || !data.value) {
-            err.textContent = "Coloque o valor e a data.";
+          const lancar = usados.map(([m]) => ({ m, v: lerReais(campos[m].value) })).filter(x => x.v > 0);
+          if (!lancar.length || !data.value) {
+            err.textContent = "Coloque pelo menos um valor e a data.";
             err.hidden = false;
             return;
           }
           try {
-            await C.FS.addDoc(C.FS.collection(C.db, "comissoesPagas"), {
-              pessoa: l.k,
-              nome: l.nome,
-              valor: v,
-              data: data.value,
-              modalidade: mod.value,
-              forma: forma.value,
-              obs: obs.value.trim(),
-              adiantado: adiant.checked,
-              por: C.me || "",
-              criadoEm: new Date().toISOString()
-            });
+            for (const { m, v } of lancar)
+              await C.FS.addDoc(C.FS.collection(C.db, "comissoesPagas"), {
+                pessoa: l.k,
+                nome: l.nome,
+                valor: v,
+                data: data.value,
+                modalidade: m,
+                forma: forma.value,
+                obs: obs.value.trim(),
+                adiantado: adiant.checked,
+                por: C.me || "",
+                criadoEm: new Date().toISOString()
+              });
             cachePagos = null;
-            U.toast(`Pagamento de ${brl(v)} para ${l.nome} registrado ✅`);
+            const total = lancar.reduce((t, x) => t + x.v, 0);
+            U.toast(
+              `${lancar.length > 1 ? lancar.length + " pagamentos" : "Pagamento"} de ${brl(total)} para ${l.nome} registrado${lancar.length > 1 ? "s" : ""} ✅`
+            );
             close();
             D.redesenhar();
           } catch (e) {
