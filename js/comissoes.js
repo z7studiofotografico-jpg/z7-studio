@@ -109,6 +109,7 @@ export async function areaComissoes(corpo, p, nomeP, D) {
         nomeTodo: nomeDe(k),
         per,
         pagoPer,
+        pago: pagoSempre,
         saldo: Math.max(0, devido - pagoSempre),
         sempre: sempre.total,
         itensSempre: itensK.filter(i => i[3] >= desde && i[3] <= hoje),
@@ -201,7 +202,7 @@ export async function areaComissoes(corpo, p, nomeP, D) {
       el(
         "span",
         null,
-        `${U.fmtDate(x.data)}/${String(x.data).slice(0, 4)} · ${U.first(nomeDe(x.pessoa))} · ${mod}${x.forma ? " · " + x.forma : ""}${x.obs ? " · " + x.obs : ""}`
+        `${U.fmtDate(x.data)}/${String(x.data).slice(0, 4)}${x.criadoEm ? " às " + new Date(x.criadoEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : ""} · ${U.first(nomeDe(x.pessoa))} · ${mod}${x.forma ? " · " + x.forma : ""}${x.adiantado ? " · ⏩ adiantado" : ""}${x.obs ? " · " + x.obs : ""}`
       ),
       el("b", null, brl(x.valor))
     );
@@ -242,16 +243,23 @@ function pagar(C, l, pagos, D) {
   sheet(
     `Pagar comissão · ${l.nome}`,
     (p, close) => {
-      p.append(
-        el(
-          "p",
-          "hint",
-          `No período: PR ${moeda(l.per.pr)} · Formatura ${moeda(l.per.form)} · Aluguel ${moeda(l.per.alug)}. Saldo a pagar (desde o começo): ${moeda(l.saldo)}.`
-        )
-      );
+      p.append(el("p", "hint", `No período: PR ${moeda(l.per.pr)} · Formatura ${moeda(l.per.form)} · Aluguel ${moeda(l.per.alug)}.`));
+      // "já recebeu" e "falta pagar" explícitos (desde o começo das comissões)
+      const resumo2 = el("div", "kpis compacto");
+      const kpi2 = (t, vlr, cls) => {
+        const k = el("div", "kpi" + (cls ? " " + cls : ""));
+        k.append(el("small", null, t), el("b", null, moeda(vlr)));
+        return k;
+      };
+      resumo2.append(kpi2("Já recebeu", l.pago || 0), kpi2("Falta pagar", l.saldo, l.saldo ? "late" : ""));
+      p.append(resumo2);
       const valor = inpReais(l.saldo ? reais(l.saldo) : "", "0,00");
       const data = inp(U.todayStr());
       data.type = "date";
+      const adiant = el("input");
+      adiant.type = "checkbox";
+      const lAd = el("label", "chk");
+      lAd.append(adiant, document.createTextNode(" Pagamento adiantado (anota o dia e a hora que ele recebeu)"));
       const mod = sel(MODALIDADES, "tudo");
       const forma = sel(FORMAS, "Pix");
       const obs = inp("", "ex.: comissão de novembro");
@@ -261,7 +269,7 @@ function pagar(C, l, pagos, D) {
       r2.append(field("De qual modalidade", mod), field("Forma", forma));
       const err = el("p", "err");
       err.hidden = true;
-      p.append(r1, r2, field("Observação", obs), err);
+      p.append(r1, r2, lAd, field("Observação", obs), err);
       const a = el("div", "actions");
       a.append(
         U.mkBtn("Cancelar", "", close),
@@ -281,6 +289,7 @@ function pagar(C, l, pagos, D) {
               modalidade: mod.value,
               forma: forma.value,
               obs: obs.value.trim(),
+              adiantado: adiant.checked,
               por: C.me || "",
               criadoEm: new Date().toISOString()
             });

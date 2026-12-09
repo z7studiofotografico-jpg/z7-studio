@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Prévia — Pagar comissão</title><style>
+body{font-family:system-ui,sans-serif;background:#f4f5f7;margin:0;padding:20px;color:#1a1a1a}
+.sheet{max-width:460px;margin:0 auto;background:#fff;border:1px solid #e3e3e8;border-radius:14px;padding:16px}
+h2{margin:0 0 6px;font-size:1.05rem}.hint{color:#777;font-size:.86rem;margin:4px 0 10px}
+.kpis{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;margin:8px 0}
+.kpi{background:#f6f7f9;border:1px solid #e3e3e8;border-radius:10px;padding:8px 10px;border-top:3px solid #2563eb;display:flex;flex-direction:column;gap:2px}
+.kpi small{color:#777;font-size:.78rem}.kpi b{font-size:.95rem}.kpi.late{border-top-color:#c0392b}.kpi.late b{color:#c0392b}
+.row2{display:flex;gap:8px;margin:6px 0}.row2>*{flex:1}
+.f small{display:block;color:#777;font-size:.72rem}.f input,.f select{width:100%;padding:8px;border:1px solid #e3e3e8;border-radius:8px;font:inherit;box-sizing:border-box}
+label.chk{display:flex;gap:8px;align-items:center;padding:9px 10px;border:1px solid #e3e3e8;border-radius:8px;margin:8px 0;font-size:.9rem}
+.cap{max-width:460px;margin:12px auto 0;color:#555;font-size:.82rem}
+.ex{max-width:460px;margin:14px auto 0;background:#fff;border:1px solid #e3e3e8;border-radius:12px;padding:12px}
+.ex h3{margin:0 0 8px;font-size:.95rem}.linha{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #eee;font-size:.85rem}
+.linha .v{margin-left:auto;font-weight:700}.bt{font-size:.75rem;border:1px solid #e3e3e8;border-radius:7px;padding:3px 7px;background:#fafafa}
+</style></head><body>
+<div class="sheet">
+<h2>💸 Pagar comissão · Roberto</h2>
+<p class="hint">No período: PR R$ 137,86 · Formatura R$ 39,30 · Aluguel R$ 445,00.</p>
+<div class="kpis">
+<div class="kpi"><small>Já recebeu</small><b>R$ 345,72</b></div>
+<div class="kpi late"><small>Falta pagar</small><b>R$ 276,44</b></div>
+</div>
+<div class="row2"><div class="f"><small>Valor pago (R$)</small><input value="276,44"/></div><div class="f"><small>Data</small><input type="date"/></div></div>
+<div class="row2"><div class="f"><small>De qual modalidade</small><select><option>Tudo</option></select></div><div class="f"><small>Forma</small><select><option>Pix</option></select></div></div>
+<label class="chk"><input type="checkbox" checked/> Pagamento adiantado (anota o dia e a hora que ele recebeu)</label>
+<div class="f"><small>Observação</small><input placeholder="ex.: comissão de novembro"/></div>
+</div>
+<p class="cap">Agora aparecem os dois números — <b>Já recebeu</b> e <b>Falta pagar</b> — e o marcador de <b>adiantado</b>.</p>
+<div class="ex"><h3>Pagamentos de comissão</h3>
+<div class="linha">02/12/2026 <b>às 14:37</b> · Roberto · PR · Pix · ⏩ adiantado <span class="v">R$ 345,72</span><span class="bt">🖨 Recibo</span><span class="bt">Desfazer</span></div>
+<div class="linha">28/11/2026 às 09:12 · Roberto · Aluguel · Pix <span class="v">R$ 180,00</span><span class="bt">🖨 Recibo</span><span class="bt">Desfazer</span></div>
+</div>
+<p class="cap">No extrato, cada pagamento mostra o <b>dia e a hora</b> que foi registrado, e os adiantados ficam marcados.</p>
+</body></html>
