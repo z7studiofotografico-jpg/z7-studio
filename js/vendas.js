@@ -2,8 +2,7 @@
 // Abre lendo 1 documento (resumos/dashboard), gerado toda madrugada pelo GitHub e sempre que
 // alguém toca em "Atualizar agora". O cálculo fica em js/calc.js (o mesmo no app e no script).
 // Valores em centavos até a hora de mostrar. Gráficos com Chart.js, carregado só aqui.
-import { resumir, periodo as somaPeriodo, comissaoDe, pessoasDoResumo, fatiaDaPessoa, idResumoPessoa, periodoDaPessoa } from "./calc.js";
-import { lerFontes } from "./fontes-resumo.js";
+import { periodo as somaPeriodo, comissaoDe, idResumoPessoa, periodoDaPessoa } from "./calc.js";
 import { brl, reais, taxa } from "./regras.js";
 import { el, title, carregarLib } from "./ui.js";
 import * as U from "./util.js";
@@ -150,22 +149,7 @@ async function atualizar(quieto) {
   const aviso = $("vdAtualizando");
   if (aviso) aviso.hidden = false;
   try {
-    const ler = async (c, filtros) =>
-      (await FS.getDocs(FS.query(FS.collection(db, c), ...filtros.map(([a, o, v]) => FS.where(a, o, v))))).docs.map(d =>
-        Object.assign({ id: d.id }, d.data())
-      );
-    const fontes = await lerFontes(ler, U.todayStr(), Number((C.P || {}).versaoDados) || 0);
-    const porNome = Object.fromEntries(
-      Object.entries(C.usuarios || {})
-        .filter(([, u]) => u.nome)
-        .map(([em, u]) => [u.nome, em])
-    );
-    resumo = resumir(fontes, U.todayStr(), porNome);
-    await FS.setDoc(FS.doc(db, "resumos", "dashboard"), resumo);
-    // cada pessoa da equipe vê só os próprios números (resumos/pessoa_...)
-    const b = FS.writeBatch(db);
-    pessoasDoResumo(resumo).forEach(e => b.set(FS.doc(db, "resumos", idResumoPessoa(e)), fatiaDaPessoa(resumo, e)));
-    await b.commit();
+    resumo = await (await import("./resumo-gerar.js")).gerarResumo(C);
     await carregarChart().catch(() => {});
     desenhar();
   } catch (e) {

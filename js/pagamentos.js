@@ -20,7 +20,9 @@ let aba = "receb",
   recs = null, // recebimentos já coletados (sessão)
   aReceber = null, // boletos emitidos e em aberto (sessão)
   filtroForma = "tudo",
-  busca = "";
+  busca = "",
+  comAtualizando = false, // recalculando as comissões na hora
+  comAtualizado = false; // já recalculou nesta sessão (ao abrir a aba)
 
 const $ = id => document.getElementById(id);
 const moeda = c => brl(reais(c)); // centavos → R$
@@ -153,14 +155,38 @@ function desenhar() {
   return desenharRecebimentos(corpo);
 }
 
-function desenharComissoes(corpo) {
-  if (!resumo) {
-    corpo.append(el("p", "hint", "Ainda não há números. Abra o Dashboard e toque em “Atualizar agora”."));
-    return;
+// recalcula o resumo na hora (a comissão conferida aparece sem esperar a atualização de madrugada do Dashboard)
+async function atualizarComissoes() {
+  if (comAtualizando) return;
+  comAtualizando = true;
+  try {
+    resumo = await (await import("./resumo-gerar.js")).gerarResumo(C);
+    comAtualizado = true;
+  } catch (e) {
+    C.handleErr(e);
+  } finally {
+    comAtualizando = false;
+    if (aba === "com") desenhar();
   }
+}
+
+function desenharComissoes(corpo) {
   const topo = el("div", "agact");
   topo.append(botaoRelatorio(relatorioComissoes, () => C.me));
+  const bAt = U.mkBtn(comAtualizando ? "🔄 Atualizando…" : "🔄 Atualizar agora", "btn-sm", () => {
+    bAt.disabled = true;
+    bAt.textContent = "🔄 Atualizando…";
+    atualizarComissoes();
+  });
+  bAt.disabled = comAtualizando;
+  topo.append(bAt);
   corpo.append(topo);
+  // primeira vez que abre a aba na sessão: recalcula sozinho, pra já mostrar o que foi conferido
+  if (!comAtualizado && !comAtualizando) atualizarComissoes();
+  if (!resumo) {
+    corpo.append(el("p", "hint", comAtualizando ? "Calculando as comissões…" : "Toque em “🔄 Atualizar agora” para calcular."));
+    return;
+  }
   const nomeP = PERIODOS.find(p => p[0] === periodo)[1];
   const p = somaPeriodo(resumo, mesesDoPeriodo());
   return areaComissoes(corpo, p, nomeP, {
