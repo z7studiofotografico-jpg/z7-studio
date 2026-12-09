@@ -463,7 +463,7 @@ function render() {
 function cobrancas(fs) {
   const fim = fimDoMes(U.todayStr());
   return fs
-    .filter(f => !quitado(f) && f.primeiroVenc && vencDa(f, pagasDe(f) + 1) <= fim)
+    .filter(f => !quitado(f) && !f.aDefinir && f.primeiroVenc && vencDa(f, pagasDe(f) + 1) <= fim)
     .map(f => ({ f, venc: vencDa(f, pagasDe(f) + 1) }))
     .sort((a, b) => a.venc.localeCompare(b.venc) || (a.f.nome || "").localeCompare(b.f.nome || ""));
 }

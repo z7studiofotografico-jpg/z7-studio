@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prévia — Kit em aberto (valor a definir)</title>
+    <style>
+      body { font-family: system-ui, sans-serif; background: #f4f5f7; margin: 0; padding: 20px; color: #1a1a1a; }
+      .wrap { max-width: 560px; margin: 0 auto; }
+      .card { background: #fff; border: 1px solid #e3e3e8; border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+      .card-top { display: flex; justify-content: space-between; align-items: center; }
+      .name { font-weight: 700; }
+      .stage { font-size: 0.7rem; font-weight: 700; color: #777; background: rgba(128,128,128,.12); border-radius: 999px; padding: 2px 8px; }
+      .meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+      .tag { font-size: 0.78rem; background: #f0f0f3; border-radius: 6px; padding: 2px 8px; color: #333; }
+      .tag.svc { background: #eef3ff; color: #1763d6; }
+      .tag.aberto { background: #fff3d6; color: #8a5a00; font-weight: 600; }
+      .act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+      button { font: inherit; font-size: 0.82rem; padding: 6px 10px; border-radius: 8px; border: 1px solid #e3e3e8; background: #fff; cursor: pointer; }
+      .ok { background: #1a8a3a; color: #fff; border-color: #1a8a3a; }
+      .cap { color: #555; font-size: 0.84rem; margin: 10px 0; }
+      .hint { color: #777; font-size: 0.82rem; }
+      .field { border: 1px solid #e3e3e8; border-radius: 8px; padding: 8px; margin: 6px 0; }
+      .field small { color: #777; font-size: 0.72rem; display: block; }
+      .field input { border: 0; font: inherit; width: 100%; outline: none; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <p class="cap"><b>1.</b> No cartão do aluno (admin), agora tem <b>➕ Outro kit</b> em qualquer aluno:</p>
+      <div class="card">
+        <div class="card-top"><span class="name">Maria Fernanda (ID 52)</span><span class="stage">EM DIA</span></div>
+        <div class="meta">
+          <span class="tag">🆔 26CEP156-52</span><span class="tag">9º ano</span>
+          <span class="tag svc">Kit 1 · adesão</span><span class="tag">Antecipado</span><span class="tag">R$ 100,00</span>
+        </div>
+        <div class="act">
+          <button class="ok">➕ Outro kit</button>
+          <button>Editar</button>
+        </div>
+      </div>
+
+      <p class="cap"><b>2.</b> Ao acrescentar o kit, deixe o <b>valor vazio</b> para "a definir":</p>
+      <div class="card">
+        <div class="field"><small>Valor total</small><input placeholder="deixe vazio = a definir" /></div>
+        <p class="hint">Deixe o valor vazio para "a definir" (kit em aberto — você combina o preço depois).</p>
+      </div>
+
+      <p class="cap"><b>3.</b> O 2º kit fica salvo com o valor em aberto (não vira boleto nem cobrança até você definir):</p>
+      <div class="card">
+        <div class="card-top"><span class="name">Maria Fernanda (ID 52)</span><span class="stage">EM DIA</span></div>
+        <div class="meta">
+          <span class="tag">🆔 26CEP156-52</span><span class="tag">9º ano</span>
+          <span class="tag svc">Kit 3 · álbum</span><span class="tag">Depois das fotos</span>
+          <span class="tag aberto">💲 valor a definir</span>
+        </div>
+        <p class="hint">Depois, em "Editar", é só colocar o valor que ele entra normal na cobrança e na comissão.</p>
+      </div>
+    </div>
+  </body>
+</html>

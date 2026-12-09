@@ -600,16 +600,18 @@ function linha(T, f, candSet) {
     sub: [
       f.serie,
       sem ? "" : f.kit || (ehKit01(f) ? "Kit 01" : "Kit"),
-      f.valor && !sem ? brl(f.valor) : "",
+      sem ? "" : f.aDefinir ? "💲 valor a definir" : f.valor ? brl(f.valor) : "",
       f.tel,
       f.naoFoiFormatura ? "🚷 não foi à formatura" : ""
     ]
       .filter(Boolean)
       .join(" · "),
     passo: comprou
-      ? q0
-        ? `${np}/${np} parcelas pagas ✓`
-        : `${pg}/${np} pagas` + (f.primeiroVenc ? ` · ${at ? "venceu" : "vence"} ${U.fmtDate(vencDa(f, pg + 1))}` : "")
+      ? f.aDefinir
+        ? "valor a definir"
+        : q0
+          ? `${np}/${np} parcelas pagas ✓`
+          : `${pg}/${np} pagas` + (f.primeiroVenc ? ` · ${at ? "venceu" : "vence"} ${U.fmtDate(vencDa(f, pg + 1))}` : "")
       : "",
     passoCls: at ? "late" : "",
     selo,
@@ -654,7 +656,7 @@ function card(T, f, candSet) {
     f.serie,
     sem ? "" : f.kit || (ehKit01(f) ? "Kit 01 · Beca + canudo (adesão)" : "Kit"),
     comprou ? (f.venda === "pos" ? "Depois das fotos" : "Antecipado") : "",
-    f.valor && !sem ? brl(f.valor) : "",
+    sem ? "" : f.aDefinir ? "💲 valor a definir" : f.valor ? brl(f.valor) : "",
     comprou ? f.formaPag : "",
     f.tel
   ]
@@ -718,9 +720,10 @@ function card(T, f, candSet) {
   if (cand && prontas && f.tel) act.append(U.mkBtn("💬 Oferecer kit", "btn-primary", () => oferecerKit(C, T.inst, f)));
   if (cand && prontas) act.append(U.mkBtn("🖼️ Prévia", "", () => abrirPrevia(C, T.inst, f)));
   const vendaOferta = ehRepasse(T.inst, hoje()) ? "rep" : "pos";
-  if (cand && prontas)
+  // (08/12/2026) admin pode acrescentar outro kit a qualquer aluno, a qualquer hora (o valor pode ficar "a definir")
+  if ((cand && prontas) || (C.isAdmin && !saiu))
     act.append(
-      U.mkBtn("🛒 Comprou kit", "btn-ok", () =>
+      U.mkBtn(sem ? "🛒 Comprou kit" : "➕ Outro kit", "btn-ok", () =>
         sem ? abrirFormando(T, f, { venda: vendaOferta }) : abrirFormando(T, null, { venda: vendaOferta, base: f })
       )
     );

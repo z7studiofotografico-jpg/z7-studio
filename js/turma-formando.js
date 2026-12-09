@@ -169,6 +169,7 @@ export function formFormando(ctx, T, f, preset) {
     r3.append(field("Valor total", valor), field("Parcelas", parc));
     if (!f && adm) r3.append(field("Parcelas já pagas", jaPagas));
     fp.append(r3);
+    if (adm) fp.append(el("p", "hint", "Deixe o valor vazio para “a definir” (kit em aberto — você combina o preço depois)."));
     const venc = el("input");
     venc.type = "date";
     venc.value = f ? f.primeiroVenc || "" : proximoVenc(hoje());
@@ -508,11 +509,8 @@ export function formFormando(ctx, T, f, preset) {
         const k = kits.find(x => x.id === kit.value);
         const P = Math.max(1, n0(parc.value)),
           v = lerReais(valor.value);
-        if (!v) {
-          err.textContent = "Coloque o valor do kit.";
-          err.hidden = false;
-          return;
-        }
+        // (08/12/2026) valor em aberto: deixe o valor vazio para "a definir" (ex.: 2º kit cujo preço ainda será combinado)
+        const aDefinir = !v;
         if (P < pagasDe(f || {})) {
           err.textContent = `Já tem ${pagasDe(f)} parcelas pagas; o número de parcelas não pode ser menor.`;
           err.hidden = false;
@@ -536,7 +534,8 @@ export function formFormando(ctx, T, f, preset) {
           cpf: cpfNovo,
           endereco: endNovo,
           serie: serie.value,
-          valor: v,
+          valor: v || 0,
+          aDefinir,
           parcelas: P,
           primeiroVenc: venc.value,
           formaPag: fpg.value,
