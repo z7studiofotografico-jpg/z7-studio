@@ -105,7 +105,11 @@ export function pedirParcelasValor(f, o = {}) {
           vc.type = "date";
           vc.min = U.todayStr();
           vc.max = somaDias(U.todayStr(), 60);
-          vc.value = o.comVenc === "pix" ? U.todayStr() : somaDias(U.todayStr(), 3);
+          // (09/12/2026) o Pix não vale mais só "hoje": vale até o vencimento da parcela (ou +5 dias, se já venceu),
+          // para não expirar no mesmo dia. Mesmo assim dá para encurtar/alongar na mão (até 60 dias).
+          const vencParcela = vencDa(f, pagasDe(f) + 1);
+          const padraoPix = vencParcela && vencParcela > U.todayStr() ? vencParcela : somaDias(U.todayStr(), 5);
+          vc.value = o.comVenc === "pix" ? padraoPix : somaDias(U.todayStr(), 3);
           fp.append(field(o.comVenc === "pix" ? "Pix vale até" : "Vencimento do boleto", vc));
         }
         let d = null;
@@ -164,7 +168,10 @@ export async function abrirInter(C, f, tipo) {
   if (quitado(f)) return U.toast("Este aluno já está quitado ✓");
   const pix = tipo === "pix",
     c = cobrancaAtual(f);
-  if (c && (pix ? c.pix : c.linha)) return mostrarDoAluno(C, f, c, tipo);
+  // (09/12/2026) Pix vencido: se a validade já passou, não reaproveita o antigo (a família não consegue pagar) —
+  // gera um Pix novo na hora. Assim, ao reenviar, sempre sai um Pix que dá para pagar.
+  const vencido = pix && c && c.venc && c.venc < U.todayStr();
+  if (c && (pix ? c.pix : c.linha) && !vencido) return mostrarDoAluno(C, f, c, tipo);
   return gerarDoAluno(C, f, tipo);
 }
 
