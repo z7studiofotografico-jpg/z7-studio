@@ -5,7 +5,9 @@ import { lerFontes } from "./fontes-resumo.js";
 import { resumir, pessoasDoResumo, fatiaDaPessoa, idResumoPessoa } from "./calc.js";
 import * as U from "./util.js";
 
-export async function gerarResumo(C) {
+// só calcula (lê as fontes e recalcula), sem gravar: a aba Comissões usa isto para mostrar o número certo na hora,
+// mesmo que a gravação do resumo falhe (rede/tamanho). Assim a comissão conferida aparece e nunca fica o aviso "Não salvou".
+export async function calcularResumo(C) {
   const { FS, db } = C;
   const ler = async (c, filtros) =>
     (await FS.getDocs(FS.query(FS.collection(db, c), ...filtros.map(([a, o, v]) => FS.where(a, o, v))))).docs.map(d =>
@@ -17,10 +19,20 @@ export async function gerarResumo(C) {
       .filter(([, u]) => u.nome)
       .map(([em, u]) => [u.nome, em])
   );
-  const resumo = resumir(fontes, U.todayStr(), porNome);
+  return resumir(fontes, U.todayStr(), porNome);
+}
+
+// grava o resumo calculado em resumos/dashboard e nas fatias por pessoa (Dashboard e madrugada)
+export async function gravarResumo(C, resumo) {
+  const { FS, db } = C;
   await FS.setDoc(FS.doc(db, "resumos", "dashboard"), resumo);
   const b = FS.writeBatch(db);
   pessoasDoResumo(resumo).forEach(e => b.set(FS.doc(db, "resumos", idResumoPessoa(e)), fatiaDaPessoa(resumo, e)));
   await b.commit();
+}
+
+export async function gerarResumo(C) {
+  const resumo = await calcularResumo(C);
+  await gravarResumo(C, resumo);
   return resumo;
 }

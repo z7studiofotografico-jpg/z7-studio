@@ -62,7 +62,7 @@ async function lerPagos(C) {
   return cachePagos;
 }
 
-// D = { C, resumo, kpis, caixa, nomeDe, todos, meses, somaPeriodo, rodape, redesenhar }
+// D = { C, resumo, kpis, caixa, nomeDe, todos, meses, somaPeriodo, rodape, redesenhar, recalcular }
 export async function areaComissoes(corpo, p, nomeP, D) {
   const { C, resumo, kpis, caixa, nomeDe } = D;
   const tx = (l, f) => taxa(C.P, l, f);
@@ -122,13 +122,28 @@ export async function areaComissoes(corpo, p, nomeP, D) {
   ultimo = { linhas, pagos, p, nomeP, meses: D.meses, nomeDe, tx, resumo };
   const s = n => (n > 1 ? "s" : "");
   const espera = [];
-  if (resumo.aConferir) espera.push(`⏳ ${resumo.aConferir} venda${s(resumo.aConferir)} do PR a conferir`);
+  if (resumo.aConferir) espera.push([`⏳ ${resumo.aConferir} venda${s(resumo.aConferir)} do PR a conferir`, "pr"]);
   if (resumo.aConferirContrato)
-    espera.push(`⏳ ${resumo.aConferirContrato} pagamento${s(resumo.aConferirContrato)} do Aluguel (contrato do colégio) a conferir`);
+    espera.push([
+      `⏳ ${resumo.aConferirContrato} pagamento${s(resumo.aConferirContrato)} do Aluguel (contrato do colégio) a conferir`,
+      "contrato"
+    ]);
   if (espera.length) {
     const box = el("section", "vdbox vdalerta");
-    box.append(el("h3", null, "⚠️ Ainda não entram na comissão"), el("small", null, "A comissão entra depois que você confere"));
-    espera.forEach(t => box.append(el("div", "vdrow", t)));
+    box.append(
+      el("h3", null, "⚠️ Ainda não entram na comissão"),
+      el("small", null, "A comissão entra depois que você confere — toque para conferir agora")
+    );
+    const conf = tipo =>
+      import("./conferir-vendas.js").then(m => m.abrirConferir(C, tipo, () => D.recalcular && D.recalcular())).catch(e => C.handleErr(e));
+    espera.forEach(([t, tipo]) => {
+      const r = el("div", "vdrow");
+      r.append(
+        el("span", null, t),
+        U.mkBtn("✔ Conferir ›", "btn-sm btn-ok", () => conf(tipo))
+      );
+      box.append(r);
+    });
     corpo.append(box);
   }
   const soma = f => linhas.reduce((t, l) => t + f(l), 0);

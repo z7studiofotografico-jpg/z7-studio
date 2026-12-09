@@ -160,8 +160,11 @@ async function atualizarComissoes() {
   if (comAtualizando) return;
   comAtualizando = true;
   try {
-    resumo = await (await import("./resumo-gerar.js")).gerarResumo(C);
+    const rg = await import("./resumo-gerar.js");
+    // calcula na hora e já mostra o número certo (a comissão conferida aparece); a gravação do resumo é só conveniência
+    resumo = await rg.calcularResumo(C);
     comAtualizado = true;
+    rg.gravarResumo(C, resumo).catch(e => console.warn("[Z7] gravar resumo", e));
   } catch (e) {
     C.handleErr(e);
   } finally {
@@ -199,7 +202,8 @@ function desenharComissoes(corpo) {
     meses: mesesDoPeriodo(),
     somaPeriodo,
     rodape: () => rodape(corpo, resumo),
-    redesenhar: desenhar
+    redesenhar: desenhar,
+    recalcular: atualizarComissoes
   });
 }
 
