@@ -103,48 +103,24 @@ export async function areaComissoes(corpo, p, nomeP, D) {
         pagos
           .filter(x => !x.excluido && x.pessoa === k && String(x.data) >= desde)
           .reduce((t, x) => t + Math.round((Number(x.valor) || 0) * 100), 0) + pagoNoContrato;
-      // (09/12/2026) discriminação por modalidade (PR · Formatura · Aluguel): quanto é devido, quanto já foi pago e
-      // quanto falta de cada uma — para pagar parcial e separado, e saber o que está faltando.
-      const modDe = li => (LINHAS.pr.includes(li) ? "pr" : LINHAS.form.includes(li) ? "form" : LINHAS.alug.includes(li) ? "alug" : null);
-      const devMod = { pr: 0, form: 0, alug: 0 },
-        pagoContratoMod = { pr: 0, form: 0, alug: 0 };
-      if (itensK.length) {
-        itensK
-          .filter(i => i[3] >= desde && i[3] <= hoje)
-          .forEach(i => {
-            const m = modDe(i[0]);
-            if (!m) return;
-            const c = Math.round((i[2] * tx(i[0], i[1])) / 100);
-            devMod[m] += c;
-            if (i[5]) pagoContratoMod[m] += c;
-          });
-      } else {
-        const ms = D.todos.filter(m => m >= desde.slice(0, 7) && m <= hoje.slice(0, 7));
-        const x = porModalidade((D.somaPeriodo(resumo, ms).pessoas || {})[k], tx);
-        devMod.pr = x.pr;
-        devMod.form = x.form;
-        devMod.alug = x.alug;
-        pagoContratoMod.alug = x.alugPago;
-      }
-      const pagoRegMod = { pr: 0, form: 0, alug: 0, tudo: 0 };
+      // (09/12/2026) discriminação por modalidade NO PERÍODO escolhido (mês, por padrão): quanto é a comissão, quanto já
+      // foi pago e quanto falta de cada uma (PR · Formatura · Aluguel) — para pagar parcial e separado e ver o que falta.
+      const devMod = { pr: per.pr, form: per.form, alug: per.alug };
+      const pagoMod = { pr: 0, form: 0, alug: per.alugPago || 0, tudo: 0 };
       pagos
-        .filter(x => !x.excluido && x.pessoa === k && String(x.data) >= desde)
+        .filter(x => !x.excluido && x.pessoa === k && D.meses.includes(String(x.data).slice(0, 7)))
         .forEach(x => {
           const c = Math.round((Number(x.valor) || 0) * 100);
-          pagoRegMod[x.modalidade === "pr" || x.modalidade === "form" || x.modalidade === "alug" ? x.modalidade : "tudo"] += c;
+          pagoMod[x.modalidade === "pr" || x.modalidade === "form" || x.modalidade === "alug" ? x.modalidade : "tudo"] += c;
         });
-      const pagoMod = {
-        pr: pagoRegMod.pr + pagoContratoMod.pr,
-        form: pagoRegMod.form + pagoContratoMod.form,
-        alug: pagoRegMod.alug + pagoContratoMod.alug
-      };
       const faltaMod = {
         pr: Math.max(0, devMod.pr - pagoMod.pr),
         form: Math.max(0, devMod.form - pagoMod.form),
         alug: Math.max(0, devMod.alug - pagoMod.alug)
       };
-      // pagamentos antigos marcados como "Tudo junto" abatem do que falta (começa pelo maior), para a soma bater com o saldo
-      let sobraTudo = pagoRegMod.tudo;
+      // "Tudo junto" e o que sobrou de uma modalidade paga além do devido abatem o que falta nas outras,
+      // para a soma das faltas bater com o total que falta (começa abatendo o Aluguel, depois Formatura, depois PR)
+      let sobraTudo = pagoMod.tudo + ["pr", "form", "alug"].reduce((t, m) => t + Math.max(0, pagoMod[m] - devMod[m]), 0);
       ["alug", "form", "pr"].forEach(m => {
         const tira = Math.min(sobraTudo, faltaMod[m]);
         faltaMod[m] -= tira;
@@ -308,14 +284,20 @@ function pagar(C, l, pagos, D) {
   sheet(
     `Pagar comissão · ${l.nome}`,
     (p, close) => {
-      // "já recebeu" e "falta pagar" explícitos (desde o começo das comissões)
+      // (09/12/2026) valores DO PERÍODO escolhido (mês, por padrão): valor geral em cima, depois já recebeu e o que falta
+      const geral = l.per.total || 0,
+        recebido = l.pagoPer || 0,
+        faltaTudo = Math.max(0, geral - recebido);
+      const topo = el("div", "kpi kpi-geral");
+      topo.append(el("small", null, "Valor geral da comissão (no período)"), el("b", null, moeda(geral)));
+      p.append(topo);
       const resumo2 = el("div", "kpis compacto");
       const kpi2 = (t, vlr, cls) => {
         const k = el("div", "kpi" + (cls ? " " + cls : ""));
         k.append(el("small", null, t), el("b", null, moeda(vlr)));
         return k;
       };
-      resumo2.append(kpi2("Já recebeu", l.pago || 0), kpi2("Falta pagar", l.saldo, l.saldo ? "late" : ""));
+      resumo2.append(kpi2("Já recebeu", recebido, recebido ? "ok" : ""), kpi2("Falta pagar", faltaTudo, faltaTudo ? "late" : ""));
       p.append(resumo2);
       p.append(
         el(
@@ -333,21 +315,15 @@ function pagar(C, l, pagos, D) {
       const usados = MODS.length ? MODS : [["tudo", "Comissão"]];
       const campos = {};
       usados.forEach(([m, rot]) => {
-        const falta = m === "tudo" ? l.saldo : (l.faltaMod && l.faltaMod[m]) || 0;
-        const dev = m === "tudo" ? l.sempre : (l.devMod && l.devMod[m]) || 0;
-        const pago = m === "tudo" ? l.pago : (l.pagoMod && l.pagoMod[m]) || 0;
+        const falta = m === "tudo" ? faltaTudo : (l.faltaMod && l.faltaMod[m]) || 0;
+        const dev = m === "tudo" ? geral : (l.devMod && l.devMod[m]) || 0;
+        const pago = m === "tudo" ? recebido : (l.pagoMod && l.pagoMod[m]) || 0;
         const inp2 = inpReais(falta ? reais(falta) : "", "0,00");
         campos[m] = inp2;
         const box = el("div", "cmspg");
-        box.append(
-          el(
-            "div",
-            "cmspg-cab",
-            el("b", null, rot),
-            el("small", "hint", `falta ${moeda(falta)} · de ${moeda(dev)}, já pago ${moeda(pago)}`)
-          ),
-          field("Pagar agora (R$)", inp2)
-        );
+        const cab = el("div", "cmspg-cab");
+        cab.append(el("b", null, rot), el("small", "hint", `falta ${moeda(falta)} · de ${moeda(dev)}, já pago ${moeda(pago)}`));
+        box.append(cab, field("Pagar agora (R$)", inp2));
         p.append(box);
       });
       const data = inp(U.todayStr());

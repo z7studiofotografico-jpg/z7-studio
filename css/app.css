@@ -3912,6 +3912,24 @@ button.cad-op {
   flex-wrap: wrap;
   margin-bottom: 6px;
 }
+/* card do valor geral da comissão, em destaque no topo do diálogo de pagar */
+.kpi.kpi-geral {
+  display: block;
+  text-align: center;
+  background: var(--card, #faf7f3);
+  border: 1px solid var(--linha, #e5e5e5);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 10px;
+}
+.kpi.kpi-geral small {
+  display: block;
+  color: #666;
+  font-size: 0.82rem;
+}
+.kpi.kpi-geral b {
+  font-size: 1.5rem;
+}
 .cmsdetrow {
   display: flex;
   justify-content: space-between;
