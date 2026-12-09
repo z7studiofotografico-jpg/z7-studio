@@ -565,6 +565,9 @@ function formPagamento(pg, st, ref, pre = {}) {
         tipo: antecipa ? "antecipacao" : "",
         atualizadoEm: agora()
       };
+      // (09/12/2026) baixa automática: recebido no estúdio por forma eletrônica (Pix, Boleto, Link, Cartão) cai na conta
+      // ("se caiu, recebemos") → já nasce conferido e entra na comissão, igual ao PR. Dinheiro e repasse seguem manuais.
+      const autoConf = body.recebidoPor === "estudio" && body.forma !== "Dinheiro";
       try {
         if (pg) {
           if (pg.recebidoPor !== body.recebidoPor) Object.assign(body, { repassadoEm: "", repasseAvisadoEm: "", repassadoPor: "" });
@@ -577,17 +580,17 @@ function formPagamento(pg, st, ref, pre = {}) {
           await FS.addDoc(
             FS.collection(db, "contratosColegio", c.id, "pagamentos"),
             Object.assign(body, {
-              conferido: false,
+              conferido: autoConf,
               repassadoEm: "",
               repasseAvisadoEm: "",
               repassadoPor: "",
               por: C.me || "",
               porEmail: C.email || "",
               criadoEm: agora(),
-              historico: [reg(`lançou ${brl(v)}`)]
+              historico: autoConf ? [reg(`lançou ${brl(v)}`), reg("conferido automático (caiu na conta)")] : [reg(`lançou ${brl(v)}`)]
             })
           );
-        U.toast(pg ? "Pagamento salvo" : "Pagamento lançado ✅");
+        U.toast(pg ? "Pagamento salvo" : autoConf ? "Pagamento lançado e conferido ✅ (entra na comissão)" : "Pagamento lançado ✅");
         close();
       } catch (e) {
         C.handleErr(e);
