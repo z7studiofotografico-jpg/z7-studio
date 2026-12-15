@@ -108,6 +108,7 @@ export function ligarAjustes(ctx, o) {
     $("pVerComo").hidden = !ctx.isAdmin;
     $("pBackup").hidden = !ctx.isAdmin;
     $("pHistorico").hidden = !ctx.isAdmin;
+    $("pLeituras").hidden = !ctx.isAdmin;
     import("./trava.js").then(m => ($("pTravar").hidden = !m.travaLigada())).catch(() => {});
     // link e chave do Drive: a equipe nem vê os campos (só o Adriano)
     ["pDrive", "pDriveChave", "pDriveCliente", "pWaApp", "pWaConfig", "pWaBloqueio"].forEach(id => {
@@ -291,6 +292,8 @@ export function ligarAjustes(ctx, o) {
     import("./trava.js").then(m => m.travarAgora());
   };
   $("pHistorico").onclick = () => import("./historico-alteracoes.js").then(m => m.abrirHistorico(ctx)).catch(e => ctx.handleErr(e));
+  // (15/12/2026) quanto cada tela leu do banco hoje (o plano grátis aguenta 50 mil por dia)
+  $("pLeituras").onclick = () => import("./leituras.js").then(m => m.abrirLeituras(ctx)).catch(e => ctx.handleErr(e));
   $("pVerComo").onclick = () => {
     $("sheetPrices").hidden = true;
     o.verComo();

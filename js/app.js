@@ -54,6 +54,7 @@ import { ligarBuscaSelect } from "./busca-select.js";
 import * as Equipe from "./equipe.js";
 import { definirExtras as feriadosExtras } from "./feriados.js";
 import { icone, ligarIconesEmoji } from "./icones.js";
+import { contar, custo, ligarLeituras } from "./leituras.js";
 
 const $ = id => document.getElementById(id);
 const CFG = self.Z7_CONFIG || {};
@@ -217,10 +218,12 @@ const FSv = Object.assign({}, FS, {
     if (n) limites.set(r, n);
     return r;
   },
+  // (15/12/2026) toda leitura do servidor entra no contador (leituras.js): para achar a tela que estoura o limite
   onSnapshot(q, ...a) {
     const ok = a[0];
     if (typeof ok === "function")
       a[0] = s => {
+        contar(q, custo(s));
         confereLimite(q, s);
         ok(s);
       };
@@ -228,7 +231,21 @@ const FSv = Object.assign({}, FS, {
   },
   async getDocs(q) {
     const s = await FS.getDocs(q);
+    contar(q, custo(s));
     confereLimite(q, s);
+    return s;
+  },
+  async getDoc(r) {
+    const s = await FS.getDoc(r);
+    contar(r, s && s.metadata && s.metadata.fromCache ? 0 : 1);
+    return s;
+  },
+  async getCountFromServer(q) {
+    const s = await FS.getCountFromServer(q);
+    // a contagem custa 1 leitura a cada 1000 itens contados
+    try {
+      contar(q, Math.max(1, Math.ceil(s.data().count / 1000)));
+    } catch (_) {}
     return s;
   },
   // "Ver como a equipe": nenhuma gravação sai do app; e (19/11/2026) cada gravação no Aluguel, contratos e Agenda
@@ -688,6 +705,7 @@ Equipe.init({
 function startData() {
   unsub.forEach(f => f());
   unsub = [];
+  ligarLeituras(FSv, db, () => emailReal());
   const em = (user.email || "").toLowerCase();
   let bootstrapped = false;
   unsub.push(

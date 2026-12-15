@@ -218,6 +218,13 @@ service cloud.firestore {
     match /pastasFotos/{p} {
       allow read, write: if admin();
     }
+    // (15/12/2026) contador de leituras: cada aparelho grava o resumo do dia dele; só o admin lê
+    match /leituras/{id} {
+      allow create, update: if logado() && request.resource.data.email == request.auth.token.email
+        && request.resource.data.keys().hasOnly(['dia', 'email', 'aparelho', 'total', 'por', 'em'])
+        && request.resource.data.total is number && request.resource.data.por is map && request.resource.data.por.size() <= 300;
+      allow read, delete: if admin();
+    }
     match /previasSite/{c} {
       function linkOk(d) {
         return d.nome is string && d.nome.size() <= 80 && d.escola is string && d.escola.size() <= 120
