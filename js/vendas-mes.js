@@ -52,7 +52,7 @@ export function abrirVendasMes(vm, linha) {
         ),
         quadro(
           "Produto",
-          somar(lista, x => (vendaDe(x) === "paspatur" ? "Paspatur" : vendaDe(x) === "formatura" ? "Formatura" : "PR"))
+          somar(lista, x => ({ paspatur: "Paspatur", completo: "Kit Completo", formatura: "Formatura" })[vendaDe(x)] || "Kit PR")
         ),
         quadro(
           "Pagamento",

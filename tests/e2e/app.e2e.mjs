@@ -758,10 +758,7 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
       .filter({ hasText: /3x de R\$ 133,33/ })
       .waitFor({ timeout: 3000 })
       .catch(() => {});
-    ok(
-      /3x de R\$ 133,33 \(a 1ª de R\$ 133,34\)/.test(await contaParc.textContent()),
-      "divide 400 em 3x sem perder centavo"
-    );
+    ok(/3x de R\$ 133,33 \(a 1ª de R\$ 133,34\)/.test(await contaParc.textContent()), "divide 400 em 3x sem perder centavo");
     await f.locator("button[type=submit]").click();
     await esperaNome(pg, "Julia Costa");
     // a gravação termina logo depois do nome aparecer: espera até 5 s
@@ -2925,7 +2922,8 @@ await cenario("ID do ensaio fechado e WhatsApp certo no celular", async () => {
       );
     } else ok(false, "equipe: botão 💳 Cartão do sinal no card");
     ok(
-      (await cardAna.getByRole("button", { name: "💠 Pix" }).count()) === 1 && (await cardAna.getByRole("button", { name: "📄 Boleto" }).count()) === 1,
+      (await cardAna.getByRole("button", { name: "💠 Pix" }).count()) === 1 &&
+        (await cardAna.getByRole("button", { name: "📄 Boleto" }).count()) === 1,
       "sinal do ensaio: 💠 Pix e 📄 Boleto do Inter junto do 💳 Cartão"
     );
     if (process.env.FOTOS) await cardAna.screenshot({ path: process.env.FOTOS + "/inter-sinal.png" });
@@ -3436,7 +3434,7 @@ await cenario("Etapas da equipe: bolinha vermelha e Provável venda pede kit, va
     x.etapa === "INTERESSADO" &&
       x.fase === "interessados" &&
       x.previsto.kit === "Kit PR" &&
-      x.previsto.valor === 297 &&
+      x.previsto.valor === 270 && // (15/12/2026) a tabela única dos kits: Kit PR R$ 270 no Pix
       x.previsto.forma === "Pix" &&
       x.followup === dia(2),
     "Provável venda: kit, valor, forma e dia gravados"
@@ -3838,7 +3836,7 @@ await cenario("Cadastro automático: um toque manda as fichas para o Claude ler 
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 
-await cenario("Tabela de preço dos colégios no PR (o Juntar colégio saiu)", async () => {
+await cenario("Tabela de preço do PR: os 3 kits, iguais para todos os colégios (o Juntar colégio saiu)", async () => {
   const Y = new Date().getFullYear();
   const d = Object.assign({}, migrar(base), {
     "config/precosColegio": {
@@ -3873,36 +3871,28 @@ await cenario("Tabela de preço dos colégios no PR (o Juntar colégio saiu)", a
   await calmo(pg);
   const sh = pg.locator(".sheet").last();
   await sh
-    .getByText(/Cadastrado por/)
+    .getByText(/Kit Completo/)
     .first()
     .waitFor({ timeout: 8000 });
   const t = await sh.textContent();
-  ok(/Colegio Alfa/i.test(t) && /Pix R\$ 350/.test(t) && /Cartão R\$ 377/.test(t) && /3x sem juros/.test(t), "mostra o preço do colégio");
-  ok(/13\/11/.test(t) && /Cadastrado por Adriano/.test(t), "mostra a data e quem cadastrou");
-  ok(/Paspatur: sem preço/.test(t), "mostra o que está sem preço");
-  if (process.env.FOTOS) {
-    await pg.evaluate(() => document.body.classList.add("ver-valores"));
-    await pg.waitForTimeout(300);
-    await sh.locator(".panel").screenshot({ path: process.env.FOTOS + "/tabela-preco.png" });
-  }
-  // (25/11/2026) tocar no "sem preço" abre o preço certo (Paspatur do Colégio Alfa); salvo, a tabela volta atualizada
-  await sh
-    .getByText(/Paspatur: sem preço/)
-    .first()
-    .click();
-  await calmo(pg);
-  const jp = pg.locator(".sheet").last();
   ok(
-    /Preço · Paspatur · Linha de Frente/.test(await jp.textContent()) && /Colegio Alfa/i.test(await jp.textContent()),
-    "abre o preço do Paspatur do colégio"
+    /Paspatur/.test(t) && /R\$ 155 no Pix/.test(t) && /R\$ 270 no Pix/.test(t) && /R\$ 360 no Pix/.test(t) && /3x de R\$ 133,30/.test(t),
+    "a tabela mostra os 3 kits com Pix e cartão: " + t.slice(0, 200)
   );
-  if (process.env.FOTOS) await jp.locator(".panel").screenshot({ path: process.env.FOTOS + "/tabela-preco-cadastrar.png" });
-  await jp.locator("input").first().fill("160");
-  await jp.getByRole("button", { name: "Salvar preço" }).click();
+  ok(/Entrega grátis pelos Correios/.test(t) && /Frete à parte/.test(t), "mostra o frete de cada kit");
+  if (process.env.FOTOS) await sh.locator(".panel").screenshot({ path: process.env.FOTOS + "/tabela-kits.png" });
+  // o admin muda em ⚙️ Ajustes → PR · Kits
+  await sh.getByRole("button", { name: "⚙️ Mudar os preços" }).click();
+  await calmo(pg);
+  const aj = pg.locator("#pKits");
+  await aj.waitFor({ timeout: 8000 });
+  ok((await aj.locator(".kit-linha[data-kit]").count()) === 3, "Ajustes: a tabela com os 3 kits");
+  await aj.getByLabel("Kit PR · pix").fill("250");
+  ok(/Cartão: 3x de R\$ 99,90/.test(await aj.textContent()), "Ajustes: mostra a parcela do cartão");
+  await pg.locator("#pSave").click();
   await pg.waitForTimeout(900);
   const s2 = await store();
-  ok(Number(s2["config/precosColegio"].colegios[`${Y}|COLEGIO ALFA`].paspatur.lfPix) === 160, "o preço do Paspatur foi gravado");
-  ok(/Paspatur: Linha de Frente: Pix R\$ 160/.test(await pg.locator(".sheet").last().textContent()), "a tabela volta com o preço novo");
+  ok(Number((((s2["config/app"] || {}).kits || {}).pr || {}).pix) === 250, "o preço novo do Kit PR foi gravado");
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 
@@ -4483,7 +4473,12 @@ await cenario("Lista compacta do PR e janela do aluno (abas, conversa e Claude)"
   ok(!/Código Pix|💠 Pix/.test(await j.textContent()), "sem Pix Copia e Cola fixo (o pagamento é só pelo link do aluno)");
   if (process.env.FOTOS) await j.screenshot({ path: process.env.FOTOS + "/cartao-pagamento.png" });
   await j.getByRole("tab", { name: "Prévia e fotos" }).click();
-  ok(/Prévia do kit/.test(await j.textContent()) && /Fotos para escolher/.test(await j.textContent()), "aba Prévia e fotos");
+  ok(
+    /Prévia do quadro/.test(await j.textContent()) &&
+      /Prévia do Paspatur/.test(await j.textContent()) &&
+      /Fotos para escolher/.test(await j.textContent()),
+    "aba Prévia e fotos (as prévias do quadro e do Paspatur)"
+  );
   await j.getByRole("tab", { name: "Conversa" }).click();
   await j.getByLabel("Resposta do cliente").fill("Quanto fica no cartão?");
   await j.getByRole("button", { name: "Guardar na conversa" }).click();
@@ -5061,11 +5056,7 @@ await cenario("Formaturas · abas Linha de Frente / Repasse / Venda Antecipada, 
   const pgs = st["formandos/f1"].pagamentos || [];
   ok(pgs.length && pgs[pgs.length - 1].data === dia(-2), "Parcela paga (por fora): grava a data escolhida");
   // (03/12/2026) as três formas de pagar, nesta ordem, com baixa automática
-  const nomes = await pg
-    .locator("#fmCorpo .card")
-    .filter({ hasText: "Colegio Alfa" })
-    .locator(".actions button")
-    .allTextContents();
+  const nomes = await pg.locator("#fmCorpo .card").filter({ hasText: "Colegio Alfa" }).locator(".actions button").allTextContents();
   const i = ["Pix", "Boleto", "Cartão"].map(t => nomes.findIndex(n => n.includes(t)));
   ok(i.every(x => x >= 0) && i[0] < i[1] && i[1] < i[2], "cobrança: botões Pix · Boleto · Cartão, nesta ordem (" + nomes.join(" | ") + ")");
   ok(!erros.length, "sem erros no console: " + erros.join(" | "));
@@ -5385,32 +5376,19 @@ await cenario("Ajuda de vendas (respostas prontas e texto para o Claude sem tele
   await shC.getByRole("button", { name: "Achou caro" }).click();
   await shC.locator("button[type=submit]").click();
   await pg.getByRole("button", { name: "Vou oferecer agora" }).click();
-  // lista única: oferecer o Paspatur já pergunta se quer vender como Paspatur ("Não" deixa como PR)
-  const shV = pg.locator(".sheet", { hasText: "Deseja vender como Paspatur?" }).last();
-  ok(
-    await shV
-      .waitFor({ timeout: 4000 })
-      .then(() => true)
-      .catch(() => false),
-    "oferecer o Paspatur pergunta se quer vender como Paspatur"
-  );
-  await shV.getByRole("button", { name: "Não", exact: true }).click();
+  // (15/12/2026) venda única: "Vou oferecer agora" já marca o Paspatur como o kit escolhido (a mais barata das 3)
   await calmo(pg);
   ok(
-    (await store())["repasse/aj1"].etapa !== "CAÍDO" && !(await store())["repasse/aj1"].vendaComo,
-    "achou caro: pede para oferecer o Paspatur e não marca caído"
+    (await store())["repasse/aj1"].etapa !== "CAÍDO" && (await store())["repasse/aj1"].vendaComo === "paspatur",
+    "achou caro: marca o Paspatur como o kit e não marca caído"
   );
   await pg.locator("article", { hasText: "Maria" }).first().getByRole("button", { name: "⬇️ Caído" }).click();
   shC = pg.locator(".sheet").last();
   await shC.getByRole("button", { name: "Achou caro" }).click();
   await shC.locator("button[type=submit]").click();
-  await pg.getByRole("button", { name: "Já ofereci, não quis" }).click();
   await calmo(pg);
   const aj = (await store())["repasse/aj1"];
-  ok(
-    aj.etapa === "CAÍDO" && aj.caidoMotivo === "Achou caro (ofereceu o Paspatur e não quis)",
-    "já ofereceu o Paspatur: cai com o motivo anotado"
-  );
+  ok(aj.etapa === "CAÍDO" && aj.caidoMotivo === "Achou caro (já estava no Paspatur)", "já estava no Paspatur: cai com o motivo anotado");
   await pg.locator("#rChips").getByRole("button", { name: "Caídos" }).click();
   await calmo(pg);
   ok(
@@ -5419,7 +5397,7 @@ await cenario("Ajuda de vendas (respostas prontas e texto para o Claude sem tele
   );
   ok(!erros.length, "sem erros no console: " + erros.join(" | "));
 });
-await cenario("PR lista única: filtro PR/Paspatur, pessoa da equipe e chave na janela do aluno", async () => {
+await cenario("PR venda única (15/12/2026): os 3 kits juntos, pessoa da equipe e o kit escolhido na janela do aluno", async () => {
   const Y = new Date().getFullYear();
   const aluno = (nome, extra) =>
     Object.assign(
@@ -5462,21 +5440,11 @@ await cenario("PR lista única: filtro PR/Paspatur, pessoa da equipe e chave na 
     await calmo(pg);
     const lista = () => pg.textContent("#rList");
     ok(/Joao Pr/i.test(await lista()) && /Maria Paspatur/i.test(await lista()), "Todos: PR e Paspatur na mesma lista");
-    ok((await pg.locator("#rList .tag.pas").count()) === 1, "o aluno do Paspatur tem o selo 🎞️ Paspatur");
-    await pg
-      .locator("#rTipos")
-      .getByRole("button", { name: /Só Paspatur/ })
-      .click();
-    await calmo(pg);
-    ok(!/Joao Pr/i.test(await lista()) && /Maria Paspatur/i.test(await lista()), "Só Paspatur: esconde os do PR");
-    await pg.locator("#rTipos").getByRole("button", { name: /Só PR/ }).click();
-    await calmo(pg);
-    ok(/Joao Pr/i.test(await lista()) && !/Maria Paspatur/i.test(await lista()), "Só PR: esconde os do Paspatur");
-    await pg
-      .locator("#rTipos")
-      .getByRole("button", { name: /^Todos/ })
-      .click();
-    await calmo(pg);
+    ok(
+      (await pg.locator("#rList .tag.pas").count()) === 1 && /Paspatur/.test(await pg.locator("#rList .tag.pas").textContent()),
+      "quem escolheu o Paspatur tem o selo 🎞️ Paspatur"
+    );
+    ok((await pg.locator("#rTipos button").count()) === 0, "sem o filtro Só PR / Só Paspatur (é uma venda só)");
     ok(
       (await pg.locator("#rTipos select").count()) === 0 && !/Carla Paga/i.test(await lista()),
       "nas etapas o admin não tem o filtro por pessoa (cada pessoa tem o botão dela)"
@@ -5484,7 +5452,7 @@ await cenario("PR lista única: filtro PR/Paspatur, pessoa da equipe e chave na 
     ok(!erros.length, "sem erros no console: " + erros.join(" | "));
     await pg.close();
   }
-  // equipe: a chave na janela do aluno, com a pergunta e o valor que troca junto
+  // equipe: o kit que a família escolheu, na janela do aluno; o valor troca junto
   {
     const { pg, erros, store } = await abrir(ANA, migrar(d), { compacta: true });
     await ir(pg, "#pr");
@@ -5492,65 +5460,43 @@ await cenario("PR lista única: filtro PR/Paspatur, pessoa da equipe e chave na 
     await calmo(pg);
     await pg.locator("#rList button.lc-linha", { hasText: /Joao Pr/i }).click();
     let ja = pg.locator(".sheet.janela-aluno, .janela-aluno").last();
+    const nomes = await ja.locator(".venda-como button").allTextContents();
+    ok(
+      nomes.length === 3 && /Paspatur.*155/.test(nomes[0]) && /Kit PR.*270/.test(nomes[1]) && /Kit Completo.*360/.test(nomes[2]),
+      "os 3 kits com o valor de cada: " + nomes.join(" | ")
+    );
     await ja
       .locator(".venda-como")
-      .getByRole("button", { name: /Paspatur/ })
+      .getByRole("button", { name: /Kit Completo/ })
       .click();
-    const q = pg.locator(".sheet", { hasText: "Deseja vender como Paspatur?" }).last();
-    await q.waitFor();
-    const txt = await q.textContent();
-    ok(
-      /Deseja vender como Paspatur\?/.test(txt) && /R\$\s*300,00.*R\$\s*100,00/s.test(txt),
-      "pergunta e mostra o valor que muda: " + txt.slice(0, 160)
-    );
-    await q.getByRole("button", { name: "Sim, trocar" }).click();
     await calmo(pg);
-    ok((await store())["repasse/u1"].vendaComo === "paspatur", "trocou para Paspatur");
+    ok((await store())["repasse/u1"].vendaComo === "completo", "marcou o Kit Completo");
     await pg
-      .waitForFunction(() => /Paspatur/.test(document.querySelector(".venda-como [aria-pressed=true]")?.textContent || ""), null, {
+      .waitForFunction(() => /Completo/.test(document.querySelector(".venda-como [aria-pressed=true]")?.textContent || ""), null, {
         timeout: 4000
       })
       .catch(() => {});
-    ok(/Paspatur/.test(await ja.locator(".venda-como [aria-pressed=true]").textContent()), "a chave mostra Paspatur");
-    // a mensagem pronta já sai com o valor do Paspatur
-    await ja.getByRole("tab", { name: "Conversa" }).click();
-    await calmo(pg);
-    ok(
-      /R\$\s*100,00/.test(await ja.textContent()) && !/R\$\s*300,00/.test(await ja.textContent()),
-      "a mensagem sai com o valor do Paspatur"
-    );
+    ok(/Completo/.test(await ja.locator(".venda-como [aria-pressed=true]").textContent()), "a escolha mostra o Kit Completo");
     await ja.getByRole("button", { name: /Voltar para a lista/ }).click();
     // pago: a equipe não troca
     await pg.locator("#rChips").getByText("Vendido/Entregar").click();
     await calmo(pg);
     await pg.locator("#rList button.lc-linha", { hasText: /Carla Paga/i }).click();
     ja = pg.locator(".janela-aluno").last();
-    ok(await ja.locator(".venda-como").getByRole("button", { name: /PR/ }).isDisabled(), "venda paga: a equipe não troca");
+    ok(
+      await ja
+        .locator(".venda-como")
+        .getByRole("button", { name: /Kit PR/ })
+        .isDisabled(),
+      "venda paga: a equipe não troca"
+    );
     await ja.getByRole("button", { name: /Voltar para a lista/ }).click();
-    // + Aluno: escolhe como vender (tela única: Kit Quadro ou Kit Paspatur)
+    // + Aluno: um módulo só, o PR (a família escolhe o kit no link)
     await pg.getByRole("button", { name: "+ Aluno" }).click();
     await calmo(pg);
     const f = pg.locator(".sheet").last();
-    ok(await f.locator(".cad-op", { hasText: "PR" }).first().locator("input").isChecked(), "+ Aluno começa marcado como PR");
-    await escolherColegio(f, "Colegio Alfa");
-    for (let t = 0; t < 3; t++) {
-      await f.getByLabel("Número do ID do aluno").fill("77");
-      await f.getByLabel("Nome do aluno").fill("Pedro Novo Paspatur");
-      await f.getByLabel("Turma", { exact: true }).fill("901");
-      if ((await f.getByLabel("Nome do aluno").inputValue()) === "Pedro Novo Paspatur") break;
-    }
-    await f.locator(".cad-op", { hasText: "Paspatur" }).click();
-    await f.getByRole("button", { name: "Salvar", exact: true }).click();
-    await calmo(pg);
-    await esperaNome(pg, "Pedro Novo Paspatur");
-    const novo = Object.values(await store()).find(x => x && x.nomeBusca === "PEDRO NOVO PASPATUR");
-    ok(
-      novo && novo.vendaComo === "paspatur",
-      "+ Aluno entra como Paspatur " +
-        (novo
-          ? ""
-          : JSON.stringify(Object.values(await store()).filter(x => x && /PEDRO NOVO/i.test(x.nome || ""))) + (await erroVisivel(pg)))
-    );
+    ok(await f.locator(".cad-op", { hasText: "a família escolhe" }).first().locator("input").isChecked(), "+ Aluno começa marcado como PR");
+    ok((await f.locator(".cad-op", { hasText: "Kit Paspatur: livro" }).count()) === 0, "+ Aluno: sem a opção separada do Paspatur");
     ok(!erros.length, "sem erros no console: " + erros.join(" | "));
   }
 });
@@ -5579,7 +5525,7 @@ await cenario("➕ Cadastrar aluno: colégio primeiro, ID obrigatório, um aluno
   await f.getByLabel("Turma", { exact: true }).fill("901");
   await f.getByLabel("Nome do aluno").fill("Bianca Teste");
   await f.locator(".cad-op", { hasText: "Aluguel de becas" }).click();
-  await f.locator(".cad-op", { hasText: "Kit Quadro" }).click();
+  await f.locator(".cad-op", { hasText: "a família escolhe" }).click();
   await f.getByRole("button", { name: "Salvar", exact: true }).click();
   ok(/Falta: o número do ID do aluno/.test(await f.textContent()), "sem o número do ID não salva");
   await f.getByLabel("Número do ID do aluno").fill("40");
@@ -5612,7 +5558,7 @@ await cenario("➕ Cadastrar aluno: colégio primeiro, ID obrigatório, um aluno
   // o mesmo ID com outro nome: trava
   await f2.getByLabel("Número do ID do aluno").fill("40");
   await f2.getByLabel("Nome do aluno").fill("Outro Nome Qualquer");
-  await f2.locator(".cad-op", { hasText: "Kit Quadro" }).click();
+  await f2.locator(".cad-op", { hasText: "a família escolhe" }).click();
   await f2.getByRole("button", { name: "Salvar", exact: true }).click();
   await calmo(pg);
   ok(/já é de Bianca Teste/.test(await f2.textContent()), "ID que já é de outro aluno: avisa e não salva");
@@ -5620,7 +5566,7 @@ await cenario("➕ Cadastrar aluno: colégio primeiro, ID obrigatório, um aluno
   await f2.getByLabel("Número do ID do aluno").fill("42");
   await f2.getByLabel("Nome do aluno").fill("Carla Antecipada");
   await f2.getByLabel("WhatsApp", { exact: true }).fill("21955554444");
-  await f2.locator(".cad-op", { hasText: "Kit Quadro" }).click();
+  await f2.locator(".cad-op", { hasText: "a família escolhe" }).click();
   await f2.locator(".cad-op", { hasText: "Venda antecipada" }).click();
   await f2.getByRole("button", { name: "Salvar", exact: true }).click();
   const fv = pg.locator(".sheet").filter({ hasText: "Novo aluno" }).last();
@@ -5941,7 +5887,7 @@ await cenario("Provável venda: data e hora do retorno, com quem falar", async (
   );
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
-await cenario("Colégio sem preço: aviso vermelho e venda bloqueada", async () => {
+await cenario("PR sem preço por colégio: a tabela dos kits vale para todos e a venda escolhe o kit", async () => {
   const Y = new Date().getFullYear();
   const d = Object.assign({}, base, {
     __semPrecoColegio: true,
@@ -5960,30 +5906,22 @@ await cenario("Colégio sem preço: aviso vermelho e venda bloqueada", async () 
       telefones: ["21988881112"]
     }
   });
-  const { pg, erros, store } = await abrir(ADRIANO, migrar(d));
+  const { pg, erros } = await abrir(ADRIANO, migrar(d));
   await ir(pg, "#pr");
   await calmo(pg);
   await pg.locator("#rChips").getByText("Provável venda").click();
   await calmo(pg);
   const art = pg.locator("article", { hasText: "Bruna" }).first();
-  ok(/está sem preço/.test(await art.textContent()), "cartão do aluno avisa que o colégio está sem preço");
+  // (15/12/2026) o PR tem uma tabela só (os 3 kits) para todos os colégios: colégio sem preço não bloqueia mais
+  ok(!/está sem preço/.test(await art.textContent()), "PR: sem o aviso de colégio sem preço (tabela única dos kits)");
   await art.getByRole("button", { name: "Pagou 💰" }).click();
   const sh = pg.locator(".sheet:visible").last();
-  ok((await sh.getByRole("button", { name: "Salvar venda" }).count()) === 0, "sem preço: não registra a venda");
-  await sh.getByRole("button", { name: "💲 Cadastrar preço do colégio" }).click();
-  const fp = pg.locator(".sheet:visible").last();
-  await fp.getByLabel("Pix (à vista) (R$)").fill("297");
-  await fp.getByLabel("Parcelas sem juros no cartão").selectOption("10");
-  await fp.getByRole("button", { name: "Salvar preço" }).click();
-  await calmo(pg);
-  const c = ((await store())["config/precosColegio"] || {}).colegios || {};
-  ok(
-    Object.values(c).some(x => x.pr && x.pr.lfPix === 297 && x.pr.lfParcelas === 10),
-    "Adriano cadastra o preço do colégio"
-  );
-  await pg.evaluate(() => document.querySelectorAll(".sheet").forEach(x => (x.id ? (x.hidden = true) : x.remove())));
-  await calmo(pg);
-  ok(!/está sem preço/.test(await pg.locator("article", { hasText: "Bruna" }).first().textContent()), "com o preço, o aviso sai");
+  ok((await sh.getByRole("button", { name: "Salvar venda" }).count()) === 1, "registra a venda");
+  const kit = sh.getByLabel("Kit", { exact: true });
+  ok((await kit.inputValue()) === "pr", "o kit começa no escolhido (Kit PR)");
+  ok(/R\$\s*270,00 · Pix/.test(await sh.getByLabel("Valor").textContent()), "valor do Kit PR: R$ 270 no Pix");
+  await kit.selectOption("completo");
+  ok(/R\$\s*360,00 · Pix/.test(await sh.getByLabel("Valor").textContent()), "trocou o kit: o valor vira o do Kit Completo");
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 await cenario("Registrar venda: endereço completo obrigatório e CEP preenche a rua", async () => {
@@ -6753,7 +6691,15 @@ await cenario("Venda Antecipada · Pix, Boleto e Cartão pelo Inter (03/12/2026)
     }
   });
   f.proxVenc = (await import("../../js/regras.js")).proxVenc(f);
-  const f2 = Object.assign({}, base["formandos/f1"], { nome: "TAIANE SANTOS FIDELIS", tel: "21988887766", cpf: "", pagas: 0, pagamentos: [], primeiroVenc: dia(12), proxVenc: dia(12) });
+  const f2 = Object.assign({}, base["formandos/f1"], {
+    nome: "TAIANE SANTOS FIDELIS",
+    tel: "21988887766",
+    cpf: "",
+    pagas: 0,
+    pagamentos: [],
+    primeiroVenc: dia(12),
+    proxVenc: dia(12)
+  });
   const dados = Object.assign({}, base, {
     "formandos/f1": f,
     "formandos/f2": f2,
@@ -6792,7 +6738,10 @@ await cenario("Venda Antecipada · Pix, Boleto e Cartão pelo Inter (03/12/2026)
   await calmo(pg);
   await pg.locator("#fmChips button", { hasText: "Cobranças" }).click();
   await calmo(pg);
-  await pg.locator("#fmCorpo").getByRole("button", { name: /Todas do mês/ }).click();
+  await pg
+    .locator("#fmCorpo")
+    .getByRole("button", { name: /Todas do mês/ })
+    .click();
   await calmo(pg);
   // abre o cartão do aluno (a linha compacta abre e fecha no toque)
   const cartaoDe = async nome => {
@@ -6807,7 +6756,10 @@ await cenario("Venda Antecipada · Pix, Boleto e Cartão pelo Inter (03/12/2026)
   await card.scrollIntoViewIfNeeded();
   if (process.env.FOTOS) await card.screenshot({ path: process.env.FOTOS + "/inter-cartao.png" });
   // a mensagem de lembrete leva o Pix e a linha do boleto do Inter
-  await card.getByRole("button", { name: /Mandar lembrete|Cobrar/ }).first().click();
+  await card
+    .getByRole("button", { name: /Mandar lembrete|Cobrar/ })
+    .first()
+    .click();
   const aberto = await pg.evaluate(() => decodeURIComponent(String(window.__aberto || "")));
   ok(
     /previas-api\/pague\.php\?t=boleto/.test(aberto) && /l=07790/.test(aberto) && !/\n000201/.test(aberto),
@@ -6836,26 +6788,44 @@ await cenario("Venda Antecipada · Pix, Boleto e Cartão pelo Inter (03/12/2026)
     await card2.getByRole("button", { name: "💠 Pix" }).click();
     await calmo(pg);
     // (03/12/2026) antes de gerar: de quais parcelas e quanto
-    await pg.locator(".sheet:visible").last().getByRole("button", { name: /Gerar o Pix/ }).click();
+    await pg
+      .locator(".sheet:visible")
+      .last()
+      .getByRole("button", { name: /Gerar o Pix/ })
+      .click();
     await calmo(pg);
     await pg.locator(".sheet:visible textarea").last().waitFor();
-    ok((await pg.locator(".sheet:visible textarea").last().inputValue()) === "00020101PIXNAHORA", "Pix na hora: sai sem CPF, gerado pelo site");
+    ok(
+      (await pg.locator(".sheet:visible textarea").last().inputValue()) === "00020101PIXNAHORA",
+      "Pix na hora: sai sem CPF, gerado pelo site"
+    );
     await pg.evaluate(() => document.querySelectorAll(".sheet:not([id])").forEach(x => x.remove()));
     // o boleto pede o CPF e o CEP de quem paga
     await card2.getByRole("button", { name: "📄 Boleto" }).click();
     await calmo(pg);
-    await pg.locator(".sheet:visible").last().getByRole("button", { name: /Gerar o boleto/ }).click();
+    await pg
+      .locator(".sheet:visible")
+      .last()
+      .getByRole("button", { name: /Gerar o boleto/ })
+      .click();
     await calmo(pg);
     const sc = pg.locator(".sheet:visible").last();
     ok(/CPF de quem paga/.test(await sc.innerText()), "boleto sem CPF: pede o CPF e o CEP");
-    if (process.env.FOTOS) await sc.locator(".panel, form").first().screenshot({ path: process.env.FOTOS + "/inter-sem-cpf.png" });
+    if (process.env.FOTOS)
+      await sc
+        .locator(".panel, form")
+        .first()
+        .screenshot({ path: process.env.FOTOS + "/inter-sem-cpf.png" });
     await sc.getByLabel("CPF de quem paga").fill("529.982.247-25");
     await sc.getByLabel("CEP").fill("26510-000");
     await sc.getByRole("button", { name: /Gerar o boleto/ }).click();
     await calmo(pg);
     await pg.locator(".sheet:visible textarea").last().waitFor();
     ok((await pg.locator(".sheet:visible textarea").last().inputValue()).includes("NAHORA"), "boleto na hora: mostra a linha");
-    ok(pedidosInter.some(c => /52998224725/.test(c) && /26510000/.test(c)), "boleto: vai com o CPF e o CEP de quem paga");
+    ok(
+      pedidosInter.some(c => /52998224725/.test(c) && /26510000/.test(c)),
+      "boleto: vai com o CPF e o CEP de quem paga"
+    );
     await pg.evaluate(() => document.querySelectorAll(".sheet:not([id])").forEach(x => x.remove()));
   }
   // pagou por fora: a cobrança do Inter fica marcada para o robô cancelar
@@ -6864,14 +6834,24 @@ await cenario("Venda Antecipada · Pix, Boleto e Cartão pelo Inter (03/12/2026)
   {
     // (03/12/2026) Parcela paga: de quais parcelas (meses) e quanto
     const sp = pg.locator(".sheet:visible").last();
-    ok(/Referente a/.test(await sp.innerText()) && /Valor/.test(await sp.innerText()) && /Data do pagamento/.test(await sp.innerText()), "Parcela paga: pede parcelas, valor e data");
-    if (process.env.FOTOS) await sp.locator(".panel, form").first().screenshot({ path: process.env.FOTOS + "/parcela-paga.png" });
+    ok(
+      /Referente a/.test(await sp.innerText()) && /Valor/.test(await sp.innerText()) && /Data do pagamento/.test(await sp.innerText()),
+      "Parcela paga: pede parcelas, valor e data"
+    );
+    if (process.env.FOTOS)
+      await sp
+        .locator(".panel, form")
+        .first()
+        .screenshot({ path: process.env.FOTOS + "/parcela-paga.png" });
     await sp.locator("select").first().selectOption("1");
     await sp.locator("button[type=submit]").click();
   }
   await calmo(pg);
   const st = await store();
-  ok(st["formandos/f1"].pagas === 5 && st["formandos/f1"].cobInter.cancelar === true, "pago por fora: pede para cancelar o boleto do Inter");
+  ok(
+    st["formandos/f1"].pagas === 5 && st["formandos/f1"].cobInter.cancelar === true,
+    "pago por fora: pede para cancelar o boleto do Inter"
+  );
   // cadastro do aluno: CPF e CEP de quem paga (03/12/2026)
   await card.getByRole("button", { name: "Ver turma" }).click();
   await calmo(pg);
@@ -6881,7 +6861,11 @@ await cenario("Venda Antecipada · Pix, Boleto e Cartão pelo Inter (03/12/2026)
     await calmo(pg);
     const fe = pg.locator(".sheet:visible").last();
     ok(/CPF de quem paga/.test(await fe.innerText()) && /CEP/.test(await fe.innerText()), "cadastro do aluno: pede CPF e CEP de quem paga");
-    if (process.env.FOTOS) await fe.locator(".panel, form").first().screenshot({ path: process.env.FOTOS + "/inter-cadastro.png" });
+    if (process.env.FOTOS)
+      await fe
+        .locator(".panel, form")
+        .first()
+        .screenshot({ path: process.env.FOTOS + "/inter-cadastro.png" });
     await pg.evaluate(() => document.querySelectorAll(".sheet:not([id])").forEach(x => x.remove()));
   } else ok(false, "achei o Editar do aluno na turma");
   await ir(pg, "#formaturas");
@@ -6927,7 +6911,14 @@ await cenario("Venda Antecipada · parcelas atrasadas juntas no boleto do Inter 
       status: 200,
       contentType: "application/json",
       headers: { "access-control-allow-origin": "*" },
-      body: JSON.stringify({ tipo: "boleto", ref: "Z7JUNTAS", codigo: "c9", pix: "00020101PIXJUNTAS", linha: "07790.99999 JUNTAS", venc: dia(3) })
+      body: JSON.stringify({
+        tipo: "boleto",
+        ref: "Z7JUNTAS",
+        codigo: "c9",
+        pix: "00020101PIXJUNTAS",
+        linha: "07790.99999 JUNTAS",
+        venc: dia(3)
+      })
     });
   });
   await ir(pg, "#formaturas");
@@ -6946,15 +6937,27 @@ await cenario("Venda Antecipada · parcelas atrasadas juntas no boleto do Inter 
   ok(/4 parcelas atrasadas \(3 a 6/.test(txt) && /Referente a/.test(txt), "4 atrasadas: avisa e pergunta de quais parcelas");
   ok((await sq.locator("select").first().inputValue()) === "4", "já vem com todas as atrasadas escolhidas");
   const opts = await sq.locator("select option").allInnerTexts();
-  ok(opts.some(o => /Parcelas 3 a 6 · ago a nov\/2026|Parcelas 3 a 6 ·/.test(o) && /todas as atrasadas/.test(o)) && opts.some(o => /^Parcela 3 ·/.test(o)), "mostra de 1 até todas, com os meses");
-  if (process.env.FOTOS) await sq.locator(".panel, form").first().screenshot({ path: process.env.FOTOS + "/inter-juntar.png" });
+  ok(
+    opts.some(o => /Parcelas 3 a 6 · ago a nov\/2026|Parcelas 3 a 6 ·/.test(o) && /todas as atrasadas/.test(o)) &&
+      opts.some(o => /^Parcela 3 ·/.test(o)),
+    "mostra de 1 até todas, com os meses"
+  );
+  if (process.env.FOTOS)
+    await sq
+      .locator(".panel, form")
+      .first()
+      .screenshot({ path: process.env.FOTOS + "/inter-juntar.png" });
   // (03/12/2026) o vencimento: o dia que quiser (aqui, hoje)
   ok(/Vencimento do boleto/.test(txt), "pede o vencimento do boleto");
   await sq.locator("input[type=date]").fill(dia(0));
-  await sq.getByRole("button", { name: /Gerar o boleto/ }).click();  await calmo(pg);
+  await sq.getByRole("button", { name: /Gerar o boleto/ }).click();
+  await calmo(pg);
   await pg.locator(".sheet:visible textarea").last().waitFor();
   const ped = pedidos[pedidos.length - 1] || "";
-  ok(/name="q"\r\n\r\n4/.test(ped) && /name="valor"\r\n\r\n16400/.test(ped) && /name="n"\r\n\r\n3/.test(ped), "pede ao Inter 1 boleto das parcelas 3 a 6 (R$ 164)");
+  ok(
+    /name="q"\r\n\r\n4/.test(ped) && /name="valor"\r\n\r\n16400/.test(ped) && /name="n"\r\n\r\n3/.test(ped),
+    "pede ao Inter 1 boleto das parcelas 3 a 6 (R$ 164)"
+  );
   ok(new RegExp('name="venc"\\r\\n\\r\\n' + dia(0)).test(ped), "com o vencimento escolhido (hoje)");
   const sb = pg.locator(".sheet:visible").last();
   if (process.env.FOTOS) await sb.locator(".panel").screenshot({ path: process.env.FOTOS + "/inter-juntas-boleto.png" });
@@ -6968,7 +6971,10 @@ await cenario("Venda Antecipada · parcelas atrasadas juntas no boleto do Inter 
     for (let i = 0; i < 50 && !pedidos.some(c => /cancelar/.test(c)); i++) await pg.waitForTimeout(100);
     await calmo(pg);
     for (let i = 0; i < 30 && (await store())["formandos/f1"].cobInter; i++) await pg.waitForTimeout(100);
-    ok(pedidos.some(c => /name="acao"\r\n\r\ncancelar/.test(c) && /name="codigo"/.test(c)), "Cancelar boleto: pede ao Inter para cancelar pelo código");
+    ok(
+      pedidos.some(c => /name="acao"\r\n\r\ncancelar/.test(c) && /name="codigo"/.test(c)),
+      "Cancelar boleto: pede ao Inter para cancelar pelo código"
+    );
     ok(!(await store())["formandos/f1"].cobInter, "e sai do aluno (pode gerar outra)");
   }
   ok(!erros.length, "sem erros");

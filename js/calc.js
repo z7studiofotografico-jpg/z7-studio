@@ -165,8 +165,8 @@ export function resumir(fontes, hoje, emailPorNome) {
       const lf = Number(r.ano) >= Number(d.slice(0, 4)),
         c = centavos(r.valor),
         mp = mes(d);
-      // lista única: quem foi vendido como Paspatur aparece com o nome certo (mesma comissão do PR)
-      const kit = r.vendaComo === "paspatur" ? "Paspatur" : "Kit PR";
+      // (15/12/2026) venda única do PR: o kit que a família escolheu (mesma comissão para os 3)
+      const kit = r.vendaComo === "paspatur" ? "Paspatur" : r.vendaComo === "completo" ? "Kit Completo" : "Kit PR";
       venda(d, r.valor, kit + (lf ? " · Linha de Frente" : " · Repasse"), "PR", pessoa);
       if (mp) {
         const R = M(mp).pr;

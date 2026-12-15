@@ -1,7 +1,9 @@
 <?php
 // Z7 Studio · cria o link de pagamento do kit (InfinitePay) para a página da prévia.
-// POST c=<código do link da prévia>&forma=pix|cartao → { url } (a tela de pagamento da InfinitePay)
+// POST c=<código do link da prévia>&forma=pix|cartao[&kit=paspatur|pr|completo] → { url } (a tela de pagamento)
 // O valor vem do próprio link da prévia (o mesmo que a família vê), nunca do navegador.
+// (15/12/2026) PR e Paspatur numa venda só: o link do PR (kit "kits") tem as 3 opções, e a família escolhe o kit na
+// página. O kit escolhido vai no aviso da InfinitePay (&k=) para o app marcar no aluno.
 require __DIR__ . '/pagamento-comum.php';
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') z7_resposta(405, ['erro' => 'Use POST.']);
 $codigo = strtolower(preg_replace('/[^a-z0-9]/i', '', (string) ($_POST['c'] ?? '')));
@@ -9,24 +11,36 @@ $forma = ($_POST['forma'] ?? '') === 'cartao' ? 'cartao' : 'pix';
 $d = z7_link_previa($codigo);
 if (!$d) z7_resposta(404, ['erro' => 'Não achamos estas fotos. Chame a gente no WhatsApp.']);
 if (!empty($d['ate']) && strtotime($d['ate']) < time()) z7_resposta(410, ['erro' => 'Este link expirou. Chame a gente no WhatsApp.']);
-$pix = z7_centavos($d['preco'] ?? '');
-$cartao = z7_centavos($d['cartao'] ?? '') ?: $pix;
+$escolha = '';
+if (($d['kit'] ?? '') === 'kits') {
+  $SUF = ['paspatur' => 'Pas', 'pr' => 'PR', 'completo' => 'Comp'];
+  $escolha = (string) ($_POST['kit'] ?? '');
+  if (!isset($SUF[$escolha])) $escolha = 'pr';
+  $pix = z7_centavos($d['preco' . $SUF[$escolha]] ?? '');
+  $cartao = z7_centavos($d['cartao' . $SUF[$escolha]] ?? '') ?: $pix;
+  $nomeCartao = (string) ($d['cartao' . $SUF[$escolha]] ?? '');
+  $kit = ['paspatur' => 'Paspatur', 'pr' => 'Kit PR', 'completo' => 'Kit Completo'][$escolha];
+} else {
+  $pix = z7_centavos($d['preco'] ?? '');
+  $cartao = z7_centavos($d['cartao'] ?? '') ?: $pix;
+  $nomeCartao = (string) ($d['cartao'] ?? '');
+  $kit = ($d['kit'] ?? '') === 'paspatur' ? 'Kit Paspatur' : 'Kit Quadro';
+}
 if ($pix < 100) z7_resposta(409, ['erro' => 'O valor deste kit ainda não foi informado. Chame a gente no WhatsApp.']);
 
-$kit = ($d['kit'] ?? '') === 'paspatur' ? 'Kit Paspatur' : 'Kit Quadro';
 $desc = mb_substr($kit . ' · ' . ($d['nome'] ?? '') . ' · ' . ($d['escola'] ?? ''), 0, 120);
 // (26/11/2026) o link do botão do Pix leva "px" no número do pedido: se alguém pagar no cartão por ele (a tela da
 // InfinitePay não deixa desligar o cartão), o app marca a venda "a conferir" para o Adriano ver
 $nsu = $codigo . '-' . ($forma === 'pix' ? 'px' : '') . base_convert((string) time(), 10, 36);
-$volta = 'https://z7studio.com.br/previa/?c=' . $codigo . '&pago=1';
+$volta = 'https://z7studio.com.br/previa/?c=' . $codigo . '&pago=1' . ($escolha ? '&k=' . $escolha : '');
 // o aviso da InfinitePay já leva o código da prévia no endereço: mesmo se a família fechar a tela antes de voltar
 // para a página, o site sabe de qual aluno é o pagamento
-$aviso = 'https://z7studio.com.br/previas-api/pago.php?c=' . $codigo;
+$aviso = 'https://z7studio.com.br/previas-api/pago.php?c=' . $codigo . ($escolha ? '&k=' . $escolha : '');
 $base = ['handle' => Z7_INFINITE_TAG, 'order_nsu' => $nsu, 'redirect_url' => $volta, 'webhook_url' => $aviso];
 
 // parcelas sem juros que você escolheu no app para este colégio ("até 5x sem juros" no texto do cartão):
 // dessas para cima, os juros ficam por conta de quem paga
-$semJuros = preg_match('/(\d{1,2})\s*x\s*sem juros/i', (string) ($d['cartao'] ?? ''), $pm) ? max(1, min(12, (int) $pm[1])) : 1;
+$semJuros = preg_match('/(\d{1,2})\s*x\s*sem juros/i', $nomeCartao, $pm) ? max(1, min(12, (int) $pm[1])) : 1;
 $r = null;
 // com a chave da API: um link só, no valor do cartão, com o desconto do Pix e as parcelas sem juros do app
 if (defined('Z7_INFINITE_KEY')) {

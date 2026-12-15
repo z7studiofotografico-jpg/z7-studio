@@ -221,10 +221,19 @@ service cloud.firestore {
     match /previasSite/{c} {
       function linkOk(d) {
         return d.nome is string && d.nome.size() <= 80 && d.escola is string && d.escola.size() <= 120
-          && d.kit in ['pr', 'paspatur'] && d.idade in ['infantil', 'adulto']
+          && d.kit in ['pr', 'paspatur', 'kits'] && d.idade in ['infantil', 'adulto']
           && d.fotos is list && d.fotos.size() <= 60 && d.preco is string && d.preco.size() <= 40
           && (!('cartao' in d) || (d.cartao is string && d.cartao.size() <= 90))
-          && d.por is string && d.por.size() <= 40 && d.ate is string && d.ate.size() <= 30;
+          && d.por is string && d.por.size() <= 40 && d.ate is string && d.ate.size() <= 30
+          && kitsOk(d);
+      }
+      // (15/12/2026) PR e Paspatur numa venda só: o link do PR leva as 3 opções (Paspatur, Kit PR e Kit Completo)
+      function kitsOk(d) {
+        return (d.kit != 'kits') || (
+          d.precoPas is string && d.precoPas.size() <= 40 && d.cartaoPas is string && d.cartaoPas.size() <= 90
+          && d.precoPR is string && d.precoPR.size() <= 40 && d.cartaoPR is string && d.cartaoPR.size() <= 90
+          && d.precoComp is string && d.precoComp.size() <= 40 && d.cartaoComp is string && d.cartaoComp.size() <= 90
+          && d.frete is string && d.frete.size() <= 40 && d.destaque in ['pr', 'paspatur', 'completo']);
       }
       function soma(campo, hora) {
         return request.resource.data.diff(resource.data).affectedKeys().hasOnly([campo, hora])
@@ -234,7 +243,8 @@ service cloud.firestore {
       allow get: if (resource.data.get('ateTs', null) is timestamp && request.time < resource.data.ateTs) || membro();
       allow list, delete: if admin();
       allow create: if membro() && c.matches('[a-z0-9]{10,16}')
-        && request.resource.data.keys().hasOnly(['nome', 'escola', 'kit', 'idade', 'fotos', 'preco', 'cartao', 'por', 'criadoEm', 'ate', 'ateTs', 'vistos', 'cliques', 'vistoEm', 'cliqueEm'])
+        && request.resource.data.keys().hasOnly(['nome', 'escola', 'kit', 'idade', 'fotos', 'preco', 'cartao', 'por', 'criadoEm', 'ate', 'ateTs', 'vistos', 'cliques', 'vistoEm', 'cliqueEm',
+          'precoPas', 'cartaoPas', 'precoPR', 'cartaoPR', 'precoComp', 'cartaoComp', 'frete', 'destaque'])
         && linkOk(request.resource.data) && request.resource.data.criadoEm is string
         && request.resource.data.ateTs is timestamp && request.resource.data.ateTs <= request.time + duration.value(13, 'h')
         && request.resource.data.vistos == 0 && request.resource.data.cliques == 0

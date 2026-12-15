@@ -26,7 +26,8 @@ const ANO = () => new Date().getFullYear();
 export function modulosDe(C) {
   const out = [];
   if (C.isAdmin || C.pode("becas")) out.push("becas");
-  if (C.isAdmin || C.pode("rep") || C.pode("lf")) out.push("pr", "paspatur");
+  // (15/12/2026) PR e Paspatur são uma venda só (a família recebe as 3 opções): um módulo, "PR"
+  if (C.isAdmin || C.pode("rep") || C.pode("lf")) out.push("pr");
   if (C.isAdmin || C.pode("formaturas") || C.pode("colegios")) out.push("formatura", "va");
   return out;
 }
@@ -119,8 +120,7 @@ const GRUPOS = [
 ];
 const OPCOES = [
   ["becas", "👘", "Aluguel de becas", "beca, tamanho, faixa e capelo"],
-  ["pr", "🖼️", "PR", "Kit Quadro: quadro 30x40 + 2 porta-retratos"],
-  ["paspatur", "🎞️", "Paspatur", "Kit Paspatur: livro A4"],
+  ["pr", "🖼️", "PR", "Paspatur, Kit PR e Kit Completo (a família escolhe)"],
   ["formatura", "🎓", "Formatura", "fotos digitais da formatura"],
   ["va", "📝", "Venda antecipada", "escolhe o kit e as parcelas logo depois, já preenchido"]
 ];
@@ -335,18 +335,11 @@ export function abrirCadastroAluno(C, o = {}) {
         const c = el("input");
         c.type = "checkbox";
         c.value = k;
-        c.checked = o.modulo === k;
+        c.checked = o.modulo === k || (o.modulo === "paspatur" && k === "pr");
         b.append(c, el("span", "cad-op-ico", ico), el("b", null, t), el("small", null, sub));
         marca[k] = c;
         grade.append(b);
       });
-      // PR e Paspatur: um ou outro (o aluno troca depois, se precisar)
-      [
-        ["pr", "paspatur"],
-        ["paspatur", "pr"]
-      ].forEach(
-        ([a1, b1]) => marca[a1] && marca[b1] && marca[a1].addEventListener("change", () => marca[a1].checked && (marca[b1].checked = false))
-      );
       // Linha de Frente ou Repasse (PR, Paspatur e Formatura)
       const frente = sel(
         [
@@ -615,7 +608,6 @@ export function abrirCadastroAluno(C, o = {}) {
               })
             );
           if (fazer.includes("pr")) feitos.push(await criarPR(C, "repasse", d, "pr"));
-          if (fazer.includes("paspatur")) feitos.push(await criarPR(C, "repasse", d, "paspatur"));
           if (fazer.includes("formatura")) feitos.push(await criarPR(C, "formaturaAlunos", d, ""));
           await guardarNumero(C, f.ano, f.inst, f.codigo);
         } catch (e) {

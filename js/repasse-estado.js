@@ -4,6 +4,7 @@ import { comAlteracao } from "./alteracoes.js";
 import { atividadeDoPatch, registrarAtividade } from "./atividades.js";
 import * as U from "./util.js";
 import { comPrecoDoColegio, ouvirPrecosColegio, aoMudarPrecos } from "./precos-colegio.js";
+import { kitDe, precosDoKit, NOME_KIT } from "./kits.js";
 export let C, FS, db, col;
 export let tab = "hoje",
   seg = "lf",
@@ -21,10 +22,9 @@ export const textoVendasMes = () =>
     : "Este mês: contando…";
 // Ligações com a tela principal (repasse.js preenche): quem grava avisa a lista para redesenhar
 export const tela = { renderList() {}, openTab() {} };
-// Lista única (08/11/2026): PR e Paspatur ficam na mesma coleção (repasse). Cada aluno diz como está sendo
-// vendido no campo vendaComo ("paspatur"; vazio = PR) e o preço, as mensagens e a comissão seguem esse campo
-// (Ajustes → paspatur = { kitPreco, kitPromo, … }: o que estiver em branco fica em branco, nunca usa o do PR).
-// O filtro "Todos / Só PR / Só Paspatur" (filtroVenda) só escolhe o que aparece na lista.
+// Venda única (15/12/2026): PR e Paspatur são um aluno só, que recebe as 3 opções (Paspatur, Kit PR e Kit Completo).
+// O campo vendaComo guarda o kit que a família escolheu ("paspatur" | "completo"; vazio = Kit PR) e o preço, as
+// mensagens e o pagamento seguem esse kit (tabela em kits.js e ⚙️ Ajustes → Kits).
 // O mesmo motor também trabalha a Linha de Frente e o Repasse da FORMATURA (Etapa 5): tipo "formatura", coleção
 // formaturaAlunos (separada do PR). Lá a frente não vem do ano: vem do campo "seg" ("lf" até o Adriano virar o
 // colégio para Repasse, à mão).
@@ -37,33 +37,29 @@ export function mudarTipoPR(v) {
   tipoPR = v === "formatura" ? v : "pr";
   col = FS.collection(db, colNome());
 }
-// filtro da lista do PR: "todos" | "pr" | "paspatur" (fica guardado no aparelho)
-export let filtroVenda = "todos";
-export function mudarFiltroVenda(v) {
-  filtroVenda = v === "pr" || v === "paspatur" ? v : "todos";
-  try {
-    localStorage.setItem("z7filtroVenda", filtroVenda);
-  } catch (_) {}
-}
+// (15/12/2026) PR e Paspatur são uma venda só: não há mais o filtro "Só PR / Só Paspatur". Fica a função para quem
+// ainda a chama (sempre "todos").
+export const filtroVenda = "todos";
+export function mudarFiltroVenda() {}
 // filtro por pessoa da equipe (só o admin): "" = todos; senão o e-mail do responsável ("-" = sem responsável)
 export let filtroPessoa = "";
 export const mudarFiltroPessoa = v => (filtroPessoa = v || "");
-// como o aluno está sendo vendido: "paspatur" ou "pr" (Formatura: "formatura")
-export const vendaDe = it => (ehFormatura() ? "formatura" : it && it.vendaComo === "paspatur" ? "paspatur" : "pr");
-export const NOME_VENDA = { pr: "PR", paspatur: "Paspatur", formatura: "Formatura" };
-export const naVenda = it => filtroVenda === "todos" || ehFormatura() || vendaDe(it) === filtroVenda;
-// tabela de preços de um tipo de venda (Ajustes)
+// o kit que a família escolheu: "pr" (padrão), "paspatur" ou "completo" (Formatura: "formatura"). Ver kits.js.
+export const vendaDe = it => (ehFormatura() ? "formatura" : kitDe(it));
+export const NOME_VENDA = { pr: NOME_KIT.pr, paspatur: NOME_KIT.paspatur, completo: NOME_KIT.completo, formatura: "Formatura" };
+export const naVenda = () => true;
+// tabela de preços de um tipo de venda: os kits do PR (uma tabela só, ⚙️ Ajustes → Kits) ou a Formatura
 function precosDoTipo(t) {
   const P = (ctx0 && ctx0.P) || {};
-  if (t === "paspatur") return Object.assign({}, P, SEM_PRECO, limpo(P.paspatur));
   if (t === "formatura") return Object.assign({}, P, SEM_PRECO, limpo(P.formatura));
-  return P;
+  return Object.assign({}, P, precosDoKit(P, t));
 }
-// preços do aluno: os do colégio dele (cadastrados pelo Adriano na hora do trabalho); sem preço do colégio, os valores
-// ficam zerados e semPrecoColegio = true (bloqueia mensagem com valor e venda). Sem aluno: os da lista aberta.
+// preços do aluno. PR: os do kit escolhido (a mesma tabela para todos os colégios, sem bloqueio por colégio).
+// Formatura: os do colégio dele (cadastrados pelo Adriano); sem preço do colégio, os valores ficam zerados e
+// semPrecoColegio = true (bloqueia mensagem com valor e venda). Sem aluno: os da lista aberta.
 export const precos = it => {
-  const t = it ? vendaDe(it) : ehFormatura() ? "formatura" : filtroVenda === "paspatur" ? "paspatur" : "pr";
-  return it ? comPrecoDoColegio(precosDoTipo(t), it, t, segDe(it)) : precosDoTipo(t);
+  if (!ehFormatura()) return precosDoTipo(it ? kitDe(it) : "pr");
+  return it ? comPrecoDoColegio(precosDoTipo("formatura"), it, "formatura", segDe(it)) : precosDoTipo("formatura");
 };
 export const semPreco = it => !!(it && precos(it).semPrecoColegio);
 export function iniciar(ctx) {
@@ -75,16 +71,12 @@ export function iniciar(ctx) {
   FS = ctx.FS;
   db = ctx.db;
   tipoPR = "pr";
-  try {
-    const f = localStorage.getItem("z7filtroVenda");
-    filtroVenda = f === "pr" || f === "paspatur" ? f : "todos";
-  } catch (_) {}
   col = FS.collection(db, colNome());
   try {
     seg = localStorage.getItem("z7seg") || "lf";
   } catch (_) {}
 }
-// Paspatur e Formatura têm preços próprios: o que estiver em branco fica em branco (nunca usa o preço do PR)
+// a Formatura tem preços próprios: o que estiver em branco fica em branco (nunca usa o preço do PR)
 export const CAMPOS_PRECO = ["lfPix", "lfCartao", "kitPreco", "kitPromo", "kitCartao", "kitFinal"];
 const SEM_PRECO = Object.fromEntries(CAMPOS_PRECO.map(k => [k, 0]));
 // aviso na tela: preço da aba ainda não cadastrado em Ajustes

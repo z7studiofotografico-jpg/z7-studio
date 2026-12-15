@@ -45,7 +45,7 @@ export function coletarRecebimentos(fontes, hoje) {
 
   prs.forEach(r => {
     if (r.etapa !== "PAGO" && r.etapa !== "ENTREGUE") return;
-    const kit = r.vendaComo === "paspatur" ? "Kit Paspatur" : "Kit de fotos";
+    const kit = r.vendaComo === "paspatur" ? "Paspatur" : r.vendaComo === "completo" ? "Kit Completo" : "Kit PR";
     add(r.pagoEm, r.valor, r.formaPag, kit, r.nome, r.codigo);
   });
 

@@ -40,7 +40,9 @@ export function patchPago(p, hoje = U.todayStr()) {
       em: String(p.em || "")
     },
     followup: null,
-    atendendo: null
+    atendendo: null,
+    // (15/12/2026) o kit que a família escolheu na página (Paspatur, Kit PR ou Kit Completo); o Kit PR fica vazio
+    ...(p.kit === "paspatur" || p.kit === "completo" ? { vendaComo: p.kit } : p.kit === "pr" ? { vendaComo: null } : {})
   };
 }
 
@@ -98,13 +100,15 @@ export function atividadeDoPagamento(it, col, p, hoje) {
   const nome = String(it.nome || "um aluno")
     .toLowerCase()
     .replace(/(^|\s)\S/g, c => c.toUpperCase());
-  const lista = col === "formaturaAlunos" ? "formatura" : it.vendaComo === "paspatur" ? "paspatur" : "pr";
+  const lista = col === "formaturaAlunos" ? "formatura" : "pr";
+  const kit = col === "formaturaAlunos" ? "" : { paspatur: "Paspatur", pr: "Kit PR", completo: "Kit Completo" }[p.kit] || "";
   return {
     tipo: "venda",
-    texto: `vendeu para ${nome}${it.escola ? ` (${it.escola})` : ""} · pago pelo link (${p.forma === "pix" ? "Pix" : "cartão"})`.slice(
-      0,
-      200
-    ),
+    texto:
+      `vendeu ${kit ? kit + " " : ""}para ${nome}${it.escola ? ` (${it.escola})` : ""} · pago pelo link (${p.forma === "pix" ? "Pix" : "cartão"})`.slice(
+        0,
+        200
+      ),
     n: 1,
     lista,
     por: String(it.resp || "Pelo link").slice(0, 80),

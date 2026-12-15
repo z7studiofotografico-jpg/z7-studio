@@ -33,21 +33,8 @@ export function openDados(it) {
     codigo.maxLength = 30;
     codigo.autocapitalize = "characters";
     p.append(field("Nome do aluno", nome), r1, field("ID do aluno", codigo));
-    // aluno novo no PR: entra como PR ou Paspatur (lista única; a chave na janela do aluno troca depois)
-    let como = null;
-    if (novo && !ehFormatura()) {
-      como = el("select");
-      [
-        ["pr", "🖼️ PR"],
-        ["paspatur", "🎞️ Paspatur"]
-      ].forEach(([v, t]) => {
-        const o = el("option", null, t);
-        o.value = v;
-        como.append(o);
-      });
-      como.value = "pr"; // sempre começa como PR
-      p.append(field("Vender como", como));
-    }
+    // (15/12/2026) PR e Paspatur são uma venda só: o aluno novo recebe as 3 opções (o kit fica para a família escolher)
+    const como = null;
     // colégios que já existem no PR (para escrever igual)
     const dlE = el("datalist");
     dlE.id = "rEscolas" + Date.now();

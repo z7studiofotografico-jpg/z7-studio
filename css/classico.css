@@ -821,3 +821,81 @@ th {
   border-color: #e7a3a3;
   order: 9 !important;
 }
+
+/* (15/12/2026) ⚙️ Ajustes → PR · Kits: a tabela única dos 3 kits (Paspatur, Kit PR e Kit Completo) */
+.kits-tabela {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 14px;
+}
+.kit-linha {
+  display: grid;
+  grid-template-columns: minmax(104px, 1.3fr) repeat(3, minmax(58px, 1fr)) minmax(92px, 1fr);
+  gap: 6px;
+  align-items: center;
+}
+.kit-linha.kit-cab span {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.kit-linha b {
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+.kit-linha input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  font-size: 0.9rem;
+}
+.kit-frete {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.kit-parcela {
+  grid-column: 2 / -1;
+  margin-top: -2px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+/* a escolha do kit no aluno: os 3 botões quebram linha em vez de correr para o lado */
+.venda-como {
+  flex-wrap: wrap;
+}
+/* 💰 Tabela de preço · PR: os 3 kits lado a lado (um embaixo do outro no celular) */
+.kits-resumo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.kit-resumo {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.kit-resumo.destaque {
+  border-color: #b3202a;
+  box-shadow: 0 0 0 1px #b3202a inset;
+}
+.kit-resumo .kit-pix {
+  font-family: var(--f-title);
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+.kit-resumo small {
+  color: var(--muted);
+}
+.kit-resumo .kit-frete-ok {
+  color: #1f7a3d;
+}

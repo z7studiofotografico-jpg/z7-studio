@@ -268,43 +268,16 @@
     <h3>Comissão do vendedor (%)</h3>
     <p class="hint">PR: sobre a venda. Kits da formatura e adesão (Kit 01): sobre cada parcela paga. Só para a equipe de vendas.</p>
     <div class="comtab" id="comTab"></div>
-    <h3>PR · Linha de Frente (ensaios deste ano)</h3>
+    <h3>PR · Kits (Paspatur, Kit PR e Kit Completo)</h3>
+    <p class="hint">PR e Paspatur são uma venda só: a família recebe as 3 opções juntas. A mesma tabela vale para todos os colégios, na Linha de Frente e no Repasse. Em branco = o valor padrão. No cartão, o preço já leva a taxa do link (uns 11%).</p>
+    <div class="kits-tabela" id="pKits"></div>
     <div class="row2">
-      <div class="field"><label for="pLfPix">Preço no Pix (R$)</label><input id="pLfPix" inputmode="decimal" placeholder="350"></div>
-      <div class="field"><label for="pLfCartao">Preço no cartão (R$)</label><input id="pLfCartao" inputmode="decimal" placeholder="377"></div>
-    </div>
-    <div class="row2">
-      <div class="field"><label for="pLfParc">Parcelas no cartão · Linha de Frente (até)</label><input id="pLfParc" inputmode="numeric" placeholder="5"></div>
-    </div>
-    <div class="row2">
-      <div class="field"><label for="pLfLote">Avisar quando passar de (contatos por pessoa, por dia)</label><input id="pLfLote" inputmode="numeric" placeholder="25"></div>
+      <div class="field"><label for="pLfLote">Linha de Frente · avisar quando passar de (contatos por pessoa, por dia)</label><input id="pLfLote" inputmode="numeric" placeholder="25"></div>
       <div class="field"><label for="pLfNum">WhatsApp da empresa · Linha de Frente (em branco se só a equipe usa)</label><input id="pLfNum" maxlength="30" placeholder="(21) 9xxxx-xxxx"></div>
     </div>
-    <h3>PR · Repasse (anos anteriores)</h3>
     <div class="row2">
-      <div class="field"><label for="pKit">Preço normal (R$)</label><input id="pKit" inputmode="decimal" placeholder="350"></div>
-      <div class="field"><label for="pKitPromo">Preço no Pix (R$)</label><input id="pKitPromo" inputmode="decimal" placeholder="297"></div>
-    </div>
-    <div class="row2">
-      <div class="field"><label for="pKitCartao">Preço no cartão (R$)</label><input id="pKitCartao" inputmode="decimal" placeholder="320"></div>
-      <div class="field"><label for="pKitFinal">Última oferta, Pix ou cartão (R$)</label><input id="pKitFinal" inputmode="decimal" placeholder="250"></div>
-    </div>
-    <div class="row2">
-      <div class="field"><label for="pLote">Avisar quando passar de (contatos por pessoa, por dia)</label><input id="pLote" inputmode="numeric" placeholder="20"></div>
+      <div class="field"><label for="pLote">Repasse · avisar quando passar de (contatos por pessoa, por dia)</label><input id="pLote" inputmode="numeric" placeholder="20"></div>
       <div class="field"><label for="pRepNum">WhatsApp da empresa · Repasse</label><input id="pRepNum" maxlength="30" placeholder="(21) 3743-0000"></div>
-    </div>
-    <h3>PR · Paspatur (preços próprios; em branco = sem preço, o app avisa)</h3>
-    <div class="row2">
-      <div class="field"><label for="pPasLfPix">Linha de Frente · Pix (R$)</label><input id="pPasLfPix" inputmode="decimal"></div>
-      <div class="field"><label for="pPasLfCartao">Linha de Frente · cartão (R$)</label><input id="pPasLfCartao" inputmode="decimal"></div>
-    </div>
-    <div class="row2">
-      <div class="field"><label for="pPasKit">Repasse · preço normal (R$)</label><input id="pPasKit" inputmode="decimal"></div>
-      <div class="field"><label for="pPasKitPromo">Repasse · Pix (R$)</label><input id="pPasKitPromo" inputmode="decimal"></div>
-    </div>
-    <div class="row2">
-      <div class="field"><label for="pPasKitCartao">Repasse · cartão (R$)</label><input id="pPasKitCartao" inputmode="decimal"></div>
-      <div class="field"><label for="pPasKitFinal">Repasse · última oferta (R$)</label><input id="pPasKitFinal" inputmode="decimal"></div>
     </div>
     <h3>Formatura · Linha de Frente e Repasse (preços próprios; em branco = sem preço, o app avisa)</h3>
     <div class="row2">
@@ -338,9 +311,8 @@
     </div>
     <div class="row2">
       <div class="field"><label for="pPix">Chave Pix (cobrança da Formatura)</label><input id="pPix" maxlength="80" placeholder="CNPJ, e-mail ou telefone"></div>
-      <div class="field"><label for="pParc">Parcelas no cartão · Repasse (até)</label><input id="pParc" inputmode="numeric" placeholder="3"></div>
     </div>
-    <p class="hint">PR, Paspatur e o sinal do ensaio: o pagamento é sempre pelo link de cada cliente (Pix ou cartão na InfinitePay), com baixa automática. Por isso não há mais código Pix nem link de cartão fixos aqui.</p>
+    <p class="hint">PR (os 3 kits) e o sinal do ensaio: o pagamento é sempre pelo link de cada cliente (Pix ou cartão na InfinitePay), com baixa automática. Por isso não há mais código Pix nem link de cartão fixos aqui.</p>
     <h3>Este aparelho</h3>
     <p class="hint" id="pushState"></p>
     <div class="quick">

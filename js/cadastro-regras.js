@@ -93,7 +93,7 @@ function valorCampo(x, k) {
     const c = contatoDe(x, tipo);
     return c ? c[campo] || "" : "";
   }
-  if (k === "vendaComo") return x.vendaComo === "paspatur" ? "Paspatur" : "PR";
+  if (k === "vendaComo") return x.vendaComo === "paspatur" ? "Paspatur" : x.vendaComo === "completo" ? "Kit Completo" : "Kit PR";
   const v = k.split(".").reduce((o, p) => (o && o[p] != null ? o[p] : ""), x);
   if (Array.isArray(v)) return v.map(y => (y && typeof y === "object" ? [y.tipo, y.nome, y.tel].filter(Boolean).join(" ") : y)).join("; ");
   if (v && typeof v === "object") return JSON.stringify(v);

@@ -193,7 +193,7 @@ export async function botaoEnviarParaPR(C, inst, ano, alunos, box) {
     );
     return;
   }
-  const b = U.mkBtn("📤 Mandar para o PR ou Paspatur", "btn-sm", async () => {
+  const b = U.mkBtn("📤 Mandar para o PR", "btn-sm", async () => {
     const { sheet, el } = await import("./ui.js");
     const { FS, db } = C;
     const ja = await alunosDoPR(C, inst, ano, []); // os que já estão no PR
@@ -227,7 +227,7 @@ export async function botaoEnviarParaPR(C, inst, ano, alunos, box) {
             msg.textContent = `Mandando ${Math.min(i + 100, vai.length)} de ${vai.length}…`;
             await bt.commit();
           }
-          U.toast(`✅ ${vai.length} alunos no ${vendaComo === "paspatur" ? "Paspatur" : "PR"}`);
+          U.toast(`✅ ${vai.length} alunos no PR`);
           close();
         } catch (e) {
           p.querySelectorAll("button").forEach(x => (x.disabled = false));
@@ -237,8 +237,8 @@ export async function botaoEnviarParaPR(C, inst, ano, alunos, box) {
       const acoes = el("div", "panel-actions");
       if (vai.length)
         acoes.append(
-          U.mkBtn("🖼️ Mandar para o PR", "btn-primary", enviar("pr")),
-          U.mkBtn("📒 Mandar para o Paspatur", "btn-primary", enviar("paspatur"))
+          // (15/12/2026) PR e Paspatur numa venda só: a família recebe as 3 opções
+          U.mkBtn("🖼️ Mandar para o PR", "btn-primary", enviar("pr"))
         );
       acoes.append(U.mkBtn("Fechar", "", close));
       p.append(msg, acoes);

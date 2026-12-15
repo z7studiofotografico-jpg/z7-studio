@@ -26,7 +26,6 @@ import {
   metaNome,
   vendasMes,
   textoVendasMes,
-  vendaDe,
   meuOuLivre
 } from "./repasse-estado.js";
 import { registrarAtividade } from "./atividades.js";
@@ -227,7 +226,7 @@ export async function separarLote() {
     registrarAtividade(C, {
       tipo: "hoje",
       n: pegos.length,
-      lista: ehFormatura() ? "formatura" : vendaDe(pegos[0].data()),
+      lista: ehFormatura() ? "formatura" : "pr",
       texto: `separou ${pegos.length} aluno${pegos.length > 1 ? "s" : ""} para hoje` + (esc ? ` (${esc.rotulo || esc.nomes[0]})` : "")
     });
     U.toast(

@@ -757,6 +757,47 @@ test("link da prévia no site: quem tem o código lê; a página só soma visita
   await assertSucceeds(deleteDoc(doc(como(ADRIANO), "previasSite", "abcde23456")));
 });
 
+test("link da prévia do PR com as 3 opções: Paspatur, Kit PR e Kit Completo (15/12/2026)", async () => {
+  const d = {
+    nome: "Maria Santos",
+    escola: "Colégio Teste",
+    kit: "kits",
+    idade: "adulto",
+    fotos: ["a1"],
+    preco: "R$ 270,00",
+    cartao: "R$ 299,70 no cartão · até 3x sem juros",
+    precoPas: "R$ 155,00",
+    cartaoPas: "R$ 174,00 no cartão · até 2x sem juros",
+    precoPR: "R$ 270,00",
+    cartaoPR: "R$ 299,70 no cartão · até 3x sem juros",
+    precoComp: "R$ 360,00",
+    cartaoComp: "R$ 399,90 no cartão · até 3x sem juros",
+    frete: "pr,completo",
+    destaque: "pr",
+    por: "Pedro",
+    criadoEm: "2026-12-15T12:00:00Z",
+    ate: "2027-02-09T12:00:00Z",
+    ateTs: new Date(Date.now() + 11 * 36e5),
+    vistos: 0,
+    cliques: 0,
+    vistoEm: null,
+    cliqueEm: null
+  };
+  await assertSucceeds(setDoc(doc(como(PEDRO), "previasSite", "kits234567"), d));
+  // sem um dos preços ou com o destaque errado: recusa
+  const { precoComp, ...semComp } = d;
+  void precoComp;
+  await assertFails(setDoc(doc(como(PEDRO), "previasSite", "kits234568"), semComp));
+  await assertFails(setDoc(doc(como(PEDRO), "previasSite", "kits234569"), { ...d, destaque: "outro" }));
+  // o link antigo (um kit só) passa a ter as 3 opções quando o vendedor manda de novo
+  const antigo = { ...d, kit: "pr" };
+  ["precoPas", "cartaoPas", "precoPR", "cartaoPR", "precoComp", "cartaoComp", "frete", "destaque"].forEach(k => delete antigo[k]);
+  await assertSucceeds(setDoc(doc(como(PEDRO), "previasSite", "kits234570"), antigo));
+  const { nome, escola, idade, por, criadoEm, vistos, cliques, vistoEm, cliqueEm, ...novo } = d;
+  void [nome, escola, idade, por, criadoEm, vistos, cliques, vistoEm, cliqueEm];
+  await assertSucceeds(updateDoc(doc(como(PEDRO), "previasSite", "kits234570"), novo));
+});
+
 test("link da prévia: vale 12 horas; depois o banco recusa (19/11/2026)", async () => {
   const anon = env.unauthenticatedContext().firestore();
   const base = {

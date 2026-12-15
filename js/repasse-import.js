@@ -86,20 +86,8 @@ export function openImport(ctx, ui, aoTerminar) {
     const fAno = field("Ano das fotos (de todos os alunos destes arquivos)", anoIn);
     fAno.hidden = true;
     p.append(fAno);
-    // lista única do PR: os alunos novos destes arquivos entram como PR ou como Paspatur (a chave do aluno troca depois)
-    const como = el("select");
-    [
-      ["pr", "🖼️ PR"],
-      ["paspatur", "🎞️ Paspatur"]
-    ].forEach(([v, t]) => {
-      const o = el("option", null, t);
-      o.value = v;
-      como.append(o);
-    });
-    como.value = "pr"; // sempre começa como PR (pedido da Luciana, 08/11); troca aqui ou depois na chave do aluno
-    const fComo = field("Vender estes alunos como", como);
-    fComo.hidden = ehFormatura();
-    p.append(fComo);
+    // (15/12/2026) PR e Paspatur são uma venda só: os alunos novos recebem as 3 opções (sem "vender como")
+    const como = { value: "pr" };
     const out = el("div", "imp");
     p.append(out);
     // importações anteriores deste módulo, com "Desfazer" (só os alunos novos daquela planilha são apagados)

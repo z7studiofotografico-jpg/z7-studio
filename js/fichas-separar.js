@@ -192,8 +192,7 @@ export function abrirSepararPelaFicha(C, depois) {
       const DESTINOS = [
         ["alugueis", "📄 Contrato do colégio", "aluguel de becas, certificado, canudo, kits"],
         ["formaturaAlunos", "🎓 Formatura", "venda posterior · Linha de Frente (depois das fotos)"], // (30/11/2026) era "venda antecipada": errado, estes alunos vão para a Linha de Frente
-        ["repasse", "🖼️ PR", "kit quadro + porta-retratos"],
-        ["repasse:paspatur", "📒 Paspatur", "kit Paspatur (livro A4)"]
+        ["repasse", "🖼️ PR", "Paspatur, Kit PR e Kit Completo (a família escolhe)"]
       ];
       const sCol = { value: "" };
       const dest = el("div", "cad-ops");
@@ -323,7 +322,7 @@ export function abrirSepararPelaFicha(C, depois) {
         const inst = insts.find(i => i.id === sInst.value);
         if (!inst) return U.toast("Escolha o colégio.");
         if (!dir || !grupos.length) return U.toast("Escolha a pasta das fotos.");
-        if (!sCol.value) return U.toast("Escolha para onde vão esses alunos (Contrato, Formatura, PR ou Paspatur).");
+        if (!sCol.value) return U.toast("Escolha para onde vão esses alunos (Contrato, Formatura ou PR).");
         const [colNome, vendaComo] = sCol.value.split(":");
         const a = Number(ano.value) || null;
         let n = 0;

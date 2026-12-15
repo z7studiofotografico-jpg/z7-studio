@@ -247,7 +247,7 @@ export async function avisoPrecoAluguel(C, a) {
   return box;
 }
 
-// (20/11/2026) PR, Paspatur e Formatura → "💰 Tabela de preço": a situação de preço de cada colégio, com a data e quem
+// (20/11/2026) Formatura → "💰 Tabela de preço": a situação de preço de cada colégio, com a data e quem
 // cadastrou. O colégio escolhido na lista vem primeiro (e, sem preço, com o botão de cadastrar).
 const VALORES = [...CAMPOS_SEG.lf.map(([k, r]) => [k, r, "lf"]), ...CAMPOS_SEG.rep.map(([k, r]) => [k, r, "rep"])];
 const real = v => "R$ " + Number(v).toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
@@ -281,11 +281,8 @@ export function abrirTabelaPrecos(C, escolhido) {
         dt.append(el("b", null, x.em ? U.fmtDate(String(x.em).slice(0, 10)) : "—"), el("small", null, x.ano ? String(x.ano) : ""));
         const tx = el("div", "eb-txt");
         tx.append(el("span", null, title(x.escola || "Colégio")));
-        [
-          ["pr", "PR"],
-          ["paspatur", "Paspatur"],
-          ["formatura", "Formatura"]
-        ].forEach(([t, nome]) => {
+        // (15/12/2026) o PR (os 3 kits) tem uma tabela só para todos os colégios: aqui fica só a Formatura
+        [["formatura", "Formatura"]].forEach(([t, nome]) => {
           const s = textoPreco(x[t]);
           const it = el("small", s ? null : "wait", `${nome}: ${s || "sem preço"}`);
           tx.append(it);
@@ -324,8 +321,8 @@ export function abrirTabelaPrecos(C, escolhido) {
                   C,
                   escolhido.escola,
                   escolhido.ano,
-                  escolhido.tipo || "pr",
-                  escolhido.nomeTipo || "PR",
+                  escolhido.tipo || "formatura",
+                  escolhido.nomeTipo || "Formatura",
                   escolhido.seg || "lf"
                 )
               )
@@ -338,5 +335,47 @@ export function abrirTabelaPrecos(C, escolhido) {
       p.append(box);
     },
     { div: true, wide: true }
+  );
+}
+
+// (15/12/2026) PR → "💰 Tabela de preço": os 3 kits (a mesma tabela para todos os colégios). Só o admin muda, em
+// ⚙️ Ajustes → PR · Kits.
+export async function abrirTabelaKits(C) {
+  const { KITS, NOME_KIT, ICONE_KIT, ITENS_KIT, tabelaKits, parcelaTxt } = await import("./kits.js");
+  const t = tabelaKits(C.P);
+  sheet(
+    "💰 Tabela de preço · PR",
+    (p, close) => {
+      p.append(el("p", "hint", "PR e Paspatur são uma venda só: a família recebe as 3 opções juntas. Vale para todos os colégios."));
+      const box = el("div", "kits-resumo");
+      KITS.forEach(k => {
+        const c = el("div", "kit-resumo" + (k === "completo" ? " destaque" : ""));
+        c.append(
+          el("b", null, `${ICONE_KIT[k]} ${NOME_KIT[k]}`),
+          el("span", "kit-pix", `${real(t[k].pix)} no Pix`),
+          el("small", null, `ou ${parcelaTxt(C.P, k)} no cartão`),
+          el("small", "kit-itens", ITENS_KIT[k].join(" · ")),
+          el(
+            "small",
+            t[k].freteGratis ? "kit-frete-ok" : "kit-frete-nao",
+            t[k].freteGratis ? "📦 Entrega grátis pelos Correios (RJ)" : "📦 Frete à parte (no colégio é grátis)"
+          )
+        );
+        box.append(c);
+      });
+      p.append(box);
+      const acoes = el("div", "actions");
+      if (C.isAdmin)
+        acoes.append(
+          U.mkBtn("⚙️ Mudar os preços", "btn-primary", () => {
+            close();
+            const b = document.getElementById("btnPrices");
+            if (b) b.click();
+          })
+        );
+      acoes.append(U.mkBtn("Fechar", "", close));
+      p.append(acoes);
+    },
+    { div: true }
   );
 }

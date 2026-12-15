@@ -76,6 +76,8 @@ const SHELL = [
   "./js/video-quadro.js",
   "./js/enviar-computador.js",
   "./js/link-previa.js",
+  "./js/kits.js",
+  "./js/kits-ajustes.js",
   "./js/instituicoes.js",
   "./js/agenda.js",
   "./js/vendas.js",

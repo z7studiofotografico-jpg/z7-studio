@@ -2,6 +2,7 @@
 // os erros do app e o "Ver o app como a equipe". Só o administrador grava.
 import * as FS from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { collection, doc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { montarKits, lerKits } from "./kits-ajustes.js";
 import { COMISSAO_PADRAO, FORMAS, taxa } from "./regras.js";
 import { ITENS_PACOTE } from "./contrato-colegio-regras.js";
 import { formatarCampos } from "./ui.js";
@@ -23,15 +24,7 @@ export function ligarAjustes(ctx, o) {
     ["pFotos", "fotos", "int", 30],
     ["pPrazo", "prazo", "int", 15],
     ["pLfLote", "lfAvisoDia", "int", 25],
-    ["pLfParc", "lfParcelas", "int"],
-    ["pLfPix", "lfPix", "reais"],
-    ["pLfCartao", "lfCartao", "reais"],
-    ["pKit", "kitPreco", "reais"],
-    ["pKitPromo", "kitPromo", "reais"],
-    ["pKitCartao", "kitCartao", "reais"],
-    ["pKitFinal", "kitFinal", "reais"],
     ["pLote", "avisoDia", "int", 20],
-    ["pParc", "parcelas", "int"],
     ["pLfNum", "lfNumero", "texto"],
     ["pFunilNum", "funilNumero", "texto"],
     ["pCobNum", "cobrancaNumero", "texto"],
@@ -49,17 +42,15 @@ export function ligarAjustes(ctx, o) {
     ["pWaBloqueio", "waBloqueio", "texto"],
     ["pEstoque", "estoqueLigado", "texto"] // 11/11/2026: desligado até começar a usar (o ano que vem)
   ];
-  // Preços do Paspatur (Etapa 4): config/app → paspatur = { lfPix, lfCartao, kitPreco, kitPromo, kitCartao, kitFinal }
-  const PASPATUR = [
-    ["pPasLfPix", "lfPix"],
-    ["pPasLfCartao", "lfCartao"],
-    ["pPasKit", "kitPreco"],
-    ["pPasKitPromo", "kitPromo"],
-    ["pPasKitCartao", "kitCartao"],
-    ["pPasKitFinal", "kitFinal"]
+  // Preços da Formatura (Linha de Frente e Repasse, Etapa 5): config/app → formatura = { lfPix, lfCartao, kitPreco, … }
+  const FORMATURA = [
+    ["pForLfPix", "lfPix"],
+    ["pForLfCartao", "lfCartao"],
+    ["pForKit", "kitPreco"],
+    ["pForKitPromo", "kitPromo"],
+    ["pForKitCartao", "kitCartao"],
+    ["pForKitFinal", "kitFinal"]
   ];
-  // Preços da Formatura (Linha de Frente e Repasse, Etapa 5): config/app → formatura = { mesmos campos }
-  const FORMATURA = PASPATUR.map(([id, k]) => [id.replace("pPas", "pFor"), k]);
   // Ajustes (só admin): os últimos erros do app registrados pelos aparelhos (defeitos, não falta de internet)
   async function mostrarErros() {
     try {
@@ -98,7 +89,7 @@ export function ligarAjustes(ctx, o) {
       $(id).disabled = !ctx.isAdmin;
     });
     $("pEquipes").value = String(ctx.P.equipesDia || 1);
-    PASPATUR.forEach(([id, k]) => ($(id).value = (ctx.P.paspatur || {})[k] || ""));
+    montarKits($("pKits"), ctx.P, !ctx.isAdmin);
     FORMATURA.forEach(([id, k]) => ($(id).value = (ctx.P.formatura || {})[k] || ""));
     feriadosExtras(ctx.P.feriadosExtras);
     listarFeriados();
@@ -262,7 +253,7 @@ export function ligarAjustes(ctx, o) {
       equipesDia: Number($("pEquipes").value) || 1,
       comissao: lerComissao(),
       comissaoDesde: ($("comDesde") && $("comDesde").value) || "",
-      paspatur: Object.fromEntries(PASPATUR.map(([id, k]) => [k, lerAjuste.reais($(id).value)])),
+      kits: lerKits($("pKits")),
       formatura: Object.fromEntries(FORMATURA.map(([id, k]) => [k, lerAjuste.reais($(id).value)]))
     });
     // WhatsApp da empresa: número válido e que não seja o de trabalho de alguém da equipe (cada um com o seu)

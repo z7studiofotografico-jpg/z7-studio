@@ -16,6 +16,9 @@ $slug = $pega('slug', 'invoice_slug');
 // o código da prévia: vem no nosso order_nsu ("<código>-<hora>") ou, quando a InfinitePay troca o order_nsu pelo
 // dela (17/11/2026, com a chave da API), no endereço de volta da página (?c=<código>)
 $c = strtolower(preg_replace('/[^a-z0-9]/i', '', (string) ($j['c'] ?? ($_POST['c'] ?? ($_GET['c'] ?? '')))));
+// (15/12/2026) o kit que a família escolheu na página (link do PR com as 3 opções); vazio nos links antigos
+$kitPago = (string) ($j['k'] ?? ($_POST['k'] ?? ($_GET['k'] ?? '')));
+if (!in_array($kitPago, ['paspatur', 'pr', 'completo'], true)) $kitPago = '';
 if (preg_match('/^([a-z0-9]{10,16})-[a-z0-9]+$/', $nsu, $m)) $codigo = $m[1];
 elseif (preg_match('/^[a-z0-9]{10,16}$/', $c)) $codigo = $c;
 else $codigo = '';
@@ -43,6 +46,7 @@ if (!is_file($arq) && !is_file($arq . '.feito')) {
     'valor' => (int) ($r['paid_amount'] ?? ($r['amount'] ?? 0)),
     'forma' => ($r['capture_method'] ?? '') === 'pix' ? 'pix' : 'cartao',
     'parcelas' => (int) ($r['installments'] ?? 1),
+    'kit' => $kitPago,
     'recibo' => preg_match('#^https://#', $recibo) ? substr($recibo, 0, 300) : '',
     'em' => gmdate('c'),
   ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), LOCK_EX);

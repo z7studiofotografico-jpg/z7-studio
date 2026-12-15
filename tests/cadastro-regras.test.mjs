@@ -71,7 +71,7 @@ test("planilha: mãe, pai e aluno em colunas separadas", () => {
   );
   assert.deepEqual(l[0].slice(0, 7), ["Aluno", "Telefone do aluno", "Mãe", "Telefone da mãe", "Pai", "Telefone do pai", "Responsável"]);
   assert.deepEqual(l[1].slice(0, 7), ["Ana", "21933", "Maria", "21911", "", "", ""]);
-  assert.equal(l[1][l[1].length - 1], "PR");
+  assert.equal(l[1][l[1].length - 1], "Kit PR"); // (15/12/2026) venda única: o kit escolhido (padrão Kit PR)
 });
 
 test("planilha: contatos do colégio numerados (contato, cargo e telefone em colunas)", () => {

@@ -40,7 +40,7 @@ const ABAS = [
 ];
 let abaAtual = "resumo";
 const dataBR = d => (d ? String(d).slice(0, 10).split("-").reverse().join("/") : "");
-const cardAjuda = it => (ehFormatura() ? "formatura" : vendaDe(it));
+const cardAjuda = it => (ehFormatura() ? "formatura" : vendaDe(it) === "paspatur" ? "paspatur" : "pr");
 const tipoTxt = t => (t === "Formando" ? "Aluno" : t || "");
 
 export function abrirJanela(it0) {
@@ -129,24 +129,26 @@ function previa(box, it) {
   };
   const max = ehFormatura() ? 70 : 15;
   const kit = vendaDe(it) === "paspatur" ? "paspatur" : "pr";
-  bloco(
-    "🖼️",
-    "Prévia do kit",
-    kit === "paspatur" ? "o livro do Kit Paspatur aberto, com a marca d'água" : "quadro na parede e porta-retratos, com a marca d'água",
-    async () =>
-      abrirPreviaDoAluno(C, it, {
-        tel: (contatoAtual(it) || {}).tel,
-        nome: title(it.nome),
-        escola: title(it.escola),
-        preco: precoTxt(it),
-        prazo: prazoParaMandar(it).prazo,
-        cartao: cartaoTxt(it),
-        toast: U.toast,
-        maxFotos: max,
-        kit,
-        encarte: kit === "paspatur" ? await (await import("./encarte.js")).encarteDoColegio(it.escola) : undefined
-      })
-  );
+  // (15/12/2026) PR e Paspatur numa venda só: as duas prévias ficam à mão (o quadro e o livro do Paspatur), e as
+  // imagens saem sem preço. Os 3 valores juntos vão no link da prévia (o vendedor pediu: preço aos poucos espanta).
+  const pr = !ehFormatura();
+  const abrirKit = k => async () =>
+    abrirPreviaDoAluno(C, it, {
+      tel: (contatoAtual(it) || {}).tel,
+      nome: title(it.nome),
+      escola: title(it.escola),
+      preco: pr ? "" : precoTxt(it),
+      prazo: prazoParaMandar(it).prazo,
+      cartao: pr ? "" : cartaoTxt(it),
+      toast: U.toast,
+      maxFotos: max,
+      kit: k,
+      encarte: k === "paspatur" ? await (await import("./encarte.js")).encarteDoColegio(it.escola) : undefined
+    });
+  if (pr) {
+    bloco("🖼️", "Prévia do quadro", "Kit PR: quadro na parede e porta-retratos, com a marca d'água", abrirKit("pr"));
+    bloco("🎞️", "Prévia do Paspatur", "o livro do Paspatur aberto, com a marca d'água", abrirKit("paspatur"));
+  } else bloco("🖼️", "Prévia do kit", "quadro na parede e porta-retratos, com a marca d'água", abrirKit("pr"));
   bloco("📷", "Fotos para escolher", "folha com as fotos numeradas para a família escolher", () =>
     abrirPreviaDoAluno(C, it, {
       tel: (contatoAtual(it) || {}).tel,
@@ -167,8 +169,8 @@ function previa(box, it) {
   if (it.linkPrevia) box.append(linhaVisitas(C, it)); // quantas vezes a família abriu o link da prévia
   box.append(fotos);
   const o = {
-    precoTxt: precoTxt(it),
-    cartaoTxt: cartaoTxt(it),
+    precoTxt: pr ? "" : precoTxt(it),
+    cartaoTxt: pr ? "" : cartaoTxt(it),
     tel: (contatoAtual(it) || {}).tel,
     salvar: (patch, msg) => save(it, patch, msg)
   };

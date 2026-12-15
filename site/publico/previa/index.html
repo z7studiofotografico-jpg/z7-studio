@@ -372,6 +372,185 @@
         color: #fff;
         margin: 0;
       }
+      /* (15/12/2026) PR e Paspatur numa venda só: as 3 opções juntas, em escada (Paspatur, Kit PR, Kit Completo).
+         O Kit Completo é o único escuro: é ele que a página quer que a família veja. */
+      .kits {
+        margin: 26px 0 8px;
+      }
+      .kits > h2 {
+        font-size: clamp(24px, 5.6vw, 30px);
+      }
+      .kits > p {
+        margin: 4px 0 14px;
+        color: var(--suave);
+      }
+      .kits-lista {
+        display: grid;
+        gap: 12px;
+      }
+      @media (min-width: 860px) {
+        .kits-lista {
+          grid-template-columns: 1fr 1fr 1.12fr;
+          align-items: stretch;
+        }
+      }
+      .kit {
+        display: flex;
+        flex-direction: column;
+        position: relative;
+        background: #fff;
+        border: 1px solid var(--cinza2);
+        border-radius: 14px;
+        padding: 18px 18px 16px;
+      }
+      .kit h3 {
+        font-family: "Playfair Display", Georgia, serif;
+        font-size: 22px;
+        margin: 0;
+      }
+      .kit ul {
+        list-style: none;
+        margin: 10px 0 0;
+        padding: 0;
+        font-size: 15px;
+        line-height: 1.45;
+      }
+      .kit li {
+        padding-left: 18px;
+        position: relative;
+      }
+      .kit li::before {
+        content: "";
+        position: absolute;
+        left: 2px;
+        top: 0.6em;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--vermelho);
+      }
+      .kit-valor {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        margin: 14px 0 0;
+      }
+      .kit-valor b {
+        font-size: 40px;
+        line-height: 1;
+        letter-spacing: -0.5px;
+        font-variant-numeric: tabular-nums;
+      }
+      .kit-valor small {
+        font-size: 15px;
+        color: var(--suave);
+      }
+      .kit-parc {
+        margin: 4px 0 0;
+        font-size: 15px;
+        color: var(--suave);
+      }
+      .kit-parc strong {
+        color: var(--tinta);
+      }
+      .kit-frete {
+        margin: 10px 0 0;
+        font-size: 14px;
+        color: var(--suave);
+      }
+      .kit-frete.gratis {
+        color: #14703a;
+        font-weight: 700;
+      }
+      .kit-botoes {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-top: auto;
+        padding-top: 14px;
+      }
+      .kit-botoes button {
+        font: inherit;
+        font-weight: 700;
+        font-size: 15px;
+        line-height: 1.2;
+        border-radius: 999px;
+        padding: 12px 10px;
+        cursor: pointer;
+        border: 2px solid var(--cinza2);
+        background: #fff;
+        color: var(--grafite);
+        min-height: 48px;
+        white-space: nowrap;
+      }
+      .kit-botoes button[data-forma="cartao"] {
+        background: var(--vermelho);
+        border-color: var(--vermelho);
+        color: #fff;
+      }
+      .kit-botoes button:disabled {
+        opacity: 0.6;
+        cursor: wait;
+      }
+      .kit-botoes button:focus-visible,
+      .abas button:focus-visible {
+        outline: 3px solid #ffb020;
+        outline-offset: 2px;
+      }
+      .kit-marca {
+        position: absolute;
+        top: -11px;
+        right: 14px;
+        background: var(--vermelho);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 700;
+        padding: 4px 12px;
+        border-radius: 999px;
+      }
+      .kit.escolhido {
+        border: 2px solid var(--vermelho);
+      }
+      /* o Kit Completo: o único escuro */
+      .kit.completo {
+        background: var(--grafite);
+        border-color: var(--grafite);
+        color: #fff;
+        padding-top: 22px;
+      }
+      .kit.completo .kit-valor small,
+      .kit.completo .kit-parc,
+      .kit.completo .kit-frete {
+        color: #cfd1d4;
+      }
+      .kit.completo .kit-parc strong {
+        color: #fff;
+      }
+      .kit.completo .kit-frete.gratis {
+        color: #7ee2a3;
+      }
+      .kit.completo li::before {
+        background: #ff5a63;
+      }
+      .kit.completo .kit-botoes button:not([data-forma="cartao"]) {
+        background: transparent;
+        color: #fff;
+        border-color: rgba(255, 255, 255, 0.35);
+      }
+      .kit-economia {
+        margin: 12px 0 0;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.08);
+        font-size: 14px;
+        line-height: 1.4;
+      }
+      .kit-economia b {
+        color: #ff8a90;
+      }
+      .kits .nota {
+        margin: 12px 0 0;
+      }
       [hidden] {
         display: none !important;
       }
@@ -404,6 +583,30 @@
           BASE = "https://firestore.googleapis.com/v1/projects/" + PROJETO + "/databases/(default)/documents",
           ZAP = "5521998817771",
           AMOSTRAS = "https://app.z7studio.com.br/amostras/";
+        // (15/12/2026) o link do PR (kit "kits") mostra as 3 opções juntas; os links antigos, um kit só
+        var OPCOES = [
+          {
+            k: "paspatur",
+            suf: "Pas",
+            nome: "Paspatur",
+            arq: "paspatur",
+            itens: ["Livro de fotos “Recordação Escolar”", "11 fotos impressas, da 29x21 às 4x3", "As fotos digitais"]
+          },
+          {
+            k: "pr",
+            suf: "PR",
+            nome: "Kit PR",
+            arq: "quadro",
+            itens: ["Quadro 30x40 com moldura preta", "2 porta-retratos 10x15", "As fotos digitais"]
+          },
+          {
+            k: "completo",
+            suf: "Comp",
+            nome: "Kit Completo",
+            arq: "quadro",
+            itens: ["Quadro 30x40 com moldura preta", "2 porta-retratos 10x15", "O livro de fotos Paspatur", "As fotos digitais"]
+          }
+        ];
         var KITS = {
           pr: {
             nome: "Kit Quadro",
@@ -496,7 +699,8 @@
             order_nsu: busca.get("order_nsu") || "",
             transaction_nsu: busca.get("transaction_nsu") || "",
             slug: busca.get("slug") || "",
-            receipt_url: busca.get("receipt_url") || ""
+            receipt_url: busca.get("receipt_url") || "",
+            k: busca.get("k") || ""
           });
           fetch("/previas-api/pago.php", { method: "POST", body: corpo })
             .then(function (r) {
@@ -548,6 +752,77 @@
             aviso("Não consegui abrir agora", "Confira a internet e tente de novo em instantes.");
           });
 
+        // (15/12/2026) as 3 opções: Paspatur, Kit PR e Kit Completo, cada uma com o Pix e o cartão. Tudo junto, porque o
+        // preço que chega aos poucos deixa a família na defensiva. O Kit Completo é o escuro, com a economia.
+        function inteiro(v) {
+          return v === Math.round(v) ? "R$ " + String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ".") : dinheiro(v);
+        }
+        function htmlKits(d, linkZap) {
+          var frete = String(d.frete || "").split(","),
+            valores = {};
+          var h = '<section class="kits" id="pagar" aria-labelledby="kitsTitulo">';
+          h += '<h2 id="kitsTitulo">Escolha o seu kit</h2>';
+          h += "<p>As fotos são as mesmas nos três. Muda o que vem impresso.</p>";
+          h += '<div class="kits-lista">';
+          OPCOES.forEach(function (o) {
+            var pix = reais(d["preco" + o.suf]),
+              cartTxt = String(d["cartao" + o.suf] || ""),
+              cart = reais(cartTxt),
+              vz = Number((cartTxt.match(/(\d{1,2})\s*x\s*sem juros/i) || [])[1]) || 0,
+              parc = cart && vz > 1 ? Math.ceil(Math.round(cart * 100) / vz) / 100 : 0;
+            valores[o.k] = pix;
+            if (!pix) return;
+            var classe = "kit " + o.k + (d.destaque === o.k && o.k !== "pr" ? " escolhido" : "");
+            h += '<article class="' + classe + '" aria-label="' + esc(o.nome) + '">';
+            if (o.k === "completo") h += '<span class="kit-marca">Mais completo</span>';
+            else if (d.destaque === o.k && o.k !== "pr") h += '<span class="kit-marca">O que você escolheu</span>';
+            h += "<h3>" + esc(o.nome) + "</h3><ul>";
+            o.itens.forEach(function (x) {
+              h += "<li>" + esc(x) + "</li>";
+            });
+            h += "</ul>";
+            h += '<p class="kit-valor"><b>' + esc(inteiro(pix)) + "</b><small>no Pix</small></p>";
+            if (cart)
+              h +=
+                '<p class="kit-parc">ou <strong>' +
+                esc(parc ? vz + "x de " + dinheiro(parc) : dinheiro(cart)) +
+                "</strong> no cartão" +
+                (parc ? " sem juros" : "") +
+                "</p>";
+            h +=
+              frete.indexOf(o.k) >= 0
+                ? '<p class="kit-frete gratis">Entrega grátis pelos Correios em todo o RJ</p>'
+                : '<p class="kit-frete">Entrega no colégio grátis. Em casa, frete à parte.</p>';
+            if (o.k === "completo" && valores.paspatur && valores.pr && valores.paspatur + valores.pr > pix)
+              h +=
+                '<p class="kit-economia">Separados, o Kit PR e o Paspatur sairiam ' +
+                esc(inteiro(valores.paspatur + valores.pr)) +
+                ". Juntos, você economiza <b>" +
+                esc(inteiro(valores.paspatur + valores.pr - pix)) +
+                "</b>.</p>";
+            h += '<div class="kit-botoes">';
+            h += '<button type="button" data-kit="' + o.k + '" data-forma="pix">💠 Pagar no Pix</button>';
+            if (cart && cart !== pix)
+              h +=
+                '<button type="button" data-kit="' +
+                o.k +
+                '" data-forma="cartao">💳 No cartão' +
+                "</button>";
+            h += "</div></article>";
+          });
+          h += "</div>";
+          h +=
+            '<p class="nota">O pagamento abre na tela segura da InfinitePay. Depois, você escolhe as fotos pelo WhatsApp, pelo número de cada uma.</p>';
+          h += '<a class="zap" data-zap href="' + linkZap + '">💬 Tirar dúvidas no WhatsApp</a>';
+          h += "</section>";
+          // o prazo do atendimento, logo antes das opções
+          return (
+            '<p class="prazo">⏳ SEU ATENDIMENTO <i>TERMINA EM 24 HORAS</i><b>Garanta o seu agora</b>' +
+            "<small>Escolha o kit e feche pelo botão de pagar.</small></p>" +
+            h
+          );
+        }
+
         function mostrar(d) {
           var kit = KITS[d.kit] || KITS.pr,
             fotos = d.fotos || [];
@@ -556,8 +831,7 @@
             "Olá! Vi as fotos de " +
             (d.nome || "") +
             (d.escola ? " (" + d.escola + ")" : "") +
-            " no site e quero o " +
-            kit.nome +
+            (d.kit === "kits" ? " no site e tenho uma dúvida sobre os kits" : " no site e quero o " + kit.nome) +
             ". Código " +
             codigo;
           var linkZap = "https://wa.me/" + ZAP + "?text=" + encodeURIComponent(texto);
@@ -585,77 +859,94 @@
           });
           h += "</div>";
           if (fotos.length) h += '<p class="nota">Estas são prévias com marca d’água. As fotos do kit saem sem a marca e em alta qualidade.</p>';
-          h += '<section class="cartao"><h2>' + esc(kit.nome) + "</h2><ul>";
-          kit.itens.forEach(function (x) {
-            h += "<li>" + esc(x) + "</li>";
-          });
-          h += "</ul>";
+          var kits = d.kit === "kits";
           var pix = reais(d.preco),
-            cart = reais(d.cartao);
-          // a parcela do cartão em destaque (cabe no bolso), o Pix à vista logo abaixo
-          var vz = (String(d.cartao || "").match(/(\d{1,2})\s*x\s*sem juros/i) || [])[1];
-          vz = Number(vz) || 0;
-          var parc = cart && vz > 1 ? Math.ceil(Math.round(cart * 100) / vz) / 100 : 0;
-          if (parc) {
-            h +=
-              '<p class="parcela"><span>' +
-              vz +
-              "x </span><b>" +
-              esc(dinheiro(parc)) +
-              "</b><small>sem juros no cartão · o kit completo</small></p>";
-            h += '<p class="avista">ou ' + esc(dinheiro(pix)) + " à vista no Pix</p>";
+            cart = reais(d.cartao),
+            vz = 0,
+            parc = 0;
+          if (kits) {
+            h += htmlKits(d, linkZap);
           } else {
-            if (d.preco) h += '<p class="preco">' + esc(d.preco) + " <small>no Pix · o kit completo</small></p>";
-            if (d.preco && d.cartao) h += '<p class="cartao-pag">' + esc(d.cartao) + "</p>";
-          }
-          // (08/12/2026) no link de pagamento NÃO sai data: "termina em 24 horas" (pressão sem dar um prazo de dias
-          // que a família usa para adiar). A data do atendimento continua na prévia (imagem do kit) e no app.
-          if (pix) {
-            h +=
-              '<p class="prazo">⏳ SEU ATENDIMENTO <i>TERMINA EM 24 HORAS</i><b>Garanta o seu agora</b>' +
-              "<small>Feche pelo link abaixo para garantir o seu kit.</small></p>";
-          }
-          if (pix) {
-            h += '<div class="pagar" id="pagar">';
-            if (cart && cart !== pix)
+            h += '<section class="cartao"><h2>' + esc(kit.nome) + "</h2><ul>";
+            kit.itens.forEach(function (x) {
+              h += "<li>" + esc(x) + "</li>";
+            });
+            h += "</ul>";
+            // a parcela do cartão em destaque (cabe no bolso), o Pix à vista logo abaixo
+            vz = Number((String(d.cartao || "").match(/(\d{1,2})\s*x\s*sem juros/i) || [])[1]) || 0;
+            parc = cart && vz > 1 ? Math.ceil(Math.round(cart * 100) / vz) / 100 : 0;
+            if (parc) {
               h +=
-                '<button type="button" data-forma="cartao">💳 Pagar no cartão' +
-                (parc ? " · " + vz + "x de " + esc(dinheiro(parc)) : " · " + esc(dinheiro(cart))) +
-                "<small>" +
-                esc(String(d.cartao).replace(/^.*?·\s*/, "")) +
-                "</small></button>";
-            h += '<button type="button" class="pix" data-forma="pix">💠 Pagar no Pix · ' + esc(dinheiro(pix)) + "</button>";
-            h += "</div>";
+                '<p class="parcela"><span>' +
+                vz +
+                "x </span><b>" +
+                esc(dinheiro(parc)) +
+                "</b><small>sem juros no cartão · o kit completo</small></p>";
+              h += '<p class="avista">ou ' + esc(dinheiro(pix)) + " à vista no Pix</p>";
+            } else {
+              if (d.preco) h += '<p class="preco">' + esc(d.preco) + " <small>no Pix · o kit completo</small></p>";
+              if (d.preco && d.cartao) h += '<p class="cartao-pag">' + esc(d.cartao) + "</p>";
+            }
+            // (08/12/2026) no link de pagamento NÃO sai data: "termina em 24 horas" (pressão sem dar um prazo de dias
+            // que a família usa para adiar). A data do atendimento continua na prévia (imagem do kit) e no app.
+            if (pix) {
+              h +=
+                '<p class="prazo">⏳ SEU ATENDIMENTO <i>TERMINA EM 24 HORAS</i><b>Garanta o seu agora</b>' +
+                "<small>Feche pelo link abaixo para garantir o seu kit.</small></p>";
+            }
+            if (pix) {
+              h += '<div class="pagar" id="pagar">';
+              if (cart && cart !== pix)
+                h +=
+                  '<button type="button" data-forma="cartao">💳 Pagar no cartão' +
+                  (parc ? " · " + vz + "x de " + esc(dinheiro(parc)) : " · " + esc(dinheiro(cart))) +
+                  "<small>" +
+                  esc(String(d.cartao).replace(/^.*?·\s*/, "")) +
+                  "</small></button>";
+              h += '<button type="button" class="pix" data-forma="pix">💠 Pagar no Pix · ' + esc(dinheiro(pix)) + "</button>";
+              h += "</div>";
+            }
+            h +=
+              '<p class="nota" style="margin:10px 0 0">' +
+              (pix
+                ? "O pagamento abre na tela segura da InfinitePay. Depois, você escolhe as fotos pelo WhatsApp, pelo número de cada uma."
+                : "Pagamento no Pix ou no cartão. Você escolhe as fotos pelo WhatsApp, pelo número de cada uma.") +
+              "</p>";
+            h +=
+              '<a class="zap" data-zap href="' +
+              linkZap +
+              '">💬 ' +
+              (pix ? "Tirar dúvidas no WhatsApp" : "Quero o " + esc(kit.nome)) +
+              "</a></section>";
           }
-          h +=
-            '<p class="nota" style="margin:10px 0 0">' +
-            (pix
-              ? "O pagamento abre na tela segura da InfinitePay. Depois, você escolhe as fotos pelo WhatsApp, pelo número de cada uma."
-              : "Pagamento no Pix ou no cartão. Você escolhe as fotos pelo WhatsApp, pelo número de cada uma.") +
-            "</p>";
-          h +=
-            '<a class="zap" data-zap href="' +
-            linkZap +
-            '">💬 ' +
-            (pix ? "Tirar dúvidas no WhatsApp" : "Quero o " + esc(kit.nome)) +
-            "</a></section>";
           h += '<section class="cartao"><h2>Veja como fica</h2>';
+          // (15/12/2026) com as 3 opções: o vídeo do quadro e o do Paspatur
+          if (kits)
+            h +=
+              '<div class="abas" role="group" aria-label="Qual kit"><button type="button" data-arq="quadro">Quadro e porta-retratos</button><button type="button" data-arq="paspatur">Livro Paspatur</button></div>';
           h +=
-            '<div class="abas"><button type="button" data-idade="infantil">Infantil</button><button type="button" data-idade="adulto">Ensino médio e adulto</button></div>';
+            '<div class="abas" role="group" aria-label="Idade"><button type="button" data-idade="infantil">Infantil</button><button type="button" data-idade="adulto">Ensino médio e adulto</button></div>';
           h += '<video id="video" controls muted playsinline loop preload="metadata"></video></section>';
           main.innerHTML = h;
           // a barra de baixo: com valor, leva até o pagamento; sem valor, o WhatsApp
-          document.getElementById("barra").innerHTML = pix
+          document.getElementById("barra").innerHTML = kits
+            ? '<a class="zap" href="#pagar" id="irPagar" style="background:var(--vermelho);border-color:var(--vermelho);color:#fff">Escolher o meu kit</a>'
+            : pix
             ? '<a class="zap" href="#pagar" id="irPagar" style="background:var(--vermelho);border-color:var(--vermelho);color:#fff">💳 Pagar o ' +
               esc(kit.nome) +
               "</a>"
             : '<a class="zap" data-zap href="' + linkZap + '">💬 Quero o ' + esc(kit.nome) + "</a>";
           document.getElementById("barra").hidden = false;
           var irPagar = document.getElementById("irPagar");
+          // (15/12/2026) com as 3 opções na tela, a barra de baixo some (não cobre os botões de pagar)
+          if (kits && "IntersectionObserver" in window)
+            new IntersectionObserver(function (en) {
+              document.getElementById("barra").hidden = en[0].isIntersecting;
+            }).observe(document.getElementById("pagar"));
           if (irPagar)
             irPagar.addEventListener("click", function (e) {
               e.preventDefault();
-              document.getElementById("pagar").scrollIntoView({ behavior: "smooth", block: "center" });
+              document.getElementById("pagar").scrollIntoView({ behavior: "smooth", block: kits ? "start" : "center" });
             });
           // pagar: o site cria o link da InfinitePay com o valor deste link e abre a tela de pagamento
           document.querySelectorAll("#pagar button").forEach(function (b) {
@@ -668,6 +959,7 @@
               b.textContent = "Abrindo o pagamento…";
               somar("cliques", "cliqueEm");
               var corpo = new URLSearchParams({ c: codigo, forma: b.dataset.forma });
+              if (b.dataset.kit) corpo.set("kit", b.dataset.kit);
               fetch("/previas-api/pagar.php", { method: "POST", body: corpo })
                 .then(function (r) {
                   return r.json();
@@ -704,12 +996,20 @@
           });
           // vídeo de amostra
           var video = document.getElementById("video");
+          var arq = kits ? (d.destaque === "paspatur" ? "paspatur" : "quadro") : kit.arq,
+            idadeAtual = d.idade === "infantil" ? "infantil" : "adulto";
           function amostra(idade) {
+            idadeAtual = idade;
             document.querySelectorAll("[data-idade]").forEach(function (b) {
               b.classList.toggle("on", b.dataset.idade === idade);
+              b.setAttribute("aria-pressed", String(b.dataset.idade === idade));
             });
-            video.poster = AMOSTRAS + kit.arq + "-" + idade + ".jpg";
-            video.src = AMOSTRAS + kit.arq + "-" + idade + ".mp4";
+            document.querySelectorAll("[data-arq]").forEach(function (b) {
+              b.classList.toggle("on", b.dataset.arq === arq);
+              b.setAttribute("aria-pressed", String(b.dataset.arq === arq));
+            });
+            video.poster = AMOSTRAS + arq + "-" + idade + ".jpg";
+            video.src = AMOSTRAS + arq + "-" + idade + ".mp4";
           }
           document.querySelectorAll("[data-idade]").forEach(function (b) {
             b.addEventListener("click", function () {
@@ -717,7 +1017,14 @@
               video.play().catch(function () {});
             });
           });
-          amostra(d.idade === "infantil" ? "infantil" : "adulto");
+          document.querySelectorAll("[data-arq]").forEach(function (b) {
+            b.addEventListener("click", function () {
+              arq = b.dataset.arq;
+              amostra(idadeAtual);
+              video.play().catch(function () {});
+            });
+          });
+          amostra(idadeAtual);
           // foto ampliada
           var g = document.getElementById("grande"),
             gi = g.querySelector("img"),

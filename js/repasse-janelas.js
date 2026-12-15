@@ -1,7 +1,8 @@
 // PR: janelinhas do contato: registrar a venda, entrega (endereço e data) e notas
 import { el, title, sheet as abrirSheet, field, botoes, blocosDesde } from "./ui.js";
 import * as U from "./util.js";
-import { C, segDe, assumir, save, precos, semPreco, vendaDe, NOME_VENDA } from "./repasse-estado.js";
+import { C, segDe, assumir, save, precos, semPreco, vendaDe, NOME_VENDA, ehFormatura } from "./repasse-estado.js";
+import { KITS, ICONE_KIT } from "./kits.js";
 import { avisoSemPreco } from "./precos-colegio.js";
 import { lerCep, mostrarCep, buscarCep, faltaEndereco } from "./cep.js";
 
@@ -23,34 +24,52 @@ export function openPago(it) {
     });
   sheet("Registrar venda", (p, close) => {
     p.append(el("p", "hint", title(it.nome) + " · " + title(it.escola)));
-    // Valor sai da tabela de preços (Ajustes); "outro valor" fica marcado para conferência
-    const P = precos(it),
-      lf = segDe(it) === "lf";
-    const tabela = (
-      lf
-        ? [
-            ["Pix", P.lfPix],
-            ["Cartão", P.lfCartao]
-          ]
-        : [
-            ["Pix", P.kitPromo || P.kitPreco],
-            ["Cartão", P.kitCartao],
-            ["Última oferta", P.kitFinal],
-            ["Preço cheio", P.kitPreco]
-          ]
-    )
-      .filter(([, x]) => Number(x))
-      .map(([t, x]) => [String(x), `${U.money(x)} · ${t}`]);
+    // Valor sai da tabela de preços (Ajustes); "outro valor" fica marcado para conferência.
+    // (15/12/2026) PR: primeiro o kit que a família escolheu (Paspatur, Kit PR ou Kit Completo); o valor segue o kit.
+    const pr = !ehFormatura();
+    const ks = el("select");
+    if (pr)
+      KITS.forEach(k => {
+        const o = el("option", null, `${ICONE_KIT[k]} ${NOME_VENDA[k]}`);
+        o.value = k;
+        ks.append(o);
+      });
+    ks.value = vendaDe(it);
+    const comKit = () => (pr ? Object.assign({}, it, { vendaComo: ks.value === "pr" ? null : ks.value }) : it);
     const vs = el("select");
-    [...tabela, ["outro", "Outro valor…"]].forEach(([val, t]) => {
-      const o = el("option", null, t);
-      o.value = val;
-      vs.append(o);
-    });
-    const sugerido = String(
-      it.valor || (lf ? P.lfPix || P.kitPreco : (it.tentInteresse >= 2 && P.kitFinal) || P.kitPromo || P.kitPreco) || ""
-    );
-    vs.value = tabela.some(([x]) => x === sugerido) ? sugerido : tabela[0] ? tabela[0][0] : "outro";
+    let tabela = [];
+    const montarValores = primeiraVez => {
+      const P = precos(comKit()),
+        lf = segDe(it) === "lf";
+      tabela = (
+        lf || pr
+          ? [
+              ["Pix", P.lfPix],
+              ["Cartão", P.lfCartao]
+            ]
+          : [
+              ["Pix", P.kitPromo || P.kitPreco],
+              ["Cartão", P.kitCartao],
+              ["Última oferta", P.kitFinal],
+              ["Preço cheio", P.kitPreco]
+            ]
+      )
+        .filter(([, x]) => Number(x))
+        .map(([t, x]) => [String(x), `${U.money(x)} · ${t}`]);
+      vs.innerHTML = "";
+      [...tabela, ["outro", "Outro valor…"]].forEach(([val, t]) => {
+        const o = el("option", null, t);
+        o.value = val;
+        vs.append(o);
+      });
+      const sugerido = String(
+        (primeiraVez && it.valor) ||
+          (lf || pr ? P.lfPix || P.kitPreco : (it.tentInteresse >= 2 && P.kitFinal) || P.kitPromo || P.kitPreco) ||
+          ""
+      );
+      vs.value = tabela.some(([x]) => x === sugerido) ? sugerido : tabela[0] ? tabela[0][0] : "outro";
+    };
+    montarValores(true);
     const v = el("input");
     v.inputMode = "decimal";
     v.placeholder = "R$";
@@ -58,6 +77,10 @@ export function openPago(it) {
     vs.onchange = () => {
       v.hidden = vs.value !== "outro";
       if (!v.hidden) v.focus();
+    };
+    ks.onchange = () => {
+      montarValores(false);
+      v.hidden = vs.value !== "outro";
     };
     const fp = el("select");
     ["Pix", "Cartão", "Link", "Recorrente", "Dinheiro", "Boleto", "Outro"].forEach(x => {
@@ -68,6 +91,7 @@ export function openPago(it) {
     const vbox = el("div");
     vbox.append(vs, v);
     const r = el("div", "row2");
+    if (pr) r.append(field("Kit", ks));
     r.append(field("Valor", vbox), field("Pagamento", fp));
     p.append(r);
     const comp = el("input");
@@ -83,7 +107,7 @@ export function openPago(it) {
     p.append(ent);
     // (24/11/2026) blocos numerados, no padrão do Cadastrar aluno
     blocosDesde(p, [
-      [r, "Valor e pagamento"],
+      [r, pr ? "Kit, valor e pagamento" : "Valor e pagamento"],
       [ent, "Entrega", "endereço completo"]
     ]);
     p.append(actions(close, "Salvar venda"));
@@ -104,6 +128,7 @@ export function openPago(it) {
           {
             etapa: "PAGO",
             valor,
+            ...(pr ? { vendaComo: ks.value === "pr" ? null : ks.value } : {}),
             formaPag: fp.value,
             comprovante: comp.value.trim(),
             valorForaTabela: vs.value === "outro",

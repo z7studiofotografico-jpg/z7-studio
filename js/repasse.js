@@ -38,12 +38,11 @@ import {
   status,
   tipoPR,
   mudarTipoPR,
-  filtroVenda,
-  mudarFiltroVenda,
   filtroPessoa,
   mudarFiltroPessoa,
   naVenda,
   vendaDe,
+  NOME_VENDA,
   ehFormatura,
   baseSeg,
   colNome,
@@ -54,6 +53,7 @@ import {
   meuOuLivre,
   mudarPessoaAberta
 } from "./repasse-estado.js";
+import { ICONE_KIT } from "./kits.js";
 import { botoesEquipe, renderTrabalhar, recontarEquipe, ouvirJuntas } from "./repasse-equipe.js";
 import { CHAVES_FASE, FASES, faseDe, ordemFase } from "./pr-fases.js";
 import { chipFase } from "./pr-fases-tela.js";
@@ -76,8 +76,8 @@ const linha = it =>
     status,
     situacao: situacaoTxt,
     abrir: abrirJanela,
-    // lista única: o selo mostra quem está sendo vendido como Paspatur
-    selo: x => (!ehFormatura() && vendaDe(x) === "paspatur" ? "🎞️ Paspatur" : ""),
+    // (15/12/2026) venda única: o selo mostra o kit que a família escolheu (o Kit PR é o padrão, sem selo)
+    selo: x => (!ehFormatura() && vendaDe(x) !== "pr" ? `${ICONE_KIT[vendaDe(x)]} ${NOME_VENDA[vendaDe(x)]}` : ""),
     selecao: selMass && selMass.paraLinha()
   });
 import { sheet, field, actions } from "./repasse-janelas.js";
@@ -210,7 +210,7 @@ function mount() {
   hb.append(
     U.mkBtn("+ Aluno", "btn-primary", () =>
       import("./cadastro-aluno.js")
-        .then(m => m.abrirCadastroAluno(C, { modulo: ehFormatura() ? "formatura" : filtroVenda === "paspatur" ? "paspatur" : "pr" }))
+        .then(m => m.abrirCadastroAluno(C, { modulo: ehFormatura() ? "formatura" : "pr" }))
         .catch(e => C.handleErr(e))
     )
   );
@@ -256,7 +256,7 @@ function mount() {
   v.append(head);
   import("./whatsapp-conexao.js").then(m => m.montar(C, hb, v)).catch(e => console.warn("[Z7] WhatsApp (gravar conversas)", e));
 
-  // lista única (08/11): filtro Todos / Só PR / Só Paspatur e, para o admin, por pessoa da equipe
+  // admin: filtro por pessoa da equipe (o "Só PR / Só Paspatur" saiu em 15/12/2026: é uma venda só)
   const tipos = el("div", "chips tipos-pr");
   tipos.id = "rTipos";
   v.append(tipos);
@@ -388,13 +388,15 @@ function mount() {
   // (20/11/2026) a tabela de preço dos colégios (o "Juntar com outro colégio" saiu: não há mais importação)
   $("rPrecos").onclick = () => {
     const g = gruposPR.find(x => x.valor === $("rLoteEscola").value);
-    const tipo = ehFormatura() ? "formatura" : "pr";
+    // (15/12/2026) PR: a tabela única dos 3 kits; Formatura: o preço de cada colégio
     import("./precos-colegio.js")
       .then(m =>
-        m.abrirTabelaPrecos(
-          C,
-          g && { escola: (g.nomes && g.nomes[0]) || g.nome, ano: g.ano, tipo, nomeTipo: tipo === "pr" ? "PR" : "Formatura", seg }
-        )
+        ehFormatura()
+          ? m.abrirTabelaPrecos(
+              C,
+              g && { escola: (g.nomes && g.nomes[0]) || g.nome, ano: g.ano, tipo: "formatura", nomeTipo: "Formatura", seg }
+            )
+          : m.abrirTabelaKits(C)
       )
       .catch(e => C.handleErr(e));
   };
@@ -421,23 +423,7 @@ function renderTipos() {
   c.innerHTML = "";
   // as contagens usam a mesma regra da lista (cada filtro conta respeitando o outro)
   const daTela = daAba();
-  const n = k => daTela.filter(it => daPessoa(it) && (k === "todos" || vendaDe(it) === k)).length;
-  [
-    ["todos", "Todos"],
-    ["pr", "🖼️ Só PR"],
-    ["paspatur", "🎞️ Só Paspatur"]
-  ].forEach(([k, t]) => {
-    const b = el("button", "chip", items.length ? `${t} (${n(k)})` : t);
-    b.type = "button";
-    b.setAttribute("aria-pressed", String(filtroVenda === k));
-    b.onclick = () => {
-      if (filtroVenda === k) return;
-      mudarFiltroVenda(k);
-      avisoPreco();
-      renderList();
-    };
-    c.append(b);
-  });
+  // (15/12/2026) PR e Paspatur são uma venda só: saiu o filtro "Todos / Só PR / Só Paspatur"
   // admin: só os alunos de uma pessoa da equipe (com quantos cada uma tem nesta aba). Para hoje, A trabalhar e o
   // botão da pessoa já vêm separados por pessoa.
   if (C.isAdmin && !SEPARADAS.includes(tab)) {
@@ -671,7 +657,7 @@ async function buscar() {
   }
 }
 
-// Os contatos que a aba mostra (a lista e o relatório usam a mesma regra), antes dos filtros PR/Paspatur e pessoa
+// Os contatos que a aba mostra (a lista e o relatório usam a mesma regra), antes do filtro por pessoa
 function daAba() {
   // pedido de exclusão: a equipe não vê mais; o admin vê com a pendência na frente
   let arr = (tab === "buscar" ? items.slice() : items.filter(noSeg)).filter(it => C.isAdmin || !(it.excluido && it.excluido.em));
@@ -682,7 +668,7 @@ function daAba() {
   if (CHAVES_FASE.includes(tab)) arr = arr.filter(it => faseDe(it) === tab && (!C.isAdmin || meuOuLivre(it)));
   return arr;
 }
-// lista única: Todos / Só PR / Só Paspatur; admin: só os de uma pessoa da equipe
+// admin: só os de uma pessoa da equipe
 const daPessoa = it => !C.isAdmin || !filtroPessoa || ehFormatura() || SEPARADAS.includes(tab) || (it.respEmail || "-") === filtroPessoa;
 function naTela() {
   return daAba().filter(it => naVenda(it) && daPessoa(it));
@@ -693,7 +679,7 @@ async function totalVendidos() {
     FS.getCountFromServer(FS.query(col, FS.where("etapa", "in", ["PAGO", "ENTREGUE"]), ...f)).then(c => c.data().count);
   if (ehFormatura()) return conta(...baseSeg());
   if (seg === "lf") return conta(...baseLF());
-  // Repasse (PR/Paspatur): todos menos os do ano atual (Linha de Frente)
+  // Repasse (PR): todos menos os do ano atual (Linha de Frente)
   const [todos, lf] = await Promise.all([conta(), conta(...baseLF())]);
   return todos - lf;
 }

@@ -127,8 +127,7 @@ export function card(it) {
   fu.textContent = situacaoTxt(it, s);
   e.append(fu);
   // (08/12/2026) sinal pro vendedor: sem o CEP, lembrar de pedir ao mandar o link (precisa para a entrega/etiqueta)
-  const faltaCep = String((it.endereco || {}).cep || "").replace(/\D/g, "").length !== 8;
-  const lembrarCep = () => faltaCep && U.toast("📍 Peça o CEP do cliente — precisa para a entrega (etiqueta).");
+  const faltaCep = semCep(it);
   if (faltaCep && ["INTERESSADO", "PAGO"].includes(it.etapa))
     e.append(
       el(
@@ -187,6 +186,12 @@ export function card(it) {
   return e;
 }
 
+// (08/12/2026) sem o CEP, lembrar o vendedor de pedir ao mandar o link (precisa para a entrega/etiqueta).
+// (15/12/2026) fica fora do cartão: os botões Pix · Boleto · Cartão (em outra função) também avisam; antes davam
+// erro depois de mandar a cobrança, porque o aviso só existia dentro do cartão.
+const semCep = it => String((it.endereco || {}).cep || "").replace(/\D/g, "").length !== 8;
+const lembrarCep = it => semCep(it) && U.toast("📍 Peça o CEP do cliente — precisa para a entrega (etiqueta).");
+
 // Próximo passo do contato: a mensagem pronta para quem foi escolhido e os botões de enviar
 export function desenharProximo(box, it, escolhido, blocked, li) {
   const F0 = U.first(title(it.nome));
@@ -234,7 +239,13 @@ export function desenharProximo(box, it, escolhido, blocked, li) {
   // ⏳ até quando vai o atendimento da família (o representante pode dar mais dias)
   if (it.etapa === "INTERESSADO" && it.prazoAtendimento) box.append(linhaPrazo(C, it, (patch, msg) => save(it, patch, msg)));
   // fotos do aluno direto do Google Drive (quando a pasta das prévias está ligada em Ajustes)
-  if (C.P.drivePrevias) row.append(U.mkBtn("🖼️ Fotos do aluno", "", () => abrirFotosDoAluno(C, it, precoTxt(it), cartaoTxt(it))));
+  // (15/12/2026) PR: as imagens saem sem preço (os 3 valores juntos vão no link da prévia)
+  if (C.P.drivePrevias)
+    row.append(
+      U.mkBtn("🖼️ Fotos do aluno", "", () =>
+        ehFormatura() ? abrirFotosDoAluno(C, it, precoTxt(it), cartaoTxt(it)) : abrirFotosDoAluno(C, it, "", "")
+      )
+    );
   // a prévia fica sempre à mão (desde o 1º contato); com o Drive ligado, o "Fotos do aluno" já abre a prévia
   // com as fotos dele, então o botão "Prévia" sai (13/11/2026: os dois faziam a mesma coisa)
   if (!C.P.drivePrevias)
@@ -245,9 +256,10 @@ export function desenharProximo(box, it, escolhido, blocked, li) {
           encarte: vendaDe(it) === "paspatur" ? await (await import("./encarte.js")).encarteDoColegio(it.escola) : undefined,
           nome: title(it.nome),
           escola: title(it.escola),
-          preco: precoTxt(it),
+          // (15/12/2026) PR: a imagem sai sem preço (os 3 valores juntos vão no link da prévia)
+          preco: ehFormatura() ? precoTxt(it) : "",
           prazo: prazoParaMandar(it).prazo,
-          cartao: cartaoTxt(it),
+          cartao: ehFormatura() ? cartaoTxt(it) : "",
           toast: U.toast,
           maxFotos: ehFormatura() ? 70 : 15,
           kit: vendaDe(it) === "paspatur" ? "paspatur" : "pr"
@@ -308,7 +320,7 @@ export function desenharProximo(box, it, escolhido, blocked, li) {
       try {
         const { cobrarInter } = await import("./inter-cobrar.js");
         await cobrarInter(C, alvoInter(), tipo);
-        lembrarCep();
+        lembrarCep(it);
       } catch (e) {
         C.handleErr(e);
       }
@@ -335,7 +347,7 @@ export function desenharProximo(box, it, escolhido, blocked, li) {
           parc: parcTxt(pc),
           salvar: (patch, msg) => save(it, patch, msg)
         });
-        lembrarCep();
+        lembrarCep(it);
       } catch (e) {
         C.handleErr(e);
       } finally {
@@ -408,7 +420,7 @@ function acoesDoCartao(it, li, e) {
     salvar: (patch, msg) =>
       save(it, Object.assign(patch, !it.resp && !it.respEmail && C.me ? assumir(it) : {}), msg, { semConfirmar: true }),
     contato: contatoAtual(it),
-    kit: ehFormatura() ? "" : vendaDe(it) === "paspatur" ? "Paspatur" : "Kit PR",
+    kit: ehFormatura() ? "" : NOME_VENDA[vendaDe(it)],
     valor: segDe(it) === "lf" ? P0.lfPix || P0.kitPreco : P0.kitPromo || P0.kitPreco
   });
   if (barra) e.append(barra);
@@ -464,7 +476,7 @@ function acoesDoCartao(it, li, e) {
               aluno: it.nome,
               colegio: it.escola,
               precoModulo: precoTxt(it),
-              card: ehFormatura() ? "formatura" : vendaDe(it),
+              card: ehFormatura() ? "formatura" : vendaDe(it) === "paspatur" ? "paspatur" : "pr",
               contato: (contatoPadrao(it) || {}).nome
             })
           )
@@ -596,8 +608,8 @@ function acoesDoCartao(it, li, e) {
           });
           if (!motivo) return;
           // achou caro: antes de deixar cair, oferecer a opção mais em conta
-          // (PR → Paspatur; Formatura → PR ou as fotos digitais)
-          const ofertas = ehFormatura() ? ["o PR", "as fotos digitais"] : vendaDe(it) === "pr" ? ["o Paspatur"] : [];
+          // (PR: o Paspatur, a opção mais barata das 3; Formatura → PR ou as fotos digitais)
+          const ofertas = ehFormatura() ? ["o PR", "as fotos digitais"] : vendaDe(it) !== "paspatur" ? ["o Paspatur"] : [];
           if (ofertas.length && motivoPreco(motivo)) {
             const txt = ofertas.join(" ou ");
             const r = await escolher(
@@ -609,7 +621,7 @@ function acoesDoCartao(it, li, e) {
               ]
             );
             if (!r) return;
-            // PR: "Vou oferecer agora" já passa o aluno para Paspatur (as mensagens saem com o valor do Paspatur)
+            // PR: "Vou oferecer agora" já marca o Paspatur como o kit escolhido (as mensagens saem com o valor dele)
             if (r === "o Paspatur") {
               const { trocarVenda } = await import("./venda-como.js");
               if (await trocarVenda(it, "paspatur")) return;
@@ -618,6 +630,8 @@ function acoesDoCartao(it, li, e) {
             if (r !== "nao") return U.toast(`Ofereça ${r} e volte aqui se não quiser`);
             motivo += ` (ofereceu ${txt} e não quis)`;
           }
+          // (15/12/2026) já estava no Paspatur (a opção mais barata) e mesmo assim achou caro
+          else if (!ehFormatura() && vendaDe(it) === "paspatur" && motivoPreco(motivo)) motivo += " (já estava no Paspatur)";
           save(
             it,
             { etapa: "CAÍDO", caidoMotivo: motivo, caidoEm: U.todayStr(), caidoPor: C.me || "", followup: null, atendendo: null },

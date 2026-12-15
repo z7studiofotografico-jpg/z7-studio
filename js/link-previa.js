@@ -7,6 +7,7 @@ import { el } from "./ui.js";
 import * as U from "./util.js";
 import { prazoParaMandar, prazoCurto } from "./prazo-atendimento.js";
 import { noComputador, abrirWhatsAppWeb } from "./enviar-computador.js";
+import { camposLinkKits, kitDe } from "./kits.js";
 
 export const SITE_LINK = "https://z7studio.com.br/previa/?c=";
 export const COLECAO = "previasSite";
@@ -38,8 +39,11 @@ export function idadeDe(it) {
 }
 // o documento público (nada de telefone, e-mail ou valores internos)
 // r = resultado de fotosDoAluno ({ folhas, fotos }); preco = o texto do preço do kit; agora = Date (testes)
-export function dadosLink(it, r, preco, por, agora = new Date(), cartao = "") {
+// kitsP (15/12/2026): os preços do app (C.P) quando é PR: a página mostra as 3 opções (Paspatur, Kit PR e Kit
+// Completo) juntas, com o kit que a família já escolheu em destaque. Sem kitsP (Formatura), um kit só, como antes.
+export function dadosLink(it, r, preco, por, agora = new Date(), cartao = "", kitsP = null) {
   const fotos = (r.fotos && r.fotos.length ? r.fotos : r.folhas || []).slice(0, MAX_FOTOS).map(f => String(f.id));
+  if (kitsP) return Object.assign(dadosLink(it, r, preco, por, agora, cartao), camposLinkKits(kitsP), { destaque: kitDe(it) });
   return {
     nome: nomeCurto(it.nome).slice(0, 80),
     escola: titulo(it.escola).slice(0, 120),
@@ -56,13 +60,15 @@ export function dadosLink(it, r, preco, por, agora = new Date(), cartao = "") {
 }
 export const mensagemLink = (it, codigo) =>
   `Olá! As fotos de ${U.first(titulo(it.nome))} estão prontas 📸\n` +
-  `Veja aqui, com o kit e o valor: ${SITE_LINK}${codigo}\n` +
+  `Veja aqui, com as opções de kit e os valores: ${SITE_LINK}${codigo}\n` +
   "Qualquer dúvida, é só me chamar 😊";
 
 // Cria (ou atualiza) o link e abre o WhatsApp com a mensagem. o = { tel, precoTxt, salvar(patch, msg) }
 export async function mandarLinkPrevia(C, it, r, o = {}) {
   const FS = C.FS;
-  const d = dadosLink(it, r, o.precoTxt, C.me, new Date(), o.cartaoTxt);
+  // PR (15/12/2026): o link sempre leva as 3 opções; Formatura: um kit só
+  const ehPR = o.kits != null ? !!o.kits : !(await import("./repasse-estado.js")).ehFormatura();
+  const d = dadosLink(it, r, o.precoTxt, C.me, new Date(), o.cartaoTxt, ehPR ? C.P || {} : null);
   // (25/11/2026) o link de pagamento usa a mesma página, mesmo sem prévia (o.semFotos): é ela que avisa quem pagou
   if (!d.fotos.length && !o.semFotos) return U.toast("Este aluno ainda não tem prévia.");
   // ⏳ o prazo do atendimento (3 dias; o representante pode aumentar): vai para a página da prévia
@@ -70,8 +76,10 @@ export async function mandarLinkPrevia(C, it, r, o = {}) {
   let codigo = it.linkPrevia;
   if (codigo) {
     // já tem link: atualiza as fotos e o preço, e renova o prazo de 12 horas (os números de visitas continuam)
-    const { nome, escola, kit, fotos, preco, cartao, ate, ateTs } = d;
-    await FS.updateDoc(FS.doc(C.db, COLECAO, codigo), { nome, escola, kit, fotos, preco, cartao, ate, ateTs, prazo: prazo.toISOString() });
+    // (o criadoEm, quem criou e a idade não mudam: as regras do banco conferem)
+    const FIXOS = ["criadoEm", "por", "idade"];
+    const novo = Object.fromEntries(Object.entries(d).filter(([k]) => !FIXOS.includes(k)));
+    await FS.updateDoc(FS.doc(C.db, COLECAO, codigo), Object.assign(novo, { prazo: prazo.toISOString() }));
   } else {
     codigo = codigoNovo();
     await FS.setDoc(FS.doc(C.db, COLECAO, codigo), Object.assign(d, { vistos: 0, cliques: 0, vistoEm: null, cliqueEm: null }));
