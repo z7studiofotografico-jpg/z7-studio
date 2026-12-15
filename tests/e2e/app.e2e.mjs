@@ -5524,6 +5524,45 @@ await cenario("PR venda única (15/12/2026): os 3 kits juntos, pessoa da equipe 
     ok(!erros.length, "sem erros no console: " + erros.join(" | "));
   }
 });
+await cenario("Nada corre para o lado (15/12/2026): telas principais no celular, sem botão saindo da tela", async () => {
+  // a regra do Adriano: botões numa linha, menores para caber; nada com rolagem para o lado, no celular e no computador
+  const { pg, erros } = await abrir(ADRIANO, migrar(base));
+  const telas = ["#home", "#pr", "#formaturas", "#becas", "#agenda", "#funil", "#vendas", "#instituicoes", "#produtos", "#comissoes"];
+  const problemas = [];
+  for (const t of telas) {
+    await ir(pg, t);
+    await calmo(pg);
+    await pg.waitForTimeout(400);
+    const r = await pg.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      const fora = [];
+      document.querySelectorAll("button, a.btn, .chip, .tab, select, input").forEach(e => {
+        const b = e.getBoundingClientRect();
+        if (!b.width || !b.height || getComputedStyle(e).visibility === "hidden") return;
+        // dentro de algo que rola de propósito (tabela, lista do lado) não conta
+        let p = e.parentElement,
+          rola = false;
+        while (p && p !== document.body) {
+          const cs = getComputedStyle(p);
+          if (/(auto|scroll)/.test(cs.overflowX) && p.scrollWidth > p.clientWidth + 2) {
+            rola = p;
+            break;
+          }
+          p = p.parentElement;
+        }
+        if (b.right > vw + 1 || b.left < -1) fora.push((e.textContent || e.value || e.className).trim().slice(0, 30));
+        else if (rola) fora.push("rola: " + (e.textContent || "").trim().slice(0, 30) + " em ." + String(rola.className).split(" ")[0]);
+      });
+      return { largura: document.documentElement.scrollWidth > vw + 1, fora: [...new Set(fora)].slice(0, 12) };
+    });
+    if (r.largura || r.fora.length) problemas.push(t + ": " + (r.largura ? "[página mais larga] " : "") + r.fora.join(" | "));
+    if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/largura-" + t.slice(1) + ".png" });
+  }
+  console.log("LARGURA:\n" + problemas.join("\n"));
+  ok(!problemas.length, "nenhuma tela corre para o lado: " + problemas.length + " com problema");
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
+
 await cenario("Prévia do Paspatur (15/12/2026): composição nova, 2 fotos 10x15 e 3 de 5x7 na página da esquerda", async () => {
   const { pg, erros } = await abrir(ADRIANO, migrar(base));
   const r = await pg.evaluate(async () => {
