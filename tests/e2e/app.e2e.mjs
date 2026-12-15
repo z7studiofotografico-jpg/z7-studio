@@ -5917,11 +5917,12 @@ await cenario("PR sem preço por colégio: a tabela dos kits vale para todos e a
   await art.getByRole("button", { name: "Pagou 💰" }).click();
   const sh = pg.locator(".sheet:visible").last();
   ok((await sh.getByRole("button", { name: "Salvar venda" }).count()) === 1, "registra a venda");
-  const kit = sh.getByLabel("Kit", { exact: true });
+  const kit = sh.locator("select", { has: pg.locator("option", { hasText: "Kit Completo" }) });
+  const valor = sh.locator("select", { has: pg.locator("option", { hasText: "Outro valor" }) });
   ok((await kit.inputValue()) === "pr", "o kit começa no escolhido (Kit PR)");
-  ok(/R\$\s*270,00 · Pix/.test(await sh.getByLabel("Valor").textContent()), "valor do Kit PR: R$ 270 no Pix");
+  ok(/R\$\s*270,00 · Pix/.test(await valor.locator("option:checked").textContent()), "valor do Kit PR: R$ 270 no Pix");
   await kit.selectOption("completo");
-  ok(/R\$\s*360,00 · Pix/.test(await sh.getByLabel("Valor").textContent()), "trocou o kit: o valor vira o do Kit Completo");
+  ok(/R\$\s*360,00 · Pix/.test(await valor.locator("option:checked").textContent()), "trocou o kit: o valor vira o do Kit Completo");
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 await cenario("Registrar venda: endereço completo obrigatório e CEP preenche a rua", async () => {
