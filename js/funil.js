@@ -1,5 +1,6 @@
 // Funil de vendas: leads do WhatsApp, mensagens prontas, follow-ups e venda.
 // Antes ficava dentro do index.html; agora é um módulo como os outros.
+import { buscarDoServidor } from "./funil-busca.js";
 import { avisoErro, emPartes, norm, clicavel, emBlocos } from "./ui.js";
 import { linhaGenerica } from "./lista-compacta.js";
 import { botaoPlanilha, CAMPOS_LEADS } from "./planilha-backup.js";
@@ -593,7 +594,9 @@ function closeForm() {
 // O funil só é carregado para quem tem permissão.
 // Para não ler o histórico inteiro: os leads em aberto + os mexidos nos últimos 60 dias.
 let unsubLeads = null;
+let buscarLeads = null;
 export const DIAS_HISTORICO = 60;
+
 export function syncLeads() {
   const ok = C.pode("funil");
   if (ok && !unsubLeads) {
@@ -607,9 +610,15 @@ export function syncLeads() {
       render();
       C.aoMudarLeads();
     };
-    const ouvir = (nome, q) =>
+    // (15/12/2026) o banco grátis estourou o limite de leituras: o Funil não fica mais escutando o servidor.
+    // A tela escuta só a cópia do aparelho (não custa nada e mostra na hora o que a pessoa mexe) e busca no servidor
+    // 3 vezes por dia (7h, 12h e 17h) ou no "🔄 Atualizar". O Adriano pediu: "3 vezes ao dia tá bom".
+    const consultas = [];
+    const ouvir = (nome, q) => (
+      consultas.push(q),
       onSnapshot(
         q,
+        { source: "cache" },
         snap => {
           partes[nome] = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
           juntar();
@@ -617,7 +626,8 @@ export function syncLeads() {
         err => {
           if (err.code !== "permission-denied") U.showNotice("A conexão caiu. Feche e abra o app de novo.");
         }
-      );
+      )
+    );
     const desde = new Date(Date.now() - DIAS_HISTORICO * 864e5).toISOString();
     // a equipe vê só os leads livres (para assumir) e os seus; os dos outros, não
     const us = C.isAdmin
@@ -629,7 +639,14 @@ export function syncLeads() {
           ouvir("abertos", query(c, where("respEmail", "==", ""), where("etapa", "in", OPEN), limit(2000))),
           ouvir("recentes", query(c, where("respEmail", "==", C.email), limit(2000)))
         ];
-    unsubLeads = () => us.forEach(u => u());
+    buscarLeads = forcar => buscarDoServidor(C, consultas, forcar);
+    buscarLeads(false);
+    const t = setInterval(() => buscarLeads(false), 15 * 60000);
+    unsubLeads = () => {
+      clearInterval(t);
+      buscarLeads = null;
+      us.forEach(u => u());
+    };
   }
   if (!ok && unsubLeads) {
     unsubLeads();
@@ -653,7 +670,15 @@ function ligar() {
   if (!$("btnRelFunil")) {
     const b = botaoRelatorio(relatorioFunil, () => C.me);
     b.id = "btnRelFunil";
+    const at = document.createElement("button");
+    at.type = "button";
+    at.className = "btn btn-sm";
+    at.id = "btnAtualizarFunil";
+    at.textContent = "🔄 Atualizar";
+    at.title = "Busca os leads novos agora (sozinho, o Funil busca às 7h, 12h e 17h)";
+    at.onclick = () => (buscarLeads ? buscarLeads(true) : null);
     $("btnNew").before(
+      at,
       b,
       botaoPlanilha(
         "funil",

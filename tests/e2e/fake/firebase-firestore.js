@@ -102,7 +102,9 @@ function fire() {
   }, 0);
 }
 window.__fire = fire;
-export function onSnapshot(q, cb, erroCb) {
+export function onSnapshot(q, cb, erroCb, erroCb2) {
+  // (15/12/2026) onSnapshot(q, { source: "cache" }, cb, erro): as opções vêm antes das funções
+  if (cb && typeof cb === "object") [cb, erroCb] = [erroCb, erroCb2];
   if (q.t !== "doc")
     try {
       confereConsulta(q);
