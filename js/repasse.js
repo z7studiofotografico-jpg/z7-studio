@@ -1,4 +1,4 @@
-// Módulo PR: venda do Kit Recordação (quadro 30x40 + 2 porta-retratos + fotos digitais) para quem fez o ensaio.
+// Módulo PR: venda dos 3 kits (Kit Completo, Kit PR e Paspatur, oferecidos juntos) para quem fez o ensaio.
 // Duas frentes, separadas pelo ano do ensaio e calculadas na hora (viram sozinhas em 1º de janeiro):
 //   • Linha de Frente: ensaios do ano atual
 //   • Repasse: ensaios dos anos anteriores

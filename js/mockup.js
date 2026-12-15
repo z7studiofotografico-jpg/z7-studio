@@ -1,5 +1,5 @@
 // Prévia do kit e folha de escolha das fotos.
-// - "Prévia do kit": quadro 30x40 (moldura preta) + 2 porta-retratos 15x10 em pé, com as fotos escolhidas.
+// - "Prévia do kit": quadro 30x40 com moldura + 2 porta-retratos 10x15 em pé, com as fotos escolhidas.
 // - "Fotos para escolher": todas as fotos do ensaio numeradas, para o formando escolher o que vai em cada lugar.
 // Toda imagem sai com marca d'água repetida (um print não serve como foto final).
 import { el, avisoErro } from "./ui.js";
@@ -165,13 +165,13 @@ async function desenharKit(cv, st) {
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = "#b3202a";
   ctx.font = "700 30px 'Barlow Condensed', sans-serif";
-  ctx.fillText("KIT RECORDAÇÃO", x, 150);
+  ctx.fillText("KIT PR", x, 150);
   ctx.fillStyle = "#1c1b1d";
   ctx.font = "700 58px 'Barlow Condensed', sans-serif";
   wrap(ctx, (st.nome || "").trim().split(/\s+/).slice(0, 2).join(" ").toUpperCase() || "SEU NOME", x, 210, 360, 58);
   ctx.fillStyle = "#4a4549";
   ctx.font = "600 24px 'Source Sans 3', sans-serif";
-  ["Quadro 30x40 · moldura preta", "2 porta-retratos 15x10", "Fotos digitais do ensaio"].forEach((t, i) =>
+  ["Quadro 30x40 com moldura", "2 porta-retratos 10x15", "Fotos digitais do ensaio"].forEach((t, i) =>
     ctx.fillText("• " + t, x, 336 + i * 36)
   );
   if (st.escola) {

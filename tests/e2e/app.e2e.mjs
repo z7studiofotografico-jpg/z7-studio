@@ -5524,6 +5524,31 @@ await cenario("PR venda única (15/12/2026): os 3 kits juntos, pessoa da equipe 
     ok(!erros.length, "sem erros no console: " + erros.join(" | "));
   }
 });
+await cenario("Prévia do Paspatur (15/12/2026): composição nova, 2 fotos 10x15 e 3 de 5x7 na página da esquerda", async () => {
+  const { pg, erros } = await abrir(ADRIANO, migrar(base));
+  const r = await pg.evaluate(async () => {
+    const m = await import("./js/mockup-paspatur.js");
+    const mk = await import("./js/mockup.js");
+    const img = await mk.loadImg("amostras/quadro-adulto.jpg");
+    const cv = document.createElement("canvas");
+    await m.desenharPaspatur(cv, {
+      fotos: [img, img, img, img, img],
+      slots: [0, 1, 2, 3, 4],
+      nome: "Maria Santos",
+      escola: "Ciep 336",
+      encarte: "calendario",
+      anoCal: 2027
+    });
+    return { w: cv.width, h: cv.height, url: cv.toDataURL("image/jpeg", 0.9) };
+  });
+  ok(r.w === 1080 && r.h === 1350, "a prévia do Paspatur desenha (1080x1350)");
+  if (process.env.FOTOS) {
+    const fs = await import("node:fs");
+    fs.writeFileSync(process.env.FOTOS + "/paspatur-novo.jpg", Buffer.from(r.url.split(",")[1], "base64"));
+  }
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
+
 await cenario("PR 3 toques (15/12/2026): 1º contato em 3 mensagens curtas com intervalo e depois o link com os 3 kits", async () => {
   const Y = new Date().getFullYear();
   const aluno = (nome, extra) =>

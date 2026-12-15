@@ -3,8 +3,9 @@
 // - Imagem: capa fechada e calendário em cima; o livro aberto embaixo, com as fotos nos tamanhos de verdade.
 // - Vídeo (~11 s): a capa abre como um livro, aparecem as fotos, entra o calendário e a capa fecha.
 // Mesmo estilo e marca d'água da prévia do quadro (mockup.js).
-//   página da direita: 1 foto 29x21 · página da esquerda: 1 foto 21x15 e 3 fotos 7x5 · no meio: tira com 6 fotos 4x3
-// Lugares (st.slots): 0 = página da direita, 1 = foto grande da esquerda, 2 = as 3 pequenas, 3 = a tira de 6,
+//   (15/12/2026) página da direita: 1 foto 21x29 · página da esquerda: 2 fotos 10x15 e 3 fotos 5x7 · no meio: tira
+//   com 6 fotos 3x4 (12 fotos impressas; as fotos digitais não vão no Paspatur, saem a R$ 7 cada)
+// Lugares (st.slots): 0 = página da direita, 1 = as 2 fotos 10x15 da esquerda, 2 = as 3 de 5x7, 3 = a tira de 6,
 // 4 = a foto do calendário ou a foto da turma (A4 deitada, já pronta). st.anoCal = ano do calendário.
 export const ehTurma = st => st.encarte === "turma";
 import { cover, marca, prep, logoAtual, loadImg, exemplo, blocoPreco } from "./mockup.js";
@@ -89,17 +90,21 @@ function ladoEsquerdo(st, f) {
   const c = tela(PW + TW, PH),
     ctx = c.getContext("2d");
   papel(ctx, PW + TW, PH);
+  // (15/12/2026) a composição nova: 2 fotos 10x15 em pé lado a lado e, embaixo, 3 fotos 5x7
   const m = 0.45 * S,
-    gw = 15 * S,
-    gh = 20.4 * S,
-    gx = (PW - gw) / 2,
-    gy = m;
-  foto(ctx, f(1), gx, gy, gw, gh);
-  const pwid = 4.8 * S,
-    phei = 6.7 * S,
-    gap = (gw - 3 * pwid) / 2,
-    py = gy + gh + 0.35 * S;
-  for (let i = 0; i < 3; i++) foto(ctx, f(2), gx + i * (pwid + gap), py, pwid, phei);
+    gap2 = 0.35 * S,
+    w10 = Math.min(10 * S, (PW - 2 * m - gap2) / 2),
+    h10 = w10 * 1.5,
+    x10 = (PW - 2 * w10 - gap2) / 2,
+    y10 = m + 0.4 * S;
+  foto(ctx, f(1), x10, y10, w10, h10);
+  foto(ctx, f(1), x10 + w10 + gap2, y10, w10, h10);
+  const pwid = 5 * S,
+    phei = 7 * S,
+    gap = 0.9 * S,
+    px = (PW - 3 * pwid - 2 * gap) / 2,
+    py = y10 + h10 + 0.9 * S;
+  for (let i = 0; i < 3; i++) foto(ctx, f(2), px + i * (pwid + gap), py, pwid, phei);
   ctx.fillStyle = "#3b3739";
   ctx.font = "italic 600 15px 'Source Sans 3', sans-serif";
   ctx.textAlign = "center";

@@ -59,7 +59,7 @@ export const VENDA = [
   },
   {
     id: "kit_pr",
-    nome: "Kit PR (quadro 30x40 com moldura preta, 2 porta-retratos e fotos digitais)",
+    nome: "Kit PR (quadro 30x40 com moldura, 2 porta-retratos e fotos digitais)",
     grupo: "Kit",
     produzidoPor: "estúdio",
     controla: false,
@@ -85,7 +85,7 @@ export const VENDA = [
   },
   { id: "canudo_personalizado", nome: "Canudo personalizado", grupo: "Canudo", produzidoPor: "estúdio", controla: true },
   { id: "canudo_camurca", nome: "Canudo camurça", grupo: "Canudo", produzidoPor: "estúdio", controla: true },
-  { id: "quadro_30x40", nome: "Quadro 30x40 (moldura preta)", grupo: "Quadro", produzidoPor: "estúdio", controla: true },
+  { id: "quadro_30x40", nome: "Quadro 30x40 com moldura", grupo: "Quadro", produzidoPor: "estúdio", controla: true },
   { id: "porta_retrato_10x15", nome: "Porta-retrato 10x15", grupo: "Porta-retrato", produzidoPor: "estúdio", controla: true },
   {
     id: "quadro_2pr",
