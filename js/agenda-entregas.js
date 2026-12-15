@@ -3,6 +3,7 @@ import { el, title, wa, avisoErro } from "./ui.js";
 import * as U from "./util.js";
 import { C, FS, db, passados, ETAPAS_ENTREGA } from "./agenda-estado.js";
 import { confirmar, confirmarStatus, excluir, faixaExclusao } from "./confirmar.js";
+import { botaoEntregaSite } from "./entrega-site.js";
 export function etapaEntrega(x) {
   return (x.entrega && x.entrega.etapa) || "Ensaio feito";
 }
@@ -55,6 +56,25 @@ export function cardEntrega(x) {
     e.append(passos);
   } else e.append(el("div", "fu", `Entregue em ${U.fmtDate(x.entrega.em)}. Hora de pedir a avaliação no Google ⭐`));
   const act = el("div", "actions");
+  // (15/12/2026) as fotos tratadas pelo site, com senha (o admin sobe; ao mandar o link, pergunta se já foi entregue)
+  const bSite = botaoEntregaSite(C, {
+    ref: "ensaios/" + x.id,
+    nome: x.cliente,
+    tel: x.tel,
+    deQue: "do ensaio",
+    tipo: "ensaio",
+    entrega: x.entregaSite,
+    antes: x.entregaSiteAntes,
+    gravar: patch => FS.updateDoc(FS.doc(db, "ensaios", x.id), patch),
+    aoMandar: async () => {
+      if (
+        etapaEntrega(x) !== "Entregue" &&
+        (await confirmar("Marcar como entregue?", "Mandou o link das fotos. Marcar a entrega como feita?"))
+      )
+        await avancarEntrega(x, "Entregue");
+    }
+  });
+  if (bSite) act.append(bSite);
   if (!entregue) {
     const i = ETAPAS_ENTREGA.indexOf(et),
       prox = ETAPAS_ENTREGA[i + 1],

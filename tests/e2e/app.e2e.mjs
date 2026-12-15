@@ -5556,6 +5556,138 @@ await cenario("Agenda (15/12/2026): abre com o último mês e carrega um mês ma
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 
+await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senha, manda no WhatsApp e marca entregue", async () => {
+  const dados = migrar(
+    Object.assign({}, base, {
+      "ensaios/ent1": {
+        cliente: "MARIA DA SILVA",
+        tel: "21977776666",
+        data: dia(-5),
+        hora: "10:00",
+        tipo: "Ensaio em estúdio",
+        status: "confirmado",
+        entrega: { etapa: "Pronto", em: dia(-1) }
+      }
+    })
+  );
+  const { pg, erros, store } = await abrir(ADRIANO, dados);
+  // o site de verdade não é chamado no teste: um site de mentira responde igual ao entrega.php
+  const site = {
+    codigo: "abcdefgh2345",
+    senha: "0427",
+    expira: dia(15),
+    passe: "p".repeat(32),
+    fotos: [],
+    acessos: 0,
+    ultimoAcesso: "",
+    regras: { incluidas: 30, preco: 1000, dias: 15, depois: 3 },
+    relatorio: {}
+  };
+  let criou = "";
+  const vistos = [];
+  await pg.context().route(/previas-api\/entrega\.php/, async rt => {
+    const corpo = (rt.request().postDataBuffer() || Buffer.from("")).toString("latin1");
+    const acao = (corpo.match(/name="acao"\r\n\r\n(\w+)/) || [])[1];
+    vistos.push(acao);
+    if (acao === "foto") {
+      const nome = (corpo.match(/name="nome"\r\n\r\n([^\r]+)/) || [])[1];
+      ok(
+        /name="ver"; filename="ver.jpg"/.test(corpo) && /name="mini"; filename="mini.jpg"/.test(corpo),
+        "sobe a foto com a cópia de ver e a miniatura"
+      );
+      site.fotos.push({ id: "f" + site.fotos.length, nome, bytes: 4_000_000 });
+    }
+    if (acao === "renovar") site.expira = dia(31);
+    if (acao === "criar") criou = corpo;
+    if (acao === "lista")
+      return rt.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" },
+        body: JSON.stringify({
+          mudou: [],
+          lembrar: [
+            {
+              codigo: "zzzzzzzzzzzz",
+              ref: "ensaios/x",
+              cliente: "JOANA LIMA",
+              tel: "21955554444",
+              tipo: "do ensaio",
+              expira: dia(2),
+              acessos: 0
+            }
+          ]
+        })
+      });
+    const r = Object.assign({}, site, { bytes: site.fotos.length * 4_000_000 });
+    await rt.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify(r)
+    });
+  });
+  await pg
+    .context()
+    .route(/previas-api\/fotos\.php/, rt => rt.fulfill({ path: AQUI + "../../amostras/quadro-adulto.jpg", contentType: "image/jpeg" }));
+  await ir(pg, "#agenda");
+  await pg.locator("#agChips button, .chip", { hasText: "Entregas" }).first().click();
+  await calmo(pg);
+  await pg.locator("h3.grp", { hasText: "Lembrar hoje" }).waitFor({ timeout: 6000 });
+  ok(
+    (await pg.locator("article.card", { hasText: "Joana" }).count()) === 1,
+    "Lembrar hoje: quem ainda não baixou e as fotos saem em 2 dias"
+  );
+  if (process.env.FOTOS)
+    await pg.locator("article.card", { hasText: "Joana" }).screenshot({ path: process.env.FOTOS + "/entrega-lembrar.png" });
+  const card = pg.locator("article.card", { hasText: "Maria" }).first();
+  await card.getByRole("button", { name: "🌐 Entregar pelo site" }).click();
+  const jan = pg.locator(".sheet:visible").filter({ hasText: "Entrega das fotos pelo site" }).last();
+  await jan.getByRole("button", { name: "📁 Escolher as fotos" }).waitFor();
+  if (process.env.FOTOS) await jan.locator(".panel").screenshot({ path: process.env.FOTOS + "/entrega-vazia.png" });
+  await jan
+    .locator('input[type="file"]')
+    .setInputFiles([
+      AQUI + "../../amostras/quadro-adulto.jpg",
+      AQUI + "../../amostras/quadro-infantil.jpg",
+      AQUI + "../../amostras/paspatur-adulto.jpg"
+    ]);
+  await jan.getByText("3 fotos no site ✅").waitFor({ timeout: 20000 });
+  await calmo(pg);
+  const e = (await store())["ensaios/ent1"].entregaSite || {};
+  ok(e.codigo === "abcdefgh2345" && e.senha === "0427" && e.fotos === 3, "o ensaio guarda o código, a senha e quantas fotos");
+  ok(vistos.includes("criar") && vistos.filter(a => a === "foto").length === 3, "cria a entrega e sobe as 3 fotos");
+  ok(
+    /name="incluidas"\r\n\r\n30\r/.test(criou) && /name="preco"\r\n\r\n1000\r/.test(criou) && /name="dias"\r\n\r\n15\r/.test(criou),
+    "cria com as regras do ensaio: 30 incluídas, R$ 10 a mais, 15 dias"
+  );
+  ok(e.regras && e.regras.preco === 10 && e.regras.incluidas === 30, "o ensaio guarda as regras");
+  ok((await jan.locator(".entrega-grade img").count()) === 3, "o admin vê as miniaturas do que subiu");
+  ok(/Senha: 0427/.test(await jan.textContent()), "mostra a senha");
+  if (process.env.FOTOS) await jan.locator(".panel").screenshot({ path: process.env.FOTOS + "/entrega-pronta.png" });
+  await jan.getByRole("button", { name: "📲 Mandar no WhatsApp" }).click();
+  const msg = decodeURIComponent(await pg.evaluate(() => window.__aberto || ""));
+  ok(
+    /wa\.me\/5521977776666/.test(msg) &&
+      /fotos\/\?c=abcdefgh2345/.test(msg) &&
+      /Senha: 0427/.test(msg) &&
+      /escolhe as suas 30 fotos/.test(msg),
+    "a mensagem leva o link e a senha para o número do cliente"
+  );
+  await pg.locator(".sheet:visible").last().getByRole("button", { name: "Sim" }).click();
+  await calmo(pg);
+  ok(((await store())["ensaios/ent1"].entrega || {}).etapa === "Entregue", "depois de mandar, marca o ensaio como entregue");
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
+
+await cenario("Entrega pelo site: PR pago mostra o botão para o admin", async () => {
+  const { pg, erros } = await abrir(ADRIANO, migrar(base));
+  await ir(pg, "#pr");
+  await aba(pg, "Vendido");
+  ok((await pg.getByRole("button", { name: "🌐 Entregar pelo site" }).count()) > 0, "admin: PR pago tem o botão Entregar pelo site");
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
+
 await cenario("Nada corre para o lado (15/12/2026): telas principais no celular, sem botão saindo da tela", async () => {
   // a regra do Adriano: botões numa linha, menores para caber; nada com rolagem para o lado, no celular e no computador
   const { pg, erros } = await abrir(ADRIANO, migrar(base));

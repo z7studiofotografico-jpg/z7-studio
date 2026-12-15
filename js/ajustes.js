@@ -3,6 +3,7 @@
 import * as FS from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { collection, doc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { montarKits, lerKits } from "./kits-ajustes.js";
+import { montarRegrasEntrega, lerRegrasEntrega } from "./entrega-regras.js";
 import { COMISSAO_PADRAO, FORMAS, taxa } from "./regras.js";
 import { ITENS_PACOTE } from "./contrato-colegio-regras.js";
 import { formatarCampos } from "./ui.js";
@@ -90,6 +91,7 @@ export function ligarAjustes(ctx, o) {
     });
     $("pEquipes").value = String(ctx.P.equipesDia || 1);
     montarKits($("pKits"), ctx.P, !ctx.isAdmin);
+    montarRegrasEntrega($("pEntregaSite"), ctx.P, !ctx.isAdmin);
     FORMATURA.forEach(([id, k]) => ($(id).value = (ctx.P.formatura || {})[k] || ""));
     feriadosExtras(ctx.P.feriadosExtras);
     listarFeriados();
@@ -255,6 +257,7 @@ export function ligarAjustes(ctx, o) {
       comissao: lerComissao(),
       comissaoDesde: ($("comDesde") && $("comDesde").value) || "",
       kits: lerKits($("pKits")),
+      entregaSite: lerRegrasEntrega($("pEntregaSite")),
       formatura: Object.fromEntries(FORMATURA.map(([id, k]) => [k, lerAjuste.reais($(id).value)]))
     });
     // WhatsApp da empresa: número válido e que não seja o de trabalho de alguém da equipe (cada um com o seu)

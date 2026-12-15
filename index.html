@@ -1,363 +1,529 @@
 <!doctype html>
 <html lang="pt-BR">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Z7 Studio</title>
-<meta name="theme-color" content="#141315">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Z7 Studio">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=JetBrains+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="css/app.css">
-<link rel="stylesheet" href="css/classico.css">
-</head>
-<body>
-
-<!-- Tela de login -->
-<section class="login" id="viewLogin" hidden>
-  <form id="formLogin" autocomplete="on">
-    <img src="icons/icon-192.png" alt="">
-    <h1>Z7 Studio</h1>
-    <p>Entre com o e-mail e a senha criados para você.</p>
-    <div class="field"><label for="lEmail">E-mail</label><input id="lEmail" type="email" autocomplete="username" required></div>
-    <div class="field"><label for="lSenha">Senha</label><input id="lSenha" type="password" autocomplete="current-password" required></div>
-    <p class="err" id="lErr" hidden></p>
-    <button class="btn btn-primary" type="submit" id="lBtn" style="justify-content:center">Entrar</button>
-    <button class="btn" type="button" id="lReset" style="justify-content:center">Esqueci a senha</button>
-  </form>
-</section>
-
-<!-- App -->
-<div id="viewApp" hidden>
-  <div class="topbar"><div class="topbar-in">
-    <button class="btn back" id="btnBack" type="button" hidden aria-label="Voltar para o início">‹ Início</button>
-    <p class="brand"><img src="icons/icon-192.png" alt="">Z7 <span>Studio</span></p>
-    <span class="who" id="btnMe"></span>
-    <button class="btn" id="btnOlho" type="button" aria-label="Mostrar os valores" aria-pressed="false" data-ico="eyeOff">🙈</button>
-    <button class="btn" id="btnTeam" type="button" hidden>Equipe</button>
-    <button class="btn" id="btnPrices" type="button" aria-label="Ajustes" title="Ajustes" data-ico="settings">⚙️</button>
-  </div></div>
-
-  <div class="wrap">
-    <div id="notice" class="notice" hidden></div>
-    <div id="pushBanner" class="notice" hidden>
-      <span>Ative as notificações para receber o lembrete das 7h com os contatos do dia.</span>
-      <button class="btn btn-sm btn-primary" id="btnPush" type="button">Ativar</button>
-    </div>
-
-    <!-- Início -->
-    <section id="viewHome" class="view" hidden>
-      <h1 class="hello" id="hello">Início</h1>
-      <p class="hello-sub" id="helloSub"></p>
-      <section class="pedidos" id="hNumeros" hidden></section>
-      <p class="notice" id="hEdicoes" hidden></p>
-      <div class="tiles">
-        <a class="tile" href="#agenda" data-mod="agenda">
-          <span class="tile-ico" aria-hidden="true" data-ico="calendar" data-ico-tam="22">📅</span>
-          <b>Agendamento</b>
-          <small>Formaturas e dias de fotos nos colégios, com aprovação da Luciana</small>
-          <span class="tile-n" id="tAgenda">Abrir</span>
-        </a>
-        <a class="tile" href="#home" data-mod="cadastrar" id="tileCadastrar">
-          <span class="tile-ico" aria-hidden="true" data-ico="userPlus" data-ico-tam="22">➕</span>
-          <b>Cadastrar aluno</b>
-          <small>Uma tela só para o aluno do Aluguel de becas, do PR/Paspatur e da Formatura: colégio, ID e o que contratou</small>
-          <span class="tile-n">Abrir</span>
-        </a>
-        <a class="tile" href="#instituicoes" data-mod="colegios">
-          <span class="tile-ico" aria-hidden="true" data-ico="school" data-ico-tam="22">🏫</span>
-          <b>Instituições</b>
-          <small>Colégios, cursos e faculdades: visitas, propostas e retornos</small>
-          <span class="tile-n">Abrir</span>
-        </a>
-        <a class="tile" href="#becas" data-mod="becas">
-          <span class="tile-ico" aria-hidden="true" data-ico="shirt" data-ico-tam="22">👘</span>
-          <b>Aluguel de becas</b>
-          <small>Para os nossos eventos e para outros: retirada, devolução e estoque</small>
-          <span class="tile-n" id="tBecas">Abrir</span>
-        </a>
-        <a class="tile" href="#pr" data-mod="pr">
-          <span class="tile-ico" aria-hidden="true" data-ico="frame" data-ico-tam="22">🖼️</span>
-          <b>PR</b>
-          <small>Linha de Frente e Repasse: kits prontos de quem fez o ensaio</small>
-          <span class="tile-n" id="tRepasse"></span>
-        </a>
-        <a class="tile" href="#formaturas" data-mod="formaturas">
-          <span class="tile-ico" aria-hidden="true" data-ico="cap" data-ico-tam="22">🎓</span>
-          <b>Formaturas</b>
-          <small>Linha de Frente, Repasse e Venda Antecipada dos colégios fechados: alunos, parcelas e cobranças</small>
-          <span class="tile-n" id="tFormaturas">Abrir</span>
-        </a>
-        <a class="tile" href="#funil" data-mod="funil">
-          <span class="tile-ico" aria-hidden="true" data-ico="funnel" data-ico-tam="22">🎯</span>
-          <b>Funil de vendas</b>
-          <small>Leads novos do WhatsApp, propostas e follow-ups</small>
-          <span class="tile-n" id="tFunil"></span>
-        </a>
-        <a class="tile" href="#vendas" data-mod="vendas">
-          <span class="tile-ico" aria-hidden="true" data-ico="chart" data-ico-tam="22">📊</span>
-          <b>Dashboard</b>
-          <small>Painel com gráficos: total vendido, pedidos, ticket médio, produtos e equipe (a equipe vê só o próprio desempenho)</small>
-          <span class="tile-n" id="tVendas"></span>
-        </a>
-        <a class="tile" href="#pagamentos" data-mod="comissoes">
-          <span class="tile-ico" aria-hidden="true" data-ico="wallet" data-ico-tam="22">💳</span>
-          <b>Pagamentos</b>
-          <small>Tudo de dinheiro num lugar: recebimentos por boleto, Pix e cartão, e as comissões da equipe (pagar, extrato e recibo)</small>
-          <span class="tile-n">Abrir</span>
-        </a>
-        <a class="tile" href="#produtos" data-mod="produtos">
-          <span class="tile-ico" aria-hidden="true" data-ico="package" data-ico-tam="22">📦</span>
-          <b>Produtos e estoque</b>
-          <small>Catálogo com preço, preço mínimo e custo; estoque disponível, reservado e o que comprar</small>
-          <span class="tile-n">Abrir</span>
-        </a>
-      </div>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Z7 Studio</title>
+    <meta name="theme-color" content="#141315" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Z7 Studio" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=JetBrains+Mono:wght@400;500&display=swap"
+    />
+    <link rel="stylesheet" href="css/app.css" />
+    <link rel="stylesheet" href="css/classico.css" />
+  </head>
+  <body>
+    <!-- Tela de login -->
+    <section class="login" id="viewLogin" hidden>
+      <form id="formLogin" autocomplete="on">
+        <img src="icons/icon-192.png" alt="" />
+        <h1>Z7 Studio</h1>
+        <p>Entre com o e-mail e a senha criados para você.</p>
+        <div class="field"><label for="lEmail">E-mail</label><input id="lEmail" type="email" autocomplete="username" required /></div>
+        <div class="field">
+          <label for="lSenha">Senha</label><input id="lSenha" type="password" autocomplete="current-password" required />
+        </div>
+        <p class="err" id="lErr" hidden></p>
+        <button class="btn btn-primary" type="submit" id="lBtn" style="justify-content: center">Entrar</button>
+        <button class="btn" type="button" id="lReset" style="justify-content: center">Esqueci a senha</button>
+      </form>
     </section>
 
-    <!-- Instituições: um cartão para cada tipo -->
-    <section id="viewInst" class="view" hidden>
-      <div class="vhead"><h2>Instituições</h2></div>
-      <div class="tiles">
-        <a class="tile" href="#inst-particular" data-inst="particular"><span class="tile-ico" aria-hidden="true" data-ico="school" data-ico-tam="22">🏫</span><b>Colégio particular</b><small>Direção e coordenação decidem</small><span class="tile-n"></span></a>
-        <a class="tile" href="#inst-publico" data-inst="publico"><span class="tile-ico" aria-hidden="true" data-ico="landmark" data-ico-tam="22">🏛️</span><b>Colégio público</b><small>Direção decide, às vezes com autorização</small><span class="tile-n"></span></a>
-        <a class="tile" href="#inst-superior" data-inst="superior"><span class="tile-ico" aria-hidden="true" data-ico="cap" data-ico-tam="22">🎓</span><b>Faculdade e curso profissionalizante</b><small>Comissão de formatura decide; no cadastro escolha qual dos dois</small><span class="tile-n"></span></a>
-      </div>
-    </section>
-
-    <!-- Agendamento (montado por js/agenda.js) -->
-    <section id="viewAgenda" class="view" hidden></section>
-    <section id="viewFormaturas" class="view" hidden></section>
-    <section id="viewBecas" class="view" hidden></section>
-    <section id="viewProdutos" class="view" hidden></section>
-    <!-- Painel de vendas (montado por js/vendas.js, só administradores) -->
-    <section id="viewVendas" class="view" hidden></section>
-    <section id="viewPagamentos" class="view" hidden></section>
-
-    <!-- Lista de um tipo de instituição (montada por js/instituicoes.js) -->
-    <section id="viewInstTipo" class="view" hidden></section>
-
-    <!-- Em breve -->
-    <section id="viewSoon" class="view" hidden>
-      <div class="empty"><strong id="soonTitle">Em breve</strong><span>Esse módulo é o próximo da fila. Vamos construir juntos.</span></div>
-    </section>
-
-    <!-- Funil de vendas -->
-    <section id="viewFunil" class="view" hidden>
-      <div class="vhead"><h2>Funil de vendas</h2><button class="btn btn-primary" id="btnNew" type="button">+ Novo lead</button></div>
-      <p class="lnum" id="funilNum" hidden></p>
-
-      <details class="guide" id="guide">
-        <summary>Como usar (2 minutos por dia)</summary>
-        <ol>
-          <li><b>Chegou alguém novo no WhatsApp pedindo orçamento?</b> Toque em <b>+ Novo lead</b>, coloque nome, telefone, serviço e origem.</li>
-          <li><b>Cada cartão mostra o "Próximo passo"</b> com a mensagem já escrita. Toque em <b>Abrir no WhatsApp</b>, revise e envie.</li>
-          <li><b>Depois de enviar, toque em "Enviei ✓"</b>. O app avança a etapa e agenda sozinho o próximo contato.</li>
-          <li><b>Vão responder um cliente?</b> Ao abrir o WhatsApp pelo app (ou tocar em <b>Estou respondendo</b>), o outro aparelho vê "Fulano está respondendo". O aviso some ao tocar em <b>Enviei</b>, em <b>Liberar</b>, ou sozinho em 30 minutos.</li>
-          <li><b>Todo dia às 7h chega a notificação</b> com os contatos do dia. Os cartões vermelhos (atrasados) e laranja (hoje) aparecem primeiro.</li>
-          <li><b>Fechou?</b> Toque em <b>Fechou</b> e coloque o valor. <b>Não respondeu depois do 3º follow-up?</b> O "Enviei" já move para <b>Perdido</b>.</li>
-        </ol>
-      </details>
-
-      <section class="stats" aria-label="Resumo">
-        <div class="stat late"><b id="sLate">0</b><small>Atrasados</small></div>
-        <div class="stat today"><b id="sToday">0</b><small>Para hoje</small></div>
-        <div class="stat"><b id="sOpen">0</b><small>Em negociação</small></div>
-        <div class="stat won"><b id="sWon">R$ 0</b><small>Fechado no mês</small></div>
-      </section>
-
-      <div class="chips" id="chips" role="toolbar" aria-label="Filtrar por etapa"></div>
-      <input class="search" id="q" type="search" placeholder="Buscar por nome, telefone ou nota" aria-label="Buscar">
-
-      <section id="list" class="grid" aria-live="polite">
-        <div class="empty" style="grid-column:1/-1"><strong>Carregando seus leads…</strong></div>
-      </section>
-    </section>
-
-    <!-- Repasse (montado por js/repasse.js) -->
-    <section id="viewRepasse" class="view" hidden>
-      <div class="empty"><strong>Carregando o PR…</strong></div>
-    </section>
-  </div>
-</div>
-
-<!-- Formulário de lead -->
-<div class="sheet" id="sheet" hidden>
-  <form class="panel" id="form" autocomplete="off">
-    <h2 id="formTitle">Novo lead</h2>
-    <div class="field"><label for="fNome">Nome</label><input id="fNome" required maxlength="80"></div>
-    <div class="field"><label for="fTel">WhatsApp</label><input id="fTel" inputmode="tel" placeholder="21 99999-9999" maxlength="25"></div>
-    <div class="row2">
-      <div class="field"><label for="fServ">Serviço</label><select id="fServ"></select></div>
-      <div class="field"><label for="fOrig">Origem</label><select id="fOrig"></select></div>
-    </div>
-    <div class="field"><label for="fValor">Valor orçado (R$)</label><input id="fValor" inputmode="decimal" placeholder="330"></div>
-    <div class="row2">
-      <div class="field"><label for="fEtapa">Etapa</label><select id="fEtapa"></select></div>
-      <div class="field"><label for="fFu">Próximo contato</label><input id="fFu" type="date"></div>
-    </div>
-    <div class="quick" aria-label="Agendar próximo contato">
-      <button type="button" class="btn btn-sm" data-add="0">Hoje</button>
-      <button type="button" class="btn btn-sm" data-add="1">Amanhã</button>
-      <button type="button" class="btn btn-sm" data-add="3">+3 dias</button>
-      <button type="button" class="btn btn-sm" data-add="7">+7 dias</button>
-      <button type="button" class="btn btn-sm" data-add="-1">Sem data</button>
-    </div>
-    <div class="field"><label for="fResp">Responsável</label><select id="fResp"></select></div>
-    <div class="field"><label for="fNotas">Notas</label><textarea id="fNotas" rows="3" maxlength="1500" placeholder="Curso, instituição, data da colação, objeções…"></textarea></div>
-    <div id="confirmDel" class="confirm" hidden>Apagar este lead de vez?
-      <button type="button" class="btn btn-sm btn-danger" id="delYes">Apagar</button>
-      <button type="button" class="btn btn-sm" id="delNo">Cancelar</button>
-    </div>
-    <div class="panel-actions">
-      <button type="button" class="btn btn-danger" id="btnDel" hidden>Apagar</button>
-      <span style="flex:1"></span>
-      <button type="button" class="btn" id="btnCancel">Cancelar</button>
-      <button type="submit" class="btn btn-primary" id="btnSave">Salvar</button>
-    </div>
-  </form>
-</div>
-
-<!-- Ajustes -->
-<div class="sheet" id="sheetPrices" hidden>
-  <form class="panel" id="formPrices" autocomplete="off">
-    <h2>Ajustes</h2>
-    <h3>Tabela de preços</h3>
-    <p class="hint" id="pricesHint">Os valores entram automaticamente nas mensagens prontas.</p>
-    <button type="button" class="btn" id="pTravar" hidden>🔒 Travar agora (e ligar a digital)</button>
-    <button type="button" class="btn" id="pVerComo" hidden>👁 Ver o app como a equipe</button>
-    <button type="button" class="btn" id="pBackup" hidden>💾 Baixar cópia de segurança</button>
-    <p class="hint" id="pBackupTxt" hidden></p>
-    <button type="button" class="btn" id="pHistorico" hidden>📜 Histórico de alterações</button>
-    <button type="button" class="btn" id="pLeituras" hidden>📊 Leituras de hoje</button>
-    <button type="button" class="btn" id="pAjuda" hidden>🆘 Respostas da Ajuda de vendas</button>
-    <button type="button" class="btn btn-danger" id="pLimpar" hidden>🧹 Limpar para reimportar (PR e Paspatur, Formatura)</button>
-    <div id="pMeusNum" hidden></div>
-    <div id="pNesteCel" hidden></div>
-    <details id="pErros" hidden><summary>⚠️ Erros do app</summary><div id="pErrosLista" class="hint"></div><button type="button" class="btn-sm" id="pErrosLimpar">🧹 Limpar a lista (já vi)</button></details>
-    <div class="row2">
-      <div class="field"><label for="pInd">Sozinha (R$)</label><input id="pInd" inputmode="decimal"></div>
-      <div class="field"><label for="pSinal">Sinal via Pix (R$)</label><input id="pSinal" inputmode="decimal"></div>
-    </div>
-    <div class="row2">
-      <div class="field"><label for="pG36">3 a 6 alunos, cada (R$)</label><input id="pG36" inputmode="decimal"></div>
-      <div class="field"><label for="pG7">Mais de 6, cada (R$)</label><input id="pG7" inputmode="decimal"></div>
-    </div>
-    <div class="row2">
-      <div class="field"><label for="pFotos">Fotos tratadas</label><input id="pFotos" inputmode="numeric"></div>
-      <div class="field"><label for="pPrazo">Prazo de entrega (dias)</label><input id="pPrazo" inputmode="numeric"></div>
-    </div>
-    <div class="row2">
-      <div class="field"><label for="pAval">Link de avaliação no Google</label><input id="pAval" type="url" maxlength="300" placeholder="https://g.page/r/..."></div>
-      <div class="field"><label for="pEquipes">Equipes para colégio no mesmo dia</label><select id="pEquipes"><option value="1">1 (um colégio por dia)</option><option value="2">2</option><option value="3">3</option></select></div>
-    </div>
-    <div class="field"><label for="pFeriados">Outros feriados ou recessos (um por linha: dd/mm Nome, ou dd/mm/aaaa)</label><textarea id="pFeriados" rows="3" maxlength="1500" placeholder="20/01 São Sebastião&#10;26/12/2026 Recesso"></textarea>
-      <details id="pFerLista"><summary>Ver todos os feriados (o app já bloqueia estes dias)</summary><div id="pFerDias" class="hint"></div></details>
-      <p class="hint">Já estão inclusos os nacionais, o Carnaval, São Jorge (RJ), 21/08 (Aniversário de Nilópolis) e 08/12 (Imaculada Conceição).</p></div>
-    <h3>WhatsApp da empresa (Adriano e Luciana)</h3>
-    <p class="hint">Um número para cada frente: o app mostra em cada tela qual usar. A equipe trabalha com os próprios números (cadastrados em Equipe), nunca com estes.</p>
-    <div class="row2">
-      <div class="field"><label for="pFunilNum">Funil de vendas</label><input id="pFunilNum" maxlength="30" placeholder="(21) 99881-7771"></div>
-      <div class="field"><label for="pCobNum">Cobrança das formaturas</label><input id="pCobNum" maxlength="30" placeholder="(21) 99759-7605"></div>
-    </div>
-    <h3>Comissão do vendedor (%)</h3>
-    <p class="hint">PR: sobre a venda. Kits da formatura e adesão (Kit 01): sobre cada parcela paga. Só para a equipe de vendas.</p>
-    <div class="comtab" id="comTab"></div>
-    <h3>PR · Kits (Paspatur, Kit PR e Kit Completo)</h3>
-    <p class="hint">PR e Paspatur são uma venda só: a família recebe as 3 opções juntas. A mesma tabela vale para todos os colégios, na Linha de Frente e no Repasse. Em branco = o valor padrão. No cartão, o preço já leva a taxa do link (uns 11%).</p>
-    <div class="kits-tabela" id="pKits"></div>
-    <div class="row2">
-      <div class="field"><label for="pLfLote">Linha de Frente · avisar quando passar de (contatos por pessoa, por dia)</label><input id="pLfLote" inputmode="numeric" placeholder="25"></div>
-      <div class="field"><label for="pLfNum">WhatsApp da empresa · Linha de Frente (em branco se só a equipe usa)</label><input id="pLfNum" maxlength="30" placeholder="(21) 9xxxx-xxxx"></div>
-    </div>
-    <div class="row2">
-      <div class="field"><label for="pLote">Repasse · avisar quando passar de (contatos por pessoa, por dia)</label><input id="pLote" inputmode="numeric" placeholder="20"></div>
-      <div class="field"><label for="pRepNum">WhatsApp da empresa · Repasse</label><input id="pRepNum" maxlength="30" placeholder="(21) 3743-0000"></div>
-    </div>
-    <h3>Formatura · Linha de Frente e Repasse (preços próprios; em branco = sem preço, o app avisa)</h3>
-    <div class="row2">
-      <div class="field"><label for="pForLfPix">Linha de Frente · Pix (R$)</label><input id="pForLfPix" inputmode="decimal"></div>
-      <div class="field"><label for="pForLfCartao">Linha de Frente · cartão (R$)</label><input id="pForLfCartao" inputmode="decimal"></div>
-    </div>
-    <div class="row2">
-      <div class="field"><label for="pForKit">Repasse · preço normal (R$)</label><input id="pForKit" inputmode="decimal"></div>
-      <div class="field"><label for="pForKitPromo">Repasse · Pix (R$)</label><input id="pForKitPromo" inputmode="decimal"></div>
-    </div>
-    <div class="row2">
-      <div class="field"><label for="pForKitCartao">Repasse · cartão (R$)</label><input id="pForKitCartao" inputmode="decimal"></div>
-      <div class="field"><label for="pForKitFinal">Repasse · última oferta (R$)</label><input id="pForKitFinal" inputmode="decimal"></div>
-    </div>
-    <div class="row2">
-      <div class="field"><label for="pDrive">Pasta das prévias no Google Drive (link)</label><input id="pDrive" type="password" autocomplete="off" maxlength="300" placeholder="https://drive.google.com/drive/folders/…"></div>
-      <div class="field"><label for="pDriveChave">Chave do Google para ler o Drive (opcional)</label><input id="pDriveChave" type="password" autocomplete="off" maxlength="80" placeholder="em branco: usa a chave do app"></div>
-    </div>
-    <div class="row2">
-      <div class="field"><label for="pDriveCliente">ID do cliente Google (OAuth): para o admin enviar fotos ao Drive</label><input id="pDriveCliente" maxlength="120" placeholder="ex.: 1234-abc.apps.googleusercontent.com"></div>
-      <div class="field"><label for="pDriveLeitura">Como a equipe vê as fotos</label><select id="pDriveLeitura"><option value="">Sem entrar no Google (pasta aberta com link)</option><option value="conta">Cada pessoa entra com a conta Google (pasta fechada)</option></select></div>
-      <div class="field"><label for="pEstoque">Estoque de produtos (canudo, quadro, papel…)</label><select id="pEstoque"><option value="">Desligado: some a tela Produtos e não reserva nem dá baixa</option><option value="ligado">Ligado: tela Produtos, reserva e baixa no estoque</option></select></div>
-    </div>
-    <div class="row2">
-      <div class="field"><label for="pWaApp">WhatsApp: ID do app da Meta</label><input id="pWaApp" maxlength="30" inputmode="numeric" placeholder="ex.: 1234567890123456"></div>
-      <div class="field"><label for="pWaConfig">WhatsApp: ID da configuração do cadastro (Meta)</label><input id="pWaConfig" maxlength="30" inputmode="numeric" placeholder="ex.: 987654321098765"></div>
-      <div class="field"><label for="pWaBloqueio">Equipe com o WhatsApp desconectado</label><select id="pWaBloqueio"><option value="">Só avisa</option><option value="ligado">Bloqueia o PR até liberar</option></select></div>
-    </div>
-    <div class="row2">
-      <div class="field"><label for="pEntrega">Como entregam</label><input id="pEntrega" maxlength="120" placeholder="em casa, na sua região, ou retirada no estúdio"></div>
-    </div>
-    <div class="row2">
-      <div class="field"><label for="pPix">Chave Pix (cobrança da Formatura)</label><input id="pPix" maxlength="80" placeholder="CNPJ, e-mail ou telefone"></div>
-    </div>
-    <p class="hint">PR (os 3 kits) e o sinal do ensaio: o pagamento é sempre pelo link de cada cliente (Pix ou cartão na InfinitePay), com baixa automática. Por isso não há mais código Pix nem link de cartão fixos aqui.</p>
-    <h3>Este aparelho</h3>
-    <p class="hint" id="pushState"></p>
-    <div class="quick">
-      <button type="button" class="btn btn-sm" id="pPush">Ativar notificações</button>
-      <button type="button" class="btn btn-sm btn-danger" id="pSair">Sair da conta</button>
-    </div>
-    <div class="panel-actions">
-      <span style="flex:1"></span>
-      <button type="button" class="btn" id="pCancel">Cancelar</button>
-      <button type="submit" class="btn btn-primary" id="pSave">Salvar</button>
-    </div>
-  </form>
-</div>
-
-<!-- Equipe (só administradores) -->
-<div class="sheet" id="sheetTeam" hidden>
-  <div class="panel">
-    <h2>Equipe</h2>
-    <p class="hint">Quem pode entrar no app. A pessoa recebe um e-mail para criar a própria senha; você nunca precisa saber a senha de ninguém.</p>
-    <div class="ulist" id="uList"></div>
-    <form id="formUser" autocomplete="off" style="display:flex;flex-direction:column;gap:10px">
-      <h3>Cadastrar pessoa</h3>
-      <div class="field"><label for="uNome">Nome completo</label><input id="uNome" required maxlength="60"></div>
-      <div class="row2">
-        <div class="field"><label for="uEmail">E-mail</label><input id="uEmail" type="email" required maxlength="120"></div>
-        <div class="field"><label for="uPapel">Permissão</label>
-          <select id="uPapel"><option value="equipe">Equipe (usa o app)</option><option value="admin">Administrador (também cadastra pessoas e muda preços)</option></select>
+    <!-- App -->
+    <div id="viewApp" hidden>
+      <div class="topbar">
+        <div class="topbar-in">
+          <button class="btn back" id="btnBack" type="button" hidden aria-label="Voltar para o início">‹ Início</button>
+          <p class="brand"><img src="icons/icon-192.png" alt="" />Z7 <span>Studio</span></p>
+          <span class="who" id="btnMe"></span>
+          <button class="btn" id="btnOlho" type="button" aria-label="Mostrar os valores" aria-pressed="false" data-ico="eyeOff">🙈</button>
+          <button class="btn" id="btnTeam" type="button" hidden>Equipe</button>
+          <button class="btn" id="btnPrices" type="button" aria-label="Ajustes" title="Ajustes" data-ico="settings">⚙️</button>
         </div>
       </div>
-      <div class="field" id="uModsBox"><label>O que essa pessoa pode ver</label><div class="quick" id="uMods"></div></div>
-      <div class="field" id="uNumBox"><label>WhatsApp de trabalho (da própria pessoa, não o da empresa)</label><div id="uNums"></div></div>
-      <p class="err" id="uErr" hidden></p>
-      <div class="panel-actions">
-        <span style="flex:1"></span>
-        <button type="button" class="btn" id="uClose">Fechar</button>
-        <button type="submit" class="btn btn-primary" id="uSave">Cadastrar e enviar convite</button>
+
+      <div class="wrap">
+        <div id="notice" class="notice" hidden></div>
+        <div id="pushBanner" class="notice" hidden>
+          <span>Ative as notificações para receber o lembrete das 7h com os contatos do dia.</span>
+          <button class="btn btn-sm btn-primary" id="btnPush" type="button">Ativar</button>
+        </div>
+
+        <!-- Início -->
+        <section id="viewHome" class="view" hidden>
+          <h1 class="hello" id="hello">Início</h1>
+          <p class="hello-sub" id="helloSub"></p>
+          <section class="pedidos" id="hNumeros" hidden></section>
+          <p class="notice" id="hEdicoes" hidden></p>
+          <div class="tiles">
+            <a class="tile" href="#agenda" data-mod="agenda">
+              <span class="tile-ico" aria-hidden="true" data-ico="calendar" data-ico-tam="22">📅</span>
+              <b>Agendamento</b>
+              <small>Formaturas e dias de fotos nos colégios, com aprovação da Luciana</small>
+              <span class="tile-n" id="tAgenda">Abrir</span>
+            </a>
+            <a class="tile" href="#home" data-mod="cadastrar" id="tileCadastrar">
+              <span class="tile-ico" aria-hidden="true" data-ico="userPlus" data-ico-tam="22">➕</span>
+              <b>Cadastrar aluno</b>
+              <small>Uma tela só para o aluno do Aluguel de becas, do PR/Paspatur e da Formatura: colégio, ID e o que contratou</small>
+              <span class="tile-n">Abrir</span>
+            </a>
+            <a class="tile" href="#instituicoes" data-mod="colegios">
+              <span class="tile-ico" aria-hidden="true" data-ico="school" data-ico-tam="22">🏫</span>
+              <b>Instituições</b>
+              <small>Colégios, cursos e faculdades: visitas, propostas e retornos</small>
+              <span class="tile-n">Abrir</span>
+            </a>
+            <a class="tile" href="#becas" data-mod="becas">
+              <span class="tile-ico" aria-hidden="true" data-ico="shirt" data-ico-tam="22">👘</span>
+              <b>Aluguel de becas</b>
+              <small>Para os nossos eventos e para outros: retirada, devolução e estoque</small>
+              <span class="tile-n" id="tBecas">Abrir</span>
+            </a>
+            <a class="tile" href="#pr" data-mod="pr">
+              <span class="tile-ico" aria-hidden="true" data-ico="frame" data-ico-tam="22">🖼️</span>
+              <b>PR</b>
+              <small>Linha de Frente e Repasse: kits prontos de quem fez o ensaio</small>
+              <span class="tile-n" id="tRepasse"></span>
+            </a>
+            <a class="tile" href="#formaturas" data-mod="formaturas">
+              <span class="tile-ico" aria-hidden="true" data-ico="cap" data-ico-tam="22">🎓</span>
+              <b>Formaturas</b>
+              <small>Linha de Frente, Repasse e Venda Antecipada dos colégios fechados: alunos, parcelas e cobranças</small>
+              <span class="tile-n" id="tFormaturas">Abrir</span>
+            </a>
+            <a class="tile" href="#funil" data-mod="funil">
+              <span class="tile-ico" aria-hidden="true" data-ico="funnel" data-ico-tam="22">🎯</span>
+              <b>Funil de vendas</b>
+              <small>Leads novos do WhatsApp, propostas e follow-ups</small>
+              <span class="tile-n" id="tFunil"></span>
+            </a>
+            <a class="tile" href="#vendas" data-mod="vendas">
+              <span class="tile-ico" aria-hidden="true" data-ico="chart" data-ico-tam="22">📊</span>
+              <b>Dashboard</b>
+              <small
+                >Painel com gráficos: total vendido, pedidos, ticket médio, produtos e equipe (a equipe vê só o próprio desempenho)</small
+              >
+              <span class="tile-n" id="tVendas"></span>
+            </a>
+            <a class="tile" href="#pagamentos" data-mod="comissoes">
+              <span class="tile-ico" aria-hidden="true" data-ico="wallet" data-ico-tam="22">💳</span>
+              <b>Pagamentos</b>
+              <small
+                >Tudo de dinheiro num lugar: recebimentos por boleto, Pix e cartão, e as comissões da equipe (pagar, extrato e
+                recibo)</small
+              >
+              <span class="tile-n">Abrir</span>
+            </a>
+            <a class="tile" href="#produtos" data-mod="produtos">
+              <span class="tile-ico" aria-hidden="true" data-ico="package" data-ico-tam="22">📦</span>
+              <b>Produtos e estoque</b>
+              <small>Catálogo com preço, preço mínimo e custo; estoque disponível, reservado e o que comprar</small>
+              <span class="tile-n">Abrir</span>
+            </a>
+          </div>
+        </section>
+
+        <!-- Instituições: um cartão para cada tipo -->
+        <section id="viewInst" class="view" hidden>
+          <div class="vhead"><h2>Instituições</h2></div>
+          <div class="tiles">
+            <a class="tile" href="#inst-particular" data-inst="particular"
+              ><span class="tile-ico" aria-hidden="true" data-ico="school" data-ico-tam="22">🏫</span><b>Colégio particular</b
+              ><small>Direção e coordenação decidem</small><span class="tile-n"></span
+            ></a>
+            <a class="tile" href="#inst-publico" data-inst="publico"
+              ><span class="tile-ico" aria-hidden="true" data-ico="landmark" data-ico-tam="22">🏛️</span><b>Colégio público</b
+              ><small>Direção decide, às vezes com autorização</small><span class="tile-n"></span
+            ></a>
+            <a class="tile" href="#inst-superior" data-inst="superior"
+              ><span class="tile-ico" aria-hidden="true" data-ico="cap" data-ico-tam="22">🎓</span
+              ><b>Faculdade e curso profissionalizante</b><small>Comissão de formatura decide; no cadastro escolha qual dos dois</small
+              ><span class="tile-n"></span
+            ></a>
+          </div>
+        </section>
+
+        <!-- Agendamento (montado por js/agenda.js) -->
+        <section id="viewAgenda" class="view" hidden></section>
+        <section id="viewFormaturas" class="view" hidden></section>
+        <section id="viewBecas" class="view" hidden></section>
+        <section id="viewProdutos" class="view" hidden></section>
+        <!-- Painel de vendas (montado por js/vendas.js, só administradores) -->
+        <section id="viewVendas" class="view" hidden></section>
+        <section id="viewPagamentos" class="view" hidden></section>
+
+        <!-- Lista de um tipo de instituição (montada por js/instituicoes.js) -->
+        <section id="viewInstTipo" class="view" hidden></section>
+
+        <!-- Em breve -->
+        <section id="viewSoon" class="view" hidden>
+          <div class="empty">
+            <strong id="soonTitle">Em breve</strong><span>Esse módulo é o próximo da fila. Vamos construir juntos.</span>
+          </div>
+        </section>
+
+        <!-- Funil de vendas -->
+        <section id="viewFunil" class="view" hidden>
+          <div class="vhead">
+            <h2>Funil de vendas</h2>
+            <button class="btn btn-primary" id="btnNew" type="button">+ Novo lead</button>
+          </div>
+          <p class="lnum" id="funilNum" hidden></p>
+
+          <details class="guide" id="guide">
+            <summary>Como usar (2 minutos por dia)</summary>
+            <ol>
+              <li>
+                <b>Chegou alguém novo no WhatsApp pedindo orçamento?</b> Toque em <b>+ Novo lead</b>, coloque nome, telefone, serviço e
+                origem.
+              </li>
+              <li>
+                <b>Cada cartão mostra o "Próximo passo"</b> com a mensagem já escrita. Toque em <b>Abrir no WhatsApp</b>, revise e envie.
+              </li>
+              <li><b>Depois de enviar, toque em "Enviei ✓"</b>. O app avança a etapa e agenda sozinho o próximo contato.</li>
+              <li>
+                <b>Vão responder um cliente?</b> Ao abrir o WhatsApp pelo app (ou tocar em <b>Estou respondendo</b>), o outro aparelho vê
+                "Fulano está respondendo". O aviso some ao tocar em <b>Enviei</b>, em <b>Liberar</b>, ou sozinho em 30 minutos.
+              </li>
+              <li>
+                <b>Todo dia às 7h chega a notificação</b> com os contatos do dia. Os cartões vermelhos (atrasados) e laranja (hoje) aparecem
+                primeiro.
+              </li>
+              <li>
+                <b>Fechou?</b> Toque em <b>Fechou</b> e coloque o valor. <b>Não respondeu depois do 3º follow-up?</b> O "Enviei" já move
+                para <b>Perdido</b>.
+              </li>
+            </ol>
+          </details>
+
+          <section class="stats" aria-label="Resumo">
+            <div class="stat late"><b id="sLate">0</b><small>Atrasados</small></div>
+            <div class="stat today"><b id="sToday">0</b><small>Para hoje</small></div>
+            <div class="stat"><b id="sOpen">0</b><small>Em negociação</small></div>
+            <div class="stat won"><b id="sWon">R$ 0</b><small>Fechado no mês</small></div>
+          </section>
+
+          <div class="chips" id="chips" role="toolbar" aria-label="Filtrar por etapa"></div>
+          <input class="search" id="q" type="search" placeholder="Buscar por nome, telefone ou nota" aria-label="Buscar" />
+
+          <section id="list" class="grid" aria-live="polite">
+            <div class="empty" style="grid-column: 1/-1"><strong>Carregando seus leads…</strong></div>
+          </section>
+        </section>
+
+        <!-- Repasse (montado por js/repasse.js) -->
+        <section id="viewRepasse" class="view" hidden>
+          <div class="empty"><strong>Carregando o PR…</strong></div>
+        </section>
       </div>
-    </form>
-  </div>
-</div>
+    </div>
 
-<div class="toast" id="toast" hidden></div>
+    <!-- Formulário de lead -->
+    <div class="sheet" id="sheet" hidden>
+      <form class="panel" id="form" autocomplete="off">
+        <h2 id="formTitle">Novo lead</h2>
+        <div class="field"><label for="fNome">Nome</label><input id="fNome" required maxlength="80" /></div>
+        <div class="field">
+          <label for="fTel">WhatsApp</label><input id="fTel" inputmode="tel" placeholder="21 99999-9999" maxlength="25" />
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="fServ">Serviço</label
+            ><select id="fServ"></select>
+          </div>
+          <div class="field">
+            <label for="fOrig">Origem</label
+            ><select id="fOrig"></select>
+          </div>
+        </div>
+        <div class="field"><label for="fValor">Valor orçado (R$)</label><input id="fValor" inputmode="decimal" placeholder="330" /></div>
+        <div class="row2">
+          <div class="field">
+            <label for="fEtapa">Etapa</label
+            ><select id="fEtapa"></select>
+          </div>
+          <div class="field"><label for="fFu">Próximo contato</label><input id="fFu" type="date" /></div>
+        </div>
+        <div class="quick" aria-label="Agendar próximo contato">
+          <button type="button" class="btn btn-sm" data-add="0">Hoje</button>
+          <button type="button" class="btn btn-sm" data-add="1">Amanhã</button>
+          <button type="button" class="btn btn-sm" data-add="3">+3 dias</button>
+          <button type="button" class="btn btn-sm" data-add="7">+7 dias</button>
+          <button type="button" class="btn btn-sm" data-add="-1">Sem data</button>
+        </div>
+        <div class="field">
+          <label for="fResp">Responsável</label
+          ><select id="fResp"></select>
+        </div>
+        <div class="field">
+          <label for="fNotas">Notas</label
+          ><textarea id="fNotas" rows="3" maxlength="1500" placeholder="Curso, instituição, data da colação, objeções…"></textarea>
+        </div>
+        <div id="confirmDel" class="confirm" hidden>
+          Apagar este lead de vez?
+          <button type="button" class="btn btn-sm btn-danger" id="delYes">Apagar</button>
+          <button type="button" class="btn btn-sm" id="delNo">Cancelar</button>
+        </div>
+        <div class="panel-actions">
+          <button type="button" class="btn btn-danger" id="btnDel" hidden>Apagar</button>
+          <span style="flex: 1"></span>
+          <button type="button" class="btn" id="btnCancel">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="btnSave">Salvar</button>
+        </div>
+      </form>
+    </div>
 
-<script src="config.js"></script>
-<script type="module" src="js/app.js"></script>
-</body>
+    <!-- Ajustes -->
+    <div class="sheet" id="sheetPrices" hidden>
+      <form class="panel" id="formPrices" autocomplete="off">
+        <h2>Ajustes</h2>
+        <h3>Tabela de preços</h3>
+        <p class="hint" id="pricesHint">Os valores entram automaticamente nas mensagens prontas.</p>
+        <button type="button" class="btn" id="pTravar" hidden>🔒 Travar agora (e ligar a digital)</button>
+        <button type="button" class="btn" id="pVerComo" hidden>👁 Ver o app como a equipe</button>
+        <button type="button" class="btn" id="pBackup" hidden>💾 Baixar cópia de segurança</button>
+        <p class="hint" id="pBackupTxt" hidden></p>
+        <button type="button" class="btn" id="pHistorico" hidden>📜 Histórico de alterações</button>
+        <button type="button" class="btn" id="pLeituras" hidden>📊 Leituras de hoje</button>
+        <button type="button" class="btn" id="pAjuda" hidden>🆘 Respostas da Ajuda de vendas</button>
+        <button type="button" class="btn btn-danger" id="pLimpar" hidden>🧹 Limpar para reimportar (PR e Paspatur, Formatura)</button>
+        <div id="pMeusNum" hidden></div>
+        <div id="pNesteCel" hidden></div>
+        <details id="pErros" hidden>
+          <summary>⚠️ Erros do app</summary>
+          <div id="pErrosLista" class="hint"></div>
+          <button type="button" class="btn-sm" id="pErrosLimpar">🧹 Limpar a lista (já vi)</button>
+        </details>
+        <div class="row2">
+          <div class="field"><label for="pInd">Sozinha (R$)</label><input id="pInd" inputmode="decimal" /></div>
+          <div class="field"><label for="pSinal">Sinal via Pix (R$)</label><input id="pSinal" inputmode="decimal" /></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label for="pG36">3 a 6 alunos, cada (R$)</label><input id="pG36" inputmode="decimal" /></div>
+          <div class="field"><label for="pG7">Mais de 6, cada (R$)</label><input id="pG7" inputmode="decimal" /></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label for="pFotos">Fotos tratadas</label><input id="pFotos" inputmode="numeric" /></div>
+          <div class="field"><label for="pPrazo">Prazo de entrega (dias)</label><input id="pPrazo" inputmode="numeric" /></div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="pAval">Link de avaliação no Google</label
+            ><input id="pAval" type="url" maxlength="300" placeholder="https://g.page/r/..." />
+          </div>
+          <div class="field">
+            <label for="pEquipes">Equipes para colégio no mesmo dia</label
+            ><select id="pEquipes">
+              <option value="1">1 (um colégio por dia)</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="pFeriados">Outros feriados ou recessos (um por linha: dd/mm Nome, ou dd/mm/aaaa)</label
+          ><textarea id="pFeriados" rows="3" maxlength="1500" placeholder="20/01 São Sebastião&#10;26/12/2026 Recesso"></textarea>
+          <details id="pFerLista">
+            <summary>Ver todos os feriados (o app já bloqueia estes dias)</summary>
+            <div id="pFerDias" class="hint"></div>
+          </details>
+          <p class="hint">
+            Já estão inclusos os nacionais, o Carnaval, São Jorge (RJ), 21/08 (Aniversário de Nilópolis) e 08/12 (Imaculada Conceição).
+          </p>
+        </div>
+        <h3>WhatsApp da empresa (Adriano e Luciana)</h3>
+        <p class="hint">
+          Um número para cada frente: o app mostra em cada tela qual usar. A equipe trabalha com os próprios números (cadastrados em
+          Equipe), nunca com estes.
+        </p>
+        <div class="row2">
+          <div class="field">
+            <label for="pFunilNum">Funil de vendas</label><input id="pFunilNum" maxlength="30" placeholder="(21) 99881-7771" />
+          </div>
+          <div class="field">
+            <label for="pCobNum">Cobrança das formaturas</label><input id="pCobNum" maxlength="30" placeholder="(21) 99759-7605" />
+          </div>
+        </div>
+        <h3>Comissão do vendedor (%)</h3>
+        <p class="hint">PR: sobre a venda. Kits da formatura e adesão (Kit 01): sobre cada parcela paga. Só para a equipe de vendas.</p>
+        <div class="comtab" id="comTab"></div>
+        <h3>PR · Kits (Paspatur, Kit PR e Kit Completo)</h3>
+        <p class="hint">
+          PR e Paspatur são uma venda só: a família recebe as 3 opções juntas. A mesma tabela vale para todos os colégios, na Linha de
+          Frente e no Repasse. Em branco = o valor padrão. No cartão, o preço já leva a taxa do link (uns 11%).
+        </p>
+        <div class="kits-tabela" id="pKits"></div>
+        <h3>🌐 Entrega das fotos pelo site</h3>
+        <p class="hint">
+          O padrão de cada tipo; na hora de subir as fotos dá para mudar. Incluídas em branco = todas grátis; 0 = o cliente compra cada
+          foto. Extra = o preço de cada foto a mais (Pix ou cartão). Os dias: quanto tempo fica no site se o cliente não baixar, e quanto
+          fica depois que ele baixou tudo.
+        </p>
+        <div class="kits-tabela" id="pEntregaSite"></div>
+        <div class="row2">
+          <div class="field">
+            <label for="pLfLote">Linha de Frente · avisar quando passar de (contatos por pessoa, por dia)</label
+            ><input id="pLfLote" inputmode="numeric" placeholder="25" />
+          </div>
+          <div class="field">
+            <label for="pLfNum">WhatsApp da empresa · Linha de Frente (em branco se só a equipe usa)</label
+            ><input id="pLfNum" maxlength="30" placeholder="(21) 9xxxx-xxxx" />
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="pLote">Repasse · avisar quando passar de (contatos por pessoa, por dia)</label
+            ><input id="pLote" inputmode="numeric" placeholder="20" />
+          </div>
+          <div class="field">
+            <label for="pRepNum">WhatsApp da empresa · Repasse</label><input id="pRepNum" maxlength="30" placeholder="(21) 3743-0000" />
+          </div>
+        </div>
+        <h3>Formatura · Linha de Frente e Repasse (preços próprios; em branco = sem preço, o app avisa)</h3>
+        <div class="row2">
+          <div class="field"><label for="pForLfPix">Linha de Frente · Pix (R$)</label><input id="pForLfPix" inputmode="decimal" /></div>
+          <div class="field">
+            <label for="pForLfCartao">Linha de Frente · cartão (R$)</label><input id="pForLfCartao" inputmode="decimal" />
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field"><label for="pForKit">Repasse · preço normal (R$)</label><input id="pForKit" inputmode="decimal" /></div>
+          <div class="field"><label for="pForKitPromo">Repasse · Pix (R$)</label><input id="pForKitPromo" inputmode="decimal" /></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label for="pForKitCartao">Repasse · cartão (R$)</label><input id="pForKitCartao" inputmode="decimal" /></div>
+          <div class="field">
+            <label for="pForKitFinal">Repasse · última oferta (R$)</label><input id="pForKitFinal" inputmode="decimal" />
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="pDrive">Pasta das prévias no Google Drive (link)</label
+            ><input id="pDrive" type="password" autocomplete="off" maxlength="300" placeholder="https://drive.google.com/drive/folders/…" />
+          </div>
+          <div class="field">
+            <label for="pDriveChave">Chave do Google para ler o Drive (opcional)</label
+            ><input id="pDriveChave" type="password" autocomplete="off" maxlength="80" placeholder="em branco: usa a chave do app" />
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="pDriveCliente">ID do cliente Google (OAuth): para o admin enviar fotos ao Drive</label
+            ><input id="pDriveCliente" maxlength="120" placeholder="ex.: 1234-abc.apps.googleusercontent.com" />
+          </div>
+          <div class="field">
+            <label for="pDriveLeitura">Como a equipe vê as fotos</label
+            ><select id="pDriveLeitura">
+              <option value="">Sem entrar no Google (pasta aberta com link)</option>
+              <option value="conta">Cada pessoa entra com a conta Google (pasta fechada)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="pEstoque">Estoque de produtos (canudo, quadro, papel…)</label
+            ><select id="pEstoque">
+              <option value="">Desligado: some a tela Produtos e não reserva nem dá baixa</option>
+              <option value="ligado">Ligado: tela Produtos, reserva e baixa no estoque</option>
+            </select>
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="pWaApp">WhatsApp: ID do app da Meta</label
+            ><input id="pWaApp" maxlength="30" inputmode="numeric" placeholder="ex.: 1234567890123456" />
+          </div>
+          <div class="field">
+            <label for="pWaConfig">WhatsApp: ID da configuração do cadastro (Meta)</label
+            ><input id="pWaConfig" maxlength="30" inputmode="numeric" placeholder="ex.: 987654321098765" />
+          </div>
+          <div class="field">
+            <label for="pWaBloqueio">Equipe com o WhatsApp desconectado</label
+            ><select id="pWaBloqueio">
+              <option value="">Só avisa</option>
+              <option value="ligado">Bloqueia o PR até liberar</option>
+            </select>
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="pEntrega">Como entregam</label
+            ><input id="pEntrega" maxlength="120" placeholder="em casa, na sua região, ou retirada no estúdio" />
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="pPix">Chave Pix (cobrança da Formatura)</label
+            ><input id="pPix" maxlength="80" placeholder="CNPJ, e-mail ou telefone" />
+          </div>
+        </div>
+        <p class="hint">
+          PR (os 3 kits) e o sinal do ensaio: o pagamento é sempre pelo link de cada cliente (Pix ou cartão na InfinitePay), com baixa
+          automática. Por isso não há mais código Pix nem link de cartão fixos aqui.
+        </p>
+        <h3>Este aparelho</h3>
+        <p class="hint" id="pushState"></p>
+        <div class="quick">
+          <button type="button" class="btn btn-sm" id="pPush">Ativar notificações</button>
+          <button type="button" class="btn btn-sm btn-danger" id="pSair">Sair da conta</button>
+        </div>
+        <div class="panel-actions">
+          <span style="flex: 1"></span>
+          <button type="button" class="btn" id="pCancel">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="pSave">Salvar</button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Equipe (só administradores) -->
+    <div class="sheet" id="sheetTeam" hidden>
+      <div class="panel">
+        <h2>Equipe</h2>
+        <p class="hint">
+          Quem pode entrar no app. A pessoa recebe um e-mail para criar a própria senha; você nunca precisa saber a senha de ninguém.
+        </p>
+        <div class="ulist" id="uList"></div>
+        <form id="formUser" autocomplete="off" style="display: flex; flex-direction: column; gap: 10px">
+          <h3>Cadastrar pessoa</h3>
+          <div class="field"><label for="uNome">Nome completo</label><input id="uNome" required maxlength="60" /></div>
+          <div class="row2">
+            <div class="field"><label for="uEmail">E-mail</label><input id="uEmail" type="email" required maxlength="120" /></div>
+            <div class="field">
+              <label for="uPapel">Permissão</label>
+              <select id="uPapel">
+                <option value="equipe">Equipe (usa o app)</option>
+                <option value="admin">Administrador (também cadastra pessoas e muda preços)</option>
+              </select>
+            </div>
+          </div>
+          <div class="field" id="uModsBox">
+            <label>O que essa pessoa pode ver</label>
+            <div class="quick" id="uMods"></div>
+          </div>
+          <div class="field" id="uNumBox">
+            <label>WhatsApp de trabalho (da própria pessoa, não o da empresa)</label>
+            <div id="uNums"></div>
+          </div>
+          <p class="err" id="uErr" hidden></p>
+          <div class="panel-actions">
+            <span style="flex: 1"></span>
+            <button type="button" class="btn" id="uClose">Fechar</button>
+            <button type="submit" class="btn btn-primary" id="uSave">Cadastrar e enviar convite</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" hidden></div>
+
+    <script src="config.js"></script>
+    <script type="module" src="js/app.js"></script>
+  </body>
 </html>

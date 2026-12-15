@@ -992,3 +992,102 @@ th {
   pointer-events: auto;
   cursor: not-allowed;
 }
+/* (15/12/2026) entrega das fotos pelo site */
+.entrega-site .entrega-info {
+  background: #f6f6f7;
+  border-left: 4px solid var(--vermelho, #d0202b);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 6px 0 10px;
+  display: grid;
+  gap: 4px;
+}
+.entrega-site .entrega-linha a {
+  word-break: break-all;
+}
+.entrega-site .entrega-linha.late {
+  color: var(--vermelho, #d0202b);
+  font-weight: 700;
+}
+.entrega-site .entrega-senha {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.entrega-site .entrega-prog progress {
+  width: 100%;
+}
+.entrega-site .aviso-erro {
+  color: var(--vermelho, #d0202b);
+  font-weight: 700;
+}
+.entrega-site .entrega-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+.entrega-site .entrega-grade figure {
+  position: relative;
+  margin: 0;
+  background: #e4e4e6;
+  border-radius: 4px;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.entrega-site .entrega-grade img {
+  max-width: 100%;
+  max-height: 100%;
+}
+.entrega-site .entrega-tirar {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 0.75rem;
+  cursor: pointer;
+  padding: 0;
+}
+/* apagar a entrega fica por último (é a ação que não volta atrás) */
+.entrega-site .actions > .btn-danger {
+  order: 99 !important;
+}
+.ent-linha {
+  grid-template-columns: minmax(104px, 1.3fr) repeat(4, minmax(50px, 1fr));
+}
+.entrega-site .entrega-regras {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.entrega-site .entrega-regras .field span {
+  display: block;
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin-bottom: 2px;
+}
+.entrega-site .entrega-regras input {
+  width: 100%;
+}
+.entrega-site .entrega-det {
+  margin: 10px 0 0;
+}
+.entrega-site .entrega-det summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.entrega-nomes {
+  font-size: 0.85rem;
+  word-break: break-word;
+}

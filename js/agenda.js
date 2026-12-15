@@ -47,6 +47,8 @@ import {
   vejoVisitas
 } from "./agenda-estado.js";
 import { cardEntrega, entregasAbertas } from "./agenda-entregas.js";
+import { sincronizarEntregas, cardsLembrar } from "./entrega-sync.js";
+let lembrarSite = [];
 import { linhaColegio, avisar, cardPedido } from "./agenda-colegios.js";
 import { linhaVisita, linhaEnsaio, cardAnalisar, cardRemarcar, linhaComp } from "./agenda-ensaios.js";
 import { relatorioAgenda } from "./agenda-relatorio.js";
@@ -300,6 +302,15 @@ function render() {
       ab.forEach(x => ge.append(cardEntrega(x)));
       pend.append(el("h3", "grp", `Entregas de fotos (${ab.length})`), ge);
     } else if (filtro === "entrega") pend.append(el("div", "empty", "Nenhuma entrega pendente ✓"));
+    // (15/12/2026) entrega pelo site: quem lembrar hoje e o app em dia com o site (marca entregue sozinho)
+    const lb = cardsLembrar(lembrarSite);
+    if (lb) pend.append(lb);
+    sincronizarEntregas(C, FS, db).then(l => {
+      if (JSON.stringify(l) !== JSON.stringify(lembrarSite)) {
+        lembrarSite = l;
+        render();
+      }
+    });
   }
   if (filtro === "entrega") {
     prox.innerHTML = "";

@@ -1,0 +1,92 @@
+// Entrega das fotos pelo site (15/12/2026): contas e mensagem que não dependem da tela
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { escala, msgEntrega, tamanho, ehFoto, dataBR, linkFotos, guardado } from "../js/entrega-site.js";
+
+test("as cópias nunca cortam a foto e não aumentam foto pequena", () => {
+  assert.deepEqual(escala(4000, 6000, 1600), [1067, 1600]);
+  assert.deepEqual(escala(6000, 4000, 600), [600, 400]);
+  assert.deepEqual(escala(800, 500, 1600), [800, 500]);
+});
+
+test("a mensagem leva o link, a senha e a validade", () => {
+  const m = msgEntrega({ nome: "MARIA DA SILVA", deQue: "do ensaio", codigo: "abcdefgh2345", senha: "0427", expira: "2027-01-14" });
+  assert.match(m, /^Oi, Maria! Suas fotos do ensaio estão prontas/);
+  assert.ok(m.includes(linkFotos("abcdefgh2345")));
+  assert.ok(m.includes("Senha: 0427"));
+  assert.ok(m.includes("até 14/01/2027"));
+});
+
+test("tamanho, data e tipos de foto", () => {
+  assert.equal(tamanho(412e6), "412 MB");
+  assert.equal(tamanho(1.25e9), "1,3 GB");
+  assert.equal(dataBR("2027-01-14"), "14/01/2027");
+  assert.ok(ehFoto({ type: "image/jpeg", name: "a.jpg" }));
+  assert.ok(ehFoto({ type: "", name: "B.JPEG" }));
+  assert.ok(!ehFoto({ type: "image/heic", name: "c.heic" }));
+});
+
+test("no aluno fica só o resumo (a equipe manda o link sem perguntar ao site)", () => {
+  const g = guardado({ codigo: "x", senha: "1", expira: "2027-01-01", fotos: [{}, {}], bytes: 9, passe: "segredo" }, { me: "Adriano" });
+  assert.equal(g.fotos, 2);
+  assert.equal(g.por, "Adriano");
+  assert.ok(!("passe" in g));
+});
+
+import { regrasDe, textoRegras, regrasParaSite, tipoPorKit, precisaMarca } from "../js/entrega-regras.js";
+import { patchDoSite } from "../js/entrega-sync.js";
+import { resumoRelatorio, relatorioEnxuto } from "../js/entrega-site.js";
+
+test("regras padrão do Adriano: ensaio R$ 10 a mais, PR/Completo/Formatura grátis, Paspatur R$ 7, 15 e 3 dias", () => {
+  assert.deepEqual(regrasDe({}, "ensaio"), { incluidas: 30, preco: 10, dias: 15, depois: 3 });
+  assert.equal(regrasDe({}, "pr").incluidas, -1);
+  assert.equal(regrasDe({}, "completo").incluidas, -1);
+  assert.deepEqual([regrasDe({}, "paspatur").incluidas, regrasDe({}, "paspatur").preco], [0, 7]);
+  assert.equal(regrasDe({}, "formatura").incluidas, -1);
+  // o que está nos Ajustes vale por cima
+  assert.deepEqual(regrasDe({ entregaSite: { ensaio: { incluidas: 25, preco: 12, dias: 10, depois: 2 } } }, "ensaio"), {
+    incluidas: 25,
+    preco: 12,
+    dias: 10,
+    depois: 2
+  });
+  assert.deepEqual(regrasParaSite({ incluidas: 25, preco: 10, dias: 15, depois: 3 }), { incluidas: 25, preco: 1000, dias: 15, depois: 3 });
+  assert.equal(tipoPorKit("paspatur"), "paspatur");
+  assert.equal(tipoPorKit("completo"), "completo");
+  assert.equal(tipoPorKit(""), "pr");
+  assert.ok(precisaMarca({ incluidas: 0 }) && !precisaMarca({ incluidas: -1 }));
+  assert.match(textoRegras(regrasDe({}, "ensaio")), /30 incluídas · R\$ 10 cada a mais · 15 dias no site · 3 dias depois de baixar/);
+});
+
+test("o site diz que baixou: guarda o relatório e marca entregue (ensaio, PR pago e formatura)", () => {
+  const h = {
+    codigo: "abc",
+    expira: "2026-12-18",
+    escolhidas: ["A.jpg", "B.jpg"],
+    compras: [{ fotos: ["C.jpg"], valor: 1000, forma: "pix", em: "2026-12-15" }],
+    baixadas: [{ nome: "A.jpg" }, { nome: "B.jpg" }, { nome: "C.jpg" }],
+    baixouTudoEm: "2026-12-15T10:00:00-03:00",
+    recebidoEm: "",
+    apagadaEm: "",
+    acessos: 2
+  };
+  const p = patchDoSite("ensaios", { entregaSite: { codigo: "abc" }, entrega: { etapa: "Pronto" } }, h, "2026-12-15");
+  assert.equal(p.entrega.etapa, "Entregue");
+  assert.deepEqual(p["entregaSite.relatorio"].escolhidas, ["A.jpg", "B.jpg"]);
+  assert.equal(p["entregaSite.relatorio"].compras[0].valor, 10);
+  assert.equal(patchDoSite("repasse", { entregaSite: { codigo: "abc" }, etapa: "PAGO" }, h, "2026-12-15").etapa, "ENTREGUE");
+  assert.equal(patchDoSite("formandos", { entregaSite: { codigo: "abc" } }, h, "2026-12-15").entregueEm, "2026-12-15");
+  // apagada: sai do aluno, o relatório fica em "entregaSiteAntes"
+  const ap = patchDoSite(
+    "ensaios",
+    { entregaSite: { codigo: "abc" }, entrega: { etapa: "Entregue" } },
+    Object.assign({}, h, { apagadaEm: "2026-12-18T03:00" }),
+    "2026-12-18"
+  );
+  assert.equal(ap.entregaSite, null);
+  assert.deepEqual(ap.entregaSiteAntes.relatorio.baixadas, ["A.jpg", "B.jpg", "C.jpg"]);
+  assert.match(
+    resumoRelatorio(relatorioEnxuto(h)),
+    /^Escolheu 2 · comprou 1 a mais \(R\$ 10,00\) · baixou 3 · baixou tudo em 15\/12\/2026/
+  );
+});

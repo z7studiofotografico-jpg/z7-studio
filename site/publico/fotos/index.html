@@ -1,0 +1,1020 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Suas fotos · Z7 Studio Fotográfico</title>
+    <meta property="og:title" content="Suas fotos estão prontas 📸" />
+    <meta property="og:description" content="Digite a senha que mandamos no WhatsApp para ver e baixar. Z7 Studio Fotográfico." />
+    <meta property="og:image" content="https://app.z7studio.com.br/icons/icon-512.png" />
+    <meta name="theme-color" content="#2b2d31" />
+    <link rel="icon" href="https://app.z7studio.com.br/icons/favicon-64.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Playfair+Display:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --grafite: #2b2d31;
+        --grafite2: #3a3d42;
+        --cinza: #ededee;
+        --cinza2: #d5d7da;
+        --tinta: #1c1b1d;
+        --suave: #6b6670;
+        --vermelho: #d0202b;
+        --verde: #1fa855;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: Lato, system-ui, sans-serif;
+        color: var(--tinta);
+        background: var(--cinza);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+      h1,
+      h2 {
+        font-family: "Playfair Display", Georgia, serif;
+        margin: 0;
+        line-height: 1.15;
+      }
+      header {
+        background: var(--grafite);
+        color: #fff;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 18px;
+      }
+      header img {
+        width: 44px;
+        height: 44px;
+        border-radius: 8px;
+      }
+      header b {
+        font-family: "Playfair Display", Georgia, serif;
+        font-size: 1.1rem;
+        display: block;
+      }
+      header small {
+        color: #c9c9cd;
+      }
+      main {
+        flex: 1;
+        width: 100%;
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 22px 16px 40px;
+      }
+      .aviso {
+        text-align: center;
+        color: var(--suave);
+        margin: 40px 0;
+      }
+      /* a senha */
+      .porta {
+        max-width: 400px;
+        margin: 28px auto 0;
+        background: #fff;
+        border-radius: 14px;
+        padding: 28px 22px 24px;
+        text-align: center;
+        border-top: 5px solid var(--vermelho);
+        box-shadow: 0 10px 30px rgba(43, 45, 49, 0.12);
+      }
+      .porta h1 {
+        font-size: 1.7rem;
+      }
+      .porta p {
+        color: var(--suave);
+        margin: 10px 0 20px;
+        line-height: 1.5;
+      }
+      .digitos {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+      }
+      .digitos input {
+        width: 58px;
+        height: 68px;
+        font:
+          700 2rem Lato,
+          sans-serif;
+        text-align: center;
+        border: 2px solid var(--cinza2);
+        border-radius: 10px;
+        background: #fafafa;
+        color: var(--tinta);
+      }
+      .digitos input:focus {
+        outline: none;
+        border-color: var(--vermelho);
+        background: #fff;
+      }
+      .digitos.erro {
+        animation: treme 0.35s;
+      }
+      .digitos.erro input {
+        border-color: var(--vermelho);
+      }
+      @keyframes treme {
+        25% {
+          transform: translateX(-8px);
+        }
+        75% {
+          transform: translateX(8px);
+        }
+      }
+      .msg {
+        min-height: 1.4em;
+        margin: 14px 0 0;
+        color: var(--vermelho);
+        font-weight: 700;
+      }
+      /* as fotos */
+      .topo {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 14px 24px;
+        margin-bottom: 18px;
+      }
+      .topo h1 {
+        font-size: clamp(1.6rem, 5vw, 2.4rem);
+      }
+      .topo p {
+        margin: 6px 0 0;
+        color: var(--suave);
+      }
+      .topo .validade {
+        color: var(--tinta);
+        font-weight: 700;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        border: 0;
+        border-radius: 10px;
+        padding: 14px 20px;
+        font:
+          700 1rem Lato,
+          sans-serif;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      .btn-todas {
+        background: var(--vermelho);
+        color: #fff;
+        box-shadow: 0 6px 16px rgba(208, 32, 43, 0.28);
+      }
+      .btn-todas small {
+        font-weight: 400;
+        opacity: 0.85;
+      }
+      .dica {
+        font-size: 0.9rem;
+        color: var(--suave);
+        margin: 0 0 16px;
+      }
+      /* colunas: cada foto inteira, do jeito que foi feita (sem cortar ninguém) */
+      .galeria {
+        columns: 2 160px;
+        column-gap: 10px;
+      }
+      @media (min-width: 700px) {
+        .galeria {
+          columns: 3 220px;
+          column-gap: 14px;
+        }
+      }
+      .galeria button.abrir {
+        display: block;
+        width: 100%;
+        margin: 0 0 10px;
+        padding: 0;
+        border: 0;
+        background: var(--cinza2);
+        border-radius: 6px;
+        overflow: hidden;
+        cursor: zoom-in;
+        break-inside: avoid;
+      }
+      .galeria img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      /* uma foto aberta */
+      .tela {
+        position: fixed;
+        inset: 0;
+        background: rgba(20, 20, 22, 0.96);
+        display: none;
+        flex-direction: column;
+        z-index: 10;
+      }
+      .tela.aberta {
+        display: flex;
+      }
+      .tela .foto {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 0;
+        padding: 10px;
+      }
+      .tela .foto img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+      }
+      .tela .barra {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+        color: #fff;
+      }
+      .tela .barra span {
+        color: #c9c9cd;
+        font-size: 0.95rem;
+      }
+      .tela .seta,
+      .tela .fechar {
+        background: rgba(255, 255, 255, 0.12);
+        color: #fff;
+        border: 0;
+        border-radius: 50%;
+        width: 46px;
+        height: 46px;
+        font-size: 1.4rem;
+        cursor: pointer;
+      }
+      .tela .fechar {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+      }
+      .btn-baixar {
+        background: #fff;
+        color: var(--tinta);
+        padding: 12px 18px;
+      }
+      .faixa {
+        border-radius: 10px;
+        padding: 10px 14px;
+        margin: 0 0 16px;
+        background: #fff;
+        border-left: 4px solid var(--grafite2);
+        font-weight: 700;
+      }
+      .faixa.perto {
+        border-left-color: var(--vermelho);
+        color: var(--vermelho);
+      }
+      .faixa.ok {
+        border-left-color: var(--verde);
+        color: #146c37;
+      }
+      .item {
+        position: relative;
+        break-inside: avoid;
+        margin: 0 0 10px;
+      }
+      .item > button.abrir {
+        margin: 0;
+      }
+      .item.sel > button.abrir {
+        outline: 4px solid var(--vermelho);
+        outline-offset: -4px;
+      }
+      .coracao {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        min-width: 40px;
+        height: 40px;
+        border-radius: 20px;
+        border: 0;
+        background: rgba(255, 255, 255, 0.92);
+        color: var(--suave);
+        font:
+          700 1rem Lato,
+          sans-serif;
+        cursor: pointer;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+      }
+      .item.sel .coracao {
+        background: var(--vermelho);
+        color: #fff;
+      }
+      .item .preco-tag {
+        position: absolute;
+        left: 8px;
+        bottom: 8px;
+        background: rgba(28, 27, 29, 0.85);
+        color: #fff;
+        font-size: 0.8rem;
+        font-weight: 700;
+        padding: 3px 8px;
+        border-radius: 10px;
+      }
+      .rodape-fixo {
+        position: sticky;
+        bottom: 0;
+        z-index: 5;
+        margin: 14px -16px -40px;
+        padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+        background: var(--grafite);
+        color: #fff;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .rodape-fixo.vazio {
+        display: none;
+      }
+      .rodape-fixo b {
+        font-size: 1.05rem;
+      }
+      .rodape-fixo small {
+        display: block;
+        color: #c9c9cd;
+      }
+      .rodape-fixo .botoes {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .btn-claro {
+        background: #fff;
+        color: var(--tinta);
+      }
+      .btn-verde {
+        background: var(--verde);
+        color: #fff;
+      }
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .secao {
+        margin: 34px 0 0;
+      }
+      .secao h2 {
+        font-size: 1.45rem;
+        margin-bottom: 6px;
+      }
+      .secao > p {
+        color: var(--suave);
+        margin: 0 0 14px;
+      }
+      .cartao {
+        background: #fff;
+        border-radius: 14px;
+        padding: 20px;
+        box-shadow: 0 6px 20px rgba(43, 45, 49, 0.08);
+      }
+      .cartao h2 {
+        font-size: 1.35rem;
+      }
+      .cartao .botoes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 14px;
+      }
+      .links-z7 {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 10px;
+      }
+      .links-z7 a {
+        background: #fff;
+        border-radius: 10px;
+        padding: 14px;
+        text-decoration: none;
+        color: var(--tinta);
+        font-weight: 700;
+        border-bottom: 3px solid var(--vermelho);
+      }
+      .links-z7 a small {
+        display: block;
+        font-weight: 400;
+        color: var(--suave);
+        margin-top: 4px;
+      }
+      .marca {
+        font-size: 0.85rem;
+        color: var(--suave);
+      }
+      footer {
+        background: var(--grafite);
+        color: #c9c9cd;
+        text-align: center;
+        font-size: 0.85rem;
+        line-height: 1.6;
+        padding: 18px 16px calc(18px + env(safe-area-inset-bottom));
+      }
+      footer a {
+        color: #fff;
+        text-decoration: underline;
+        text-decoration-color: var(--vermelho);
+        text-underline-offset: 3px;
+      }
+      .zap {
+        background: var(--verde);
+        color: #fff;
+        margin-top: 18px;
+      }
+      :focus-visible {
+        outline: 3px solid var(--vermelho);
+        outline-offset: 2px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .digitos.erro {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <img src="https://app.z7studio.com.br/icons/icon-192.png" alt="Z7 Studio" />
+      <div><b>Z7 Studio Fotográfico</b><small>Formaturas desde 2009 · Nilópolis/RJ</small></div>
+    </header>
+    <main id="conteudo"><p class="aviso">Carregando…</p></main>
+    <div class="tela" id="tela" role="dialog" aria-modal="true" aria-label="Foto">
+      <button class="fechar" id="fechar" aria-label="Fechar">✕</button>
+      <div class="foto"><img id="grande" alt="" /></div>
+      <div class="barra">
+        <button class="seta" id="ant" aria-label="Foto anterior">‹</button>
+        <span id="conta"></span>
+        <a class="btn btn-baixar" id="baixarUma" download>⬇ Baixar esta foto</a>
+        <button class="btn btn-baixar" id="marcarUma" type="button">❤ Escolher</button>
+        <button class="seta" id="prox" aria-label="Próxima foto">›</button>
+      </div>
+    </div>
+    <footer>
+      Z7 Studio Fotográfico · Estrada Dr. Rufino Gonçalves Ferreira, 290, Centro, Nilópolis/RJ<br />
+      WhatsApp (21) 99881-7771 · <a href="https://www.z7studio.com.br">www.z7studio.com.br</a>
+    </footer>
+    <script>
+      (function () {
+        // Google Analytics (grátis): com o código G-… aqui, conta as visitas e os cliques (entrar, baixar, avaliar,
+        // ver as amostras, indicar). Vazio: não carrega nada.
+        var GA_ID = "";
+        var API = "/previas-api/fotos.php",
+          ZAP = "5521998817771",
+          SITE = "https://z7studio.com.br",
+          busca = new URLSearchParams(location.search),
+          c = (busca.get("c") || "").toLowerCase().replace(/[^a-z0-9]/g, ""),
+          main = document.getElementById("conteudo"),
+          d = null,
+          lista = [],
+          atual = 0,
+          sel = [],
+          modo = "";
+        window.dataLayer = window.dataLayer || [];
+        function gtag() {
+          window.dataLayer.push(arguments);
+        }
+        if (GA_ID) {
+          var g = document.createElement("script");
+          g.async = true;
+          g.src = "https://www.googletagmanager.com/gtag/js?id=" + GA_ID;
+          document.head.appendChild(g);
+          gtag("js", new Date());
+          gtag("config", GA_ID, { page_title: "Entrega de fotos" });
+        }
+        var evento = function (nome, extra) {
+          if (GA_ID) gtag("event", nome, extra || {});
+        };
+        var guardar = function (k, v) {
+          try {
+            v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v);
+          } catch (e) {}
+        };
+        var lembrar = function (k) {
+          try {
+            return sessionStorage.getItem(k);
+          } catch (e) {
+            return null;
+          }
+        };
+        var esc = function (s) {
+          return String(s == null ? "" : s).replace(/[&<>"']/g, function (x) {
+            return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[x];
+          });
+        };
+        var data = function (x) {
+          var p = String(x).split("-");
+          return p[2] + "/" + p[1];
+        };
+        var reais = function (cent) {
+          return "R$ " + (cent / 100).toFixed(2).replace(".", ",");
+        };
+        var tamanho = function (b) {
+          return b >= 1e9 ? (b / 1e9).toFixed(1).replace(".", ",") + " GB" : Math.max(1, Math.round(b / 1e6)) + " MB";
+        };
+        var url = function (f, v, dl) {
+          return API + "?c=" + c + "&p=" + d.passe + "&f=" + f.id + "&v=" + v + (dl ? "&dl=1" : "");
+        };
+        var liberada = function (f) {
+          return d.liberadas.indexOf(f.id) >= 0;
+        };
+        var zap = function (t) {
+          return '<a class="btn zap" href="https://wa.me/' + ZAP + "?text=" + encodeURIComponent(t) + '">💬 Falar com o estúdio</a>';
+        };
+        var diasAte = function (x) {
+          var p = String(x).split("-").map(Number),
+            h = new Date();
+          return Math.round((new Date(p[0], p[1] - 1, p[2]) - new Date(h.getFullYear(), h.getMonth(), h.getDate())) / 864e5);
+        };
+        function post(campos) {
+          var f = new FormData();
+          f.append("c", c);
+          if (d) f.append("p", d.passe);
+          Object.keys(campos).forEach(function (k) {
+            f.append(k, campos[k]);
+          });
+          return fetch(API, { method: "POST", body: f }).then(function (r) {
+            return r.json().then(function (j) {
+              if (!r.ok) throw Object.assign(new Error(j.erro || "Não deu certo. Tente de novo."), { st: r.status });
+              return j;
+            });
+          });
+        }
+        function sem(msg) {
+          main.innerHTML =
+            '<div class="porta"><h1>Ops</h1><p>' + esc(msg) + "</p>" + zap("Oi! Preciso de ajuda com o link das minhas fotos.") + "</div>";
+        }
+        // ——— a senha ———
+        function porta(msg) {
+          main.innerHTML =
+            '<form class="porta" autocomplete="off"><h1>Suas fotos estão prontas</h1>' +
+            "<p>Digite a senha de 4 números que mandamos junto com o link no WhatsApp.</p>" +
+            '<div class="digitos" id="digitos">' +
+            [1, 2, 3, 4]
+              .map(function (i) {
+                return '<input inputmode="numeric" pattern="[0-9]*" maxlength="1" aria-label="Número ' + i + ' da senha" />';
+              })
+              .join("") +
+            '</div><p class="msg" id="msg" role="alert">' +
+            esc(msg || "") +
+            "</p></form>";
+          var ins = Array.prototype.slice.call(main.querySelectorAll(".digitos input"));
+          var enviar = function () {
+            var s = ins
+              .map(function (x) {
+                return x.value;
+              })
+              .join("");
+            if (s.length === 4) entrar(s);
+          };
+          ins.forEach(function (inp, i) {
+            inp.addEventListener("input", function () {
+              var n = inp.value.replace(/\D/g, "");
+              if (n.length > 1) {
+                n.split("")
+                  .slice(0, 4)
+                  .forEach(function (x, k) {
+                    if (ins[k]) ins[k].value = x;
+                  });
+                return enviar();
+              }
+              inp.value = n;
+              if (n && ins[i + 1]) ins[i + 1].focus();
+              enviar();
+            });
+            inp.addEventListener("keydown", function (ev) {
+              if (ev.key === "Backspace" && !inp.value && ins[i - 1]) ins[i - 1].focus();
+            });
+          });
+          ins[0].focus();
+        }
+        function entrar(senha) {
+          var m = document.getElementById("msg");
+          if (m) m.textContent = "Abrindo…";
+          d = null;
+          post({ s: senha })
+            .then(function (j) {
+              guardar("z7fotos:" + c, senha);
+              d = j;
+              evento("entrou_nas_fotos", { fotos: j.fotos.length });
+              desenhar();
+            })
+            .catch(function (e) {
+              if (e.st === 404) return sem(e.message);
+              guardar("z7fotos:" + c, null);
+              porta(e.st ? e.message : "Sem internet? Tente de novo.");
+              var g = document.getElementById("digitos");
+              if (g) g.classList.add("erro");
+            });
+        }
+        // ——— a grade de fotos (com ❤ para escolher, quando é para escolher) ———
+        function grade(fotos, comCoracao, precoTag) {
+          var g = document.createElement("div");
+          g.className = "galeria";
+          fotos.forEach(function (f, i) {
+            var it = document.createElement("div");
+            it.className = "item" + (sel.indexOf(f.id) >= 0 ? " sel" : "");
+            var b = document.createElement("button");
+            b.type = "button";
+            b.className = "abrir";
+            b.setAttribute("aria-label", "Ver a foto " + (i + 1) + " grande");
+            var im = document.createElement("img");
+            im.loading = "lazy";
+            im.alt = "Foto " + (i + 1);
+            im.src = url(f, "t");
+            b.appendChild(im);
+            b.onclick = function () {
+              abrir(fotos, i);
+            };
+            it.appendChild(b);
+            if (comCoracao) {
+              var h = document.createElement("button");
+              h.type = "button";
+              h.className = "coracao";
+              h.setAttribute("aria-label", "Escolher esta foto");
+              h.onclick = function () {
+                marcar(f.id);
+              };
+              it.appendChild(h);
+              if (precoTag) {
+                var t = document.createElement("span");
+                t.className = "preco-tag";
+                t.textContent = reais(d.preco);
+                it.appendChild(t);
+              }
+            }
+            it.dataset.id = f.id;
+            g.appendChild(it);
+          });
+          return g;
+        }
+        function marcar(id) {
+          var k = sel.indexOf(id);
+          if (k >= 0) sel.splice(k, 1);
+          else sel.push(id);
+          atualizarSel();
+        }
+        function atualizarSel() {
+          Array.prototype.forEach.call(main.querySelectorAll(".item"), function (it) {
+            var k = sel.indexOf(it.dataset.id);
+            it.classList.toggle("sel", k >= 0);
+            var h = it.querySelector(".coracao");
+            if (h) h.textContent = k >= 0 ? "❤ " + (k + 1) : "♡";
+          });
+          var r = document.getElementById("rodape");
+          if (!r) return;
+          var n = d.incluidas,
+            extras = modo === "escolher" ? Math.max(0, sel.length - n) : sel.length;
+          var txt =
+            modo === "escolher"
+              ? "<b>" +
+                Math.min(sel.length, n) +
+                " de " +
+                n +
+                " escolhidas</b>" +
+                (extras
+                  ? "<small>+ " + extras + " a mais · " + reais(extras * d.preco) + "</small>"
+                  : "<small>Toque no ♡ das que você quer</small>")
+              : "<b>" +
+                sel.length +
+                " foto" +
+                (sel.length === 1 ? "" : "s") +
+                " · " +
+                reais(sel.length * d.preco) +
+                "</b><small>" +
+                reais(d.preco) +
+                " cada</small>";
+          r.querySelector(".resumo").innerHTML = txt;
+          Array.prototype.forEach.call(r.querySelectorAll("button"), function (b) {
+            b.disabled = !sel.length;
+          });
+          r.classList.toggle("vazio", modo === "comprar" && !sel.length);
+          var bm = document.getElementById("marcarUma");
+          if (bm && tela.classList.contains("aberta") && lista[atual])
+            bm.textContent = sel.indexOf(lista[atual].id) >= 0 ? "❤ Escolhida" : "♡ Escolher";
+        }
+        function faixa() {
+          var n = diasAte(d.expira);
+          var cls = n <= 3 ? "faixa perto" : "faixa";
+          return (
+            '<div class="' +
+            cls +
+            '">⏳ Suas fotos ficam aqui até ' +
+            data(d.expira) +
+            (n <= 0 ? " (último dia!)" : n === 1 ? " (falta 1 dia)" : " (faltam " + n + " dias)") +
+            ". Baixe e guarde no celular ou no computador.</div>"
+          );
+        }
+        function desenhar() {
+          sel = [];
+          var aviso = lembrar("z7pago:" + c);
+          var topo =
+            '<section class="topo"><div><h1>' +
+            (d.nome ? "Olá, " + esc(d.nome) + "!" : "Suas fotos") +
+            "</h1><p>" +
+            d.fotos.length +
+            " foto" +
+            (d.fotos.length === 1 ? "" : "s") +
+            (d.tipo ? " " + esc(d.tipo) : "") +
+            "</p></div></section>" +
+            (aviso === "1" ? '<div class="faixa ok">✅ Pagamento recebido! Suas fotos novas já estão liberadas.</div>' : "") +
+            (aviso === "0"
+              ? '<div class="faixa">Ainda não recebemos a confirmação do pagamento. Se você pagou, ela chega em instantes.</div>'
+              : "") +
+            faixa();
+          guardar("z7pago:" + c, null);
+          if (!d.fotos.length) {
+            main.innerHTML = topo + '<p class="aviso">As fotos ainda estão subindo. Volte daqui a pouco.</p>';
+            return;
+          }
+          if (d.escolher) return telaEscolher(topo);
+          telaFotos(topo);
+        }
+        // 1) escolher as fotos que já estão incluídas (e, se quiser, mais algumas pagas)
+        function telaEscolher(topo) {
+          modo = "escolher";
+          main.innerHTML =
+            topo +
+            '<p class="dica">Escolha as <b>' +
+            d.incluidas +
+            " fotos</b> que já estão incluídas. " +
+            (d.preco ? "Quer mais? Cada foto a mais sai " + reais(d.preco) + ", no Pix ou no cartão. " : "") +
+            'As fotos estão com a marca d\'água só aqui na escolha: as que você baixar vêm limpas.</p><div id="g"></div>' +
+            '<div class="rodape-fixo" id="rodape"><div class="resumo"></div><div class="botoes"><button class="btn btn-todas" id="confirmar" type="button">Confirmar</button></div></div>';
+          document.getElementById("g").replaceWith(grade(d.fotos, true, false));
+          document.getElementById("confirmar").onclick = confirmarEscolha;
+          atualizarSel();
+        }
+        function confirmarEscolha() {
+          var n = d.incluidas;
+          if (sel.length < n && d.fotos.length >= n && !confirm("Você escolheu " + sel.length + " de " + n + ". Confirmar assim mesmo?"))
+            return;
+          var extras = Math.max(0, sel.length - n);
+          if (
+            !confirm(
+              "Confirmar as " +
+                Math.min(n, sel.length) +
+                " fotos incluídas?" +
+                (extras ? "\nDepois você paga as " + extras + " a mais (" + reais(extras * d.preco) + ")." : "") +
+                "\nDepois de confirmar não dá para trocar."
+            )
+          )
+            return;
+          post({ acao: "escolher", ids: sel.join(",") })
+            .then(function (j) {
+              var ext = j.extras || [];
+              d = Object.assign(d, j);
+              evento("escolheu_fotos", { extras: ext.length });
+              desenhar();
+              if (ext.length) {
+                sel = ext.slice();
+                atualizarSel();
+                pagar();
+              }
+            })
+            .catch(function (e) {
+              alert(e.message);
+            });
+        }
+        // 2) as fotos liberadas para baixar, o "Recebi" e, se quiser, comprar mais
+        function telaFotos(topo) {
+          modo = "comprar";
+          var lib = d.fotos.filter(liberada),
+            outras = d.fotos.filter(function (f) {
+              return !liberada(f);
+            });
+          var h = topo;
+          if (lib.length) {
+            h +=
+              '<div class="topo"><p class="dica" style="margin:0">' +
+              lib.length +
+              " foto" +
+              (lib.length === 1 ? "" : "s") +
+              " para baixar. Toque numa foto para ver grande e baixar só ela." +
+              (d.incluidas >= 0 ? " A marca d'água aparece só aqui: as fotos baixadas vêm limpas." : "") +
+              '</p><a class="btn btn-todas" id="todas" href="' +
+              API +
+              "?c=" +
+              c +
+              "&p=" +
+              d.passe +
+              '&zip=1">⬇ Baixar todas <small>(' +
+              tamanho(d.bytes) +
+              ")</small></a></div>" +
+              '<div id="gLib"></div>';
+            h += d.recebido
+              ? '<div class="cartao secao"><h2>Que bom que suas fotos chegaram 💛</h2><p class="marca">Elas saem do site em ' +
+                data(d.expira) +
+                ". Guarde no celular, no computador ou na nuvem.</p>" +
+                (d.avaliacao
+                  ? '<p>Se gostou, deixa uma avaliação rapidinha no Google? Ajuda muito o nosso estúdio.</p><div class="botoes"><a class="btn btn-todas" id="avaliar" target="_blank" rel="noopener" href="' +
+                    esc(d.avaliacao) +
+                    '">⭐ Avaliar o Z7 no Google</a></div>'
+                  : "") +
+                "</div>"
+              : '<div class="cartao secao"><h2>Já baixou e guardou?</h2><p class="marca">Confirme aqui quando suas fotos estiverem guardadas. Depois disso elas ficam mais ' +
+                d.depois +
+                " dia" +
+                (d.depois === 1 ? "" : "s") +
+                ' no site.</p><div class="botoes"><button class="btn btn-verde" id="recebi" type="button">✅ Recebi minhas fotos</button></div></div>';
+          } else
+            h += '<p class="dica">Escolha abaixo as fotos que você quer. Cada uma sai ' + reais(d.preco) + ", no Pix ou no cartão.</p>";
+          if (outras.length && d.preco)
+            h +=
+              '<section class="secao"><h2>' +
+              (lib.length ? "Quer mais fotos?" : "Escolha suas fotos") +
+              "</h2><p>" +
+              outras.length +
+              " foto" +
+              (outras.length === 1 ? "" : "s") +
+              " do seu ensaio ainda não liberada" +
+              (outras.length === 1 ? "" : "s") +
+              ". " +
+              reais(d.preco) +
+              ' cada, no Pix ou no cartão. Liberou, já pode baixar.</p><div id="gOutras"></div></section>' +
+              '<div class="rodape-fixo" id="rodape"><div class="resumo"></div><div class="botoes"><button class="btn btn-verde" type="button" data-forma="pix">💠 Pagar no Pix</button><button class="btn btn-claro" type="button" data-forma="cartao">💳 No cartão</button></div></div>';
+          h += maisZ7();
+          main.innerHTML = h;
+          if (lib.length) document.getElementById("gLib").replaceWith(grade(lib, false));
+          if (outras.length && d.preco) {
+            document.getElementById("gOutras").replaceWith(grade(outras, true, true));
+            Array.prototype.forEach.call(document.querySelectorAll("#rodape button"), function (b) {
+              b.onclick = function () {
+                pagar(b.dataset.forma);
+              };
+            });
+            atualizarSel();
+          }
+          var t = document.getElementById("todas");
+          if (t)
+            t.onclick = function () {
+              evento("baixou_todas", { fotos: lib.length });
+            };
+          var rc = document.getElementById("recebi");
+          if (rc)
+            rc.onclick = function () {
+              post({ acao: "recebi" })
+                .then(function (j) {
+                  d = Object.assign(d, j);
+                  evento("recebeu_fotos");
+                  desenhar();
+                })
+                .catch(function (e) {
+                  alert(e.message);
+                });
+            };
+          var av = document.getElementById("avaliar");
+          if (av)
+            av.onclick = function () {
+              evento("clicou_avaliar");
+            };
+          ligarMaisZ7();
+        }
+        function pagar(forma) {
+          if (!sel.length) return;
+          if (!forma) {
+            forma = confirm("Pagar " + reais(sel.length * d.preco) + " no Pix?\n(Cancelar = pagar no cartão)") ? "pix" : "cartao";
+          }
+          evento("comprar_fotos", { fotos: sel.length, forma: forma });
+          post({ acao: "comprar", ids: sel.join(","), forma: forma })
+            .then(function (j) {
+              location.href = j.url;
+            })
+            .catch(function (e) {
+              alert(e.message);
+            });
+        }
+        // o resto do Z7 (as visitas que viram venda nova e nome mais forte no Google)
+        function maisZ7() {
+          var ind = "Conheci o Z7 Studio Fotográfico, em Nilópolis, e amei as fotos! Dá uma olhada: " + SITE + "/";
+          return (
+            '<section class="secao"><h2>Conheça mais do Z7</h2><p>Quadros, livros de fotos e ensaios para guardar esse momento.</p><div class="links-z7">' +
+            '<a data-ev="amostras" href="' +
+            SITE +
+            '/amostras/">🖼️ Amostras<small>Veja os kits prontos</small></a>' +
+            '<a data-ev="kit_quadro" href="' +
+            SITE +
+            '/kit-quadro-formatura/">Kit Quadro<small>Quadro 30x40 e porta-retratos</small></a>' +
+            '<a data-ev="kit_paspatur" href="' +
+            SITE +
+            '/kit-paspatur-formatura/">Kit Paspatur<small>Livro de fotos</small></a>' +
+            '<a data-ev="ensaios" href="' +
+            SITE +
+            '/ensaio-de-formatura/">📸 Ensaios<small>Estúdio e externo</small></a>' +
+            '<a data-ev="instagram" href="https://www.instagram.com/z7studiofotografico/" target="_blank" rel="noopener">Instagram<small>@z7studiofotografico</small></a>' +
+            '<a data-ev="indicar" href="https://wa.me/?text=' +
+            encodeURIComponent(ind) +
+            '">💬 Indique o Z7<small>Mande para um amigo</small></a>' +
+            "</div></section>"
+          );
+        }
+        function ligarMaisZ7() {
+          Array.prototype.forEach.call(document.querySelectorAll(".links-z7 a"), function (a) {
+            a.addEventListener("click", function () {
+              evento("clique_site", { destino: a.dataset.ev });
+            });
+          });
+        }
+        // ——— uma foto aberta ———
+        var tela = document.getElementById("tela"),
+          grande = document.getElementById("grande");
+        function abrir(fotos, i) {
+          lista = fotos;
+          var n = fotos.length;
+          atual = (i + n) % n;
+          var f = fotos[atual];
+          grande.src = url(f, "v");
+          grande.alt = "Foto " + (atual + 1);
+          document.getElementById("conta").textContent = atual + 1 + " de " + n;
+          var a = document.getElementById("baixarUma"),
+            bm = document.getElementById("marcarUma");
+          a.hidden = !liberada(f);
+          a.href = url(f, "o", true);
+          a.setAttribute("download", f.nome);
+          bm.hidden = liberada(f) || !(modo === "escolher" || d.preco);
+          bm.textContent = sel.indexOf(f.id) >= 0 ? "❤ Escolhida" : "♡ Escolher";
+          tela.classList.add("aberta");
+        }
+        function fechar() {
+          tela.classList.remove("aberta");
+        }
+        document.getElementById("fechar").onclick = fechar;
+        document.getElementById("marcarUma").onclick = function () {
+          marcar(lista[atual].id);
+        };
+        document.getElementById("ant").onclick = function () {
+          abrir(lista, atual - 1);
+        };
+        document.getElementById("prox").onclick = function () {
+          abrir(lista, atual + 1);
+        };
+        document.addEventListener("keydown", function (ev) {
+          if (!tela.classList.contains("aberta")) return;
+          if (ev.key === "Escape") fechar();
+          if (ev.key === "ArrowLeft") abrir(lista, atual - 1);
+          if (ev.key === "ArrowRight") abrir(lista, atual + 1);
+        });
+        var x0 = null;
+        tela.addEventListener("touchstart", function (ev) {
+          x0 = ev.touches[0].clientX;
+        });
+        tela.addEventListener("touchend", function (ev) {
+          if (x0 == null) return;
+          var dx = ev.changedTouches[0].clientX - x0;
+          x0 = null;
+          if (Math.abs(dx) > 50) abrir(lista, atual + (dx < 0 ? 1 : -1));
+        });
+        // ——— começo ———
+        if (!/^[a-z0-9]{12}$/.test(c)) return sem("Este link está incompleto. Abra de novo pela mensagem do WhatsApp.");
+        var comecar = function () {
+          var salva = lembrar("z7fotos:" + c);
+          porta("");
+          if (salva) entrar(salva);
+        };
+        // a volta da InfinitePay (?pago=1&order_nsu=…&transaction_nsu=…): o site confere com a InfinitePay e libera
+        if (busca.get("pago") === "1" && busca.get("transaction_nsu")) {
+          var corpo = new URLSearchParams({
+            c: c,
+            order_nsu: busca.get("order_nsu") || "",
+            transaction_nsu: busca.get("transaction_nsu") || "",
+            slug: busca.get("slug") || ""
+          });
+          main.innerHTML = '<p class="aviso">Conferindo o pagamento…</p>';
+          fetch("/previas-api/fotos-pago.php", { method: "POST", body: corpo })
+            .then(function (r) {
+              return r.json();
+            })
+            .then(function (j) {
+              guardar("z7pago:" + c, j.pago ? "1" : "0");
+              if (j.pago) evento("pagou_fotos");
+            })
+            .catch(function () {})
+            .then(function () {
+              history.replaceState(null, "", location.pathname + "?c=" + c);
+              comecar();
+            });
+        } else comecar();
+      })();
+    </script>
+  </body>
+</html>

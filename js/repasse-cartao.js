@@ -5,6 +5,9 @@ import { el, title, sheet as sheetUi } from "./ui.js";
 import * as U from "./util.js";
 import { faltando, situacaoTxt, enderecoTxt, historicoPlanilha, prazoEntrega, MOTIVOS_CAIDO, motivoPreco } from "./repasse-dados.js";
 import { avisoTel } from "./aluno-id.js";
+import { botaoEntregaSite } from "./entrega-site.js";
+import { tipoPorKit } from "./entrega-regras.js";
+import { kitDe } from "./kits.js";
 import { fmtTel } from "./numeros.js";
 import { whatsAtivo } from "./numeros-tela.js";
 import { linhasRetorno, abrirRetorno } from "./retorno.js";
@@ -610,6 +613,24 @@ function acoesDoCartao(it, li, e) {
       );
   }
   if (it.etapa === "PAGO") act.append(U.mkBtn("📍 Endereço e data", "", () => openEntrega(it)));
+  // (15/12/2026) as fotos digitais pelo site, com senha (o admin sobe; ao mandar o link, pergunta se já foi entregue)
+  if (it.etapa === "PAGO" || it.etapa === "ENTREGUE") {
+    const bSite = botaoEntregaSite(C, {
+      ref: "repasse/" + it.id,
+      nome: it.nome,
+      tel: it.tel,
+      deQue: "do kit",
+      tipo: tipoPorKit(kitDe(it)),
+      entrega: it.entregaSite,
+      antes: it.entregaSiteAntes,
+      gravar: patch => save(it, patch, patch.entregaSite ? "Entrega no site atualizada" : "Entrega tirada do site"),
+      aoMandar: async () => {
+        if (it.etapa === "PAGO")
+          await save(it, { etapa: "ENTREGUE", entregueEm: U.todayStr(), followup: U.addDays(2) }, "Entrega registrada 🎉");
+      }
+    });
+    if (bSite) act.append(bSite);
+  }
   if (it.etapa === "PAGO")
     act.append(
       U.mkBtn("Entregue ✓", "btn-ok", () =>
