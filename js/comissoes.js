@@ -82,44 +82,54 @@ export async function areaComissoes(corpo, p, nomeP, D) {
       const per = porModalidade((p.pessoas || {})[k], tx),
         sempre = porModalidade((tudo.pessoas || {})[k], tx);
       const pagoPer = pagosDe(pagos, k, D.meses) + per.alugPago;
-      // (29/11/2026) o saldo conta de C.P.comissaoDesde (antes disso já foi pago por fora) até hoje: parcela com data
-      // futura só entra quando a data chegar. Com a lista dos lançamentos, a conta é dia a dia; sem ela, mês a mês
+      // (14/12/2026) O que vale para PAGAR conta de C.P.comissaoDesde (antes disso já foi pago por fora) até hoje —
+      // parcela com data futura só entra quando vencer. Saldo, "falta pagar" e a divisão por modalidade usam a MESMA
+      // base (desde o começo), para o diálogo de Pagar bater com a tabela e o dinheiro não pular de modalidade quando
+      // um pagamento de um mês cobre venda de outro mês. Com a lista dos lançamentos a conta é item a item; sem ela
+      // (dados antigos), mês a mês. ("no período" fica só nos KPIs e colunas, como informação.)
       const desde = (C.P && C.P.comissaoDesde) || "",
         hoje = U.todayStr();
       const itensK = ((tudo.pessoas || {})[k] || {}).itens || [];
-      let devido, pagoNoContrato;
+      const modDe = li => (LINHAS.pr.includes(li) ? "pr" : LINHAS.form.includes(li) ? "form" : LINHAS.alug.includes(li) ? "alug" : null);
+      // comissão devida por modalidade e o "Paguei a comissão" marcado no contrato do colégio (i[5]), do começo até hoje
+      const devMod = { pr: 0, form: 0, alug: 0 };
+      const pagoContrato = { pr: 0, form: 0, alug: 0 };
       if (itensK.length) {
-        const vale = itensK.filter(i => i[3] >= desde && i[3] <= hoje);
         const com = i => Math.round((i[2] * tx(i[0], i[1])) / 100);
-        devido = vale.reduce((t, i) => t + com(i), 0);
-        pagoNoContrato = vale.filter(i => i[5]).reduce((t, i) => t + com(i), 0);
+        itensK
+          .filter(i => i[3] >= desde && i[3] <= hoje)
+          .forEach(i => {
+            const mod = modDe(i[0]);
+            if (!mod) return;
+            const c = com(i);
+            devMod[mod] += c;
+            if (i[5]) pagoContrato[mod] += c;
+          });
       } else {
         const ms = D.todos.filter(m => m >= desde.slice(0, 7) && m <= hoje.slice(0, 7));
         const x = porModalidade((D.somaPeriodo(resumo, ms).pessoas || {})[k], tx);
-        devido = x.total;
-        pagoNoContrato = x.alugPago;
+        devMod.pr = x.pr;
+        devMod.form = x.form;
+        devMod.alug = x.alug;
+        pagoContrato.alug = x.alugPago;
       }
-      const pagoSempre =
-        pagos
-          .filter(x => !x.excluido && x.pessoa === k && String(x.data) >= desde)
-          .reduce((t, x) => t + Math.round((Number(x.valor) || 0) * 100), 0) + pagoNoContrato;
-      // (09/12/2026) discriminação por modalidade NO PERÍODO escolhido (mês, por padrão): quanto é a comissão, quanto já
-      // foi pago e quanto falta de cada uma (PR · Formatura · Aluguel) — para pagar parcial e separado e ver o que falta.
-      const devMod = { pr: per.pr, form: per.form, alug: per.alug };
-      const pagoMod = { pr: 0, form: 0, alug: per.alugPago || 0, tudo: 0 };
+      const devido = devMod.pr + devMod.form + devMod.alug;
+      // pago por modalidade (desde o começo): lançamentos de comissoesPagas por modalidade + o "Paguei a comissão" do contrato
+      const pagoMod = { pr: pagoContrato.pr, form: pagoContrato.form, alug: pagoContrato.alug, tudo: 0 };
       pagos
-        .filter(x => !x.excluido && x.pessoa === k && D.meses.includes(String(x.data).slice(0, 7)))
+        .filter(x => !x.excluido && x.pessoa === k && String(x.data) >= desde)
         .forEach(x => {
           const c = Math.round((Number(x.valor) || 0) * 100);
           pagoMod[x.modalidade === "pr" || x.modalidade === "form" || x.modalidade === "alug" ? x.modalidade : "tudo"] += c;
         });
+      const pagoSempre = pagoMod.pr + pagoMod.form + pagoMod.alug + pagoMod.tudo;
       const faltaMod = {
         pr: Math.max(0, devMod.pr - pagoMod.pr),
         form: Math.max(0, devMod.form - pagoMod.form),
         alug: Math.max(0, devMod.alug - pagoMod.alug)
       };
-      // "Tudo junto" e o que sobrou de uma modalidade paga além do devido abatem o que falta nas outras,
-      // para a soma das faltas bater com o total que falta (começa abatendo o Aluguel, depois Formatura, depois PR)
+      // o que sobrou de uma modalidade paga além do devido, e os pagamentos "tudo junto", abatem o que falta nas
+      // outras, para a soma das faltas bater com o saldo (começa pelo Aluguel, depois Formatura, depois PR)
       let sobraTudo = pagoMod.tudo + ["pr", "form", "alug"].reduce((t, m) => t + Math.max(0, pagoMod[m] - devMod[m]), 0);
       ["alug", "form", "pr"].forEach(m => {
         const tira = Math.min(sobraTudo, faltaMod[m]);
@@ -133,6 +143,7 @@ export async function areaComissoes(corpo, p, nomeP, D) {
         per,
         pagoPer,
         pago: pagoSempre,
+        devido,
         saldo: Math.max(0, devido - pagoSempre),
         devMod,
         pagoMod,
@@ -284,12 +295,13 @@ function pagar(C, l, pagos, D) {
   sheet(
     `Pagar comissão · ${l.nome}`,
     (p, close) => {
-      // (09/12/2026) valores DO PERÍODO escolhido (mês, por padrão): valor geral em cima, depois já recebeu e o que falta
-      const geral = l.per.total || 0,
-        recebido = l.pagoPer || 0,
-        faltaTudo = Math.max(0, geral - recebido);
+      // (14/12/2026) mesma base do saldo da tabela — desde o começo até hoje: valor geral, já recebeu e o que falta.
+      // Assim o que o diálogo pede bate com o saldo e não paga a mais.
+      const geral = l.devido || 0,
+        recebido = l.pago || 0,
+        faltaTudo = l.saldo || 0;
       const topo = el("div", "kpi kpi-geral");
-      topo.append(el("small", null, "Valor geral da comissão (no período)"), el("b", null, moeda(geral)));
+      topo.append(el("small", null, "Valor geral da comissão (desde o começo)"), el("b", null, moeda(geral)));
       p.append(topo);
       const resumo2 = el("div", "kpis compacto");
       const kpi2 = (t, vlr, cls) => {
