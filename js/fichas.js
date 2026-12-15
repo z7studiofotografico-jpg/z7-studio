@@ -457,6 +457,17 @@ async function conferir(C, g, colNome, depois, status = "lida") {
     : (await FS.getDocs(FS.query(FS.collection(db, colNome), FS.where("escola", "==", g.escola), FS.where("ano", "==", g.ano)))).docs.map(
         d => ({ id: d.id, ...d.data() })
       );
+  // (14/12/2026) Formatura (Linha de Frente): também carrega os alunos da venda antecipada (coleção formandos,
+  // mesmo colégio, venda="ant", qualquer ano) para reaproveitar nome/telefone/endereço — sem reler a ficha.
+  let antecipados = [];
+  if (colNome === "formaturaAlunos") {
+    try {
+      const snap = await FS.getDocs(FS.query(FS.collection(db, "formandos"), FS.where("instNome", "==", g.escola)));
+      antecipados = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.venda === "ant");
+    } catch (e) {
+      console.warn("[Z7] antecipados", e);
+    }
+  }
   const contrato = alu ? await alu.contratoAluguel(C, g) : null;
   const usados = new Set(existentes.map(x => (lerCodigo(x.codigo || "") || {}).n).filter(Boolean));
   const sigla = (existentes.map(x => lerCodigo(x.codigo || "")).find(x => x && x.sigla) || {}).sigla || siglaDoColegio({ nome: g.escola });
@@ -519,6 +530,33 @@ async function conferir(C, g, colNome, depois, status = "lida") {
           d.append(l, i);
           campos.append(d);
         });
+        // reaproveita a venda antecipada: achado pelo nome (sem ambiguidade), preenche os campos vazios com o que a
+        // antecipada já tem (nome, turma, celulares, endereço) — assim não precisa reler a ficha. Só quando não é
+        // um aluno que já está na própria lista da formatura (aí "ja" junta normalmente).
+        const ja = acharExistente(existentes, f, f.lido || {});
+        // candidatos na venda antecipada pelo nome; só reaproveita quando há um só (nome igual não preenche sozinho)
+        const cands = !ja && antecipados.length ? candidatosPorNome(antecipados, f, f.lido || {}) : [];
+        const antec = cands.length === 1 ? cands[0] : null;
+        if (antec) {
+          const pre = (k, v) => {
+            const val = String(v == null ? "" : v).trim();
+            if (val && ins[k] && !ins[k].value.trim()) ins[k].value = val;
+          };
+          pre("nome", title(antec.nome));
+          pre("turma", antec.turma);
+          const e = antec.endereco || {};
+          pre("rua", e.rua);
+          pre("numeroCasa", e.numero);
+          pre("bairro", title(e.bairro));
+          pre("cidade", title(e.cidade));
+          pre("cep", e.cep);
+          (antec.contatos || []).forEach(c => {
+            if (!c || !c.tel) return;
+            if (c.tipo === "Formando") pre("celAluno", c.tel);
+            else if (c.tipo === "Mãe") pre("mae", c.nome), pre("celMae", c.tel);
+            else if (c.tipo === "Pai") pre("pai", c.nome), pre("celPai", c.tel);
+          });
+        }
         // CEP: busca o endereço oficial (Correios) e oferece para usar; bairro e cidade vazios são preenchidos
         const cepInfo = el("div", "ficha-cep fc-6");
         campos.append(cepInfo);
@@ -556,14 +594,23 @@ async function conferir(C, g, colNome, depois, status = "lida") {
         ins.cep.addEventListener("change", olharCep);
         olharCep();
         const aviso = el("p", "hint");
-        const ja = acharExistente(existentes, f, f.lido || {});
         // Aluguel de becas: beca, tamanho, faixa, capelo e kit, como no cartão do aluguel
         const ex = alu ? alu.camposAluguel(ja, contrato) : null;
-        aviso.textContent = ja
-          ? `🔗 Junta com o aluno que já está no app: ${title(ja.nome)} (${ja.codigo || "sem ID"})`
-          : soNumero((f.lido || {}).numero)
+        const subLinha = txt => aviso.append(document.createElement("br"), el("span", "hint", txt));
+        if (ja) {
+          aviso.textContent = `🔗 Junta com o aluno que já está no app: ${title(ja.nome)} (${ja.codigo || "sem ID"})`;
+        } else if (antec) {
+          aviso.textContent = `↩️ Reaproveitado da venda antecipada: ${title(antec.nome)} (${antec.codigo || "sem ID"}) — confira e confirme.`;
+          const r = resumoAntecipado(antec);
+          if (r) subLinha("Confira: " + r);
+        } else if (cands.length > 1) {
+          aviso.textContent = `⚠️ ${cands.length} alunos com esse nome na venda antecipada (nome igual pode trocar de aluno) — confira a ficha e preencha à mão:`;
+          cands.forEach(a => subLinha(`• ${a.codigo || "sem ID"} — ${resumoAntecipado(a) || "sem detalhes"}`));
+        } else {
+          aviso.textContent = soNumero((f.lido || {}).numero)
             ? "Cadastro novo, com o número da ficha."
             : "⚠️ Cadastro novo e sem número na ficha: ao confirmar, recebe o menor número livre.";
+        }
         const fazer = async () => {
           if (ok.disabled) return;
           ok.disabled = true;
@@ -623,6 +670,35 @@ const contem = (maior, menor) => {
     p = palavras(menor);
   return p.length > 0 && p.every(w => m.has(w));
 };
+// candidatos na venda antecipada pelo NOME (o número da ficha é diferente entre as coleções formandos e
+// formaturaAlunos). Retorna todos os que batem: 1 = reaproveita; vários (nome igual) = o usuário escolhe à mão.
+export function candidatosPorNome(lista, f, lido) {
+  const dp = dadosDaPasta(f.pasta);
+  const alvo = (lido && lido.nome) || dp.nome || "";
+  if (!alvo && !dp.nome) return [];
+  const exato = lista.filter(
+    x =>
+      (dp.nome && (x.nomeBusca === U.chave(dp.nome) || U.chave(x.nome || "") === U.chave(dp.nome))) ||
+      (alvo && U.chave(x.nome || "") === U.chave(alvo))
+  );
+  if (exato.length) return [...new Set(exato)];
+  const dentro = lista.filter(x => (alvo && contem(alvo, x.nome)) || (dp.nome && contem(x.nome, dp.nome)));
+  return [...new Set(dentro)];
+}
+// resumo para conferir um candidato da antecipada (mãe, pai e endereço) — ajuda quando há nomes iguais
+export function resumoAntecipado(a) {
+  const acha = t => (a.contatos || []).find(x => x && x.tipo === t);
+  const mae = acha("Mãe"),
+    pai = acha("Pai");
+  const e = a.endereco || {};
+  const end = [title(e.rua || ""), e.numero, title(e.bairro || ""), title(e.cidade || "")].filter(Boolean).join(", ");
+  const p = [];
+  if (mae && mae.nome) p.push("Mãe: " + title(mae.nome));
+  if (pai && pai.nome) p.push("Pai: " + title(pai.nome));
+  if (end) p.push(end);
+  return p.join(" · ");
+}
+
 // o aluno que já está no app: pelo nome da pasta (como ele foi cadastrado), pelo nome curto dentro do nome da
 // ficha ("NATALY BRENDA" ⊂ "Nataly Brenda A. da Silva"), pelo número da pasta com o mesmo primeiro nome, ou pelo nº da ficha
 export function acharExistente(existentes, f, lido) {
