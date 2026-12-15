@@ -957,3 +957,38 @@ th {
     grid-column: 1 / -1;
   }
 }
+/* (15/12/2026) 1º contato em 3 toques: botão à esquerda, a mensagem ao lado; o feito fica apagado */
+.toques {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0 4px;
+}
+.toque {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  gap: 8px;
+  align-items: start;
+}
+.toque .btn {
+  width: 100%;
+  justify-content: center;
+  white-space: nowrap;
+}
+.toque .toque-txt {
+  font-size: 0.86rem;
+  line-height: 1.35;
+  white-space: pre-line;
+}
+.toque.feito .toque-txt {
+  opacity: 0.5;
+}
+.toque.feito .btn {
+  background: #e7f3ec;
+  color: #1f7a3d;
+  border-color: #bfe0cb;
+}
+.btn.btn-off {
+  opacity: 0.55;
+  pointer-events: auto;
+  cursor: not-allowed;
+}

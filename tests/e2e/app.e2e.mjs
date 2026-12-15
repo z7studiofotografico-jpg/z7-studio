@@ -5520,6 +5520,99 @@ await cenario("PR venda única (15/12/2026): os 3 kits juntos, pessoa da equipe 
     ok(!erros.length, "sem erros no console: " + erros.join(" | "));
   }
 });
+await cenario("PR 3 toques (15/12/2026): 1º contato em 3 mensagens curtas com intervalo e depois o link com os 3 kits", async () => {
+  const Y = new Date().getFullYear();
+  const aluno = (nome, extra) =>
+    Object.assign(
+      {
+        nome,
+        nomeBusca: nome,
+        escola: "COLEGIO ALFA",
+        ano: Y - 1,
+        etapa: "SEPARADO",
+        separadoEm: dia(0),
+        followup: dia(0),
+        contatos: [{ tipo: "Mãe", nome: "Rosa", tel: "21988881111" }],
+        telefones: ["21988881111"],
+        resp: "Ana",
+        respEmail: ANA
+      },
+      extra
+    );
+  const d = Object.assign({}, base, {
+    "repasse/t1": aluno("LIA TOQUES"),
+    "repasse/t2": aluno("LUCAS LINK", { etapa: "INTERESSADO", fase: "negociando", tentInteresse: 0 })
+  });
+  const { pg, erros } = await abrir(ANA, migrar(d));
+  await pg.context().route("https://wa.me/**", r => r.fulfill({ status: 200, contentType: "text/html", body: "ok" }));
+  await ir(pg, "#pr");
+  await pg.locator("#rSegs").getByText("Repasse").click();
+  await calmo(pg);
+  await aba(pg, "A trabalhar");
+  const item = pg.locator("#rList .lc-item", { hasText: /Lia Toques/i });
+  await item.waitFor({ timeout: 6000 });
+  await item.locator(".lc-linha").click();
+  const tq = item.locator(".toques .toque");
+  await tq.first().waitFor({ timeout: 6000 });
+  const textos = await item.locator(".toques .toque-txt").allTextContents();
+  ok(
+    textos.length === 3 &&
+      /Rosa/.test(textos[0]) &&
+      /Z7/.test(textos[1]) &&
+      /link|fotos/.test(textos[2]) &&
+      !/https?:/.test(textos.join(" ")),
+    "3 toques: oi, quem sou e a pergunta, sem link: " + textos.map(t => t.slice(0, 30)).join(" | ")
+  );
+  ok(
+    (await tq.nth(0).locator("a").getAttribute("aria-disabled")) === null &&
+      (await tq.nth(1).locator("a").getAttribute("aria-disabled")) === "true",
+    "só o 1º toque começa liberado"
+  );
+  ok(
+    /wa\.me\/5?5?21988881111|wa\.me\/21988881111/.test(await tq.nth(0).locator("a").getAttribute("href")),
+    "o toque abre o WhatsApp da mãe"
+  );
+  if (process.env.FOTOS) await item.screenshot({ path: process.env.FOTOS + "/toques-1.png" });
+  const [aba1] = await Promise.all([pg.context().waitForEvent("page"), tq.nth(0).locator("a").click()]);
+  await aba1.close();
+  await pg.waitForTimeout(700);
+  const tq2 = pg.locator("#rList .lc-item", { hasText: /Lia Toques/i }).locator(".toques .toque");
+  ok(
+    /⏳ \d+s/.test(await tq2.nth(1).locator("a").textContent()),
+    "depois do 1º, o 2º espera com contagem: " + (await tq2.nth(1).locator("a").textContent())
+  );
+  ok(
+    /Oi/.test(await tq2.nth(0).locator("a").textContent()) && (await tq2.nth(0).getAttribute("class")).includes("feito"),
+    "o 1º fica marcado como feito"
+  );
+  if (process.env.FOTOS)
+    await pg.locator("#rList .lc-item", { hasText: /Lia Toques/i }).screenshot({ path: process.env.FOTOS + "/toques-2.png" });
+  // passado o intervalo, o 2º libera
+  await pg.evaluate(() => {
+    for (const k of Object.keys(localStorage))
+      if (k.startsWith("z7toques:")) {
+        const v = JSON.parse(localStorage.getItem(k));
+        localStorage.setItem(k, JSON.stringify({ n: v.n, em: v.em - 60000 }));
+      }
+  });
+  await pg.waitForTimeout(1300);
+  const tq3 = pg.locator("#rList .lc-item", { hasText: /Lia Toques/i }).locator(".toques .toque");
+  ok((await tq3.nth(1).locator("a").getAttribute("aria-disabled")) === null, "passado o intervalo, o 2º toque libera");
+  // quem já quer ver: o passo é o link com as fotos e os 3 kits
+  await aba(pg, "Negociando");
+  const it2 = pg.locator("#rList .lc-item", { hasText: /Lucas Link/i });
+  await it2.waitFor({ timeout: 6000 });
+  await it2.locator(".lc-linha").click();
+  await it2.getByRole("button", { name: "📎 Mandar as fotos e os kits" }).waitFor({ timeout: 6000 });
+  const t2 = await it2.textContent();
+  ok(
+    /Mandar o link com as fotos e os 3 kits/.test(t2) && /o link das fotos deste aluno/.test(t2),
+    "Negociando: o próximo passo é mandar o link com os 3 kits"
+  );
+  if (process.env.FOTOS) await it2.screenshot({ path: process.env.FOTOS + "/toques-link.png" });
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
+
 await cenario("➕ Cadastrar aluno: colégio primeiro, ID obrigatório, um aluno em vários módulos", async () => {
   const Y = new Date().getFullYear();
   const { pg, erros, store } = await abrir(ADRIANO, migrar(base));

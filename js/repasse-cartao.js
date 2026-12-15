@@ -192,6 +192,77 @@ export function card(it) {
 const semCep = it => String((it.endereco || {}).cep || "").replace(/\D/g, "").length !== 8;
 const lembrarCep = it => semCep(it) && U.toast("📍 Peça o CEP do cliente — precisa para a entrega (etiqueta).");
 
+// (15/12/2026) 1º contato em 3 toques: 1️⃣ oi · 2️⃣ quem sou · 3️⃣ a pergunta, um de cada vez. O seguinte só libera
+// depois de ESPERA segundos (com contagem): mensagens curtas e espaçadas parecem conversa de gente, não de robô, e o
+// WhatsApp bloqueia menos. Cada mensagem já vem sorteada entre várias versões (repasse-mensagens.js). O progresso
+// fica guardado neste aparelho, por aluno e telefone. Se a família responder antes, é só tocar em "Quer ver a prévia".
+export const ESPERA_TOQUE = 45;
+const chaveToque = (it, d) => "z7toques:" + (it.id || it.nome) + ":" + d;
+export function lerToques(it, d) {
+  try {
+    const v = JSON.parse(localStorage.getItem(chaveToque(it, d)) || "null");
+    return v && typeof v.n === "number" ? v : { n: 0, em: 0 };
+  } catch (_) {
+    return { n: 0, em: 0 };
+  }
+}
+function gravarToque(it, d, n) {
+  try {
+    localStorage.setItem(chaveToque(it, d), JSON.stringify({ n, em: Date.now() }));
+  } catch (_) {}
+}
+function desenharToques(it, d, toques, aoMandar, redesenhar) {
+  const box = el("div", "toques");
+  const st = lerToques(it, d);
+  const NOMES = ["1️⃣ Oi", "2️⃣ Quem sou", "3️⃣ Pergunta"];
+  let timer = null;
+  toques.forEach((txt, i) => {
+    const linha = el("div", "toque" + (st.n > i ? " feito" : st.n === i ? " agora" : ""));
+    const a = el("a", "btn btn-sm " + (st.n === i ? "btn-primary" : ""), st.n > i ? "✓ " + NOMES[i].slice(4) : NOMES[i]);
+    a.href = "https://wa.me/" + d + "?text=" + encodeURIComponent(txt);
+    a.target = "_blank";
+    a.rel = "noopener";
+    const falta = i === 0 || st.n !== i ? 0 : Math.ceil(ESPERA_TOQUE - (Date.now() - st.em) / 1000);
+    const travar = st.n !== i || falta > 0;
+    if (travar) {
+      a.setAttribute("aria-disabled", "true");
+      a.classList.add("btn-off");
+      a.tabIndex = -1;
+      a.addEventListener("click", e => e.preventDefault());
+    } else
+      a.addEventListener("click", () => {
+        gravarToque(it, d, i + 1);
+        aoMandar();
+        setTimeout(redesenhar, 400);
+      });
+    if (st.n === i && falta > 0) {
+      a.textContent = "⏳ " + falta + "s";
+      a.title = "Espere um pouco entre as mensagens, como numa conversa";
+      timer = setInterval(() => {
+        // relê o horário guardado (outra aba do app pode ter mandado o toque)
+        const f = Math.ceil(ESPERA_TOQUE - (Date.now() - lerToques(it, d).em) / 1000);
+        if (!a.isConnected) return clearInterval(timer);
+        if (f <= 0) {
+          clearInterval(timer);
+          redesenhar();
+        } else a.textContent = "⏳ " + f + "s";
+      }, 1000);
+    }
+    linha.append(a, el("span", "toque-txt", txt));
+    box.append(linha);
+  });
+  box.append(
+    el(
+      "small",
+      "hint",
+      st.n >= toques.length
+        ? "Pronto! Toque em “Enviei ✓”. Se responderem, toque em “Quer ver a prévia ✓” e mande o link."
+        : "Uma de cada vez. Se a família responder antes, toque em “Quer ver a prévia ✓” e mande o link."
+    )
+  );
+  return box;
+}
+
 // Próximo passo do contato: a mensagem pronta para quem foi escolhido e os botões de enviar
 export function desenharProximo(box, it, escolhido, blocked, li) {
   const F0 = U.first(title(it.nome));
@@ -202,8 +273,9 @@ export function desenharProximo(box, it, escolhido, blocked, li) {
     return;
   }
   box.hidden = false;
-  const msg = el("p", null, ns.msg);
-  box.append(el("small", null, "Próximo passo: " + ns.title), msg);
+  const msg = el("p", null, ns.link ? ns.msg.replace("[link]", "(o link das fotos deste aluno)") : ns.msg);
+  box.append(el("small", null, "Próximo passo: " + ns.title));
+  if (!ns.toques) box.append(msg);
   // o texto com o preço nunca vai sem a foto: a prévia vai antes (20/11/2026)
   if (ns.mockup) box.append(el("p", "wait", "📸 Primeiro mande a foto da prévia (botão 🖼️ abaixo). Depois mande este texto com o preço."));
   if (blocked) {
@@ -212,7 +284,39 @@ export function desenharProximo(box, it, escolhido, blocked, li) {
   }
   const row = el("div", "row");
   const d = escolhido ? U.digits(escolhido.tel) : "";
-  if (d) {
+  if (ns.toques && d)
+    box.append(
+      desenharToques(
+        it,
+        d,
+        ns.toques,
+        () => claim(it),
+        () => desenharProximo(box, it, escolhido, blocked, li)
+      )
+    );
+  else if (ns.link && d) {
+    // (15/12/2026) o link das fotos com os 3 kits: cria (ou renova) o link e abre o WhatsApp com a mensagem
+    const bl = U.mkBtn("📎 Mandar as fotos e os kits", "btn-sm btn-primary", async () => {
+      bl.disabled = true;
+      claim(it);
+      try {
+        const { mandarLinkPagamento } = await import("./link-pagamento.js");
+        await mandarLinkPagamento(C, it, {
+          tel: escolhido.tel,
+          precoTxt: precoTxt(it),
+          cartaoTxt: cartaoTxt(it),
+          mensagem: codigo => ns.msg.replace("[link]", "https://z7studio.com.br/previa/?c=" + codigo),
+          salvar: (patch, m) => save(it, patch, m)
+        });
+        lembrarCep(it);
+      } catch (e) {
+        C.handleErr(e);
+      } finally {
+        bl.disabled = false;
+      }
+    });
+    row.append(bl);
+  } else if (d) {
     const a = el("a", "btn btn-sm btn-primary", ns.mockup ? "Abrir no WhatsApp (depois da prévia)" : "Abrir no WhatsApp");
     a.href = "https://wa.me/" + d + "?text=" + encodeURIComponent(ns.msg);
     a.target = "_blank";
@@ -220,22 +324,23 @@ export function desenharProximo(box, it, escolhido, blocked, li) {
     a.addEventListener("click", () => claim(it));
     row.append(a);
   }
-  row.append(
-    U.mkBtn("Copiar texto", "", async () => {
-      claim(it);
-      try {
-        await navigator.clipboard.writeText(ns.msg);
-        U.toast("Texto copiado");
-      } catch (_) {
-        const r = document.createRange();
-        r.selectNodeContents(msg);
-        const sel = getSelection();
-        sel.removeAllRanges();
-        sel.addRange(r);
-        U.toast("Texto selecionado, copie com o dedo");
-      }
-    })
-  );
+  if (!ns.toques && !ns.link)
+    row.append(
+      U.mkBtn("Copiar texto", "", async () => {
+        claim(it);
+        try {
+          await navigator.clipboard.writeText(ns.msg);
+          U.toast("Texto copiado");
+        } catch (_) {
+          const r = document.createRange();
+          r.selectNodeContents(msg);
+          const sel = getSelection();
+          sel.removeAllRanges();
+          sel.addRange(r);
+          U.toast("Texto selecionado, copie com o dedo");
+        }
+      })
+    );
   // ⏳ até quando vai o atendimento da família (o representante pode dar mais dias)
   if (it.etapa === "INTERESSADO" && it.prazoAtendimento) box.append(linhaPrazo(C, it, (patch, msg) => save(it, patch, msg)));
   // fotos do aluno direto do Google Drive (quando a pasta das prévias está ligada em Ajustes)

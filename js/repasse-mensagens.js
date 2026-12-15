@@ -33,7 +33,13 @@ export const comContatado = (it, c) => [...new Set([...contatados(it).map(chaveT
 // (28/11/2026) cada mensagem tem variações ({Oi|Olá}…): a escolha é fixa por aluno, contato e mensagem
 export function passo(it, c) {
   const p = passoBase(it, c);
-  if (p && p.msg) p.msg = girar(p.msg, [it.id || it.nome, (c && c.tel) || "", p.title].join("|"));
+  const chave = [it.id || it.nome, (c && c.tel) || "", p && p.title].join("|");
+  if (p && p.msg) p.msg = girar(p.msg, chave);
+  // (15/12/2026) 1º contato em 3 toques: cada mensagem curta sorteia a sua versão
+  if (p && p.toques) {
+    p.toques = p.toques.map((t, i) => girar(t, chave + "|toque" + i));
+    p.msg = p.toques.join("\n");
+  }
   return p;
 }
 function passoBase(it, c) {
@@ -47,47 +53,54 @@ function passoBase(it, c) {
   const quem = c && c.tipo === "Formando" ? "o seu ensaio de formatura" : `o ensaio de formatura de ${F}`;
   const onde = segDe(it) === "lf" ? title(it.escola) + ", este ano" : [title(it.escola), it.ano].filter(Boolean).join(", ");
   const t = it.tentativas || 0;
-  // lista única: quem está sendo vendido como Paspatur recebe o texto do Kit Paspatur de fotos
+  // (15/12/2026) venda única: a família recebe o link com os 3 kits (Kit Completo, Kit PR e Paspatur) e escolhe
   const pas = vendaDe(it) === "paspatur";
-  const KIT = pas ? "Kit Paspatur de fotos" : "Kit Recordação";
   const PECA = pas ? "kit" : "quadro";
+  const deF = c && c.tipo === "Formando" ? "" : " de " + F;
   const encerra = {
     title: "Encerrar com elegância",
     msg: `${cn || "Tudo bem"}, vou entender que agora não é o momento e não vou mais te incomodar. Se um dia quiser o ${PECA} ${c && c.tipo === "Formando" ? "da sua formatura" : "de " + F}, é só me chamar aqui! 💛`,
     then: { etapa: "NÃO QUER", days: -1 }
   };
-  const primeiraMsg = `${oi} {Tudo bem?|Tudo certo?|Como vai?} ${souEu}\n{Nós fizemos|Fizemos|A gente fez} ${quem} no colégio${onde ? " (" + onde + ")" : ""}, e as fotos ficaram {lindas|muito bonitas|incríveis}!\nO ${KIT} ${c && c.tipo === "Formando" ? "com as suas fotos" : "de " + F} já está pronto aqui no estúdio${pas ? "" : ": quadro 30x40 com moldura preta, 2 porta-retratos e as fotos digitais"}. {Posso te mandar uma foto de como ficou?|Quer ver uma foto de como ficou?|Posso te mostrar como ficou?} {😊|🥰|🙂}`;
+  // (15/12/2026) 1º contato em 3 toques curtos, um de cada vez (como uma pessoa escreve), sem link: link para quem
+  // nunca respondeu é o que mais gera denúncia de spam. O link com as fotos e os 3 kits só vai depois que responder.
+  const toques = [
+    `${oi} {Tudo bem?|Tudo certo?|Como vai?|Tudo bem por aí?} {😊|🙂|☺️}`,
+    `${souEu}\n{Nós fizemos|Fizemos|A gente fez} ${quem} no colégio${onde ? " (" + onde + ")" : ""}, e as fotos ficaram {lindas|muito bonitas|incríveis|um amor}!`,
+    `{Posso te mandar o link com as fotos e as opções de kit?|Quer que eu te mande o link para ver as fotos e os kits?|Posso te enviar as fotos para você ver como ficaram?|Quer ver como ficaram? Te mando o link com as fotos e os kits.} {😊|🥰|🙂}`
+  ];
   // outro contato (ex.: o pai, porque a mãe não respondeu) que ainda não recebeu nada: começa pela 1ª mensagem
   if ((it.etapa === "CONTATADO" || it.etapa === "INTERESSADO") && !jaRecebeu(it, c))
     return {
-      title: "1º contato com " + (c.tipo ? c.tipo.toLowerCase() : "este contato") + ": pedir para mandar a prévia",
+      title: "1º contato com " + (c.tipo ? c.tipo.toLowerCase() : "este contato") + " em 3 toques",
       primeiro: true,
-      msg: primeiraMsg,
+      toques,
       then: { etapa: it.etapa, days: 2 }
     };
   switch (it.etapa) {
     case "SEPARADO":
       return {
-        title: "1º contato: pedir para mandar a prévia",
+        title: "1º contato em 3 toques: oi, quem sou e a pergunta",
         primeiro: true,
-        msg: primeiraMsg,
+        toques,
         then: { etapa: "CONTATADO", days: 2, count: true }
       };
     case "CONTATADO":
       if (t <= 1)
         return {
           title: "2º contato: lembrar com carinho",
-          msg: `{Oi|Olá}${cn ? ", " + cn : ""}! {Passando só para saber|Só queria saber} se você viu minha mensagem sobre as fotos do ensaio de formatura${c && c.tipo === "Formando" ? "" : " de " + F} {😊|🙂} {Posso te mandar a prévia do ${PECA}?|Quer que eu te mande a prévia do ${PECA}?}`,
+          msg: `{Oi|Olá}${cn ? ", " + cn : ""}! {Passando só para saber|Só queria saber} se você viu minha mensagem sobre as fotos do ensaio de formatura${deF} {😊|🙂} {Posso te mandar o link com as fotos e os kits?|Quer que eu te mande o link para ver as fotos e os kits?}`,
           then: { etapa: "CONTATADO", days: 3, count: true }
         };
       return encerra;
     case "INTERESSADO": {
       const tI = it.tentInteresse || 0;
       if (tI === 0) {
+        // (15/12/2026) o link da prévia: as fotos e os 3 kits com os valores; a família escolhe e paga por ele
         return {
-          title: "Mandar a prévia e o preço",
-          mockup: true,
-          msg: `{Olha como fica|Veja como ficou|Ficou assim} o ${KIT} ${c && c.tipo === "Formando" ? "do seu ensaio" : "de " + F}! {😍|🥰}\n${pas ? "" : "• Quadro 30x40 com moldura preta\n• 2 porta-retratos 15x10\n• As fotos digitais do ensaio\n"}{Já está pronto, é só combinar a entrega!|Está prontinho, só falta combinar a entrega!} ${ofertaTxt(it)}.\nEntregamos ${entregaTxt()}. {Quer que eu separe o seu?|Posso separar o seu?}`,
+          title: "Mandar o link com as fotos e os 3 kits",
+          link: true,
+          msg: `{Aqui estão|Prontinho! Aqui estão|Olha só} as fotos${deF} e as opções de kit {💛|😍|🥰}\n{É só abrir, escolher o kit e pagar pelo próprio link (Pix ou cartão)|Abre o link, escolhe o kit e paga ali mesmo, no Pix ou no cartão}:\n[link]\nEntregamos ${entregaTxt()}. {Qualquer dúvida, é só me chamar!|Se tiver alguma dúvida, me chama aqui!} {😊|🙂}`,
           then: { etapa: "INTERESSADO", days: 2, countI: true }
         };
       }
@@ -100,7 +113,7 @@ function passoBase(it, c) {
             }
           : {
               title: "Follow-up da prévia",
-              msg: `{Oi|Olá}${cn ? ", " + cn : ""}! {Conseguiu ver a prévia do ${PECA}?|Deu para ver a prévia do ${PECA}?} {Se quiser, separo o seu hoje e já combinamos a entrega|Se gostar, já separo o seu e combinamos a entrega} {😊|🙂}`,
+              msg: `{Oi|Olá}${cn ? ", " + cn : ""}! {Conseguiu ver as fotos e os kits?|Deu para ver as fotos e os kits?} {Se ficou com alguma dúvida, me fala que eu te ajudo a escolher|Se quiser, te ajudo a escolher o kit} {😊|🙂}`,
               then: { etapa: "INTERESSADO", days: 3, countI: true }
             };
       return encerra;

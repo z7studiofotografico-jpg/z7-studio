@@ -57,5 +57,11 @@ export async function mandarLinkPagamento(C, it, o) {
   if (!o.precoTxt || /\[/.test(o.precoTxt)) return U.toast("Cadastre o preço do colégio antes de mandar o link de pagamento.");
   // as fotos da prévia do aluno (as mesmas da janela dele: site ou Drive); sem prévia, a página vai só com o Pagar
   const r = await semFicha(C, it, (await fotosParaLink(C, it)) || { folhas: [], fotos: [] });
-  return mandarLinkPrevia(C, it, r, Object.assign({}, o, { semFotos: true, mensagem: codigo => mensagemPagamento(it, codigo, o) }));
+  // (15/12/2026) o PR manda a sua própria mensagem (as fotos e os 3 kits); sem ela, a de pagamento
+  return mandarLinkPrevia(
+    C,
+    it,
+    r,
+    Object.assign({}, o, { semFotos: true, mensagem: o.mensagem || (codigo => mensagemPagamento(it, codigo, o)) })
+  );
 }
