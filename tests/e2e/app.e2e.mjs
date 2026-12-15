@@ -3880,13 +3880,23 @@ await cenario("Tabela de preço do PR: os 3 kits, iguais para todos os colégios
     "a tabela mostra os 3 kits com Pix e cartão: " + t.slice(0, 200)
   );
   ok(/Entrega grátis pelos Correios/.test(t) && /Frete à parte/.test(t), "mostra o frete de cada kit");
-  if (process.env.FOTOS) await sh.locator(".panel").screenshot({ path: process.env.FOTOS + "/tabela-kits.png" });
+  if (process.env.FOTOS) {
+    await pg.evaluate(() => document.body.classList.add("ver-valores"));
+    await pg.waitForTimeout(300);
+    await sh.locator(".panel").screenshot({ path: process.env.FOTOS + "/tabela-kits.png" });
+  }
   // o admin muda em ⚙️ Ajustes → PR · Kits
   await sh.getByRole("button", { name: "⚙️ Mudar os preços" }).click();
   await calmo(pg);
   const aj = pg.locator("#pKits");
   await aj.waitFor({ timeout: 8000 });
   ok((await aj.locator(".kit-linha[data-kit]").count()) === 3, "Ajustes: a tabela com os 3 kits");
+  if (process.env.FOTOS) {
+    await aj.scrollIntoViewIfNeeded();
+    await pg.evaluate(() => document.body.classList.add("ver-valores"));
+    await pg.waitForTimeout(300);
+    await aj.screenshot({ path: process.env.FOTOS + "/ajustes-kits.png" });
+  }
   await aj.getByLabel("Kit PR · pix").fill("250");
   ok(/Cartão: 3x de R\$ 99,90/.test(await aj.textContent()), "Ajustes: mostra a parcela do cartão");
   await pg.locator("#pSave").click();
@@ -5471,6 +5481,16 @@ await cenario("PR venda única (15/12/2026): os 3 kits juntos, pessoa da equipe 
       .click();
     await calmo(pg);
     ok((await store())["repasse/u1"].vendaComo === "completo", "marcou o Kit Completo");
+    if (process.env.FOTOS) {
+      await pg.evaluate(() => document.body.classList.add("ver-valores"));
+      await pg.waitForTimeout(300);
+      await ja.locator(".venda-como").screenshot({ path: process.env.FOTOS + "/kit-escolhido.png" });
+      await ja.getByRole("tab", { name: "Prévia e fotos" }).click();
+      await calmo(pg);
+      await ja.screenshot({ path: process.env.FOTOS + "/previas-quadro-paspatur.png" });
+      await ja.getByRole("tab", { name: "Resumo" }).click();
+      await calmo(pg);
+    }
     await pg
       .waitForFunction(() => /Completo/.test(document.querySelector(".venda-como [aria-pressed=true]")?.textContent || ""), null, {
         timeout: 4000
@@ -5921,6 +5941,12 @@ await cenario("PR sem preço por colégio: a tabela dos kits vale para todos e a
   const valor = sh.locator("select", { has: pg.locator("option", { hasText: "Outro valor" }) });
   ok((await kit.inputValue()) === "pr", "o kit começa no escolhido (Kit PR)");
   ok(/R\$\s*270,00 · Pix/.test(await valor.locator("option:checked").textContent()), "valor do Kit PR: R$ 270 no Pix");
+  if (process.env.FOTOS) {
+    await pg.evaluate(() => document.body.classList.add("ver-valores"));
+    await kit.selectOption("completo");
+    await pg.waitForTimeout(300);
+    await sh.locator(".panel").screenshot({ path: process.env.FOTOS + "/registrar-venda-kit.png" });
+  }
   await kit.selectOption("completo");
   ok(/R\$\s*360,00 · Pix/.test(await valor.locator("option:checked").textContent()), "trocou o kit: o valor vira o do Kit Completo");
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));

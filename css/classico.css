@@ -899,3 +899,61 @@ th {
 .kit-resumo .kit-frete-ok {
   color: #1f7a3d;
 }
+/* (15/12/2026) os 3 kits do aluno: uma linha de 3 botões iguais, nome em cima e valor embaixo */
+.venda-como {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  align-items: stretch;
+}
+.venda-como > small {
+  grid-column: 1 / -1;
+}
+.venda-como .kit-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 6px 4px;
+  min-width: 0;
+  line-height: 1.15;
+  text-align: center;
+}
+.venda-como .kit-chip span {
+  font-size: 0.82rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.venda-como .kit-chip small {
+  font-size: 0.74rem;
+  color: inherit;
+  opacity: 0.85;
+}
+/* Ajustes → Kits no celular: o nome do kit numa linha e os campos embaixo (nada corre para o lado) */
+@media (max-width: 560px) {
+  .kit-linha {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  }
+  .kit-linha b {
+    grid-column: 1 / -1;
+  }
+  .kit-linha.kit-cab span:first-child {
+    display: none;
+  }
+  .kit-linha.kit-cab span:last-child {
+    font-size: 0;
+  }
+  .kit-linha.kit-cab span:last-child::after {
+    content: "Frete";
+    font-size: 0.72rem;
+  }
+  .kit-frete span {
+    display: none;
+  }
+  .kit-parcela {
+    grid-column: 1 / -1;
+  }
+}

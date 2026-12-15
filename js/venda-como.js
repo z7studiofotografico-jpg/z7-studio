@@ -39,7 +39,9 @@ export function chaveVenda(it, aoTrocar) {
   const pode = podeTrocar(it);
   KITS.forEach(k => {
     const preco = precoTxt(Object.assign({}, it, { vendaComo: valorCampo(k) }));
-    const b = el("button", "chip chip-sm", `${ICONE_KIT[k]} ${NOME_VENDA[k]} · ${preco}`);
+    // nome em cima e o valor embaixo: os 3 cabem lado a lado no celular, sem quebrar torto
+    const b = el("button", "chip chip-sm kit-chip");
+    b.append(el("span", null, `${ICONE_KIT[k]} ${NOME_VENDA[k]}`), el("small", null, preco));
     b.type = "button";
     const sim = vendaDe(it) === k;
     b.setAttribute("aria-pressed", String(sim));

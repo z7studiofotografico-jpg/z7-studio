@@ -135,3 +135,19 @@ botão "Mudar ano" nas importações de Formatura/Paspatur, aba Vendidos (admin)
 
 - 10/11: "🗑️ Excluir esta foto" na foto ampliada (admin e equipe) → lixeira do Drive; anotado em fotosExcluidas.
   A conta Google de quem exclui precisa ser Editor da pasta das prévias.
+
+## 15/12/2026 — PR e Paspatur numa venda só (branch `unificar-pr-paspatur`, esperando a aprovação do Adriano)
+
+O vendedor pediu os valores todos juntos: quando o preço chega aos poucos, a família fica na defensiva.
+- **Os 3 kits**: Paspatur R$ 155 (2x de R$ 87), Kit PR R$ 270 (3x de R$ 99,90), Kit Completo R$ 360 (3x de R$ 133,30).
+  Cartão já com a taxa do link (~11%). Frete grátis pelos Correios (RJ) no Kit PR e no Completo; Paspatur em casa com
+  frete à parte (no colégio é grátis). Tabela única para todos os colégios: ⚙️ Ajustes → PR · Kits (`config/app.kits`),
+  padrão em `js/kits.js`. O preço do PR por colégio saiu (a Formatura continua com o preço de cada colégio).
+- **Aluno**: o campo `vendaComo` agora guarda o kit escolhido (`paspatur` | `completo`; vazio = Kit PR). Janela do
+  aluno com os 3 botões; prévias do quadro e do Paspatur sem preço na imagem (os valores vão juntos no link).
+- **Link da prévia** (`previasSite`, kit `kits`): as 3 opções com Pix e cartão; o `pagar.php` cobra o kit tocado e o
+  `pago.php` guarda o kit (`&k=`); o app marca o kit no aluno ao dar baixa.
+- Saíram: filtro Só PR / Só Paspatur, opção Paspatur no cadastro, "Mandar para o Paspatur", "Vender como".
+- **Para publicar**: 1) colar `firestore.rules` no Firebase (sem isso o link novo é recusado); 2) juntar a branch na `main`
+  (o app vai no GitHub Pages e a página da prévia sobe pelo "Páginas do site").
+- **Depois**: as frases do WhatsApp (`repasse-mensagens.js`) ainda falam só do Kit PR/Paspatur; refazer com as 3 opções.
