@@ -47,6 +47,7 @@ const CSS_ETIQUETA = `
 .etq .tt{font-size:9px;font-weight:700;margin-bottom:2px}
 .etq .dest{font-size:12px;line-height:1.45}
 .etq .dest b{font-size:13px}
+.etq .codaluno{display:inline-block;border:2px solid #000;border-radius:4px;padding:1px 8px;font-size:15px;font-weight:800;letter-spacing:1px;margin-bottom:4px}
 .etq .cepbox{display:flex;align-items:center;gap:8px;padding:6px 8px}
 .etq .cepbox svg{height:32px;flex:1}
 .etq .cepbox .cep{font-size:15px;font-weight:800;letter-spacing:1px}
@@ -75,6 +76,11 @@ function montarEtiqueta(d) {
   const bl = el("div", "bl lin");
   const dest = el("div", "dest");
   const linhaRua = [d.rua, d.numero].filter(Boolean).join(", ") + (d.complemento ? " — " + d.complemento : "");
+  // código do aluno em destaque, para identificar de quem é o kit na hora de organizar e postar
+  if (d.codigo) {
+    dest.append(el("div", "codaluno", String(d.codigo).toUpperCase()));
+    dest.append(document.createElement("br"));
+  }
   dest.append(el("b", null, d.nome || "Destinatário"));
   dest.append(document.createElement("br"));
   if (linhaRua.trim()) {
@@ -183,6 +189,7 @@ export function abrirEtiquetaEntrega(C, it, salvar) {
         servico: serv.value,
         rastreio: rast.value.trim(),
         cepRem: soCep(cepRem.value),
+        codigo: it.codigo || "",
         nome: it.nome,
         ...endA
       });
