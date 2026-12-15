@@ -132,43 +132,7 @@ export function show() {
             : ""
       );
   };
-  unsubs.push(
-    FS.onSnapshot(
-      // (15/12/2026) 100 dias para trás (antes 400): o banco grátis estourou o limite de leituras. Dá os 3 meses
-      // anteriores no calendário e os 90 dias da entrega das fotos
-      FS.query(col, FS.where("data", ">=", U.addDays(-DIAS_AGENDA)), FS.orderBy("data"), FS.limit(1200)),
-      snap => {
-        mudar({ items: snap.docs.map(d => Object.assign({ id: d.id }, d.data())) });
-        render();
-      },
-      e => erro(e, "agenda")
-    )
-  );
-  // Ensaios dos últimos 90 dias também, para acompanhar a entrega das fotos
-  if (vejoEnsaios())
-    unsubs.push(
-      FS.onSnapshot(
-        FS.query(colE, FS.where("data", ">=", U.addDays(-DIAS_AGENDA)), FS.orderBy("data"), FS.limit(2000)),
-        snap => {
-          // cancelados saem da agenda; o pedido de exclusão da equipe some para a equipe (o admin vê a pendência)
-          const todos = snap.docs
-            .map(d => Object.assign({ id: d.id }, d.data(), privados[d.id] || {}))
-            .filter(x => x.status !== "cancelado" && !(x.excluido && !C.isAdmin));
-          mudar({ ensaios: todos.filter(x => x.kind !== "pessoal" && x.data >= hoje) });
-          mudar({ comps: todos.filter(x => x.kind === "pessoal" && x.data >= hoje) });
-          // (os passados para a entrega das fotos continuam sendo os dos últimos 90 dias)
-          const d90 = U.addDays(-90);
-          mudar({
-            passados: todos.filter(
-              x => x.kind !== "pessoal" && x.data >= d90 && x.data < hoje && x.status !== "remarcar" && x.status !== "faltou"
-            )
-          });
-          mudar({ antigos: todos.filter(x => x.data < hoje && x.status !== "remarcar") });
-          render();
-        },
-        e => erro(e, "ensaios")
-      )
-    );
+  ouvirDatas(hoje, erro);
   // Assunto dos compromissos particulares: só os donos leem (coleção "privado")
   if (marco())
     unsubs.push(
@@ -561,8 +525,60 @@ function legendaEventos() {
   return l;
 }
 
-// quantos dias para trás a Agenda carrega (15/12/2026: antes 400; economiza leituras do banco)
-export const DIAS_AGENDA = 100;
+// (15/12/2026) agendamentos e ensaios: o último mês (o banco grátis estourou o limite de leituras). Para ver um mês
+// mais antigo, o calendário mostra o botão "📅 Carregar até …", que volta a ouvir a partir daquele mês.
+export const DIAS_AGENDA = 35;
+let carregarDesde = ""; // "" = o padrão (DIAS_AGENDA); "2026-08-01" = o mês que alguém pediu para carregar
+let datas = [];
+let ultimoErro = null;
+function ouvirDatas(hoje, erro) {
+  if (erro) ultimoErro = erro;
+  else erro = ultimoErro;
+  datas.forEach(f => f());
+  datas = [];
+  const padrao = U.addDays(-DIAS_AGENDA);
+  const desde = carregarDesde && carregarDesde < padrao ? carregarDesde : padrao;
+  const d90e = U.addDays(-90);
+  datas.push(
+    FS.onSnapshot(
+      FS.query(col, FS.where("data", ">=", desde), FS.orderBy("data"), FS.limit(1200)),
+      snap => {
+        mudar({ items: snap.docs.map(d => Object.assign({ id: d.id }, d.data())) });
+        render();
+      },
+      e => erro(e, "agenda")
+    )
+  );
+  // Ensaios dos últimos 90 dias também, para acompanhar a entrega das fotos
+  if (vejoEnsaios())
+    datas.push(
+      FS.onSnapshot(
+        // os ensaios: 90 dias, para a entrega das fotos continuar completa (pedido do Adriano)
+        FS.query(colE, FS.where("data", ">=", desde < d90e ? desde : d90e), FS.orderBy("data"), FS.limit(2000)),
+        snap => {
+          // cancelados saem da agenda; o pedido de exclusão da equipe some para a equipe (o admin vê a pendência)
+          const todos = snap.docs
+            .map(d => Object.assign({ id: d.id }, d.data(), privados[d.id] || {}))
+            .filter(x => x.status !== "cancelado" && !(x.excluido && !C.isAdmin));
+          mudar({ ensaios: todos.filter(x => x.kind !== "pessoal" && x.data >= hoje) });
+          mudar({ comps: todos.filter(x => x.kind === "pessoal" && x.data >= hoje) });
+          // (os passados para a entrega das fotos continuam sendo os dos últimos 90 dias)
+          const d90 = d90e;
+          mudar({
+            passados: todos.filter(
+              x => x.kind !== "pessoal" && x.data >= d90 && x.data < hoje && x.status !== "remarcar" && x.status !== "faltou"
+            )
+          });
+          mudar({ antigos: todos.filter(x => x.data < hoje && x.status !== "remarcar") });
+          render();
+        },
+        e => erro(e, "ensaios")
+      )
+    );
+  unsubs.push(...datas);
+}
+export const carregadoDesde = () => (carregarDesde && carregarDesde < U.addDays(-DIAS_AGENDA) ? carregarDesde : U.addDays(-DIAS_AGENDA));
+
 // ---------- Calendário do mês ----------
 function renderMes(box, ent) {
   const hoje = U.todayStr();
@@ -583,15 +599,20 @@ function renderMes(box, ent) {
   prx.setAttribute("aria-label", "Próximo mês");
   nav.append(ant, el("h3", "grp", `${MESES[m - 1]} ${y}`), prx);
   box.append(nav);
-  // mês mais antigo do que a Agenda carrega: avisa em vez de mostrar o mês vazio
-  if (`${y}-${U.pad(m)}-31` < U.addDays(-DIAS_AGENDA))
-    box.append(
-      el(
-        "p",
-        "hint",
-        `A Agenda mostra só os últimos ${DIAS_AGENDA} dias: os meses mais antigos não aparecem aqui (para economizar o banco).`
-      )
+  // mês mais antigo do que a Agenda carregou: em vez do mês vazio, o botão para carregar até ele
+  const iniMes = `${y}-${U.pad(m)}-01`;
+  if (iniMes < carregadoDesde()) {
+    const av = el("div", "notice");
+    av.append(
+      el("span", null, "A Agenda abre só com o último mês, para economizar o banco. "),
+      U.mkBtn(`📅 Carregar até ${MESES[m - 1]} ${y}`, "btn-sm btn-primary", () => {
+        carregarDesde = iniMes;
+        U.toast("Carregando…");
+        ouvirDatas(U.todayStr());
+      })
     );
+    box.append(av);
+  }
   const porDia = {};
   ent.forEach(it => {
     (porDia[it.data] = porDia[it.data] || []).push(it);

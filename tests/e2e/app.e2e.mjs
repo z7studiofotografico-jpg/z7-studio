@@ -5531,6 +5531,31 @@ await cenario("PR venda única (15/12/2026): os 3 kits juntos, pessoa da equipe 
     ok(!erros.length, "sem erros no console: " + erros.join(" | "));
   }
 });
+await cenario("Agenda (15/12/2026): abre com o último mês e carrega um mês mais antigo pelo botão", async () => {
+  const { pg, erros } = await abrir(ADRIANO, migrar(base));
+  await ir(pg, "#agenda");
+  await calmo(pg);
+  const voltar = pg.locator("#agCal .calnav button").first();
+  await voltar.waitFor({ timeout: 6000 });
+  await voltar.click();
+  await calmo(pg);
+  await voltar.click();
+  await calmo(pg);
+  const b = pg.locator("#agCal").getByRole("button", { name: /Carregar até/ });
+  ok((await b.count()) === 1, "2 meses atrás: aparece o botão Carregar até o mês");
+  if (process.env.FOTOS) await pg.locator("#agCal").screenshot({ path: process.env.FOTOS + "/agenda-carregar.png" });
+  await b.click();
+  await calmo(pg);
+  ok(
+    (await pg
+      .locator("#agCal")
+      .getByRole("button", { name: /Carregar até/ })
+      .count()) === 0,
+    "depois de carregar, o aviso some"
+  );
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
+
 await cenario("Nada corre para o lado (15/12/2026): telas principais no celular, sem botão saindo da tela", async () => {
   // a regra do Adriano: botões numa linha, menores para caber; nada com rolagem para o lado, no celular e no computador
   const { pg, erros } = await abrir(ADRIANO, migrar(base));
