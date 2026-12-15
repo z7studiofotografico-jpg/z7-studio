@@ -538,7 +538,8 @@ function ouvirDatas(hoje, erro) {
   datas = [];
   const padrao = U.addDays(-DIAS_AGENDA);
   const desde = carregarDesde && carregarDesde < padrao ? carregarDesde : padrao;
-  const d90e = U.addDays(-90);
+  // a entrega das fotos também: só o último mês (15/12/2026, a entrega pendente vem pelo site)
+  const d90e = padrao;
   datas.push(
     FS.onSnapshot(
       FS.query(col, FS.where("data", ">=", desde), FS.orderBy("data"), FS.limit(1200)),
@@ -553,7 +554,7 @@ function ouvirDatas(hoje, erro) {
   if (vejoEnsaios())
     datas.push(
       FS.onSnapshot(
-        // os ensaios: 90 dias, para a entrega das fotos continuar completa (pedido do Adriano)
+        // os ensaios: o mesmo período (a entrega das fotos usa o último mês)
         FS.query(colE, FS.where("data", ">=", desde < d90e ? desde : d90e), FS.orderBy("data"), FS.limit(2000)),
         snap => {
           // cancelados saem da agenda; o pedido de exclusão da equipe some para a equipe (o admin vê a pendência)
@@ -562,7 +563,7 @@ function ouvirDatas(hoje, erro) {
             .filter(x => x.status !== "cancelado" && !(x.excluido && !C.isAdmin));
           mudar({ ensaios: todos.filter(x => x.kind !== "pessoal" && x.data >= hoje) });
           mudar({ comps: todos.filter(x => x.kind === "pessoal" && x.data >= hoje) });
-          // (os passados para a entrega das fotos continuam sendo os dos últimos 90 dias)
+          // (os passados para a entrega das fotos: os do último mês)
           const d90 = d90e;
           mudar({
             passados: todos.filter(
