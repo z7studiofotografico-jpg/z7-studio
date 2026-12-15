@@ -69,7 +69,9 @@ async function contarEquipe() {
       return Object.assign({ n }, p);
     })
   );
-  contas = { chave, em: Date.now(), lista: lista.filter(p => p.n > 0).sort((a, b) => b.n - a.n) };
+  // (15/12/2026) todos da equipe aparecem, mesmo com 0 em andamento: antes quem zerava sumia da lista (ex.: o Roberto
+  // na Linha de Frente sem ninguém a trabalhar) e o admin perdia o caminho para os caídos e vendidos dele
+  contas = { chave, em: Date.now(), lista: lista.sort((a, b) => b.n - a.n || String(a.nome).localeCompare(String(b.nome))) };
   return contas.lista;
 }
 // c = a fileira das abas; abrir({ email, nome }) abre a aba da pessoa. Um botão só, "👥 Representantes": ao tocar,
@@ -89,7 +91,10 @@ export function botoesEquipe(c, abrir) {
     b.setAttribute("aria-pressed", String(!!aberta()));
   };
   b.onclick = () =>
-    escolherRepresentante(pessoas, aberta(), abrir, { dica: "Toque para ver os alunos da pessoa: negociando, a trabalhar e caídos." });
+    escolherRepresentante(pessoas, aberta(), abrir, {
+      dica: "Toque para ver os alunos da pessoa: negociando, a trabalhar e caídos. O número é o que está em andamento.",
+      vazio: "Ninguém da equipe com acesso a esta lista."
+    });
   c.append(b);
   desenhar(contas.chave === colNome() + "|" + seg ? contas.lista : []);
   contarEquipe()

@@ -3219,6 +3219,7 @@ await cenario("Para hoje de cada um · botão da pessoa · atividades da equipe"
       extra
     );
   const dados = Object.assign({}, base, {
+    "usuarios/zeca@equipe.com": { nome: "Zeca Zero", papel: "equipe", ativo: true, modulos: ["lf"] },
     "repasse/m1": al("MEU ALUNO", ADRIANO, "SEPARADO", dia(0)),
     "repasse/m2": al("SEM DONO", "", "SEPARADO", dia(0)),
     "repasse/m3": al("DO PEDRO HOJE", PEDRO, "SEPARADO", dia(0)),
@@ -3246,6 +3247,12 @@ await cenario("Para hoje de cada um · botão da pessoa · atividades da equipe"
   const chip = pg.locator(".sheet .chip-pessoa", { hasText: "Pedro" });
   await chip.waitFor({ timeout: 6000 });
   const nChip = Number((await chip.textContent()).match(/\((\d+)\)/)[1]);
+  // (15/12/2026) quem está sem nada em andamento também aparece, com (0): não some da lista
+  ok(
+    (await pg.locator(".sheet .chip-pessoa", { hasText: "Zeca" }).count()) === 1 &&
+      /\(0\)/.test(await pg.locator(".sheet .chip-pessoa", { hasText: "Zeca" }).textContent()),
+    "quem tem 0 em andamento continua na lista: " + (await pg.locator(".sheet .chips").last().textContent())
+  );
   await chip.click();
   await calmo(pg);
   ok(/👥 Pedro \(\d+\) ▾/.test(await pg.textContent("#rChips .chip-pessoa")), "o botão mostra quem está aberto");
