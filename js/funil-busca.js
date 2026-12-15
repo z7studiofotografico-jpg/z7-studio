@@ -3,8 +3,8 @@
 import * as U from "./util.js";
 
 // (15/12/2026) os horários em que o Funil busca os leads no servidor (o resto do tempo usa a cópia do aparelho)
-export const HORAS_BUSCA = [7, 12, 17];
-// o último horário de busca que já passou (antes das 7h, o das 17h de ontem)
+export const HORAS_BUSCA = [8, 12, 16];
+// o último horário de busca que já passou (antes das 8h, o das 16h de ontem)
 export function ultimaJanela(agora = new Date()) {
   const d = new Date(agora);
   const h = HORAS_BUSCA.filter(x => x <= d.getHours()).pop();

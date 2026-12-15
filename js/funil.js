@@ -612,7 +612,7 @@ export function syncLeads() {
     };
     // (15/12/2026) o banco grátis estourou o limite de leituras: o Funil não fica mais escutando o servidor.
     // A tela escuta só a cópia do aparelho (não custa nada e mostra na hora o que a pessoa mexe) e busca no servidor
-    // 3 vezes por dia (7h, 12h e 17h) ou no "🔄 Atualizar". O Adriano pediu: "3 vezes ao dia tá bom".
+    // 3 vezes por dia (8h, 12h e 16h) ou no "🔄 Atualizar". O Adriano pediu: "3 vezes ao dia tá bom".
     const consultas = [];
     const ouvir = (nome, q) => (
       consultas.push(q),
@@ -675,7 +675,7 @@ function ligar() {
     at.className = "btn btn-sm";
     at.id = "btnAtualizarFunil";
     at.textContent = "🔄 Atualizar";
-    at.title = "Busca os leads novos agora (sozinho, o Funil busca às 7h, 12h e 17h)";
+    at.title = "Busca os leads novos agora (sozinho, o Funil busca às 8h, 12h e 16h)";
     at.onclick = () => (buscarLeads ? buscarLeads(true) : null);
     $("btnNew").before(
       at,

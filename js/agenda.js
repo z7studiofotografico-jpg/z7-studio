@@ -134,8 +134,9 @@ export function show() {
   };
   unsubs.push(
     FS.onSnapshot(
-      // (11/11/2026: também o ano que passou, para ver os meses anteriores no calendário)
-      FS.query(col, FS.where("data", ">=", U.addDays(-400)), FS.orderBy("data"), FS.limit(1200)),
+      // (15/12/2026) 100 dias para trás (antes 400): o banco grátis estourou o limite de leituras. Dá os 3 meses
+      // anteriores no calendário e os 90 dias da entrega das fotos
+      FS.query(col, FS.where("data", ">=", U.addDays(-DIAS_AGENDA)), FS.orderBy("data"), FS.limit(1200)),
       snap => {
         mudar({ items: snap.docs.map(d => Object.assign({ id: d.id }, d.data())) });
         render();
@@ -147,7 +148,7 @@ export function show() {
   if (vejoEnsaios())
     unsubs.push(
       FS.onSnapshot(
-        FS.query(colE, FS.where("data", ">=", U.addDays(-400)), FS.orderBy("data"), FS.limit(2000)),
+        FS.query(colE, FS.where("data", ">=", U.addDays(-DIAS_AGENDA)), FS.orderBy("data"), FS.limit(2000)),
         snap => {
           // cancelados saem da agenda; o pedido de exclusão da equipe some para a equipe (o admin vê a pendência)
           const todos = snap.docs
@@ -560,6 +561,8 @@ function legendaEventos() {
   return l;
 }
 
+// quantos dias para trás a Agenda carrega (15/12/2026: antes 400; economiza leituras do banco)
+export const DIAS_AGENDA = 100;
 // ---------- Calendário do mês ----------
 function renderMes(box, ent) {
   const hoje = U.todayStr();
@@ -580,6 +583,15 @@ function renderMes(box, ent) {
   prx.setAttribute("aria-label", "Próximo mês");
   nav.append(ant, el("h3", "grp", `${MESES[m - 1]} ${y}`), prx);
   box.append(nav);
+  // mês mais antigo do que a Agenda carrega: avisa em vez de mostrar o mês vazio
+  if (`${y}-${U.pad(m)}-31` < U.addDays(-DIAS_AGENDA))
+    box.append(
+      el(
+        "p",
+        "hint",
+        `A Agenda mostra só os últimos ${DIAS_AGENDA} dias: os meses mais antigos não aparecem aqui (para economizar o banco).`
+      )
+    );
   const porDia = {};
   ent.forEach(it => {
     (porDia[it.data] = porDia[it.data] || []).push(it);
