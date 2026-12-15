@@ -390,7 +390,7 @@
       }
       @media (min-width: 860px) {
         .kits-lista {
-          grid-template-columns: 1fr 1fr 1.12fr;
+          grid-template-columns: 1.12fr 1fr 1fr;
           align-items: stretch;
         }
       }
@@ -584,27 +584,32 @@
           ZAP = "5521998817771",
           AMOSTRAS = "https://app.z7studio.com.br/amostras/";
         // (15/12/2026) o link do PR (kit "kits") mostra as 3 opções juntas; os links antigos, um kit só
+        // (15/12/2026) do mais completo ao mais barato: o Kit Completo em primeiro, para chamar mais atenção
         var OPCOES = [
           {
-            k: "paspatur",
-            suf: "Pas",
-            nome: "Paspatur",
-            arq: "paspatur",
-            itens: ["Livro de fotos “Recordação Escolar”", "11 fotos impressas, da 29x21 às 4x3", "As fotos digitais"]
+            k: "completo",
+            suf: "Comp",
+            nome: "Kit Completo",
+            arq: "quadro",
+            itens: ["Quadro 30x40 com moldura", "2 porta-retratos 10x15", "O livro de fotos Paspatur", "As fotos digitais"]
           },
           {
             k: "pr",
             suf: "PR",
             nome: "Kit PR",
             arq: "quadro",
-            itens: ["Quadro 30x40 com moldura preta", "2 porta-retratos 10x15", "As fotos digitais"]
+            itens: ["Quadro 30x40 com moldura", "2 porta-retratos 10x15", "As fotos digitais"]
           },
           {
-            k: "completo",
-            suf: "Comp",
-            nome: "Kit Completo",
-            arq: "quadro",
-            itens: ["Quadro 30x40 com moldura preta", "2 porta-retratos 10x15", "O livro de fotos Paspatur", "As fotos digitais"]
+            k: "paspatur",
+            suf: "Pas",
+            nome: "Paspatur",
+            arq: "paspatur",
+            itens: [
+              "Livro de fotos “Recordação Escolar”",
+              "12 fotos impressas: 1 de 21x29, 2 de 10x15, 3 de 5x7 e 6 de 3x4",
+              "Fotos digitais à parte: R$ 7 cada"
+            ]
           }
         ];
         var KITS = {
@@ -616,7 +621,7 @@
           paspatur: {
             nome: "Kit Paspatur",
             arq: "paspatur",
-            itens: ["Livro A4 de recordação escolar", "1 foto 29x21 e 1 foto 21x15", "3 fotos 7x5 e 6 fotos 4x3"]
+            itens: ["Livro A4 de recordação escolar", "1 foto 21x29 e 2 fotos 10x15", "3 fotos 5x7 e 6 fotos 3x4"]
           }
         };
         var main = document.getElementById("conteudo");
@@ -760,6 +765,10 @@
         function htmlKits(d, linkZap) {
           var frete = String(d.frete || "").split(","),
             valores = {};
+          // os valores antes do laço: o Kit Completo vem primeiro e precisa dos outros dois para mostrar a economia
+          OPCOES.forEach(function (o) {
+            valores[o.k] = reais(d["preco" + o.suf]);
+          });
           var h = '<section class="kits" id="pagar" aria-labelledby="kitsTitulo">';
           h += '<h2 id="kitsTitulo">Escolha o seu kit</h2>';
           h += "<p>As fotos são as mesmas nos três. Muda o que vem impresso.</p>";
@@ -770,7 +779,6 @@
               cart = reais(cartTxt),
               vz = Number((cartTxt.match(/(\d{1,2})\s*x\s*sem juros/i) || [])[1]) || 0,
               parc = cart && vz > 1 ? Math.ceil(Math.round(cart * 100) / vz) / 100 : 0;
-            valores[o.k] = pix;
             if (!pix) return;
             var classe = "kit " + o.k + (d.destaque === o.k && o.k !== "pr" ? " escolhido" : "");
             h += '<article class="' + classe + '" aria-label="' + esc(o.nome) + '">';

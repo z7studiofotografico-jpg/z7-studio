@@ -6,7 +6,8 @@
 // Cartão: o link da InfinitePay cobra uns 11%, então o preço do cartão já tem a taxa (a sobra fica quase igual à do Pix).
 // Frete: o Kit PR e o Kit Completo vão pelos Correios sem custo para todo o RJ; o Paspatur em casa tem frete à parte
 // (a sobra dele não aguenta o frete). Entrega no colégio é grátis para todos.
-export const KITS = ["paspatur", "pr", "completo"];
+// a ordem em que aparecem (15/12/2026): do mais completo ao mais barato, o Kit Completo em primeiro para chamar atenção
+export const KITS = ["completo", "pr", "paspatur"];
 export const KITS_PADRAO = {
   paspatur: { pix: 155, cartao: 174, parcelas: 2, freteGratis: false },
   pr: { pix: 270, cartao: 299.7, parcelas: 3, freteGratis: true },
@@ -14,11 +15,16 @@ export const KITS_PADRAO = {
 };
 export const NOME_KIT = { paspatur: "Paspatur", pr: "Kit PR", completo: "Kit Completo" };
 export const ICONE_KIT = { paspatur: "🎞️", pr: "🖼️", completo: "⭐" };
-// o que vai em cada kit (o mesmo texto no app e na página da prévia)
+// o que vai em cada kit (o mesmo texto da página da prévia). A cor da moldura não aparece: se um dia trocar, não
+// precisa mudar o sistema. O Paspatur não leva as fotos digitais (cada uma sai a R$ 7, à parte).
 export const ITENS_KIT = {
-  paspatur: ['Livro de fotos "Recordação Escolar" com calendário', "As fotos digitais"],
-  pr: ["Quadro 30x40 com moldura preta", "2 porta-retratos 10x15", "As fotos digitais"],
-  completo: ["Quadro 30x40 com moldura preta", "2 porta-retratos 10x15", 'Livro de fotos "Recordação Escolar"', "As fotos digitais"]
+  completo: ["Quadro 30x40 com moldura", "2 porta-retratos 10x15", 'Livro de fotos "Recordação Escolar"', "As fotos digitais"],
+  pr: ["Quadro 30x40 com moldura", "2 porta-retratos 10x15", "As fotos digitais"],
+  paspatur: [
+    'Livro de fotos "Recordação Escolar"',
+    "12 fotos impressas: 1 de 21x29, 2 de 10x15, 3 de 5x7 e 6 de 3x4",
+    "Fotos digitais à parte: R$ 7 cada"
+  ]
 };
 
 // o kit do aluno: "paspatur", "completo" ou "pr" (o padrão)

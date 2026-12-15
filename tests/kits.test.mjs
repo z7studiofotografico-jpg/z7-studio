@@ -5,8 +5,16 @@ import { KITS, kitDe, tabelaKits, precosDoKit, camposLinkKits, parcelaTxt, texto
 import { dadosLink } from "../js/link-previa.js";
 import { patchPago } from "../js/pagamentos-site.js";
 
-test("os 3 kits, na ordem da mensagem (do mais barato ao mais completo)", () => {
-  assert.deepEqual(KITS, ["paspatur", "pr", "completo"]);
+test("os 3 kits, do mais completo ao mais barato (o Kit Completo em primeiro)", () => {
+  assert.deepEqual(KITS, ["completo", "pr", "paspatur"]);
+});
+
+test("os itens: sem a cor da moldura; o Paspatur sem as fotos digitais (R$ 7 cada) e com as 12 fotos", async () => {
+  const { ITENS_KIT } = await import("../js/kits.js");
+  assert.ok(!JSON.stringify(ITENS_KIT).includes("preta"));
+  assert.ok(!ITENS_KIT.paspatur.includes("As fotos digitais"));
+  assert.ok(ITENS_KIT.paspatur.some(x => /R\$ 7 cada/.test(x)));
+  assert.ok(ITENS_KIT.paspatur.some(x => /1 de 21x29, 2 de 10x15, 3 de 5x7 e 6 de 3x4/.test(x)));
 });
 
 test("valores padrão: Pix, cartão com a taxa do link e parcelas", () => {
@@ -53,7 +61,7 @@ test("o link do PR leva as 3 opções no formato que a página e o pagar.php lee
   assert.equal(c.precoPas, "R$ 155,00");
   assert.equal(c.cartaoPR, "R$ 299,70 no cartão · até 3x sem juros");
   assert.equal(c.precoComp, "R$ 360,00");
-  assert.equal(c.frete, "pr,completo");
+  assert.equal(c.frete, "completo,pr");
   assert.equal(c.preco, c.precoPR);
   assert.equal(textosDoKit({}, "paspatur").cartao, "R$ 174,00 no cartão · até 2x sem juros");
   // tamanhos que as regras do banco conferem

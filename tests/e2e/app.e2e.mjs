@@ -5472,7 +5472,7 @@ await cenario("PR venda única (15/12/2026): os 3 kits juntos, pessoa da equipe 
     let ja = pg.locator(".sheet.janela-aluno, .janela-aluno").last();
     const nomes = await ja.locator(".venda-como button").allTextContents();
     ok(
-      nomes.length === 3 && /Paspatur.*155/.test(nomes[0]) && /Kit PR.*270/.test(nomes[1]) && /Kit Completo.*360/.test(nomes[2]),
+      nomes.length === 3 && /Kit Completo.*360/.test(nomes[0]) && /Kit PR.*270/.test(nomes[1]) && /Paspatur.*155/.test(nomes[2]),
       "os 3 kits com o valor de cada: " + nomes.join(" | ")
     );
     await ja
