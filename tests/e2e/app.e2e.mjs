@@ -31,8 +31,8 @@ const srv = http
     }
     fs.createReadStream(f).pipe(r);
   })
-  .listen(8790);
-const URLAPP = "http://localhost:8790/index.html";
+  .listen(Number(process.env.PORTA) || 8790);
+const URLAPP = `http://localhost:${Number(process.env.PORTA) || 8790}/index.html`;
 // No GitHub usa o Chromium que o Playwright instala; aqui, o que já vem na máquina (se houver)
 const exe = process.env.CHROMIUM || (fs.existsSync("/opt/pw-browsers/chromium") ? "/opt/pw-browsers/chromium" : undefined);
 const browser = await chromium.launch({ executablePath: exe, args: ["--headless=new"], headless: false });
@@ -415,7 +415,11 @@ function migrar(dados) {
 }
 async function abrir(email, dados, opc = {}) {
   const ctx = await browser.newContext(
-    Object.assign({ viewport: { width: 420, height: 900 }, serviceWorkers: "block" }, opc.userAgent ? { userAgent: opc.userAgent } : {})
+    Object.assign(
+      // DPR=3 tira os prints em alta resolução (para vídeos e materiais); o padrão continua 1
+      { viewport: { width: 420, height: 900 }, serviceWorkers: "block", deviceScaleFactor: Number(process.env.DPR) || 1 },
+      opc.userAgent ? { userAgent: opc.userAgent } : {}
+    )
   );
   abertos.push(ctx);
   const pg = await ctx.newPage();
@@ -2662,7 +2666,7 @@ await cenario("PR: mãe não respondeu, mandar para o pai começa pela 1ª mensa
   const t = await cartao.locator(".next").textContent();
   await cartao.screenshot({ path: (process.env.FOTOS || "/tmp") + "/pr-pai-1.png" });
   ok(
-    /1º contato com pai/.test(t) && /(Posso te mandar uma foto|Quer ver uma foto|Posso te mostrar como ficou)/.test(t) && !/R\$/.test(t),
+    /1º contato com pai/.test(t) && /(link com as fotos|fotos e os kits|ver como ficaram)/.test(t) && !/R\$/.test(t) && !/https?:/.test(t),
     "pai ainda não recebeu: vai a 1ª mensagem, sem preço"
   );
   await cartao.getByRole("button", { name: /^Mãe/ }).click();
