@@ -16,6 +16,18 @@ const N_ALTA = 0.5,
   N_MEDIA = 0.42;
 const MAX_REF = 5; // fotos por aluno para montar a referência
 
+// (16/12/2026) só os rostos do primeiro plano: quem aparece pequeno no fundo da foto de outro aluno não ganha a foto
+// (rosto com menos de 1/4 da área do maior rosto da foto fica de fora). Foto de turma: os rostos têm tamanho parecido.
+export function rostosDaFrente(rostos, prop = 0.25) {
+  const bons = (rostos || []).filter(r => r.emb && r.box);
+  if (!bons.length) return [];
+  const maior = Math.max(...bons.map(r => r.box.w * r.box.h));
+  return bons.filter(r => r.box.w * r.box.h >= maior * prop);
+}
+// (16/12/2026) a mesma foto não é copiada duas vezes para o mesmo aluno, mesmo rodando de novo: cada pasta guarda a
+// lista do que já recebeu (arquivo ".copiadas-evento.txt", com o nome e o tamanho da foto original)
+export const chaveCopia = file => `${file.name}|${file.size}`;
+
 // o rosto maior (principal) de uma foto; null se não achar rosto
 async function rostoPrincipal(file) {
   const { rostos } = await rostosDaFoto(file);
@@ -59,6 +71,20 @@ async function mini(file, lado = 120) {
   } catch (_) {
     return "";
   }
+}
+async function lerCopiadas(dir) {
+  try {
+    const f = await (await dir.getFileHandle(".copiadas-evento.txt")).getFile();
+    return new Set((await f.text()).split("\n").filter(Boolean));
+  } catch (_) {
+    return new Set();
+  }
+}
+async function gravarCopiadas(dir, set) {
+  const h = await dir.getFileHandle(".copiadas-evento.txt", { create: true });
+  const w = await h.createWritable();
+  await w.write([...set].join("\n"));
+  await w.close();
 }
 async function copiarPara(destinoDir, nomeNovo, file) {
   const nh = await destinoDir.getFileHandle(nomeNovo, { create: true });
@@ -169,7 +195,9 @@ export function abrirReconhecimento(C, inst) {
       }
 
       inpEv.addEventListener("change", () => {
-        estado.eventos = [...inpEv.files].filter(f => FOTO.test(f.name));
+        // a mesma foto escolhida duas vezes conta uma vez só
+        const vistas = new Set();
+        estado.eventos = [...inpEv.files].filter(f => FOTO.test(f.name) && !vistas.has(chaveCopia(f)) && vistas.add(chaveCopia(f)));
         if (estado.eventos.length) reconhecer();
       });
 
@@ -186,7 +214,7 @@ export function abrirReconhecimento(C, inst) {
             const { rostos } = await rostosDaFoto(file);
             // cada rosto da foto vira um aluno: foto de turma/dupla entra na pasta de TODOS os reconhecidos
             const melhorPorAluno = new Map();
-            for (const r of rostos || [])
+            for (const r of rostosDaFrente(rostos))
               if (r.emb) {
                 const m = maisParecido(r.emb, estado.centros);
                 if (m.qual >= 0 && (!melhorPorAluno.has(m.qual) || m.nota > melhorPorAluno.get(m.qual))) melhorPorAluno.set(m.qual, m.nota);
@@ -260,7 +288,8 @@ export function abrirReconhecimento(C, inst) {
             if (r.matches.length) r.matches.forEach(m => (porAluno.get(m.nome) || porAluno.set(m.nome, []).get(m.nome)).push(r));
             else conferir.push(r);
           });
-          let copiadas = 0;
+          let copiadas = 0,
+            repetidas = 0;
           for (const [nome, rs] of porAluno) {
             const aluno = estado.alunos.find(a => a.nome === nome);
             if (!aluno) continue;
@@ -269,20 +298,39 @@ export function abrirReconhecimento(C, inst) {
               ? estado.profDir || (await estado.dir.getDirectoryHandle("Professores", { create: true }))
               : await aluno.h.getDirectoryHandle("evento", { create: true });
             let n = (await fotosDaPasta(destino)).length;
+            const ja = await lerCopiadas(destino);
+            const novas = [];
             for (const r of rs) {
+              if (ja.has(chaveCopia(r.file))) {
+                repetidas++;
+                continue;
+              }
               n++;
               const ext = (r.file.name.match(/\.[a-z0-9]+$/i) || [".jpg"])[0];
               await copiarPara(destino, `${nome} - evento (${n})${ext}`, r.file);
+              ja.add(chaveCopia(r.file));
+              novas.push(chaveCopia(r.file));
               copiadas++;
             }
+            if (novas.length) await gravarCopiadas(destino, ja);
           }
           if (conferir.length) {
             const conf = await estado.dir.getDirectoryHandle("_conferir", { create: true });
-            for (const r of conferir) await copiarPara(conf, r.file.name, r.file);
+            const ja = await lerCopiadas(conf);
+            for (const r of conferir)
+              if (!ja.has(chaveCopia(r.file))) {
+                await copiarPara(conf, r.file.name, r.file);
+                ja.add(chaveCopia(r.file));
+              }
+            await gravarCopiadas(conf, ja);
           }
           U.toast(`${copiadas} foto(s) copiada(s)` + (conferir.length ? ` · ${conferir.length} em _conferir` : ""));
-          aviso(`Pronto! ${copiadas} copiadas para /evento` + (conferir.length ? ` e ${conferir.length} em _conferir.` : "."));
-          bGravar.disabled = false;
+          aviso(
+            `Pronto! ${copiadas} copiadas para /evento` +
+              (repetidas ? ` · ${repetidas} já estavam lá (não copiei de novo)` : "") +
+              (conferir.length ? ` e ${conferir.length} em _conferir.` : ".")
+          );
+          // fica desligado até reconhecer outras fotos (dois toques não copiam duas vezes)
         } catch (e) {
           C.handleErr(e);
           bGravar.disabled = false;

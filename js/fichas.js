@@ -342,8 +342,16 @@ export function abrirCadastroAutomatico(C, colNome = "") {
       const bEvento = U.mkBtn("🧑‍🤝‍🧑 Reconhecer fotos do evento", "btn-sm", () =>
         import("./reconhecimento-rosto.js").then(m => m.abrirReconhecimento(C)).catch(e => C.handleErr(e))
       );
+      // 🎨 (16/12/2026) editar as fotos no Photoshop ANTES de separar (nenhuma foto é editada duas vezes)
+      const bEditar = U.mkBtn("🎨 Editar em lote (Photoshop)", "btn-sm", () =>
+        import("./editar-lote.js").then(m => m.abrirEditarLote()).catch(e => C.handleErr(e))
+      );
+      // 🔎 (16/12/2026) conferir à mão as pastas dos alunos: repetidas e fotos de outro aluno (sem créditos do Claude)
+      const bConferir = U.mkBtn("🔎 Conferir as pastas dos alunos", "btn-sm", () =>
+        import("./conferir-pastas.js").then(m => m.abrirConferirPastas(C)).catch(e => C.handleErr(e))
+      );
       const acoes = el("div", "eb-bts");
-      acoes.append(bSep, bRosto, bEvento, bAlu, bFaltou);
+      acoes.append(bEditar, bSep, bRosto, bEvento, bConferir, bAlu, bFaltou);
       p.append(acoes, bPastas, lista, U.mkBtn("Fechar", "", close));
       const { FS, db } = C;
       async function montar() {
