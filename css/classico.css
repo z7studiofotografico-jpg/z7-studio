@@ -1185,6 +1185,13 @@ html body .btn.btn-laranja.btn-laranja:not(.btn-primary):not(.btn-verde):hover {
   gap: 6px;
   margin-bottom: 10px;
 }
+.central-entregas .central-avulsa-manual {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #eee;
+}
 .central-entregas .entrega-origem {
   background: #fff6ec;
   border: 1px solid #f3c99a;

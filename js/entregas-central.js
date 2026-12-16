@@ -237,6 +237,8 @@ export async function abrirCentral(C, ctx) {
     carregando = false;
     desenhar();
     sincronizarEntregas(C, FS, db, true);
+    // já traz o número das Avulsas assim que a Central abre (uma consulta só, em segundo plano)
+    if (!avulsas) carregarAvulsas();
   }
   async function carregarAvulsas() {
     avulsas = [];
@@ -412,15 +414,76 @@ export async function abrirCentral(C, ctx) {
     }
   }
 
+  // enviar fotos avulsas para quem já comprou, uma troca, ou alguém que não está na lista:
+  // digita o nome (e o WhatsApp, se tiver) e escolhe as fotos no computador.
+  function enviarAvulsaManual() {
+    sheet(
+      "➕ Enviar fotos avulsas",
+      (p, close) => {
+        p.append(
+          el(
+            "p",
+            "hint",
+            "Para quem já comprou e quer fotos extras, uma troca, ou alguém que não está na lista. Digite o nome (e o WhatsApp, se tiver) e depois escolha as fotos no computador."
+          )
+        );
+        const campo = (rot, ph) => {
+          const f = el("label", "field");
+          const i = el("input");
+          i.placeholder = ph;
+          f.append(el("span", "", rot), i);
+          p.append(f);
+          return i;
+        };
+        const nome = campo("Nome do cliente", "Ex.: Agatha Souza");
+        const tel = campo("WhatsApp (opcional)", "Ex.: 21 99999-0000");
+        const a = el("div", "panel-actions");
+        const f = el("button", "btn", "Fechar");
+        f.type = "button";
+        f.onclick = close;
+        a.append(
+          f,
+          U.mkBtn("Continuar →", "btn-primary", () => {
+            const n = nome.value.trim();
+            if (!n) return U.toast("Digite o nome do cliente");
+            close();
+            abrirEntregaSite(C, {
+              nome: n,
+              tel: tel.value.trim(),
+              deQue: "",
+              tipo: "avulsa",
+              gravar: () => Promise.resolve(),
+              aoMandar: () => {}
+            });
+          })
+        );
+        p.append(a);
+      },
+      { div: true }
+    );
+  }
+  function barraAvulsaManual() {
+    const box = el("div", "central-avulsa-manual");
+    box.append(
+      el(
+        "p",
+        "hint",
+        "Quer mandar avulsas para quem já comprou (ex.: Agatha), uma troca, ou alguém que não está na lista? Use o botão: digite o nome e escolha as fotos no computador."
+      ),
+      U.mkBtn("➕ Enviar avulsa para outro aluno", "btn-primary", () => enviarAvulsaManual())
+    );
+    return box;
+  }
+
   function desenhar() {
     if (!corpo) return;
     const ab = separarSite(site, hoje());
     const abas = [
       ["enviar", "Para enviar", enviar.length],
       ["site", "No site", ab.site.length],
-      ["lembrar", "⏰ Lembrar", ab.lembrar.length],
-      ["entregues", "Entregues", ab.entregues.length],
       ["avulsas", "🛒 Avulsas", avulsas ? avulsas.length : "…"],
+      ["entregues", "Entregues", ab.entregues.length],
+      ["lembrar", "⏰ Lembrar", ab.lembrar.length],
       ["relatorio", "📄 Relatório", ""]
     ];
     chips.textContent = "";
@@ -526,6 +589,7 @@ export async function abrirCentral(C, ctx) {
       pintar();
     };
     pintar();
+    if (aba === "avulsas") corpo.append(barraAvulsaManual());
     corpo.append(lista);
   }
 
