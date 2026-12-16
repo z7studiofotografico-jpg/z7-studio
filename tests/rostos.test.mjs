@@ -35,6 +35,19 @@ test("agrupar: um rosto sozinho vira um grupo só dele", () => {
   assert.ok(grupos.some(g => g.length === 1 && g[0] === 2));
 });
 
+test("agrupar: não encadeia — A~B e B~C não podem juntar A e C quando A e C são diferentes", () => {
+  const ang = t => norm([Math.cos(t), Math.sin(t), 0]);
+  const itens = [
+    { id: "A", emb: ang(0) },
+    { id: "B", emb: ang(0.9) },
+    { id: "C", emb: ang(1.8) }
+  ];
+  // A·B ≈ 0,62 e B·C ≈ 0,62 (passam do limiar), mas A·C ≈ -0,23 (bem abaixo): A e C não são a mesma pessoa
+  const grupos = agrupar(itens, 0.42);
+  const g = id => grupos.findIndex(x => x.includes(id));
+  assert.notEqual(g("A"), g("C"), "A e C são diferentes e não podem cair no mesmo aluno");
+});
+
 test("maisParecido acha o aluno certo para uma foto nova", () => {
   const a = norm([1, 0, 0]),
     b = norm([0, 1, 0]);
@@ -62,8 +75,8 @@ test("rostos reais: pares muito parecidos ficam juntos; muito diferentes, separa
   for (let i = 0; i < itens.length; i++)
     for (let j = i + 1; j < itens.length; j++) {
       const s = parecido(itens[i].emb, itens[j].emb);
-      if (s >= 0.6) (altos++, assert.equal(g(itens[i].id), g(itens[j].id), `${itens[i].id} e ${itens[j].id} deviam estar juntos`));
-      if (s <= 0.15) (baixos++, assert.notEqual(g(itens[i].id), g(itens[j].id), `${itens[i].id} e ${itens[j].id} não podiam juntar`));
+      if (s >= 0.6) altos++, assert.equal(g(itens[i].id), g(itens[j].id), `${itens[i].id} e ${itens[j].id} deviam estar juntos`);
+      if (s <= 0.15) baixos++, assert.notEqual(g(itens[i].id), g(itens[j].id), `${itens[i].id} e ${itens[j].id} não podiam juntar`);
     }
   assert.ok(altos > 5 && baixos > 20, "o conjunto de teste precisa de pares claros dos dois tipos");
 });

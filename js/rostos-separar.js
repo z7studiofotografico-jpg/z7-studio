@@ -3,28 +3,59 @@
 // Esta parte é só a conta (agrupar e ler as pastas); a tela e o cadastro ficam em outros arquivos.
 import { rostosDaFoto } from "./rostos-motor.js";
 
-// Agrupa rostos parecidos (um grupo por pessoa). itens = [{ id, emb }]; emb já vem normalizado (tamanho 1).
-// Liga dois rostos quando a semelhança passa do limiar; segue as ligações (A~B e B~C ficam juntos).
+// Agrupa rostos por pessoa SEM encadear: cada rosto entra no aluno (o centro do grupo) mais parecido, se passar do
+// limiar; senão abre um aluno novo. Assim A~B~C não junta A e C quando eles não se parecem — era o defeito do
+// encadeamento (ligação simples), que fundia dois alunos parecidos por causa de uma foto "quase igual" no meio.
 // SFace: mesma pessoa ~0,5–0,9; pessoas diferentes ~0–0,3 — então 0,42 separa com folga.
 export function agrupar(itens, limiar = 0.42) {
-  const n = itens.length;
-  const pai = itens.map((_, i) => i);
-  const achar = i => {
-    while (pai[i] !== i) (pai[i] = pai[pai[i]]), (i = pai[i]);
-    return i;
-  };
-  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (parecido(itens[i].emb, itens[j].emb) >= limiar) pai[achar(i)] = achar(j);
-  const grupos = new Map();
-  for (let i = 0; i < n; i++) {
-    const r = achar(i);
-    (grupos.get(r) || grupos.set(r, []).get(r)).push(itens[i].id);
-  }
-  return [...grupos.values()];
+  return nucleo(itens, limiar, 0, false).grupos.map(g => g.ids);
 }
 export function parecido(a, b) {
   let s = 0;
   for (let i = 0; i < a.length; i++) s += a[i] * b[i];
   return s;
+}
+// o núcleo do agrupamento por centro, sem encadeamento. Com duvidar=true, um rosto que fica ENTRE dois alunos
+// (parecido com os dois, diferença menor que a margem) não é chutado para nenhum: entra na lista "duvidas" (→ _conferir).
+function nucleo(itens, limiar, margem, duvidar) {
+  const grupos = [];
+  const duvidas = [];
+  for (const it of itens) {
+    let s1 = -1,
+      c1 = -1,
+      s2 = -1,
+      c2 = -1;
+    for (let i = 0; i < grupos.length; i++) {
+      const s = parecido(it.emb, grupos[i].centro);
+      if (s > s1) (s2 = s1), (c2 = c1), (s1 = s), (c1 = i);
+      else if (s > s2) (s2 = s), (c2 = i);
+    }
+    if (c1 >= 0 && s1 >= limiar) {
+      if (duvidar && c2 >= 0 && s2 >= limiar && s1 - s2 < margem) {
+        duvidas.push(it.id);
+        continue;
+      }
+      juntar(grupos[c1], it);
+    } else grupos.push(abrir(it));
+  }
+  return { grupos, duvidas };
+}
+function abrir(it) {
+  const soma = Float32Array.from(it.emb);
+  return { ids: [it.id], soma, centro: unitario(soma) };
+}
+function juntar(g, it) {
+  for (let i = 0; i < g.soma.length; i++) g.soma[i] += it.emb[i];
+  g.centro = unitario(g.soma);
+  g.ids.push(it.id);
+}
+function unitario(v) {
+  let n = 0;
+  for (let i = 0; i < v.length; i++) n += v[i] * v[i];
+  n = Math.sqrt(n) || 1;
+  const o = new Float32Array(v.length);
+  for (let i = 0; i < v.length; i++) o[i] = v[i] / n;
+  return o;
 }
 // o rosto mais perto de um grupo já formado (para encaixar uma foto de formatura em cada aluno do ensaio)
 export function maisParecido(emb, centros) {
@@ -81,8 +112,9 @@ export async function lerPastas(dirs, aviso) {
 }
 
 // Monta os alunos a partir das fotos lidas (modo ensaio: cada foto é de um aluno).
-// Cada foto entra no aluno do seu rosto maior; fotos sem rosto, ou com rosto que não casou com ninguém, vão para "conferir".
-export function montarAlunos(fotos, limiar = 0.42) {
+// Cada foto entra no aluno do seu rosto maior. Fotos sem rosto vão para "semRosto"; fotos cujo rosto fica entre dois
+// alunos parecidos vão para "conferir" (em vez de serem chutadas para o aluno errado). As duas viram o monte _conferir.
+export function montarAlunos(fotos, limiar = 0.42, margem = 0.08) {
   // um "rosto principal" por foto que tem rosto (o maior); as fotos sem rosto ficam de lado
   const principais = [];
   const semRosto = [];
@@ -90,12 +122,13 @@ export function montarAlunos(fotos, limiar = 0.42) {
     const bons = (f.rostos || []).filter(r => r.emb);
     if (!bons.length) return semRosto.push(idx);
     const maior = bons.reduce((a, b) => (a.box.w * a.box.h >= b.box.w * b.box.h ? a : b));
-    principais.push({ id: idx, emb: maior.emb });
+    principais.push({ id: idx, emb: maior.emb, area: maior.box.w * maior.box.h });
   });
-  const porId = new Map(principais.map(p => [p.id, p.emb]));
-  const grupos = agrupar(principais, limiar); // cada grupo é uma lista de índices de foto
+  // os rostos maiores (mais nítidos) primeiro: eles ancoram cada aluno antes das fotos mais difíceis
+  principais.sort((a, b) => b.area - a.area);
+  const { grupos, duvidas } = nucleo(principais, limiar, margem, true);
   const alunos = grupos
-    .map(ids => ({ fotos: ids.slice().sort((a, b) => a - b), centro: centro(ids.map(id => porId.get(id))) }))
+    .map(g => ({ fotos: g.ids.slice().sort((a, b) => a - b), centro: g.centro }))
     .sort((a, b) => b.fotos.length - a.fotos.length);
-  return { alunos, semRosto };
+  return { alunos, semRosto, conferir: duvidas.slice().sort((a, b) => a - b) };
 }

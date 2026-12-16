@@ -111,10 +111,10 @@ export function abrirSepararPorRosto(C) {
         });
         prog.textContent = "Agrupando os rostos…";
         await new Promise(r => setTimeout(r));
-        const { alunos, semRosto } = montarAlunos(fotos);
+        const { alunos, semRosto, conferir } = montarAlunos(fotos);
         const seg = Math.round((Date.now() - t0) / 1000);
-        prog.textContent = `${alunos.length} alunos · ${fotos.length} fotos · ${semRosto.length} sem rosto · ${seg}s`;
-        await pintarResultado(resultado, fotos, alunos, semRosto);
+        prog.textContent = `${alunos.length} alunos · ${fotos.length} fotos · ${semRosto.length + conferir.length} para conferir · ${seg}s`;
+        await pintarResultado(resultado, fotos, alunos, semRosto, conferir);
       } catch (e) {
         prog.textContent = "";
         C.handleErr(e);
@@ -127,7 +127,7 @@ export function abrirSepararPorRosto(C) {
 }
 
 // mostra os alunos encontrados, cada um com uma foto de amostra e quantas fotos tem; e o monte "conferir"
-async function pintarResultado(onde, fotos, alunos, semRosto) {
+async function pintarResultado(onde, fotos, alunos, semRosto, conferir = []) {
   onde.replaceChildren();
   onde.append(el("h3", null, "Alunos encontrados"));
   const grade = el("div", "rr-grade");
@@ -146,9 +146,13 @@ async function pintarResultado(onde, fotos, alunos, semRosto) {
       .sort((x, y) => y.r.box.w * y.r.box.h - x.r.box.w * x.r.box.h)[0];
     if (melhor) miniatura(fotos[melhor.idx], melhor.r).then(src => src && (img.src = src));
   }
-  if (semRosto.length) {
-    onde.append(el("h3", null, "Conferir (" + semRosto.length + ")"));
-    onde.append(el("p", "hint", "Fotos sem rosto reconhecido (grupo, fundo, foto tremida). Na Etapa 2 você resolve estas à mão."));
+  const total = semRosto.length + conferir.length;
+  if (total) {
+    onde.append(el("h3", null, "Conferir (" + total + ")"));
+    const partes = [];
+    if (semRosto.length) partes.push(semRosto.length + " sem rosto reconhecido (grupo, fundo, foto tremida)");
+    if (conferir.length) partes.push(conferir.length + " que ficou entre dois alunos parecidos");
+    onde.append(el("p", "hint", "Fotos para resolver à mão na Etapa 2: " + partes.join("; ") + "."));
   }
 }
 
