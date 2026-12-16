@@ -32,6 +32,7 @@ function z7_resposta($codigo, $dados) {
 }
 
 // pergunta ao Firestore, com o crachá da pessoa, se ela consegue ler um documento (as regras decidem)
+// devolve o código HTTP (200 = pode; 429 = o banco passou do limite de leituras do dia)
 function z7_pode_ler($token, $caminho) {
   $url = 'https://firestore.googleapis.com/v1/projects/' . Z7_PROJETO . '/databases/(default)/documents/' . $caminho;
   $c = curl_init($url);
@@ -43,7 +44,42 @@ function z7_pode_ler($token, $caminho) {
   curl_exec($c);
   $st = curl_getinfo($c, CURLINFO_HTTP_CODE);
   curl_close($c);
-  return $st === 200;
+  return $st;
+}
+
+// (16/12/2026) os donos do app (os mesmos das regras do Firebase): reconhecidos pelo próprio login do Google,
+// sem ler o banco (assim funciona mesmo quando o banco passou do limite grátis de leituras do dia)
+const Z7_DONOS = ['z7studiofotografico@gmail.com', 'lucianafanjos@gmail.com'];
+function z7_b64($s) {
+  return base64_decode(strtr($s, '-_', '+/') . str_repeat('=', (4 - strlen($s) % 4) % 4));
+}
+function z7_certificados() {
+  $f = sys_get_temp_dir() . '/z7-certs-firebase.json';
+  $j = json_decode((string) @file_get_contents($f), true);
+  if (is_array($j) && ($j['ate'] ?? 0) > time()) return $j['certs'];
+  $c = curl_init('https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com');
+  curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10]);
+  $r = curl_exec($c);
+  curl_close($c);
+  $certs = json_decode((string) $r, true);
+  if (!is_array($certs) || !$certs) return [];
+  @file_put_contents($f, json_encode(['ate' => time() + 6 * 3600, 'certs' => $certs]));
+  return $certs;
+}
+// confere o crachá (o token do login) com a assinatura do Google; devolve o e-mail ou ''
+function z7_email_do_token($t) {
+  $p = explode('.', $t);
+  if (count($p) !== 3) return '';
+  $cab = json_decode((string) z7_b64($p[0]), true);
+  $d = json_decode((string) z7_b64($p[1]), true);
+  if (!is_array($cab) || !is_array($d) || ($cab['alg'] ?? '') !== 'RS256') return '';
+  $cert = z7_certificados()[$cab['kid'] ?? ''] ?? '';
+  if (!$cert || openssl_verify($p[0] . '.' . $p[1], z7_b64($p[2]), $cert, OPENSSL_ALGO_SHA256) !== 1) return '';
+  $agora = time();
+  if (($d['aud'] ?? '') !== Z7_PROJETO || ($d['iss'] ?? '') !== 'https://securetoken.google.com/' . Z7_PROJETO) return '';
+  if (($d['exp'] ?? 0) < $agora - 60 || ($d['iat'] ?? 0) > $agora + 300) return '';
+  if (empty($d['email_verified'])) return '';
+  return strtolower((string) ($d['email'] ?? ''));
 }
 
 // $nivel: 'equipe' (qualquer pessoa ativa do app) ou 'admin'
@@ -54,8 +90,19 @@ function z7_exigir($nivel) {
   }
   if (!preg_match('/^Bearer\s+([A-Za-z0-9._-]{100,4000})$/', trim($h), $m)) z7_resposta(401, ['erro' => 'Entre no app de novo.']);
   $t = $m[1];
-  $ok = $nivel === 'admin' ? z7_pode_ler($t, 'fichasPedidos?pageSize=1') : z7_pode_ler($t, 'config/app');
-  if (!$ok) z7_resposta(403, ['erro' => $nivel === 'admin' ? 'Só o administrador envia prévias.' : 'Sem acesso.']);
+  // os donos: pelo login, sem ler o banco
+  if (in_array(z7_email_do_token($t), Z7_DONOS, true)) return;
+  // os outros: guarda por 30 min que este crachá já foi conferido (menos leituras do banco)
+  $marca = sys_get_temp_dir() . '/z7-ok-' . $nivel . '-' . substr(hash('sha256', $t), 0, 32);
+  if (is_file($marca) && filemtime($marca) > time() - 1800) return;
+  $st = $nivel === 'admin' ? z7_pode_ler($t, 'fichasPedidos?pageSize=1') : z7_pode_ler($t, 'config/app');
+  if ($st === 200) {
+    @touch($marca);
+    return;
+  }
+  if ($st === 429)
+    z7_resposta(503, ['erro' => 'O banco do app passou do limite grátis de leituras de hoje e não conseguiu conferir o seu acesso. Volta sozinho por volta das 5h.']);
+  z7_resposta(403, ['erro' => $nivel === 'admin' ? 'Só o administrador pode fazer isso.' : 'Sem acesso.']);
 }
 
 // nome de pasta seguro: só letras, números e hífen, sem acento
