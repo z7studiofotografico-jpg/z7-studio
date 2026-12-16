@@ -60,7 +60,8 @@ export function criarInicio(ctx, Funil) {
     });
     $("tFunil").textContent =
       late + today ? `${late + today} para hoje` + (late ? ` · ${late} atrasado${late > 1 ? "s" : ""}` : "") : "Nada pendente hoje ✓";
-    if (Date.now() - repCount.at > 5 * 60000) {
+    // (16/12/2026) baixa muitos docs só para contar os atrasados: janela maior corta leituras do Firebase
+    if (Date.now() - repCount.at > 20 * 60000) {
       repCount.at = Date.now();
       // (28/11/2026) o card mostra quantos passaram do prazo (retorno vencido ou 3 dias sem resposta), a bolinha
       // vermelha das etapas da equipe (pr-fases.js); o admin vê a equipe toda, a equipe só os seus
@@ -99,7 +100,7 @@ export function criarInicio(ctx, Funil) {
   // Cartões Formaturas e Becas: parcelas atrasadas e devoluções atrasadas
   let fbCount = { at: 0 };
   function contarFormBecas() {
-    if (Date.now() - fbCount.at < 60000) return;
+    if (Date.now() - fbCount.at < 15 * 60000) return;
     fbCount.at = Date.now();
     const hoje = todayStr();
     // Parcelas atrasadas = próximo vencimento em aberto (proxVenc) antes de hoje. O admin conta no servidor, sem baixar nada.
@@ -137,7 +138,7 @@ export function criarInicio(ctx, Funil) {
   let agCount = { at: 0 };
   function contarAgenda() {
     if (!pode("agenda") && !pode("colegios")) return;
-    if (Date.now() - agCount.at < 60000) return;
+    if (Date.now() - agCount.at < 10 * 60000) return;
     agCount.at = Date.now();
     const eu = ctx.aprovador;
     const falhou = (onde, v) => e => {
@@ -194,7 +195,7 @@ export function criarInicio(ctx, Funil) {
   let instCount = { at: 0, por: null };
   function contarInst(force) {
     if (!pode("colegios")) return;
-    if (!force && Date.now() - instCount.at < 120000 && instCount.por) return paintInst();
+    if (!force && Date.now() - instCount.at < 15 * 60000 && instCount.por) return paintInst();
     instCount.at = Date.now();
     const hj = todayStr();
     (ctx.isAdmin
