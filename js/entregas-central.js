@@ -184,6 +184,7 @@ export async function abrirCentral(C, ctx) {
   let site = [],
     enviar = [],
     avulsas = null,
+    ocultos = {}, // cards escondidos da Central (id → { nome, em, por }); não apaga o cadastro
     carregando = true,
     erroSite = "";
   const pegar = async (col, ...w) => {
@@ -192,10 +193,49 @@ export async function abrirCentral(C, ctx) {
   };
   const gravarEm = (col, id) => patch => FS.updateDoc(FS.doc(db, col, id), patch);
   const noSite = () => new Set(site.filter(h => !h.apagadaEm).map(h => h.ref));
+  // esconder/mostrar cards na Central (guardado em config/entregasOcultos; vale nos dois logins). Não apaga nada.
+  const refOcultos = () => FS.doc(db, "config", "entregasOcultos");
+  async function carregarOcultos() {
+    try {
+      const s = await FS.getDoc(refOcultos());
+      ocultos = (s.exists() && s.data().ids) || {};
+    } catch (_) {
+      ocultos = {};
+    }
+  }
+  async function gravarOcultos() {
+    try {
+      await FS.setDoc(refOcultos(), { ids: ocultos }, { merge: false });
+    } catch (e) {
+      U.toast("Não consegui salvar: " + e.message);
+    }
+  }
+  async function ocultar(id, nome) {
+    if (!id) return;
+    ocultos = Object.assign({}, ocultos, { [id]: { nome: nome || "", em: hoje(), por: C.me || "" } });
+    desenhar();
+    gravarOcultos();
+  }
+  async function restaurar(id) {
+    const o = Object.assign({}, ocultos);
+    delete o[id];
+    ocultos = o;
+    desenhar();
+    gravarOcultos();
+  }
+  const btnRemover = i =>
+    U.mkBtn("✕ Remover da lista", "btn-off", async () => {
+      const ok = await confirmar(
+        "Remover da lista?",
+        title(i.nome || "este aluno") + " some da Central (dá para restaurar depois). O cadastro da pessoa não é apagado."
+      );
+      if (ok) ocultar(i.id, i.nome);
+    });
 
   async function carregar() {
     carregando = true;
     desenhar();
+    await carregarOcultos();
     try {
       site = (await api(C, { acao: "todas" })).entregas || [];
       erroSite = "";
@@ -359,6 +399,7 @@ export async function abrirCentral(C, ctx) {
         )
       );
     act.append(U.mkBtn("📄 Relatório", "btn-azul", () => abrirRelatorio(h.cliente, i.rel)));
+    act.append(btnRemover(i));
     e.append(act);
     return e;
   }
@@ -393,6 +434,7 @@ export async function abrirCentral(C, ctx) {
         })
       )
     );
+    act.append(btnRemover(i));
     e.append(act);
     return e;
   }
@@ -474,6 +516,43 @@ export async function abrirCentral(C, ctx) {
     );
     return box;
   }
+  function barraOcultos(n) {
+    const box = el("div", "central-ocultos");
+    box.append(
+      el("span", "hint", n + (n === 1 ? " card removido da lista" : " cards removidos da lista")),
+      U.mkBtn("Ver / restaurar", "btn-off", () => abrirOcultos())
+    );
+    return box;
+  }
+  function abrirOcultos() {
+    sheet(
+      "Cards removidos da Central",
+      (p, close) => {
+        const ids = Object.keys(ocultos);
+        if (!ids.length) p.append(el("p", "hint", "Nenhum card removido."));
+        p.append(el("p", "hint", "Estes cards foram escondidos da Central. O cadastro de cada um continua no sistema."));
+        ids.forEach(id => {
+          const o = ocultos[id] || {};
+          const linha = el("div", "central-oculto-linha");
+          linha.append(
+            el("span", "", (o.nome ? title(o.nome) : id) + (o.em ? " · removido em " + o.em : "")),
+            U.mkBtn("Restaurar", "btn-verde", () => {
+              restaurar(id);
+              linha.remove();
+            })
+          );
+          p.append(linha);
+        });
+        const a = el("div", "panel-actions");
+        const f = el("button", "btn", "Fechar");
+        f.type = "button";
+        f.onclick = close;
+        a.append(f);
+        p.append(a);
+      },
+      { div: true }
+    );
+  }
 
   function desenhar() {
     if (!corpo) return;
@@ -553,6 +632,7 @@ export async function abrirCentral(C, ctx) {
       const q = semAcento(bq.value);
       const vis = itens.filter(
         i =>
+          !ocultos[i.id] &&
           (!origem || origemDe(i) === origem) &&
           (!colegio || i.colegio === colegio) &&
           (!q || semAcento(i.nome + " " + i.codigo).includes(q))
@@ -589,6 +669,8 @@ export async function abrirCentral(C, ctx) {
       pintar();
     };
     pintar();
+    const nOcultos = Object.keys(ocultos).length;
+    if (nOcultos) corpo.append(barraOcultos(nOcultos));
     if (aba === "avulsas") corpo.append(barraAvulsaManual());
     corpo.append(lista);
   }

@@ -1192,6 +1192,23 @@ html body .btn.btn-laranja.btn-laranja:not(.btn-primary):not(.btn-verde):hover {
   padding-bottom: 10px;
   border-bottom: 1px solid #eee;
 }
+.central-entregas .central-ocultos {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 10px;
+}
+.central-oculto-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-bottom: 1px solid #eee;
+}
 .central-entregas .entrega-origem {
   background: #fff6ec;
   border: 1px solid #f3c99a;
