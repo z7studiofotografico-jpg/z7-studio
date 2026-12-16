@@ -90,3 +90,71 @@ test("o site diz que baixou: guarda o relatório e marca entregue (ensaio, PR pa
     /^Escolheu 2 · comprou 1 a mais \(R\$ 10,00\) · baixou 3 · baixou tudo em 15\/12\/2026/
   );
 });
+
+import { itemEnsaio, itemPR, itemFormando, itemAvulsa, separarSite, contarPeriodo } from "../js/entregas-central.js";
+import { conferirRegras } from "../js/entrega-regras.js";
+
+test("Central: cada aluno explica de onde são as fotos e o que comprou", () => {
+  const e = itemEnsaio({ id: "e1", cliente: "MARIA", data: "2026-12-10", tipo: "Formatura individual", entrega: { etapa: "Pronto" } }, {});
+  assert.equal(e.id, "ensaios/e1");
+  assert.match(e.sub, /^📸 Formatura individual · feito em 10\/12\/2026/);
+  assert.match(e.origem[0][1], /^Formatura individual, feito em 10\/12\/2026/);
+  const p = itemPR(
+    {
+      id: "r1",
+      nome: "ANA",
+      escola: "COLEGIO ALFA",
+      turma: "901",
+      codigo: "26ALF-3",
+      vendaComo: "paspatur",
+      pagoEm: "2026-12-12",
+      formaPag: "Pix",
+      valor: 155
+    },
+    "repasse"
+  );
+  assert.equal(p.tipo, "paspatur");
+  assert.match(p.passo, /Comprou Paspatur · pago em 12\/12\/2026 no Pix/);
+  assert.match(p.origem[1][1], /não inclui as digitais/);
+  assert.equal(itemPR({ id: "r2", vendaComo: "completo" }, "repasse").tipo, "completo");
+  assert.equal(itemPR({ id: "f1", kit: "Kit 03" }, "formaturaAlunos").tipo, "formatura");
+  const f = itemFormando({ id: "x", nome: "B", instNome: "CIEP 433", kit: "Kit 02", parcelas: 2, pagamentos: [{}, {}] });
+  assert.match(f.passo, /2\/2 parcelas pagas \(quitado\)/);
+  const a = itemAvulsa({ id: "r3", nome: "C", escola: "BETA", motivo: "Achou caro" }, "repasse", {});
+  assert.equal(a.tipo, "avulsa");
+  assert.match(a.passo, /Achou caro · Nenhuma incluída · sem preço/);
+});
+
+test("fotos avulsas: sem preço não envia; 0 = grátis (todas liberadas); com valor = o valor de cada foto", () => {
+  assert.equal(conferirRegras({ incluidas: 0, preco: null }).ok, false);
+  assert.equal(conferirRegras({ incluidas: 0, preco: 0 }).regras.incluidas, -1);
+  assert.deepEqual(conferirRegras({ incluidas: 0, preco: 7 }).regras, { incluidas: 0, preco: 7 });
+  assert.equal(conferirRegras({ incluidas: 30, preco: null }).ok, true);
+});
+
+test("Central: abas do site e relatório do período", () => {
+  const hoje = "2026-12-15";
+  const l = [
+    { codigo: "a", criada: "2026-12-01", expira: "2026-12-16" },
+    { codigo: "b", criada: "2026-12-02", expira: "2026-12-30" },
+    {
+      codigo: "c",
+      criada: "2026-12-03",
+      expira: "2026-12-18",
+      baixouTudoEm: "2026-12-15",
+      compras: [{ fotos: ["x", "y"], valor: 2000, forma: "pix" }]
+    },
+    { codigo: "d", criada: "2026-11-01", expira: "2026-11-16", apagadaEm: "2026-11-17" }
+  ];
+  const ab = separarSite(l, hoje);
+  assert.deepEqual(
+    ab.site.map(h => h.codigo),
+    ["a", "b"]
+  );
+  assert.deepEqual(
+    ab.entregues.map(h => h.codigo),
+    ["c", "d"]
+  );
+  const r = contarPeriodo(l, "2026-12-01", hoje);
+  assert.deepEqual([r.enviadas, r.baixaram, r.pendentes, r.perdidas, r.fotosExtras, r.valorExtras, r.pix], [3, 1, 2, 0, 2, 20, 20]);
+});

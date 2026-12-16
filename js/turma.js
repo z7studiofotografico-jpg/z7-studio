@@ -5,7 +5,7 @@
 import { linhaGenerica } from "./lista-compacta.js";
 import { botaoPlanilha, CAMPOS_FORMANDOS } from "./planilha-backup.js";
 import { linhasRetorno, abrirRetorno } from "./retorno.js";
-import { pedirData, confirmar } from "./confirmar.js";
+import { pedirData } from "./confirmar.js";
 import {
   brl,
   dividir,
@@ -46,7 +46,6 @@ import { formFormando } from "./turma-formando.js";
 import { cobrancaAtual, textoPagarInter, aberta, dividirValor, refParcelas } from "./inter-regras.js";
 import { fmtTel, normTel, EMPRESA_PADRAO, FRENTES } from "./numeros.js";
 import { montarSelecao } from "./selecao-massa.js";
-import { botaoEntregaSite } from "./entrega-site.js";
 let C,
   FS,
   db,
@@ -709,24 +708,6 @@ function card(T, f, candSet) {
   );
   // pediu para pagar/falar outro dia: motivo + data (fica no histórico do formando)
   if ((comprou && !q0) || sem) act.append(U.mkBtn("📅 Pediu contato depois", "", () => retornoFormando(C, f)));
-  // (15/12/2026) as fotos digitais pelo site, com senha (o admin libera quando quiser)
-  const bSite = comprou
-    ? botaoEntregaSite(C, {
-        ref: "formandos/" + f.id,
-        nome: f.nome,
-        tel: f.tel,
-        deQue: "da formatura",
-        tipo: "formatura",
-        entrega: f.entregaSite,
-        antes: f.entregaSiteAntes,
-        gravar: patch => FS.updateDoc(FS.doc(db, "formandos", f.id), Object.assign({ atualizadoEm: new Date().toISOString() }, patch)),
-        aoMandar: async () => {
-          if (!f.entregueEm && (await confirmar("Marcar como entregue?", "Mandou o link das fotos. Marcar a entrega como feita?")))
-            await FS.updateDoc(FS.doc(db, "formandos", f.id), { entregueEm: hoje(), atualizadoEm: new Date().toISOString() });
-        }
-      })
-    : null;
-  if (bSite) act.append(bSite);
   if (C.isAdmin && q0 && !f.entregueEm)
     act.append(
       U.mkBtn("📦 Marcar entregue", "btn-verde", () =>

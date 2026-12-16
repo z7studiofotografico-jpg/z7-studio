@@ -1091,3 +1091,109 @@ th {
   font-size: 0.85rem;
   word-break: break-word;
 }
+.entrega-site .entrega-origem {
+  background: #fff6ec;
+  border: 1px solid #f3c99a;
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin: 0 0 10px;
+  display: grid;
+  gap: 3px;
+  font-size: 0.9rem;
+}
+/* (15/12/2026) 📤 Central de Entregas: o botão laranja (diferente de tudo) logo depois do principal */
+.btn.btn-laranja,
+html body .btn.btn-laranja.btn-laranja:not(.btn-primary):not(.btn-verde):has(> .emo[data-i]) {
+  background: #ea7a12 !important;
+  border-color: #ea7a12 !important;
+  color: #fff !important;
+  letter-spacing: -0.01em;
+}
+@media (max-width: 480px) {
+  .agact > .btn.btn-laranja {
+    font-size: 0.82rem;
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+}
+html body .btn.btn-laranja.btn-laranja:not(.btn-primary):not(.btn-verde):hover {
+  background: #d06a0b !important;
+  border-color: #d06a0b !important;
+}
+.agact > .btn-laranja {
+  order: 1 !important;
+}
+.central-entregas .central-abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+.central-entregas .central-filtros {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.central-entregas .entrega-origem {
+  background: #fff6ec;
+  border: 1px solid #f3c99a;
+  border-radius: 8px;
+  padding: 8px 12px;
+  margin: 0 0 10px;
+  display: grid;
+  gap: 3px;
+  font-size: 0.9rem;
+}
+.central-entregas .entrega-info {
+  background: #f6f6f7;
+  border-left: 4px solid #ea7a12;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 0 0 10px;
+  display: grid;
+  gap: 4px;
+}
+.central-entregas .entrega-info a {
+  word-break: break-all;
+}
+.central-entregas .entrega-senha {
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+.central-entregas .aviso-erro {
+  color: var(--vermelho, #d0202b);
+  font-weight: 700;
+}
+.central-kpis {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.central-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+.central-tabela th,
+.central-tabela td {
+  border-bottom: 1px solid var(--line, #ddd);
+  padding: 5px 6px;
+  text-align: left;
+  vertical-align: top;
+  word-break: break-word;
+}
+@media (max-width: 640px) {
+  .central-tabela th:nth-child(4),
+  .central-tabela td:nth-child(4),
+  .central-tabela th:nth-child(5),
+  .central-tabela td:nth-child(5),
+  .central-tabela th:nth-child(7),
+  .central-tabela td:nth-child(7) {
+    display: none;
+  }
+  .central-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

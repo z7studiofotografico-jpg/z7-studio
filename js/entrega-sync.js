@@ -8,7 +8,7 @@ import { el, title, wa } from "./ui.js";
 import * as U from "./util.js";
 import { api, relatorioEnxuto, msgLembrete, dataBR } from "./entrega-site.js";
 
-const COLECOES = ["ensaios", "repasse", "formandos"];
+const COLECOES = ["ensaios", "repasse", "formaturaAlunos", "formandos"];
 const ESPERA = 10 * 60 * 1000;
 let ultima = 0;
 let lembrarCache = [];
@@ -30,7 +30,8 @@ export function patchDoSite(col, doc, h, hoje) {
     p.entregaSiteAntes = { codigo: h.codigo, relatorio: rel, em: String(h.apagadaEm).slice(0, 10) };
   if (h.recebidoEm || h.baixouTudoEm) {
     if (col === "ensaios" && !(doc.entrega && doc.entrega.etapa === "Entregue")) p.entrega = { etapa: "Entregue", em: hoje, por: "site" };
-    if (col === "repasse" && doc.etapa === "PAGO") Object.assign(p, { etapa: "ENTREGUE", entregueEm: hoje, followup: U.addDays(2) });
+    if ((col === "repasse" || col === "formaturaAlunos") && doc.etapa === "PAGO")
+      Object.assign(p, { etapa: "ENTREGUE", entregueEm: hoje, followup: U.addDays(2) });
     if (col === "formandos" && !doc.entregueEm) Object.assign(p, { entregueEm: hoje, atualizadoEm: new Date().toISOString() });
   }
   return p;

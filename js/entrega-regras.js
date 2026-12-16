@@ -1,7 +1,9 @@
 // Entrega das fotos pelo site · as regras de cada tipo (15/12/2026, valores do Adriano):
 //   Ensaio: escolhe as incluídas (padrão 30) e cada foto a mais sai R$ 10
 //   Kit PR e Kit Completo: todas as fotos grátis · Paspatur: nenhuma incluída, R$ 7 cada · Formatura: todas grátis
+//   Fotos avulsas (quem não comprou kit): nenhuma incluída e SEM PREÇO até o admin colocar (0 = manda grátis)
 //   Todas: 15 dias no site se não baixar; 3 dias depois de baixar tudo (ou de dizer "Recebi")
+// Preço em branco (null) = sem preço: não vende foto a mais; se nada for incluído, não dá para enviar.
 // Os padrões mudam em ⚙️ Ajustes (P.entregaSite); na hora de subir, o admin ainda muda em cada entrega.
 // incluidas: -1 = todas grátis; 0 = nenhuma (só comprando). preco em reais.
 export const TIPOS_ENTREGA = [
@@ -9,14 +11,16 @@ export const TIPOS_ENTREGA = [
   ["pr", "🖼️ Kit PR"],
   ["completo", "💠 Kit Completo"],
   ["paspatur", "📒 Paspatur"],
-  ["formatura", "🎓 Formatura"]
+  ["formatura", "🎓 Formatura"],
+  ["avulsa", "🛒 Fotos avulsas"]
 ];
 export const ENTREGA_PADRAO = {
   ensaio: { incluidas: 30, preco: 10, dias: 15, depois: 3 },
   pr: { incluidas: -1, preco: 0, dias: 15, depois: 3 },
   completo: { incluidas: -1, preco: 0, dias: 15, depois: 3 },
   paspatur: { incluidas: 0, preco: 7, dias: 15, depois: 3 },
-  formatura: { incluidas: -1, preco: 0, dias: 15, depois: 3 }
+  formatura: { incluidas: -1, preco: 0, dias: 15, depois: 3 },
+  avulsa: { incluidas: 0, preco: null, dias: 15, depois: 3 }
 };
 const inteiro = (v, min, max, padrao) => {
   const n = Number(v);
@@ -31,7 +35,7 @@ export function regrasDe(P, tipo) {
       a.incluidas === undefined || a.incluidas === "" || a.incluidas === null
         ? base.incluidas
         : inteiro(a.incluidas, -1, 9999, base.incluidas),
-    preco: a.preco === undefined || a.preco === "" || a.preco === null ? base.preco : Math.max(0, Number(a.preco) || 0),
+    preco: a.preco === undefined ? base.preco : a.preco === null || a.preco === "" ? null : Math.max(0, Number(a.preco) || 0),
     dias: a.dias ? inteiro(a.dias, 1, 120, base.dias) : base.dias,
     depois: a.depois ? inteiro(a.depois, 1, 60, base.depois) : base.depois
   };
@@ -41,10 +45,23 @@ export function textoRegras(r) {
   const reais = v => "R$ " + Number(v).toFixed(2).replace(".", ",").replace(",00", "");
   const inc =
     r.incluidas < 0 ? "Todas grátis" : r.incluidas === 0 ? "Nenhuma incluída" : `${r.incluidas} incluída${r.incluidas > 1 ? "s" : ""}`;
-  const extra = r.incluidas < 0 ? "" : r.preco > 0 ? ` · ${reais(r.preco)} cada a mais` : " · sem venda de extra";
+  const extra =
+    r.incluidas < 0
+      ? ""
+      : r.preco === null || r.preco === undefined
+        ? " · sem preço"
+        : r.preco > 0
+          ? ` · ${reais(r.preco)} cada${r.incluidas ? " a mais" : ""}`
+          : " · grátis";
   return `${inc}${extra} · ${r.dias} dias no site · ${r.depois} dia${r.depois > 1 ? "s" : ""} depois de baixar`;
 }
-// para o site: preço em centavos
+// pronta para enviar? (nada incluído e sem preço: não dá) · preço 0 = grátis (todas liberadas)
+export function conferirRegras(r) {
+  if (r.incluidas >= 0 && r.preco === 0) return { ok: true, regras: Object.assign({}, r, { incluidas: -1 }) };
+  if (r.incluidas === 0 && (r.preco === null || r.preco === undefined)) return { ok: false, regras: r };
+  return { ok: true, regras: r };
+}
+// para o site: preço em centavos (sem preço = 0: não vende foto a mais)
 export const regrasParaSite = r => ({
   incluidas: r.incluidas,
   preco: Math.round((Number(r.preco) || 0) * 100),
@@ -87,7 +104,7 @@ export function montarRegrasEntrega(box, P, travado) {
     l.append(
       mk("b", null, nome),
       campo("incluidas", r.incluidas < 0 ? "" : String(r.incluidas), "todas"),
-      campo("preco", r.preco ? br(r.preco) : "", "0"),
+      campo("preco", r.preco === null || r.preco === undefined ? "" : br(r.preco), "sem preço"),
       campo("dias", String(r.dias), "15"),
       campo("depois", String(r.depois), "3")
     );
@@ -102,7 +119,7 @@ export function lerRegrasEntrega(box) {
     const inc = v("incluidas");
     out[l.dataset.tipo] = {
       incluidas: inc === "" ? -1 : inteiro(inc, 0, 9999, -1),
-      preco: Math.max(0, Number(v("preco").replace(/\./g, "").replace(",", ".")) || 0),
+      preco: v("preco") === "" ? null : Math.max(0, Number(v("preco").replace(/\./g, "").replace(",", ".")) || 0),
       dias: inteiro(v("dias") || 15, 1, 120, 15),
       depois: inteiro(v("depois") || 3, 1, 60, 3)
     };

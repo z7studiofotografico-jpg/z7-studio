@@ -5599,25 +5599,52 @@ await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senh
     }
     if (acao === "renovar") site.expira = dia(31);
     if (acao === "criar") criou = corpo;
-    if (acao === "lista")
+    if (acao === "todas")
       return rt.fulfill({
         status: 200,
         contentType: "application/json",
         headers: { "access-control-allow-origin": "*" },
         body: JSON.stringify({
-          mudou: [],
-          lembrar: [
+          entregas: [
             {
               codigo: "zzzzzzzzzzzz",
               ref: "ensaios/x",
               cliente: "JOANA LIMA",
               tel: "21955554444",
               tipo: "do ensaio",
+              senha: "1111",
+              criada: dia(-13) + "T10:00:00-03:00",
               expira: dia(2),
+              nFotos: 40,
+              regras: { incluidas: 30, preco: 1000, dias: 15, depois: 3 },
               acessos: 0
+            },
+            {
+              codigo: "yyyyyyyyyyyy",
+              ref: "ensaios/y",
+              cliente: "BRUNO COSTA",
+              tel: "21944443333",
+              tipo: "do ensaio",
+              senha: "2222",
+              criada: dia(0) + "T09:00:00-03:00",
+              expira: dia(3),
+              nFotos: 40,
+              regras: { incluidas: 30, preco: 1000, dias: 15, depois: 3 },
+              escolhidas: ["A.jpg", "B.jpg"],
+              compras: [{ fotos: ["C.jpg", "D.jpg"], valor: 2000, forma: "pix", em: dia(0) }],
+              baixadas: [{ nome: "A.jpg" }, { nome: "B.jpg" }],
+              baixouTudoEm: dia(0) + "T11:00:00-03:00",
+              acessos: 2
             }
           ]
         })
+      });
+    if (acao === "lista")
+      return rt.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" },
+        body: JSON.stringify({ mudou: [], lembrar: [] })
       });
     const r = Object.assign({}, site, { bytes: site.fotos.length * 4_000_000 });
     await rt.fulfill({
@@ -5631,17 +5658,26 @@ await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senh
     .context()
     .route(/previas-api\/fotos\.php/, rt => rt.fulfill({ path: AQUI + "../../amostras/quadro-adulto.jpg", contentType: "image/jpeg" }));
   await ir(pg, "#agenda");
-  await pg.locator("#agChips button, .chip", { hasText: "Entregas" }).first().click();
-  await calmo(pg);
-  await pg.locator("h3.grp", { hasText: "Lembrar hoje" }).waitFor({ timeout: 6000 });
+  // 📤 Central de Entregas: o botão laranja no topo do Agendamento
+  await pg.getByRole("button", { name: "📤 Central de Entregas" }).click();
+  const central = pg.locator(".sheet:visible").filter({ hasText: "Central de Entregas" }).last();
+  await central.locator(".lc-item", { hasText: "Maria" }).first().waitFor({ timeout: 8000 });
+  ok((await central.locator(".lc-item", { hasText: "Ana" }).count()) >= 1, "Para enviar: o PR pago (Ana) também aparece");
   ok(
-    (await pg.locator("article.card", { hasText: "Joana" }).count()) === 1,
-    "Lembrar hoje: quem ainda não baixou e as fotos saem em 2 dias"
+    /feito em/.test(await central.locator(".lc-item", { hasText: "Maria" }).first().textContent()),
+    "a linha diz de onde é a foto (ensaio feito em…)"
   );
-  if (process.env.FOTOS)
-    await pg.locator("article.card", { hasText: "Joana" }).screenshot({ path: process.env.FOTOS + "/entrega-lembrar.png" });
-  const card = pg.locator("article.card", { hasText: "Maria" }).first();
-  await card.getByRole("button", { name: "🌐 Entregar pelo site" }).click();
+  if (process.env.FOTOS) await central.locator(".panel").screenshot({ path: process.env.FOTOS + "/central-enviar.png" });
+  await central.locator(".chip", { hasText: "Lembrar" }).click();
+  ok((await central.locator(".lc-item", { hasText: "Joana" }).count()) === 1, "Lembrar: quem ainda não baixou e as fotos saem em 2 dias");
+  if (process.env.FOTOS) await central.locator(".panel").screenshot({ path: process.env.FOTOS + "/central-lembrar.png" });
+  await central.locator(".chip", { hasText: "Relatório" }).click();
+  ok(/R\$ 20,00/.test(await central.textContent()), "Relatório: as fotos extras vendidas (R$ 20,00)");
+  if (process.env.FOTOS) await central.locator(".panel").screenshot({ path: process.env.FOTOS + "/central-relatorio.png" });
+  await central.locator(".chip", { hasText: "Para enviar" }).click();
+  const card = central.locator(".lc-item", { hasText: "Maria" }).first();
+  ok(/De onde são/.test(await card.textContent()), "o cartão explica de onde são as fotos");
+  await card.getByRole("button", { name: "🌐 Enviar as fotos" }).click();
   const jan = pg.locator(".sheet:visible").filter({ hasText: "Entrega das fotos pelo site" }).last();
   await jan.getByRole("button", { name: "📁 Escolher as fotos" }).waitFor();
   if (process.env.FOTOS) await jan.locator(".panel").screenshot({ path: process.env.FOTOS + "/entrega-vazia.png" });
@@ -5680,11 +5716,11 @@ await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senh
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 
-await cenario("Entrega pelo site: PR pago mostra o botão para o admin", async () => {
+await cenario("Entrega pelo site: os cards do PR não têm mais o botão (fica tudo na Central)", async () => {
   const { pg, erros } = await abrir(ADRIANO, migrar(base));
   await ir(pg, "#pr");
   await aba(pg, "Vendido");
-  ok((await pg.getByRole("button", { name: "🌐 Entregar pelo site" }).count()) > 0, "admin: PR pago tem o botão Entregar pelo site");
+  ok((await pg.getByRole("button", { name: "🌐 Entregar pelo site" }).count()) === 0, "o card do PR pago não repete o botão");
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 

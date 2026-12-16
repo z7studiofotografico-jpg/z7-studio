@@ -22,6 +22,7 @@ import {
   C,
   FS,
   db,
+  passados,
   col,
   colE,
   privados,
@@ -47,8 +48,7 @@ import {
   vejoVisitas
 } from "./agenda-estado.js";
 import { cardEntrega, entregasAbertas } from "./agenda-entregas.js";
-import { sincronizarEntregas, cardsLembrar } from "./entrega-sync.js";
-let lembrarSite = [];
+import { sincronizarEntregas } from "./entrega-sync.js";
 import { linhaColegio, avisar, cardPedido } from "./agenda-colegios.js";
 import { linhaVisita, linhaEnsaio, cardAnalisar, cardRemarcar, linhaComp } from "./agenda-ensaios.js";
 import { relatorioAgenda } from "./agenda-relatorio.js";
@@ -73,7 +73,11 @@ export function show() {
   if (marco())
     hb.append(
       U.mkBtn("+ Compromisso", "btn-amarelo btn-sm", () => openComp()),
-      U.mkBtn("+ Marcar ensaio", "btn-primary btn-sm", () => openEnsaio())
+      U.mkBtn("+ Marcar ensaio", "btn-primary btn-sm", () => openEnsaio()),
+      // (15/12/2026) a Central de Entregas: ensaios, PR e Formatura num lugar só (laranja: é diferente de tudo)
+      U.mkBtn("📤 Central de Entregas", "btn-laranja btn-sm", () =>
+        import("./entregas-central.js").then(m => m.abrirCentral(C, { FS, db, ensaios: () => passados })).catch(e => C.handleErr(e))
+      )
     );
   hb.append(
     botaoRelatorio(
@@ -302,15 +306,8 @@ function render() {
       ab.forEach(x => ge.append(cardEntrega(x)));
       pend.append(el("h3", "grp", `Entregas de fotos (${ab.length})`), ge);
     } else if (filtro === "entrega") pend.append(el("div", "empty", "Nenhuma entrega pendente ✓"));
-    // (15/12/2026) entrega pelo site: quem lembrar hoje e o app em dia com o site (marca entregue sozinho)
-    const lb = cardsLembrar(lembrarSite);
-    if (lb) pend.append(lb);
-    sincronizarEntregas(C, FS, db).then(l => {
-      if (JSON.stringify(l) !== JSON.stringify(lembrarSite)) {
-        lembrarSite = l;
-        render();
-      }
-    });
+    // (15/12/2026) o app em dia com o site (marca entregue sozinho); as entregas ficam na 📤 Central de Entregas
+    sincronizarEntregas(C, FS, db);
   }
   if (filtro === "entrega") {
     prox.innerHTML = "";

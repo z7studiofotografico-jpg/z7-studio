@@ -11,6 +11,7 @@
 // POST acao=historico codigo                       → o relatório, mesmo depois de apagada
 // POST acao=lista                                  → o que mudou desde a última vez que o app olhou + quem lembrar hoje
 // POST acao=visto   codigo, versao                 → o app já guardou essa versão do relatório
+// POST acao=todas   [dias]                         → todas as entregas dos últimos dias (Central de Entregas)
 require __DIR__ . '/comum.php';
 require __DIR__ . '/entrega-comum.php';
 z7_cors();
@@ -65,6 +66,17 @@ if ($acao === 'lista') {
       $lembrar[] = ['codigo' => $h['codigo'], 'ref' => $h['ref'], 'cliente' => $h['cliente'], 'tel' => $h['tel'], 'tipo' => $h['tipo'], 'expira' => $h['expira'], 'acessos' => $h['acessos']];
   }
   z7_resposta(200, ['mudou' => $mudou, 'lembrar' => $lembrar]);
+}
+// todas as entregas (as no site e as que já saíram), para a Central de Entregas do app; as mais novas primeiro
+if ($acao === 'todas') {
+  $desde = date('Y-m-d', strtotime('-' . max(30, min(730, (int) ($_POST['dias'] ?? 180))) . ' days'));
+  $out = [];
+  foreach (glob(ze_raiz() . '/_historico/*.json') ?: [] as $f) {
+    $h = json_decode((string) file_get_contents($f), true);
+    if (is_array($h) && !empty($h['codigo']) && substr((string) ($h['criada'] ?? ''), 0, 10) >= $desde) $out[] = $h;
+  }
+  usort($out, fn($a, $b) => strcmp((string) $b['criada'], (string) $a['criada']));
+  z7_resposta(200, ['entregas' => $out, 'hoje' => ze_hoje()]);
 }
 if ($acao === 'visto') {
   if (!ze_codigo_ok($codigo)) z7_resposta(400, ['erro' => 'Código inválido.']);

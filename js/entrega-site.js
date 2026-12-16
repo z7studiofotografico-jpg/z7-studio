@@ -11,7 +11,7 @@ import { el, title, sheet, wa } from "./ui.js";
 import * as U from "./util.js";
 import { confirmar } from "./confirmar.js";
 import { API_SITE } from "./site-previas.js";
-import { regrasDe, textoRegras, regrasParaSite, precisaMarca } from "./entrega-regras.js";
+import { regrasDe, textoRegras, regrasParaSite, precisaMarca, conferirRegras } from "./entrega-regras.js";
 
 export const linkFotos = codigo => "https://z7studio.com.br/fotos/?c=" + codigo;
 export const dataBR = d => (d ? String(d).slice(0, 10).split("-").reverse().join("/") : "");
@@ -189,7 +189,8 @@ export function abrirRelatorio(nome, rel) {
 }
 
 // alvo: { ref ("ensaios/ID"), nome, tel, deQue ("do ensaio"), tipo ("ensaio"|"pr"|"completo"|"paspatur"|"formatura"),
-//         entrega (o entregaSite do aluno), gravar(patch) → Promise, aoMandar() (depois de abrir o WhatsApp) }
+//         entrega (o entregaSite do aluno), gravar(patch) → Promise, aoMandar() (depois de abrir o WhatsApp),
+//         origem: [[rótulo, texto], …] (de onde são as fotos e o que comprou), antes (entrega anterior) }
 export function abrirEntregaSite(C, alvo) {
   let ent = alvo.entrega && alvo.entrega.codigo ? Object.assign({}, alvo.entrega) : null;
   let site = null; // o que o site respondeu (só o admin pergunta)
@@ -200,6 +201,17 @@ export function abrirEntregaSite(C, alvo) {
     (p, close) => {
       p.classList.add("entrega-site");
       p.append(el("p", "hint", `${title(alvo.nome || "")} · fotos ${alvo.deQue || ""}`.trim()));
+      // de onde são as fotos e o que o cliente comprou (para ter certeza do que está enviando)
+      if (alvo.origem && alvo.origem.length) {
+        const o = el("div", "entrega-origem");
+        alvo.origem.forEach(([rot, txt]) => {
+          if (!txt) return;
+          const l = el("div", "");
+          l.append(el("b", "", rot + ": "), document.createTextNode(txt));
+          o.append(l);
+        });
+        p.append(o);
+      }
       const corpo = el("div");
       const prog = el("div", "entrega-prog");
       const fim = el("div", "panel-actions");
@@ -267,7 +279,12 @@ export function abrirEntregaSite(C, alvo) {
         };
         campos = {
           incluidas: campo("Fotos incluídas", "incluidas", r.incluidas < 0 ? "" : String(r.incluidas), "todas"),
-          preco: campo("Preço da foto a mais (R$)", "preco", r.preco ? String(r.preco).replace(".", ",") : "", "0"),
+          preco: campo(
+            "Preço de cada foto (R$)",
+            "preco",
+            r.preco === null || r.preco === undefined ? "" : String(r.preco).replace(".", ","),
+            "sem preço"
+          ),
           dias: campo("Dias no site (se não baixar)", "dias", String(r.dias), "15"),
           depois: campo("Dias depois de baixar", "depois", String(r.depois), "3")
         };
@@ -277,7 +294,7 @@ export function abrirEntregaSite(C, alvo) {
         const v = k => campos[k].value.trim();
         return {
           incluidas: v("incluidas") === "" ? -1 : Math.max(0, Math.round(Number(v("incluidas")) || 0)),
-          preco: Math.max(0, Number(v("preco").replace(",", ".")) || 0),
+          preco: v("preco") === "" ? null : Math.max(0, Number(v("preco").replace(/\./g, "").replace(",", ".")) || 0),
           dias: Math.max(1, Math.min(120, Math.round(Number(v("dias")) || 15))),
           depois: Math.max(1, Math.min(60, Math.round(Number(v("depois")) || 3)))
         };
@@ -390,7 +407,9 @@ export function abrirEntregaSite(C, alvo) {
           det.append(
             U.mkBtn("💾 Salvar regras", "btn-ok", async () => {
               try {
-                const r = await api(C, Object.assign({ acao: "regras", codigo: ent.codigo }, regrasParaSite(lerCampos())));
+                const conf = conferirRegras(lerCampos());
+                if (!conf.ok) return U.toast("Sem preço: coloque o valor de cada foto (0 = grátis)");
+                const r = await api(C, Object.assign({ acao: "regras", codigo: ent.codigo }, regrasParaSite(conf.regras)));
                 site = r;
                 await gravar(r);
                 U.toast("Regras salvas");
@@ -450,7 +469,16 @@ export function abrirEntregaSite(C, alvo) {
         const fs = lista.filter(ehFoto);
         if (!fs.length) return U.toast("Escolha fotos JPG ou PNG");
         if (fs.length < lista.length) U.toast(`${lista.length - fs.length} arquivo(s) que não são foto ficaram de fora`);
-        const regras = ent ? regrasAtuais() : lerCampos();
+        const conf = conferirRegras(ent ? regrasAtuais() : lerCampos());
+        if (!conf.ok) {
+          await confirmar(
+            "Sem preço",
+            "Estas fotos estão sem preço e nenhuma está incluída. Coloque o valor de cada foto antes de enviar (0 = manda grátis).",
+            { sim: "Entendi", nao: "Fechar" }
+          );
+          return;
+        }
+        const regras = conf.regras;
         const marca = precisaMarca(regras);
         subindo = true;
         const barra = el("progress");
