@@ -5679,7 +5679,7 @@ await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senh
   ok(/De onde são/.test(await card.textContent()), "o cartão explica de onde são as fotos");
   await card.getByRole("button", { name: "🌐 Enviar as fotos" }).click();
   const jan = pg.locator(".sheet:visible").filter({ hasText: "Entrega das fotos pelo site" }).last();
-  await jan.getByRole("button", { name: "📁 Escolher as fotos" }).waitFor();
+  await jan.getByRole("button", { name: "📤 Escolher as fotos e enviar" }).waitFor();
   if (process.env.FOTOS) await jan.locator(".panel").screenshot({ path: process.env.FOTOS + "/entrega-vazia.png" });
   await jan
     .locator('input[type="file"]')

@@ -309,15 +309,17 @@ export function abrirEntregaSite(C, alvo) {
               U.mkBtn("📄 Relatório anterior", "", () => abrirRelatorio(alvo.nome, antes.relatorio))
             );
           if (!C.isAdmin) return corpo.append(el("p", "hint", "As fotos ainda não subiram. Quem sobe é o Adriano ou a Luciana."));
-          corpo.append(
-            el(
-              "p",
-              "",
-              "Confira as regras desta entrega e escolha as fotos tratadas, em alta (pode escolher todas, até as que o cliente vai comprar)."
-            )
-          );
+          // (16/12/2026) o passo a passo na tela: o "enviar" é escolher as fotos (elas sobem sozinhas) e depois o WhatsApp
+          const passos = el("ol", "entrega-passos");
+          [
+            "Confira as regras abaixo (quantas fotos estão incluídas, o preço de cada foto a mais e os dias).",
+            "Toque em 📤 Escolher as fotos e enviar e marque as fotos tratadas, em alta (no computador, Ctrl+A marca todas da pasta).",
+            "As fotos sobem sozinhas para o site. Espere a barra chegar ao fim, sem fechar a janela.",
+            "Aparece o botão 📲 Mandar no WhatsApp: a mensagem já vai pronta com o link e a senha."
+          ].forEach(t => passos.append(el("li", "", t)));
+          corpo.append(el("b", "", "Como enviar"), passos);
           corpo.append(blocoRegras());
-          corpo.append(U.mkBtn("📁 Escolher as fotos", "btn-primary", () => escolher.click()));
+          corpo.append(U.mkBtn("📤 Escolher as fotos e enviar", "btn-primary", () => escolher.click()));
           return;
         }
         const info = el("div", "entrega-info");
