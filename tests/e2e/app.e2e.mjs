@@ -5729,10 +5729,10 @@ await cenario("Cadastro automático (16/12/2026): Editar em lote no Photoshop e 
   await pg.locator("#tileCadastrar").click();
   await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "🤖 Cadastro automático" }).click();
   const ca = pg.locator(".sheet").filter({ hasText: "🤖 Cadastro automático" }).last();
-  await ca.getByRole("button", { name: "🎨 Editar em lote (Photoshop)" }).waitFor();
-  ok((await ca.getByRole("button", { name: "🔎 Conferir as pastas dos alunos" }).count()) === 1, "tem o Conferir as pastas");
+  await ca.getByRole("button", { name: "1️⃣ Editar em lote (Photoshop)" }).waitFor();
+  ok((await ca.getByRole("button", { name: "3️⃣ Conferir as pastas dos alunos" }).count()) === 1, "tem o Conferir as pastas");
   if (process.env.FOTOS) await ca.locator(".panel").screenshot({ path: process.env.FOTOS + "/cadastro-auto.png" });
-  await ca.getByRole("button", { name: "🎨 Editar em lote (Photoshop)" }).click();
+  await ca.getByRole("button", { name: "1️⃣ Editar em lote (Photoshop)" }).click();
   const ed = pg.locator(".sheet:visible").filter({ hasText: "Editar em lote no Photoshop" }).last();
   const baixou = pg.waitForEvent("download", { timeout: 6000 });
   await ed.getByRole("button", { name: "⬇ Baixar o programa para o Photoshop" }).click();
@@ -5740,7 +5740,7 @@ await cenario("Cadastro automático (16/12/2026): Editar em lote no Photoshop e 
   ok(dl.suggestedFilename() === "Z7 - Editar em lote.jsx", "baixa o programa para o Photoshop");
   if (process.env.FOTOS) await ed.locator(".panel").screenshot({ path: process.env.FOTOS + "/editar-lote.png" });
   await ed.getByRole("button", { name: "Fechar" }).click();
-  await ca.getByRole("button", { name: "🔎 Conferir as pastas dos alunos" }).click();
+  await ca.getByRole("button", { name: "3️⃣ Conferir as pastas dos alunos" }).click();
   const cp = pg.locator(".sheet:visible").filter({ hasText: "Conferir as pastas dos alunos" }).last();
   await cp.getByRole("button", { name: "📁 Escolher a pasta do colégio" }).waitFor();
   if (process.env.FOTOS) await cp.locator(".panel").screenshot({ path: process.env.FOTOS + "/conferir-pastas.png" });
@@ -6917,7 +6917,7 @@ await cenario("📂 Fotos numa pasta só: separa pela ficha e cria as pastas dos
   await pg.locator("#tileCadastrar").click();
   await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "🤖 Cadastro automático" }).click();
   const ca = pg.locator(".sheet").filter({ hasText: "🤖 Cadastro automático" });
-  await ca.getByRole("button", { name: /Fotos numa pasta só/ }).click();
+  await ca.getByRole("button", { name: /Separar pela ficha/ }).click();
   const sp = pg.locator(".sheet").filter({ hasText: "📂 Separar as fotos pela ficha" });
   await sp.getByLabel("Colégio").waitFor();
   await sp.getByLabel("Colégio").selectOption({ label: "Colegio Alfa" });

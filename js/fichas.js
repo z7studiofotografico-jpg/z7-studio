@@ -305,7 +305,7 @@ export function abrirCadastroAutomatico(C, colNome = "") {
         el(
           "p",
           "hint",
-          "1) Gere as prévias do colégio em “🗂️ Prévias de um colégio” (a 1ª foto de cada aluno é a ficha). 2) Toque em Pedir a leitura. 3) Toque em “🤖 Mandar para o Claude ler” e aperte Enter no Claude. 4) Confira aqui e confirme."
+          "Ordem: 1️⃣ edite as fotos em lote (antes de separar) · 2️⃣ separe pela ficha e confira a leitura das fichas · 3️⃣ confira as pastas dos alunos · 4️⃣ depois do evento, reconheça as fotos do evento."
         )
       );
       const lista = el("div");
@@ -315,7 +315,7 @@ export function abrirCadastroAutomatico(C, colNome = "") {
       );
       // 📂 (20/11/2026) todas as fotos numa pasta só: o app separa os alunos pela foto da ficha e, depois da conferência,
       // cria a pasta de cada aluno com as fotos dentro
-      const bSep = U.mkBtn("📂 Fotos numa pasta só (separar pela ficha)", "btn-sm", () =>
+      const bSep = U.mkBtn("2️⃣ Separar pela ficha (fotos numa pasta só)", "btn-sm", () =>
         import("./fichas-separar.js").then(m => m.abrirSepararPelaFicha(C, montar)).catch(e => C.handleErr(e))
       );
       const bPastas = U.mkBtn("📁 Criar as pastas dos alunos", "btn-sm btn-primary", () =>
@@ -339,20 +339,35 @@ export function abrirCadastroAutomatico(C, colNome = "") {
         import("./rostos-tela.js").then(m => m.abrirSepararPorRosto(C)).catch(e => C.handleErr(e))
       );
       // 🧑‍🤝‍🧑 (08/12/2026) reconhecer as fotos do evento contra os alunos já separados e copiar para "aluno/evento"
-      const bEvento = U.mkBtn("🧑‍🤝‍🧑 Reconhecer fotos do evento", "btn-sm", () =>
+      const bEvento = U.mkBtn("4️⃣ Reconhecer fotos do evento", "btn-sm", () =>
         import("./reconhecimento-rosto.js").then(m => m.abrirReconhecimento(C)).catch(e => C.handleErr(e))
       );
       // 🎨 (16/12/2026) editar as fotos no Photoshop ANTES de separar (nenhuma foto é editada duas vezes)
-      const bEditar = U.mkBtn("🎨 Editar em lote (Photoshop)", "btn-sm", () =>
+      const bEditar = U.mkBtn("1️⃣ Editar em lote (Photoshop)", "btn-sm", () =>
         import("./editar-lote.js").then(m => m.abrirEditarLote()).catch(e => C.handleErr(e))
       );
       // 🔎 (16/12/2026) conferir à mão as pastas dos alunos: repetidas e fotos de outro aluno (sem créditos do Claude)
-      const bConferir = U.mkBtn("🔎 Conferir as pastas dos alunos", "btn-sm", () =>
+      const bConferir = U.mkBtn("3️⃣ Conferir as pastas dos alunos", "btn-sm", () =>
         import("./conferir-pastas.js").then(m => m.abrirConferirPastas(C)).catch(e => C.handleErr(e))
       );
+      // 🔧 (16/12/2026, veio do Painel do colégio, que saiu) os nomes dos colégios pelo cadastro de Instituições
+      const bPadronizar = U.mkBtn("🔧 Padronizar nomes dos colégios", "btn-sm", () =>
+        import("./colegio-padronizar.js").then(m => m.abrirPadronizarColegios(C)).catch(e => C.handleErr(e))
+      );
+      // (16/12/2026) o caminho das fotos em ordem (numerado); as exceções ficam embaixo, sem número
       const acoes = el("div", "eb-bts");
-      acoes.append(bEditar, bSep, bRosto, bEvento, bConferir, bAlu, bFaltou);
-      p.append(acoes, bPastas, lista, U.mkBtn("Fechar", "", close));
+      acoes.append(bEditar, bSep, bConferir, bEvento);
+      const outros = el("div", "eb-bts");
+      outros.append(bRosto, bFaltou, bAlu, bPadronizar);
+      p.append(
+        el("b", "", "O caminho das fotos, em ordem"),
+        acoes,
+        bPastas,
+        el("p", "hint", "Depois: entregar e vender pela 📤 Central de Entregas (Agendamento). Quando precisar:"),
+        outros,
+        lista,
+        U.mkBtn("Fechar", "", close)
+      );
       const { FS, db } = C;
       async function montar() {
         contarPastas();

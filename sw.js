@@ -222,7 +222,7 @@ const SHELL = [
   "./js/rostos-separar.js",
   "./js/rostos-tela.js",
   "./js/reconhecimento-rosto.js",
-  "./js/painel-colegio.js",
+  "./js/colegio-padronizar.js",
   "./js/resumo-gerar.js"
 ];
 
