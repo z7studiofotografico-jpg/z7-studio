@@ -9,7 +9,7 @@ import { coletarRecebimentos, resumoPorForma, coletarAReceber, porOrigem } from 
 import { areaComissoes, relatorioComissoes } from "./comissoes.js";
 import { rodape } from "./vendas-partes.js";
 import { abrirRelatorio, botaoRelatorio } from "./relatorio.js";
-import { el, title } from "./ui.js";
+import { el, title, sheet } from "./ui.js";
 import * as U from "./util.js";
 import { brl, reais } from "./regras.js";
 
@@ -354,13 +354,52 @@ async function desenharRecebimentos(corpo) {
       quem.append(el("b", null, title(r.quem)));
       quem.append(el("small", null, r.origem));
       const [cls, txt] = SELO[r.grupo] || SELO.Outro;
-      const selo = el("span", "pg-selo " + cls, txt);
+      const selo = el("button", "pg-selo pg-selo-btn " + cls, txt);
+      selo.type = "button";
+      selo.title = "Ver detalhes do pagamento";
+      selo.setAttribute("aria-label", "Detalhes do pagamento de " + title(r.quem));
+      selo.onclick = () => abrirDetalhe(r);
       const val = el("b", "pgvalor", moeda(r.valorC));
       row.append(data, quem, selo, val);
       lista.append(row);
     });
   };
   pintarLista();
+}
+
+// ícone de "como entrou": ⚡ automático · ✅ conferido/lançado · 🤝 na mão (retirada/ensaio) · ✍️ incluído à mão
+const iconeComo = c => (/autom/i.test(c) ? "⚡" : /conferido|lançado/i.test(c) ? "✅" : /retirada|ensaio/i.test(c) ? "🤝" : "✍️");
+
+// janela com as informações completas do pagamento (abre ao tocar no selo da forma)
+function abrirDetalhe(r) {
+  sheet(
+    "Pagamento",
+    (p, close) => {
+      const [, selTxt] = SELO[r.grupo] || SELO.Outro;
+      const formaTxt = selTxt + (r.forma && r.forma !== "—" && !selTxt.includes(r.forma) ? ` (${r.forma})` : "");
+      const comoTxt = `${iconeComo(r.como)} ${r.como || "—"}${r.por ? ` · ${r.por}` : ""}`;
+      const linhas = [
+        ["Quem", [r.codigo, title(r.quem)].filter(Boolean).join("  ·  ")],
+        ["De onde", r.origem + (r.detalhe ? ` · ${r.detalhe}` : "")],
+        ["Forma", formaTxt],
+        ["Valor", moeda(r.valorC)],
+        ["Data", U.fmtDate(r.data)],
+        ["Como entrou", comoTxt]
+      ];
+      if (r.ref) linhas.push(["Comprovante", String(r.ref)]);
+      const dl = el("div", "pg-det");
+      linhas.forEach(([k, v]) => {
+        const linha = el("div", "pg-det-row");
+        linha.append(el("span", "pg-det-k", k), el("span", "pg-det-v", v));
+        dl.append(linha);
+      });
+      p.append(dl);
+      const bar = el("div", "actions");
+      bar.append(U.mkBtn("Fechar", "btn-sm", close));
+      p.append(bar);
+    },
+    { div: true }
+  );
 }
 
 function imprimir(noPeriodo, nomeP, t) {
