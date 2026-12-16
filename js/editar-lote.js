@@ -2,15 +2,16 @@
 // aluno (depois de separar, as fotos do evento ficam copiadas em várias pastas e seriam editadas mais de uma vez).
 // O app baixa um programinha para o Photoshop (.jsx) que:
 //   - pergunta qual a pasta das fotos (a pasta única do colégio, antes de separar);
-//   - abre cada JPG, roda a Ação do "Padrão Z7" (o conjunto e o nome da ação ficam guardados aqui) e salva em alta
-//     (JPEG qualidade 12) numa pasta "EDITADA" dentro da mesma pasta, com o MESMO nome do arquivo;
+//   - abre cada JPG e faz o "Padrão Z7" inteiro sozinho: clarear + cor + vibração, a limpeza de pele (a ação que já
+//     está instalada no Photoshop da Luciana) e uma nitidez bem leve; depois salva em alta (JPEG qualidade 12) numa
+//     pasta "EDITADA" dentro da mesma pasta, com o MESMO nome do arquivo;
 //   - pula as que já estão na EDITADA (dá para parar e continuar depois) e avisa no fim quantas fez.
-// Não gasta créditos do Claude: quem trabalha é o próprio Photoshop do computador. A Ação "Padrão Z7" é montada uma
-// vez, a partir das fotos tratadas pela Luciana.
+// Não gasta créditos do Claude: quem trabalha é o próprio Photoshop do computador. O único ajuste da pele usa a ação
+// "IA Limpeza de pele" (conjunto "IA AÇÕES INTELIGENTE"), que já existe no Photoshop; o resto do tratamento é embutido.
 import { el, sheet } from "./ui.js";
 import * as U from "./util.js";
 
-const CHAVE = "z7acaoPhotoshop";
+const CHAVE = "z7loteZ7";
 const js = s => JSON.stringify(String(s || ""));
 
 // o programa para o Photoshop (puro, para os testes)
@@ -21,11 +22,29 @@ export function scriptLote({ conjunto, acao, pasta = "EDITADA", qualidade = 12 }
 app.bringToFront();
 (function () {
   var CONJUNTO = ${js(conjunto)}, ACAO = ${js(acao)}, SAIDA = ${js(pasta)};
-  var pasta = Folder.selectDialog("Escolha a pasta com as fotos do colégio (antes de separar por aluno)");
-  if (!pasta) return;
-  var saida = new Folder(pasta.fsName + "/" + SAIDA);
+  function sid(s) { return stringIDToTypeID(s); }
+  // Padrão Z7 embutido: clarear + cor + vibração, limpeza de pele e nitidez bem leve.
+  function tratar(d) {
+    var bg = d.artLayers[0];
+    try { bg.isBackgroundLayer = false; } catch (e) {}
+    d.activeLayer = bg;
+    bg.adjustLevels(0, 250, 1.24, 0, 255);
+    bg.adjustColorBalance([0, 0, 0], [3, 0, -2], [1, 0, -1], true);
+    bg.adjustBrightnessContrast(3, 9);
+    var vd = new ActionDescriptor();
+    vd.putInteger(sid("vibrance"), 20);
+    vd.putInteger(sid("saturation"), 0);
+    executeAction(sid("vibrance"), vd, DialogModes.NO);
+    try { d.selection.deselect(); } catch (e) {}
+    app.doAction(ACAO, CONJUNTO);
+    d.flatten();
+    d.activeLayer.applyUnSharpMask(10, 1.0, 3);
+  }
+  var origem = Folder.selectDialog("Escolha a pasta com as fotos do colégio (antes de separar por aluno)");
+  if (!origem) return;
+  var saida = new Folder(origem.fsName + "/" + SAIDA);
   if (!saida.exists) saida.create();
-  var arqs = pasta.getFiles(function (f) { return f instanceof File && /\\.(jpe?g)$/i.test(f.name); });
+  var arqs = origem.getFiles(function (f) { return f instanceof File && /\\.(jpe?g)$/i.test(f.name); });
   arqs.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
   var antes = app.displayDialogs;
   app.displayDialogs = DialogModes.NO;
@@ -34,8 +53,8 @@ app.bringToFront();
     var destino = new File(saida.fsName + "/" + arqs[i].name);
     if (destino.exists) { puladas++; continue; }
     try {
-      var doc = app.open(arqs[i]);
-      app.doAction(ACAO, CONJUNTO);
+      app.open(arqs[i]);
+      tratar(app.activeDocument);
       var op = new JPEGSaveOptions();
       op.quality = ${Number(qualidade) || 12};
       op.embedColorProfile = true;
@@ -46,7 +65,7 @@ app.bringToFront();
     } catch (e) {
       erros.push(arqs[i].name + ": " + e.message);
       try { while (app.documents.length) app.activeDocument.close(SaveOptions.DONOTSAVECHANGES); } catch (e2) {}
-      if (/action|ação|acao/i.test(e.message) && feitas === 0) break;
+      if (/action|ação|acao|doAction/i.test(e.message) && feitas === 0) break;
     }
   }
   app.displayDialogs = antes;
@@ -68,25 +87,35 @@ export function abrirEditarLote() {
       const passos = el("ol", "entrega-passos");
       [
         "Faça antes de separar as fotos por aluno (assim nenhuma foto é editada duas vezes).",
-        "No Photoshop, a Ação do “Padrão Z7” precisa existir (janela Ações). Confira abaixo o nome do conjunto e da ação.",
         "Toque em ⬇ Baixar o programa para o Photoshop.",
         "No Photoshop: Arquivo → Scripts → Procurar… → escolha o arquivo baixado → escolha a pasta das fotos do colégio.",
-        "O Photoshop edita tudo sozinho e salva na pasta EDITADA, com os mesmos nomes. Se parar no meio, rode de novo: ele continua de onde parou.",
+        "O Photoshop faz o Padrão Z7 em cada foto sozinho (clarear, cor, limpeza de pele e nitidez) e salva na pasta EDITADA, com os mesmos nomes.",
+        "Se parar no meio, rode de novo: ele continua de onde parou.",
         "Depois, separe por aluno usando a pasta EDITADA."
       ].forEach(t => passos.append(el("li", "", t)));
       p.append(el("b", "", "Como fazer"), passos);
+      p.append(
+        el(
+          "p",
+          "hint",
+          "O Padrão Z7 já vem embutido no programa. A limpeza de pele usa a ação “IA Limpeza de pele” (conjunto “IA AÇÕES INTELIGENTE”), que já está instalada no Photoshop da Luciana."
+        )
+      );
+      const det = el("details", "lote-adv");
+      det.append(el("summary", "", "Avançado (só se o nome da ação de pele mudar)"));
       const campo = (rot, valor, ph) => {
         const f = el("label", "field");
         const i = el("input");
         i.value = valor;
         i.placeholder = ph;
         f.append(el("span", "", rot), i);
-        p.append(f);
+        det.append(f);
         return i;
       };
-      const conj = campo("Conjunto de ações (pasta na janela Ações)", salvo.conjunto || "Z7", "Z7");
-      const acao = campo("Nome da ação", salvo.acao || "Padrão Z7", "Padrão Z7");
+      const conj = campo("Conjunto da ação de pele", salvo.conjunto || "IA AÇÕES INTELIGENTE", "IA AÇÕES INTELIGENTE");
+      const acao = campo("Nome da ação de pele", salvo.acao || "IA Limpeza de pele", "IA Limpeza de pele");
       const saida = campo("Pasta de saída", salvo.pasta || "EDITADA", "EDITADA");
+      p.append(det);
       const a = el("div", "panel-actions");
       const f = el("button", "btn", "Fechar");
       f.type = "button";
@@ -94,7 +123,11 @@ export function abrirEditarLote() {
       a.append(
         f,
         U.mkBtn("⬇ Baixar o programa para o Photoshop", "btn-primary", () => {
-          const o = { conjunto: conj.value.trim() || "Z7", acao: acao.value.trim() || "Padrão Z7", pasta: saida.value.trim() || "EDITADA" };
+          const o = {
+            conjunto: conj.value.trim() || "IA AÇÕES INTELIGENTE",
+            acao: acao.value.trim() || "IA Limpeza de pele",
+            pasta: saida.value.trim() || "EDITADA"
+          };
           try {
             localStorage.setItem(CHAVE, JSON.stringify(o));
           } catch (_) {}
@@ -108,10 +141,7 @@ export function abrirEditarLote() {
           U.toast("Baixado: Z7 - Editar em lote.jsx");
         })
       );
-      p.append(
-        el("p", "hint", "Sem a Ação do Padrão Z7 ainda? Ela é montada uma vez, com as fotos originais e as tratadas pela Luciana."),
-        a
-      );
+      p.append(a);
     },
     { div: true }
   );

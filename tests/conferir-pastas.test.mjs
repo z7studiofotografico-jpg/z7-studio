@@ -70,4 +70,9 @@ test("editar em lote: o programa do Photoshop roda a ação escolhida e salva na
   assert.match(s, /app\.doAction\(ACAO, CONJUNTO\)/);
   assert.match(s, /var CONJUNTO = "Z7", ACAO = "Padrão \\"Z7\\"", SAIDA = "EDITADA"/);
   assert.match(s, /if \(destino\.exists\) \{ puladas\+\+; continue; \}/);
+  // Padrão Z7 embutido no próprio programa (não depende de uma Ação gravada à mão)
+  assert.match(s, /function tratar/);
+  assert.match(s, /adjustLevels/);
+  assert.match(s, /vibrance/);
+  assert.match(s, /applyUnSharpMask/);
 });
