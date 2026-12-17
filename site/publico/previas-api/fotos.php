@@ -22,7 +22,7 @@ $ids_post = function () use (&$e) {
 };
 // o que a página precisa saber
 $estado = function ($e) {
-  $nome = trim(explode(' ', trim((string) ($e['cliente'] ?? '')))[0] ?? '');
+  $nome = trim((string) ($e['cliente'] ?? '')); // o nome completo cadastrado, para o estúdio saber de quem é a entrega
   $lib = ze_liberadas($e);
   return [
     'nome' => mb_convert_case(mb_strtolower($nome), MB_CASE_TITLE),

@@ -803,7 +803,7 @@
             outras = d.fotos.filter(function (f) {
               return !liberada(f);
             });
-          var h = topo;
+          var h = topo + maisZ7();
           if (lib.length) {
             h +=
               '<div class="topo"><p class="dica" style="margin:0">' +
@@ -853,7 +853,6 @@
               reais(d.preco) +
               ' cada, no Pix ou no cartão. Liberou, já pode baixar.</p><div id="gOutras"></div></section>' +
               '<div class="rodape-fixo" id="rodape"><div class="resumo"></div><div class="botoes"><button class="btn btn-verde" type="button" data-forma="pix">💠 Pagar no Pix</button><button class="btn btn-claro" type="button" data-forma="cartao">💳 No cartão</button></div></div>';
-          h += maisZ7();
           main.innerHTML = h;
           if (lib.length) document.getElementById("gLib").replaceWith(grade(lib, false));
           if (outras.length && d.preco) {
