@@ -528,7 +528,7 @@ async function conferir(C, g, colNome, depois, status = "lida") {
         p.append(todos);
       }
       fichas.forEach(f => p.append(cartao(f)));
-      p.append(U.mkBtn("Fechar", "", () => (close(), depois())));
+      p.append(U.mkBtn("Fechar janela", "", () => (close(), depois())));
       function cartao(f) {
         const b = el("div", "cad-parte ficha-conf");
         const foto = el("img", "ficha-foto");
@@ -673,7 +673,7 @@ async function conferir(C, g, colNome, depois, status = "lida") {
         return b;
       }
     },
-    { div: true, wide: true }
+    { div: true, wide: true, fixa: true }
   );
 }
 

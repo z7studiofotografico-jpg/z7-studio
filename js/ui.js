@@ -69,9 +69,11 @@ export function sheet(tit, build, opts) {
     sh.remove();
     if (opts && opts.onClose) opts.onClose();
   };
-  sh.addEventListener("click", ev => {
-    if (ev.target === sh) close();
-  });
+  // (16/12/2026) janela "fixa": tocar fora não fecha (só o botão Fechar no fim dela)
+  if (!(opts && opts.fixa))
+    sh.addEventListener("click", ev => {
+      if (ev.target === sh) close();
+    });
   if (tit) p.append(el("h2", null, tit));
   // (19/11/2026) toque duplo no "Salvar": um 2º envio em menos de 1,5 s, sem nada ter mudado na janela, é ignorado
   // (não grava duas vezes). Se a janela mostrou um aviso ("toque de novo para salvar assim mesmo"), o 2º toque vale.
