@@ -15,13 +15,13 @@ test("fichas: número da ficha (CIEP 433 não é número de aluno quando vem só
   assert.equal(soNumero("nº 7"), 7);
 });
 test("fichas: telefone com DDD 21 quando vem sem; contatos com telefone", () => {
-  assert.equal(telDaFicha("97356-6011"), "21973566011");
-  assert.equal(telDaFicha("21 97356 6011"), "21973566011");
+  assert.equal(telDaFicha("90000-0101"), "21900000101");
+  assert.equal(telDaFicha("21 90000 0101"), "21900000101");
   assert.equal(telDaFicha("123"), "");
-  const c = contatosDaFicha({ nome: "Gustavo", celAluno: "21973566011", mae: "Solange", celMae: "21967544923", pai: "", celPai: "" });
+  const c = contatosDaFicha({ nome: "Gustavo", celAluno: "21900000101", mae: "Solange", celMae: "21900000102", pai: "", celPai: "" });
   assert.deepEqual(
     c.map(x => x.tipo + ":" + x.tel),
-    ["Formando:21973566011", "Mãe:21967544923"]
+    ["Formando:21900000101", "Mãe:21900000102"]
   );
   assert.equal(chaveGrupo("CIEP 433 - Togo", 2026), "CIEP-433-TOGO_2026");
 });
@@ -55,12 +55,12 @@ test("fichas: acha o papel branco (ficha) na foto e ignora a renda da beca", asy
 test("fichas: junta com o aluno que já está no app (nome curto da planilha, pasta, número)", async () => {
   const { acharExistente, dadosDaPasta } = await import("../js/fichas.js");
   const ex = [
-    { id: "a", nome: "NATALY BRENDA", nomeBusca: "NATALY BRENDA", codigo: "26CIEP433-02" },
+    { id: "a", nome: "NADIA BRUNA", nomeBusca: "NADIA BRUNA", codigo: "26CIEP433-02" },
     { id: "b", nome: "YASMIN ALEXANDRA", nomeBusca: "YASMIN ALEXANDRA", codigo: "26CIEP433-04" },
     { id: "c", nome: "WELLINGTON DE SOUZA", nomeBusca: "WELLINGTON DE SOUZA", codigo: "26CIEP433-05" }
   ];
-  assert.deepEqual(dadosDaPasta("26 -CIEP433- 002 - NATALY BRENDA"), { num: 2, nome: "NATALY BRENDA" });
-  assert.equal(acharExistente(ex, { pasta: "26 -CIEP433- 002 - NATALY BRENDA" }, { nome: "Nataly Brenda A. da Silva" }).id, "a");
+  assert.deepEqual(dadosDaPasta("26 -CIEP433- 002 - NADIA BRUNA"), { num: 2, nome: "NADIA BRUNA" });
+  assert.equal(acharExistente(ex, { pasta: "26 -CIEP433- 002 - NADIA BRUNA" }, { nome: "Nadia Bruna A. da Silva" }).id, "a");
   // a pasta 004 é do Wellington, mas no app o 04 é a Yasmin: vale o nome
   assert.equal(
     acharExistente(ex, { pasta: "26 -CIEP433- 004 - WELLINGTON DE SOUZA" }, { nome: "Wellington de Souza dos S. Serrano" }).id,

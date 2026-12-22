@@ -4,7 +4,6 @@
 import { el, title, emPartes, clicavel } from "./ui.js";
 import { linhaEvento, KINDS_FORMATURA } from "./eventos.js";
 import * as U from "./util.js";
-import { openImport } from "./instituicoes-import.js";
 import { botaoRelatorio, contar } from "./relatorio.js";
 import { botaoPlanilha, CAMPOS_INST } from "./planilha-backup.js";
 import { contatoRel } from "./aluno-id.js";
@@ -48,7 +47,6 @@ export function show(t) {
   head.append(el("h2", null, T.ico + " " + T.nome));
   const hb = el("div", "quick");
   hb.append(U.mkBtn("+ Nova instituição", "btn-primary", () => openForm(null)));
-  if (C.isAdmin) hb.append(U.mkBtn("Importar planilha", "", () => openImport(C, T.tipos, T.nome, items)));
   // as prévias do colégio inteiro direto no site (escolhe o colégio e o ano)
   if (C.isAdmin)
     hb.append(

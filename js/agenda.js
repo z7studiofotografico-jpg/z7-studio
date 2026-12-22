@@ -85,7 +85,7 @@ export function show() {
       () => C.me
     )
   );
-  // (17/11/2026: o "📥 Importação" das prévias de qualquer pasta foi para o Aluguel de becas, ao lado de Importar planilha)
+  // (17/11/2026: o "📥 Importação" das prévias de qualquer pasta foi para o Aluguel de becas)
   // 🖨️ Fichas de identificação e autorização para imprimir (18/11/2026), no lugar e na cor da antiga Importação
   hb.append(
     U.mkBtn("🖨️ Fichas", "btn-azul btn-sm", () => import("./fichas-impressao.js").then(m => m.escolherFichas()).catch(e => C.handleErr(e)))

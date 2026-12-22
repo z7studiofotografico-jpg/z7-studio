@@ -1,38 +1,8 @@
-// Histórico por ano (planilhas "PERCENTUAL PR" de cada ano): leitura e contas, sem tela.
+// Histórico por ano (planilhas "PERCENTUAL PR" de cada ano): contas, sem tela (a importação das planilhas saiu em 22/12/2026).
 // Cada planilha tem uma linha por colégio: INSTITUIÇÃO, ALUNOS, VENDAS, DEVOLUÇÃO, (ABERTO), TICKET, DINHEIRO,
 // CARTÃO, BOLETO, VALOR ALUNO, TOTAL VENDAS e, em alguns anos, ALUGUEL DE BECA e uma coluna sem título com observação.
 // Dinheiro guardado em centavos (como no resto do app). Testado em tests/historico-dados.test.mjs.
 import { chave } from "./util.js";
-
-const hk = h => chave(h).replace(/[^A-Z0-9]/g, "");
-const COLS = {
-  INSTITUICAO: "nome",
-  COLEGIO: "nome",
-  ESCOLA: "nome",
-  ALUNOS: "alunos",
-  VENDAS: "vendas",
-  DEVOLUCAO: "devolucoes",
-  DEVOLUCOES: "devolucoes",
-  ABERTO: "aberto",
-  DINHEIRO: "dinheiro",
-  CARTAO: "cartao",
-  BOLETO: "boleto",
-  TOTALVENDAS: "total",
-  ALUGUELDEBECA: "beca"
-};
-// número da planilha: aceita 1234.5, "1.234,50", "407,36", erros de fórmula (#DIV/0!, #REF!) e vazio
-export function numero(v) {
-  if (typeof v === "number") return isFinite(v) ? v : 0;
-  let t = String(v == null ? "" : v)
-    .replace(/[R$\s]/g, "")
-    .trim();
-  if (!t || t.startsWith("#")) return 0;
-  if (/,\d{1,2}$/.test(t)) t = t.replace(/\./g, "").replace(",", ".");
-  else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, ""); // "1.234" = mil duzentos e trinta e quatro
-  const n = Number(t.replace(/[^\d.-]/g, ""));
-  return isFinite(n) ? n : 0;
-}
-const cent = v => Math.round(numero(v) * 100);
 
 // "FORMATURA - C. E. JOAO PAULO II - 2025" → { nome: "C. E. JOAO PAULO II", tipo: "formatura", turma: 2025 }
 export function limparNome(bruto) {
@@ -70,60 +40,6 @@ const chaveCurta = k => {
   const [a = "", b = ""] = k.split(" ");
   return a === "CIEP" ? k : a + " " + b.slice(0, 3);
 };
-
-// Lê a aba (linhas como vêm do sheet_to_json com header:1). ano = o ano da planilha (do nome do arquivo).
-export function lerPercentual(linhas, ano) {
-  const hi = linhas.findIndex(r => (r || []).some(c => COLS[hk(c)] === "nome"));
-  if (hi < 0) throw new Error("Não achei a coluna INSTITUIÇÃO.");
-  const cab = linhas[hi].map(h => COLS[hk(h)] || null);
-  // coluna sem título depois das outras = observação (ex.: "407,36 DEVENDO FORMATURA")
-  const ultima = cab.reduce((u, k, i) => (k ? i : u), -1);
-  const obsIdx = linhas[hi].findIndex((h, i) => i > ultima && !String(h || "").trim());
-  const colegios = [];
-  let atualizadoEm = "";
-  for (const r of linhas.slice(hi + 1)) {
-    const cel = k => r[cab.indexOf(k)];
-    const nomeBruto = String(cel("nome") || "").trim();
-    const linhaTxt = (r || []).map(x => String(x || "")).join(" ");
-    const m = linhaTxt.match(/ULTIMA ATUALIZA[ÇC][ÃA]O/i);
-    if (m) {
-      const d = (r || []).find(x => x instanceof Date || /\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4}/.test(String(x)));
-      atualizadoEm = d instanceof Date ? d.toISOString().slice(0, 10) : String(d || "").slice(0, 10);
-      continue;
-    }
-    if (!nomeBruto || /^TOTAL$/i.test(nomeBruto)) continue;
-    const alunos = Math.round(numero(cel("alunos")));
-    if (!alunos && !numero(cel("vendas")) && !numero(cel("total"))) continue;
-    const { nome, tipo, turma } = limparNome(nomeBruto);
-    const c = {
-      nome,
-      tipo,
-      turma,
-      chave: chaveColegio(nome),
-      alunos,
-      vendas: Math.round(numero(cel("vendas"))),
-      devolucoes: Math.round(numero(cel("devolucoes"))),
-      dinheiro: cent(cel("dinheiro")),
-      cartao: cent(cel("cartao")),
-      boleto: cent(cel("boleto")),
-      total: cent(cel("total")),
-      beca: cent(cel("beca"))
-    };
-    // TOTAL VENDAS vazio: soma das formas de pagamento
-    if (!c.total) c.total = c.dinheiro + c.cartao + c.boleto;
-    const obs = obsIdx >= 0 ? String(r[obsIdx] || "").trim() : "";
-    if (obs) c.obs = obs;
-    colegios.push(c);
-  }
-  return { ano: Number(ano), colegios, atualizadoEm };
-}
-
-// Ano da planilha: o do nome do arquivo ("2023 - PERCENTUAL PR.xlsx") ou o da aba ("ANO 2021")
-export function anoDaPlanilha(nomeArquivo, abas) {
-  const re = /(?<!\d)(20\d\d)(?!\d)/; // "2021_-_PERCENTUAL" também (o _ conta como letra para o \b)
-  const m = String(nomeArquivo || "").match(re) || (abas || []).map(a => String(a).match(re)).find(Boolean);
-  return m ? Number(m[1]) : null;
-}
 
 // Somas de uma lista de colégios (dinheiro em centavos)
 export function somar(lista) {

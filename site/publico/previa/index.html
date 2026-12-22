@@ -991,14 +991,6 @@
               somar("cliques", "cliqueEm");
             });
           });
-          // a foto ainda não chegou ao site: a miniatura do Google Drive
-          document.querySelectorAll("#grade img").forEach(function (img) {
-            img.addEventListener("error", function () {
-              if (img.dataset.drive || /^https:/.test(img.dataset.id)) return;
-              img.dataset.drive = "1";
-              img.src = "https://drive.google.com/thumbnail?id=" + encodeURIComponent(img.dataset.id) + "&sz=w1200";
-            });
-          });
           main.addEventListener("contextmenu", function (e) {
             if (e.target.tagName === "IMG") e.preventDefault();
           });

@@ -37,7 +37,7 @@ import {
   MINIMO_FORMANDOS
 } from "./contrato.js";
 import { msgCobranca, msgOfertaKit } from "./mensagens.js";
-import { contratoTurma, kitsTurma, importarFormandos } from "./turma-ajustes.js";
+import { contratoTurma, kitsTurma } from "./turma-ajustes.js";
 import { el, title, norm, inp, sheet, wa, avisoErro, emPartes } from "./ui.js";
 import * as U from "./util.js";
 import { ordemCodigo, avisoTel, telRelatorio, contatoRel } from "./aluno-id.js";
@@ -265,7 +265,6 @@ export function openTurma(ctx, inst, kits, aoFechar, opcoes) {
           e => C.handleErr(e)
         )
       );
-      if (C.isAdmin) bar.append(U.mkBtn("Importar planilha", "", () => importarFormandos(C, T.inst, T.lista)));
       bar.append(
         U.mkBtn("📄 Ficha do contrato", "", () =>
           import("./contrato-ficha.js").then(m => m.abrirFicha(C, T.inst)).catch(e => C.handleErr(e))

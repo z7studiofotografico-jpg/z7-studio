@@ -316,8 +316,6 @@ export async function loadMeta() {
     mudarMeta(s.exists() ? Object.assign({ escolas: {}, anos: {} }, s.data()) : { escolas: {}, anos: {} });
     await nomesDoCadastro();
     pintarEscolas();
-    const imp = $("rImport");
-    if (imp) imp.hidden = !C.isAdmin;
   } catch (e) {
     avisoErro(e, "carregar a lista de escolas", U.toast);
   }

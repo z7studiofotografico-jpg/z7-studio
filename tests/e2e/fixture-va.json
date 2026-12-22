@@ -1,0 +1,445 @@
+{
+  "instituicoes/publico_ce-teste-palmeiro": {
+    "nome": "C.E. Teste Palmeiro",
+    "etapa": "FECHADO",
+    "tipo": "publico",
+    "respEmail": "",
+    "contratoTurma": {
+      "inicio": "2026-06-05"
+    },
+    "atualizadoEm": "2026-12-22T16:26:09.823Z"
+  },
+  "formandos/va01": {
+    "nome": "ANA KIT UM",
+    "codigo": "26CETP-01",
+    "tel": "21990000001",
+    "contatos": [
+      {
+        "tipo": "Formando",
+        "nome": "ANA KIT UM",
+        "tel": "21990000001"
+      },
+      {
+        "tipo": "Mãe",
+        "nome": "MAE ANA KIT UM",
+        "tel": "21980000000"
+      }
+    ],
+    "serie": "3º ANO",
+    "sala": "3001",
+    "responsavel": "MAE ANA KIT UM",
+    "cpf": "12345678901",
+    "email": "",
+    "endereco": {
+      "rua": "RUA A",
+      "numero": "",
+      "complemento": "",
+      "bairro": "CENTRO",
+      "cidade": "ITAGUAI",
+      "cep": ""
+    },
+    "beca": "P",
+    "fotoEscola": "fez",
+    "vendedor": "ROBERTO",
+    "contrato": "adesao",
+    "kitId": "k01",
+    "kit": "Kit 01 · Beca + canudo (adesão)",
+    "venda": "ant",
+    "status": "ativo",
+    "valor": 65,
+    "parcelas": 1,
+    "primeiroVenc": "2026-06-05",
+    "valores": [65],
+    "formaPag": "Boleto",
+    "pagamentos": [
+      {
+        "data": "2026-06-05",
+        "valor": 65,
+        "por": "planilha",
+        "forma": "Boleto"
+      }
+    ],
+    "pagas": 1,
+    "obs": "pagou",
+    "codigoBusca": "26CETP01",
+    "instId": "publico_ce-teste-palmeiro",
+    "instNome": "C.E. Teste Palmeiro",
+    "instTipo": "publico",
+    "ano": 2026,
+    "resp": "",
+    "respEmail": "",
+    "vendidoEm": "2026-06-05",
+    "criadoEm": "2026-12-22T16:26:09.823Z",
+    "por": "Adriano Vinicius",
+    "proxVenc": ""
+  },
+  "formandos/va02": {
+    "nome": "BRUNO KIT DOIS",
+    "codigo": "26CETP-02",
+    "tel": "21990000002",
+    "contatos": [
+      {
+        "tipo": "Formando",
+        "nome": "BRUNO KIT DOIS",
+        "tel": "21990000002"
+      },
+      {
+        "tipo": "Mãe",
+        "nome": "MAE BRUNO KIT DOIS",
+        "tel": "21980000000"
+      }
+    ],
+    "serie": "3º ANO",
+    "sala": "3001",
+    "responsavel": "MAE BRUNO KIT DOIS",
+    "cpf": "12345678901",
+    "email": "",
+    "endereco": {
+      "rua": "RUA A",
+      "numero": "",
+      "complemento": "",
+      "bairro": "CENTRO",
+      "cidade": "ITAGUAI",
+      "cep": ""
+    },
+    "beca": "M",
+    "fotoEscola": "fez",
+    "vendedor": "ROBERTO",
+    "contrato": "album",
+    "kitId": "k02",
+    "kit": "Kit 02 · Ensaio + fotos digitais + canudo",
+    "venda": "ant",
+    "status": "ativo",
+    "valor": 369,
+    "parcelas": 9,
+    "primeiroVenc": "2026-06-05",
+    "valores": [41, 41, 41, 41, 41, 41, 41, 41, 41],
+    "formaPag": "Boleto",
+    "pagamentos": [
+      {
+        "data": "2026-06-05",
+        "valor": 41,
+        "por": "planilha",
+        "forma": "Boleto"
+      },
+      {
+        "data": "2026-07-05",
+        "valor": 41,
+        "por": "planilha",
+        "forma": "Boleto"
+      },
+      {
+        "data": "2026-08-05",
+        "valor": 41,
+        "por": "planilha",
+        "forma": "Boleto"
+      },
+      {
+        "data": "2026-09-05",
+        "valor": 41,
+        "por": "planilha",
+        "forma": "Boleto"
+      },
+      {
+        "data": "2026-10-05",
+        "valor": 41,
+        "por": "planilha",
+        "forma": "Boleto"
+      },
+      {
+        "data": "2026-11-05",
+        "valor": 41,
+        "por": "planilha",
+        "forma": "Boleto"
+      },
+      {
+        "data": "2026-12-05",
+        "valor": 41,
+        "por": "planilha",
+        "forma": "Boleto"
+      }
+    ],
+    "pagas": 7,
+    "obs": "pagou",
+    "codigoBusca": "26CETP02",
+    "instId": "publico_ce-teste-palmeiro",
+    "instNome": "C.E. Teste Palmeiro",
+    "instTipo": "publico",
+    "ano": 2026,
+    "resp": "",
+    "respEmail": "",
+    "vendidoEm": "2026-06-05",
+    "criadoEm": "2026-12-22T16:26:09.823Z",
+    "por": "Adriano Vinicius",
+    "proxVenc": "2027-01-05"
+  },
+  "formandos/va03": {
+    "nome": "CARLA ATRASADA",
+    "codigo": "26CETP-03",
+    "tel": "21990000003",
+    "contatos": [
+      {
+        "tipo": "Formando",
+        "nome": "CARLA ATRASADA",
+        "tel": "21990000003"
+      },
+      {
+        "tipo": "Mãe",
+        "nome": "MAE CARLA ATRASADA",
+        "tel": "21980000000"
+      }
+    ],
+    "serie": "3º ANO",
+    "sala": "3002",
+    "responsavel": "MAE CARLA ATRASADA",
+    "cpf": "12345678901",
+    "email": "",
+    "endereco": {
+      "rua": "RUA A",
+      "numero": "",
+      "complemento": "",
+      "bairro": "CENTRO",
+      "cidade": "ITAGUAI",
+      "cep": ""
+    },
+    "beca": "PP",
+    "fotoEscola": "fez",
+    "vendedor": "ROBERTO",
+    "contrato": "album",
+    "kitId": "k02",
+    "kit": "Kit 02 · Ensaio + fotos digitais + canudo",
+    "venda": "ant",
+    "status": "ativo",
+    "valor": 369,
+    "parcelas": 9,
+    "primeiroVenc": "2026-06-05",
+    "valores": [41, 41, 41, 41, 41, 41, 41, 41, 41],
+    "formaPag": "Boleto",
+    "pagamentos": [
+      {
+        "data": "2026-06-05",
+        "valor": 41,
+        "por": "planilha",
+        "forma": "Boleto"
+      },
+      {
+        "data": "2026-07-05",
+        "valor": 41,
+        "por": "planilha",
+        "forma": "Boleto"
+      },
+      {
+        "data": "2026-08-05",
+        "valor": 41,
+        "por": "planilha",
+        "forma": "Boleto"
+      },
+      {
+        "data": "2026-09-05",
+        "valor": 41,
+        "por": "planilha",
+        "forma": "Boleto"
+      },
+      {
+        "data": "2026-10-05",
+        "valor": 41,
+        "por": "planilha",
+        "forma": "Boleto"
+      },
+      {
+        "data": "2026-11-05",
+        "valor": 41,
+        "por": "planilha",
+        "forma": "Boleto"
+      }
+    ],
+    "pagas": 6,
+    "obs": "atrasado",
+    "codigoBusca": "26CETP03",
+    "instId": "publico_ce-teste-palmeiro",
+    "instNome": "C.E. Teste Palmeiro",
+    "instTipo": "publico",
+    "ano": 2026,
+    "resp": "",
+    "respEmail": "",
+    "vendidoEm": "2026-06-05",
+    "criadoEm": "2026-12-22T16:26:09.823Z",
+    "por": "Adriano Vinicius",
+    "proxVenc": "2026-12-05"
+  },
+  "formandos/va04": {
+    "nome": "DIEGO QUITOU",
+    "codigo": "26CETP-04",
+    "tel": "21990000004",
+    "contatos": [
+      {
+        "tipo": "Formando",
+        "nome": "DIEGO QUITOU",
+        "tel": "21990000004"
+      },
+      {
+        "tipo": "Mãe",
+        "nome": "MAE DIEGO QUITOU",
+        "tel": "21980000000"
+      }
+    ],
+    "serie": "3º ANO",
+    "sala": "3002",
+    "responsavel": "MAE DIEGO QUITOU",
+    "cpf": "12345678901",
+    "email": "",
+    "endereco": {
+      "rua": "RUA A",
+      "numero": "",
+      "complemento": "",
+      "bairro": "CENTRO",
+      "cidade": "ITAGUAI",
+      "cep": ""
+    },
+    "beca": "G",
+    "fotoEscola": "fez",
+    "vendedor": "ROBERTO",
+    "contrato": "album",
+    "kitId": "k03",
+    "kit": "Kit 03 · Quadro 30x40 + 2 porta-retratos + canudo",
+    "venda": "ant",
+    "status": "ativo",
+    "valor": 530,
+    "parcelas": 10,
+    "primeiroVenc": "2026-06-05",
+    "valores": [53, 53, 53, 53, 53, 53, 53, 53, 53, 53],
+    "formaPag": "Boleto",
+    "pagamentos": [
+      {
+        "data": "2026-06-05",
+        "valor": 53,
+        "por": "planilha",
+        "forma": "Boleto"
+      },
+      {
+        "data": "2026-07-05",
+        "valor": 53,
+        "por": "planilha",
+        "forma": "Boleto"
+      },
+      {
+        "data": "2026-08-05",
+        "valor": 53,
+        "por": "planilha",
+        "forma": "Boleto"
+      },
+      {
+        "data": "2026-09-05",
+        "valor": 53,
+        "por": "planilha",
+        "forma": "Boleto"
+      },
+      {
+        "data": "2026-10-05",
+        "valor": 53,
+        "por": "planilha",
+        "forma": "Boleto"
+      },
+      {
+        "data": "2026-11-05",
+        "valor": 53,
+        "por": "planilha",
+        "forma": "Boleto"
+      },
+      {
+        "data": "2026-12-05",
+        "valor": 53,
+        "por": "planilha",
+        "forma": "Boleto"
+      },
+      {
+        "data": "2027-01-05",
+        "valor": 53,
+        "por": "planilha",
+        "forma": "Boleto"
+      },
+      {
+        "data": "2027-02-05",
+        "valor": 53,
+        "por": "planilha",
+        "forma": "Boleto"
+      },
+      {
+        "data": "2027-03-05",
+        "valor": 53,
+        "por": "planilha",
+        "forma": "Boleto"
+      }
+    ],
+    "pagas": 10,
+    "obs": "Quitou",
+    "codigoBusca": "26CETP04",
+    "instId": "publico_ce-teste-palmeiro",
+    "instNome": "C.E. Teste Palmeiro",
+    "instTipo": "publico",
+    "ano": 2026,
+    "resp": "",
+    "respEmail": "",
+    "vendidoEm": "2026-06-05",
+    "criadoEm": "2026-12-22T16:26:09.823Z",
+    "por": "Adriano Vinicius",
+    "proxVenc": ""
+  },
+  "formandos/va05": {
+    "nome": "ELISA BOLETO",
+    "codigo": "26CETP-05",
+    "tel": "21990000005",
+    "contatos": [
+      {
+        "tipo": "Formando",
+        "nome": "ELISA BOLETO",
+        "tel": "21990000005"
+      },
+      {
+        "tipo": "Mãe",
+        "nome": "MAE ELISA BOLETO",
+        "tel": "21980000000"
+      }
+    ],
+    "serie": "3º ANO",
+    "sala": "3003",
+    "responsavel": "MAE ELISA BOLETO",
+    "cpf": "12345678901",
+    "email": "",
+    "endereco": {
+      "rua": "RUA A",
+      "numero": "",
+      "complemento": "",
+      "bairro": "CENTRO",
+      "cidade": "ITAGUAI",
+      "cep": ""
+    },
+    "beca": "",
+    "fotoEscola": "fez",
+    "vendedor": "ROBERTO",
+    "contrato": "adesao",
+    "kitId": "k01",
+    "kit": "Kit 01 · Beca + canudo (adesão)",
+    "venda": "ant",
+    "status": "ativo",
+    "valor": 65,
+    "parcelas": 1,
+    "primeiroVenc": "2026-09-05",
+    "valores": [65],
+    "formaPag": "Boleto",
+    "pagamentos": [],
+    "pagas": 0,
+    "obs": "boleto enviado",
+    "codigoBusca": "26CETP05",
+    "instId": "publico_ce-teste-palmeiro",
+    "instNome": "C.E. Teste Palmeiro",
+    "instTipo": "publico",
+    "ano": 2026,
+    "resp": "",
+    "respEmail": "",
+    "vendidoEm": "2026-09-05",
+    "criadoEm": "2026-12-22T16:26:09.823Z",
+    "por": "Adriano Vinicius",
+    "proxVenc": "2026-09-05"
+  }
+}

@@ -10,7 +10,6 @@ import {
   situacoesDo,
   CARDS
 } from "../js/ajuda-vendas.js";
-import { metaSemAnos } from "../js/limpar-dados.js";
 import { comAlteracao } from "../js/alteracoes.js";
 
 const cat = [
@@ -52,17 +51,6 @@ test("Ajuda de vendas: cada card tem as suas situações e o Claude recebe o ass
 
 test("Ajuda de vendas: completa os campos e deixa o que falta à vista", () => {
   assert.equal(preencherAjuda("{oi} {aluno} {preco}", { oi: "Olá!", aluno: "Ana", preco: "" }), "Olá! Ana {preco}");
-});
-
-test("Limpar para reimportar: a lista de escolas perde só os anos apagados", () => {
-  const m = {
-    escolas: { A: 3, B: 1 },
-    anos: { 2026: 3, 2027: 1 },
-    escolasAno: { "A|2026": 2, "A|2027": 1, "B|2026": 1 },
-    viradas: { x: 1 }
-  };
-  assert.deepEqual(metaSemAnos(m, [2026]), { escolas: { A: 1 }, anos: { 2027: 1 }, escolasAno: { "A|2027": 1 } });
-  assert.deepEqual(metaSemAnos(m, [], true), { escolas: {}, anos: {}, escolasAno: {} });
 });
 
 test("Histórico de alterações: quem mudou o quê (e a etapa de/para)", () => {

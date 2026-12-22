@@ -79,7 +79,7 @@ for (const a of avisos) {
       enviados++;
     } catch (e) {
       const code = e?.errorInfo?.code || e?.code || "";
-      console.warn(`Falha para ${email}: ${code}`);
+      console.warn(`Falha para um aparelho: ${code}`);
       if (["messaging/registration-token-not-registered", "messaging/invalid-registration-token"].includes(code)) await t.ref.delete();
     }
   }

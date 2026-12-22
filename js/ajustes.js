@@ -114,7 +114,6 @@ export function ligarAjustes(ctx, o) {
       if (f) f.hidden = !ctx.isAdmin;
     });
     $("pAjuda").hidden = !ctx.isAdmin;
-    $("pLimpar").hidden = !ctx.isAdmin;
     secaoMeusNumeros(ctx, $("pMeusNum"));
     secaoNesteCelular(ctx, $("pNesteCel"));
     $("sheetPrices").hidden = false;
@@ -272,7 +271,6 @@ export function ligarAjustes(ctx, o) {
     }
   });
   $("pAjuda").onclick = () => import("./ajuda-vendas.js").then(m => m.editarRespostas(ctx, "pr")).catch(e => ctx.handleErr(e));
-  $("pLimpar").onclick = () => import("./limpar-dados.js").then(m => m.abrirLimpeza(ctx)).catch(e => ctx.handleErr(e));
   $("pBackup").onclick = async () => {
     const t = $("pBackupTxt");
     t.hidden = false;

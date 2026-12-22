@@ -315,7 +315,7 @@ const instDe = async id => {
       if (cep.length === 8) {
         e.cep = cep;
         if (LIGADO) await ref.update({ "endereco.cep": cep }).catch(() => {});
-        console.log("CEP do colégio achado pelo endereço:", it.nome, cep);
+        console.log("CEP do colégio achado pelo endereço.");
       }
     }
     insts.set(id, it);

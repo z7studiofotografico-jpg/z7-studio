@@ -107,12 +107,6 @@ export function show() {
       U.mkBtn("🔎 Conferir fotos", "btn-sm", () =>
         import("./conferir-fotos.js").then(m => m.abrirConferirFotos(C, "formaturaAlunos")).catch(e => C.handleErr(e))
       ),
-      // na Venda Antecipada: a planilha do colégio com as parcelas (18/11/2026); nas outras abas, a da Linha de Frente
-      U.mkBtn("Importar planilha", "btn-sm", () =>
-        parte === "va"
-          ? import("./va-importar.js").then(m => m.abrirImportarVA(C, () => carregarTudo(true))).catch(e => C.handleErr(e))
-          : import("./repasse.js").then(m => (m.init(C), m.importarFormatura())).catch(e => C.handleErr(e))
-      ),
       U.mkBtn("✏️ Mensagens", "btn-sm", () =>
         import("./formatura-mensagens.js").then(m => m.editarMensagensFormatura(C)).catch(e => C.handleErr(e))
       ),
@@ -345,7 +339,7 @@ let seg = (() => {
   }
 })();
 const noSeg = i => (seg === "rep") === ehRepasse(i, U.todayStr());
-// "+ Aluno" direto no card: escolhe a turma e já abre o cadastro (sem precisar importar planilha)
+// "+ Aluno" direto no card: escolhe a turma e já abre o cadastro
 function novoFormando() {
   const lista = (C.isAdmin ? insts : insts.filter(i => C.ehMeu(i)))
     .slice()

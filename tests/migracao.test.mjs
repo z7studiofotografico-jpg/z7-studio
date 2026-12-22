@@ -184,7 +184,7 @@ test("responsável antigo: acha pelo nome completo, pelo e-mail ou pelo primeiro
 test("v10: WhatsApp da empresa corrigido e ID das vendas de ensaio já fechadas", () => {
   const { ops, conta } = planejar(
     {
-      config: [{ id: "app", lfNumero: "(21) 97105-9512", repNumero: "(21) 3774-0000", funilNumero: "", cobrancaNumero: "21997597605" }],
+      config: [{ id: "app", lfNumero: "(21) 90000-9512", repNumero: "(21) 3774-0000", funilNumero: "", cobrancaNumero: "21997597605" }],
       ids: [{ id: "ensaio_26EST", ultimo: 3 }],
       leads: [
         {

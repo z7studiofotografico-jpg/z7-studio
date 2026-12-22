@@ -89,9 +89,6 @@ export function mostrarAlunos(ctx, v, o) {
     ),
     botaoNovaInstituicao(C),
     U.mkBtn("📦 Estoque", "btn-sm", () => o.abrirEstoque()),
-    U.mkBtn("Importar planilha", "btn-sm", () =>
-      import("./aluguel-importar.js").then(m => m.importarAlugueis(C, insts)).catch(e => C.handleErr(e))
-    ),
     botaoRelatorio(
       () => relatorioAluguel(C, lista, filtro, insts),
       () => C.me

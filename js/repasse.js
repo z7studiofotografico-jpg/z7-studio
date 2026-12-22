@@ -12,7 +12,6 @@ import { renderProvavel, quandoRetorno, quandoPagar } from "./repasse-agenda.js"
 import { norm, situacaoTxt } from "./repasse-dados.js";
 import { linhaCompacta } from "./lista-compacta.js";
 import { abrirJanela } from "./janela-aluno.js";
-import { openImport } from "./repasse-import.js";
 import { botaoRelatorio, contar } from "./relatorio.js";
 import { codigoBusca, pareceCodigo, codigosDaBusca, ordemCodigo, telRelatorio, numeroDaBusca, temNumero } from "./aluno-id.js";
 import { painelPedidos } from "./pedidos.js";
@@ -80,7 +79,6 @@ const linha = it =>
     selo: x => (!ehFormatura() && vendaDe(x) !== "pr" ? `${ICONE_KIT[vendaDe(x)]} ${NOME_VENDA[vendaDe(x)]}` : ""),
     selecao: selMass && selMass.paraLinha()
   });
-import { sheet, field, actions } from "./repasse-janelas.js";
 import {
   refreshStats,
   refreshLote,
@@ -163,26 +161,6 @@ function abrirEscolaPedida() {
   buscar();
 }
 
-function importarAqui() {
-  openImport(
-    C,
-    {
-      sheet,
-      field,
-      actions,
-      get meta() {
-        return meta;
-      }
-    },
-    () => (loadMeta(), refreshStats())
-  );
-}
-// Formaturas: "Importar planilha" no topo da página grava na lista da formatura (formaturaAlunos)
-export async function importarFormatura() {
-  if (tipoPR !== "formatura") mudarTipoPR("formatura");
-  await loadMeta();
-  importarAqui();
-}
 // Formaturas: ao trocar de aba ou sair do card, para de ouvir a lista
 export function parar() {
   if (unsubList) {
@@ -248,10 +226,6 @@ function mount() {
         .catch(e => C.handleErr(e))
     )
   );
-  const imp = U.mkBtn("Importar planilha", "", () => importarAqui());
-  imp.id = "rImport";
-  imp.hidden = !C.isAdmin;
-  hb.append(imp);
   head.append(hb);
   v.append(head);
   import("./whatsapp-conexao.js").then(m => m.montar(C, hb, v)).catch(e => console.warn("[Z7] WhatsApp (gravar conversas)", e));

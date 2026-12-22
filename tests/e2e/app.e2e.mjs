@@ -56,7 +56,14 @@ const dia = n => {
   while (n > 0 && feriado(iso(d))) d.setDate(d.getDate() + 1);
   return iso(d);
 };
+const colHist = (nome, tipo, chave, alunos, vendas, total) => ({ nome, tipo, turma: null, chave, alunos, vendas, devolucoes: 0, dinheiro: 0, cartao: 0, boleto: total, total, beca: 0 });
 const base = {
+  "resumos/historico": {
+    anos: {
+      2021: { ano: 2021, atualizadoEm: "", colegios: [colHist("CIEP 384 - GONÇALVES DIAS", "pr", "CIEP 384", 24, 14, 458000), colHist("COLEGIO ESTADUAL JOAO PAULO II", "formatura", "JOAO PAULO II", 58, 15, 1530500)] },
+      2022: { ano: 2022, atualizadoEm: "", colegios: [colHist("CIEP 384 - GONÇALVES DIAS - R. LAGOS", "pr", "CIEP 384", 46, 19, 765900)] }
+    }
+  },
   ["usuarios/" + PEDRO]: { nome: "Pedro Vendedor", papel: "equipe", ativo: true, modulos: ["lf", "agenda", "colegios"] },
   ["usuarios/" + NOVO]: { nome: "Novo", papel: "equipe", ativo: true },
   ["usuarios/" + ANA]: { nome: "Ana Vendedora", papel: "equipe", ativo: true, modulos: ["becas", "agenda", "funil", "rep"] },
@@ -358,9 +365,9 @@ base["fichas/ficha1"] = {
   lido: {
     numero: "CIEP 433",
     nome: "Gustavo Ficha",
-    celAluno: "97356-6011",
+    celAluno: "90000-0101",
     mae: "Solange",
-    celMae: "21 96754-4923",
+    celMae: "21 90000-0102",
     turma: "3007",
     bairro: "Inhoaíba"
   },
@@ -1178,34 +1185,11 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
       /PR por ano das fotos/.test(vt) && /Fotografados/.test(vt) && !/Sem telefone/.test(vt) && !/Não foi possível contar/.test(vt),
       "Dashboard · PR por ano das fotos (fotografados × compraram)"
     );
-    // Histórico por ano: importa a planilha PERCENTUAL e mostra tabelas e gráficos
+    // Histórico por ano: tabelas e gráficos do que já está guardado
     await pg.locator(".vdareas").getByText("📈 Histórico").click();
     await calmo(pg);
     if (process.env.DEBUG) console.log("HIST:", (await pg.textContent("#vdCorpo")).slice(0, 300));
-    await pg.getByRole("button", { name: "📥 Importar planilhas PERCENTUAL" }).click();
-    await calmo(pg);
-    const cabP = "CÓDIGO;INSTITUIÇÃO;ALUNOS;VENDAS;% VENDA;DEVOLUÇÃO;% DEVOLUÇÃO;TICKET;DINHEIRO;CARTÃO;BOLETO;VALOR ALUNO;TOTAL VENDAS\n";
-    await pg.locator(".sheet:visible input[type=file]").setInputFiles([
-      {
-        name: "2021 - PERCENTUAL PR.csv",
-        mimeType: "text/csv",
-        buffer: Buffer.from(
-          cabP +
-            "1;CIEP 384 - GONÇALVES DIAS;24;14;0,58;0;0;327;799;2501;1280;190;4580\n2;COLEGIO ESTADUAL JOAO PAULO II (FORMATURA);58;15;0,26;;0;1020;1270;5300;8735;263;15305\n;TOTAL;82;29\n"
-        )
-      },
-      {
-        name: "2022 - PERCENTUAL PR.csv",
-        mimeType: "text/csv",
-        buffer: Buffer.from(cabP + "1;CIEP 384 - GONÇALVES DIAS - R. LAGOS;46;19;0,41;0;#REF!;403;1167;4147;2345;166;7659\n")
-      }
-    ]);
-    await pg.waitForFunction(() => /2022: 1 colégios/.test(document.body.textContent), null, { timeout: 8000 }).catch(() => {});
-    if (process.env.DEBUG) console.log("IMP:", await pg.locator(".sheet:visible").last().textContent());
-    await pg.locator(".sheet:visible button[type=submit]").click();
-    await pg
-      .waitForFunction(() => /Ano a ano/.test(document.getElementById("vdCorpo").textContent), null, { timeout: 8000 })
-      .catch(() => {});
+    await pg.waitForFunction(() => /Ano a ano/.test(document.getElementById("vdCorpo").textContent), null, { timeout: 8000 }).catch(() => {});
     s = await store();
     vt = await pg.textContent("#vdCorpo");
     ok(
@@ -1218,7 +1202,7 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
         (await pg.locator("#vdCorpo .hcol .hq").count()) >= 2 &&
         (await pg.locator("#vdCorpo .hcol-num").count()) >= 1 &&
         (await pg.locator("#vdCorpo canvas").count()) >= 4,
-      "Dashboard · Histórico: importa as planilhas PERCENTUAL, guarda por ano e mostra tabelas e gráficos"
+      "Dashboard · Histórico: mostra tabelas e gráficos dos anos guardados"
     );
     if (process.env.FOTOS)
       await pg
@@ -1294,7 +1278,7 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
       gus &&
         gus.codigo === String(hoje.getFullYear()).slice(2) + "CA-31" &&
         gus.contatos.length === 2 &&
-        gus.contatos[0].tel === "21973566011" &&
+        gus.contatos[0].tel === "21900000101" &&
         !s["fichas/ficha1"],
       "Cadastro automático: confirma a ficha, ID com o menor número livre, telefones certos e a foto da ficha apagada"
     );
@@ -1416,165 +1400,8 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
       mariaNova && /^\d\dCN-01$/.test(mariaNova[1].codigo || ""),
       "aluno cadastrado como novo também ganha o ID (" + (mariaNova && mariaNova[1].codigo) + ")"
     );
-    // PR: importar planilha (módulo repasse-import.js)
-    await pg.getByRole("button", { name: "Importar planilha" }).click();
-    await calmo(pg);
-    const csv =
-      "ESCOLA;FORMANDO;DATA;STATUS;CEL 2 (MÃE)\nColegio Beta;Joana Planilha;10/03/2025;CAIDO;21944443333 (Sonia)\nColegio Beta;Sem Telefone;10/03/2025;CAIDO;\n";
-    await pg.locator(".sheet:visible input[type=file]").setInputFiles({ name: "pr.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
-    await pg.waitForFunction(() => /2 alunos encontrados/.test(document.body.textContent), null, { timeout: 8000 }).catch(() => {});
-    ok(/1 completos e 1 incompletos/.test(await pg.textContent("body")), "importar PR: lê a planilha e mostra incompletos");
-    await pg.locator(".sheet:visible button[type=submit]").click();
-    await pg.waitForFunction(() => /Pronto!/.test(document.body.textContent), null, { timeout: 8000 }).catch(() => {});
-    s = await store();
-    const joana = Object.values(s).find(x => x.nome === "Joana Planilha"),
-      semTel = Object.values(s).find(x => x.nome === "Sem Telefone");
-    ok(
-      joana && joana.etapa === "NA FILA" && joana.ano === 2025 && semTel && semTel.etapa === "SEM TELEFONE" && semTel.semTelefone === true,
-      "importar PR: fila gravada e sem telefone fora das filas e do Dashboard"
-    );
-    await pg.locator(".sheet:visible").getByRole("button", { name: "Fechar" }).click();
-    await calmo(pg);
-    // a mesma planilha de novo: atualiza (não duplica) e não lê o PR inteiro
-    await pg.evaluate(() => {
-      window.__leituras = [];
-    });
-    await pg.getByRole("button", { name: "Importar planilha" }).click();
-    await calmo(pg);
-    await pg.locator(".sheet:visible input[type=file]").setInputFiles({ name: "pr.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
-    await pg.waitForFunction(() => /2 alunos encontrados/.test(document.body.textContent), null, { timeout: 8000 }).catch(() => {});
-    await pg.locator(".sheet:visible button[type=submit]").click();
-    await pg.waitForFunction(() => /Pronto!/.test(document.body.textContent), null, { timeout: 8000 }).catch(() => {});
-    s = await store();
-    const leitPR = await pg.evaluate(() => window.__leituras.filter(l => l.col === "repasse"));
-    ok(
-      Object.values(s).filter(x => x.nome === "Joana Planilha").length === 1 &&
-        /2 atualizados/.test(await pg.textContent("body")) &&
-        !leitPR.some(l => l.filtros === 0),
-      "importar de novo: atualiza sem duplicar e sem ler o PR inteiro"
-    );
-    await pg.locator(".sheet:visible").getByRole("button", { name: "Fechar" }).click();
-    await calmo(pg);
-    // planilhas antigas (2021): vários arquivos de uma vez, ano escolhido, TELEFONE 1/2/3 = aluno/mãe/pai, VENDIDO fica de fora
-    await pg.getByRole("button", { name: "Importar planilha" }).click();
-    await calmo(pg);
-    const cab = "FOTOZOOM;ESCOLA / FAC.;CURSO;STATUS;VENDEDOR;ID;FORMANDO ;DATA ;TELEFONE 1;TELEFONE 2;TELEFONE 3;TELEFONE 4\n";
-    await pg.locator(".sheet:visible input[type=file]").setInputFiles([
-      {
-        name: "01 - PR - CIEP 384 GONÇALVES DIAS (ARARUAMA).csv",
-        mimeType: "text/csv",
-        buffer: Buffer.from(
-          cab +
-            "4821;CIEP 384 GONÇALVES DIAS;3º ANO;-;-;7;TAMARA CORREA;;22 99963-8860;22 99926-6331;;\n;CIEP 384 GONÇALVES DIAS;3º ANO;VENDIDO;ROBERTO;1;CAMILLI VENDIDA;10/10/2021;22 99911-1111;;;\n"
-        )
-      },
-      {
-        name: "01 - FORMATURA - 2021-12-13 - C.E. JOÃO PAULO II.csv",
-        mimeType: "text/csv",
-        buffer: Buffer.from(cab + ";C.E. JOAO PAULO II;3º ANO;-;-;1;NAO ENTRA NO PR;;21911112222;;;\n")
-      },
-      {
-        name: "05 - PR - E.M ALEXANDRE FARAH (ANCHIETA).csv",
-        mimeType: "text/csv",
-        buffer: Buffer.from(cab + ";E.M. ALEXANDRE FARAH;9 ANO;-;ROBERTO;EMAF - 02;GABRIEL ANTIGO;;21990021393;;;\n")
-      },
-      {
-        name: "07 - PR - E.E NUTA BARTLET JAMES (NILOPOLIS).csv",
-        mimeType: "text/csv",
-        buffer: Buffer.from(cab + ";E.E NUTA BARTLET JAMES;9 ANO;-;ROBERTO;1;BLOQUEADO NUTA;;21977776666;;;\n")
-      }
-    ]);
-    await pg.waitForFunction(() => /4 alunos encontrados/.test(document.body.textContent), null, { timeout: 8000 }).catch(() => {});
-    const imp = pg.locator(".sheet:visible").last();
-    ok(
-      /4 arquivos/.test(await imp.textContent()) && /fora do PR por ser de formatura/.test(await imp.textContent()),
-      "importar PR: lê vários arquivos de uma vez e deixa de fora os de FORMATURA"
-    );
-    await imp.getByLabel("Ano das fotos (de todos os alunos destes arquivos)").fill("2021");
-    await imp.locator("label.chk", { hasText: "NUTA BARTLET JAMES · 9 ANO" }).locator("input").uncheck();
-    await calmo(pg);
-    ok(
-      !(await imp.locator("label.chk", { hasText: "VENDIDO" }).locator("input").isChecked()) &&
-        /4 completos e 0 incompletos/.test(await imp.textContent()),
-      "quem já comprou (VENDIDO) vem desmarcado; sem nome da mãe/pai não trava (responsável do cadastro)"
-    );
-    await imp.locator("button[type=submit]").click();
-    await pg.waitForFunction(() => /Pronto!/.test(document.body.textContent), null, { timeout: 8000 }).catch(() => {});
-    s = await store();
-    const tamara = Object.values(s).find(x => x.nome === "TAMARA CORREA"),
-      gabriel = Object.values(s).find(x => x.nome === "GABRIEL ANTIGO");
-    ok(
-      tamara &&
-        tamara.ano === 2021 &&
-        tamara.etapa === "NA FILA" &&
-        tamara.codigo === "21CIEP384-07" &&
-        tamara.contatos.some(c => c.tipo === "Mãe" && c.nome === "Responsável do aluno Tamara Correa (cadastrado)") &&
-        gabriel &&
-        gabriel.ano === 2021 &&
-        gabriel.codigo === "21EMAF-02" &&
-        !Object.values(s).some(x => x.nome === "NAO ENTRA NO PR"),
-      "2021 importado: ano, ID com a sigla, mãe 'do cadastro', e planilha de FORMATURA fora"
-    );
-    const tamaraHist = await pg.evaluate(async () => {
-      const m = await import("./js/repasse-dados.js");
-      return m.historicoPlanilha([...window.__store.values()].find(x => x.nome === "TAMARA CORREA") || {});
-    });
-    ok(
-      !/FotoZoom|4821/.test(tamaraHist) && !/Status: -/.test(tamaraHist),
-      "histórico da planilha sem o código do FotoZoom e sem '-': " + tamaraHist
-    );
-    const nuta = Object.values(s).find(x => x.nome === "BLOQUEADO NUTA");
-    ok(!nuta && /1 de turma desmarcada ficaram fora do app/.test(await pg.textContent("body")), "turma desmarcada fica fora do app");
-    const camilli = Object.values(s).find(x => x.nome === "CAMILLI VENDIDA");
-    ok(
-      camilli &&
-        camilli.historico === true &&
-        camilli.etapa === "ENTREGUE" &&
-        !camilli.pagoEm &&
-        !camilli.followup &&
-        /1 que já compraram/.test(await pg.textContent("body")),
-      "quem já comprou entra só como histórico (fora das filas e das vendas do mês)"
-    );
-    // Regra 7: a importação do PR pode ser desfeita (apaga só os alunos novos daquela planilha)
-    const impPR = Object.entries(s)
-      .filter(([k, x]) => k.startsWith("importacoes/") && x.col === "repasse")
-      .sort((a, b) => String(b[1].em).localeCompare(String(a[1].em)))[0];
-    ok(impPR && impPR[1].n > 0 && impPR[1].ids.every(id => s["repasse/" + id]), "importação do PR registrada para desfazer");
-    await pg.locator(".sheet:visible").getByRole("button", { name: "Fechar" }).click();
-    await calmo(pg);
-    if (impPR) {
-      await ir(pg, "#pr");
-      await pg.getByRole("button", { name: "Importar planilha" }).click();
-      const shI = pg.locator(".sheet:visible").last();
-      await shI.getByText("Importações anteriores (desfazer)").click();
-      await shI.getByRole("button", { name: "Desfazer" }).first().click();
-      await pg.locator(".sheet").last().getByRole("button", { name: "Sim" }).click();
-      await calmo(pg);
-      s = await store();
-      ok(
-        impPR[1].ids.every(id => !s["repasse/" + id]) && s[impPR[0]].status === "desfeita",
-        "Desfazer importação: os alunos novos saem e a importação fica marcada como desfeita"
-      );
-      await pg.evaluate(() => document.querySelectorAll(".sheet").forEach(x => (x.id ? (x.hidden = true) : x.remove())));
-    }
   });
-  await etapa(pg, "Importar instituições", async () => {
-    // Instituições: importar planilha (módulo instituicoes-import.js)
-    await ir(pg, "#inst-particular");
-    await calmo(pg);
-    await pg.getByRole("button", { name: "Importar planilha" }).click();
-    await calmo(pg);
-    await pg.locator(".sheet:visible input[type=file]").setInputFiles({
-      name: "colegios.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from("ESCOLA;BAIRRO;TELEFONE 1;RESPONSAVEL\nColegio Planilha;Centro;21933334444;Dona Rita\n")
-    });
-    await pg.waitForFunction(() => /1 instituições encontradas/.test(document.body.textContent), null, { timeout: 8000 }).catch(() => {});
-    await pg.locator(".sheet:visible button[type=submit]").click();
-    await calmo(pg);
-    s = await store();
-    const cp = Object.values(s).find(x => x.nome === "Colegio Planilha" || x.nome === "COLEGIO PLANILHA");
-    ok(cp && cp.tipo === "particular" && cp.contatos[0].nome === "Dona Rita", "importar instituições: colégio gravado com o contato");
+  await etapa(pg, "Instituições: cartão unificado", async () => {
     // faculdade e curso profissionalizante: um cartão só; no cadastro escolhe qual dos dois
     await pg.keyboard.press("Escape");
     await pg.evaluate(() => document.querySelectorAll(".sheet").forEach(x => (x.id ? (x.hidden = true) : x.remove())));
@@ -5167,192 +4994,47 @@ await cenario("Formaturas · abas Linha de Frente / Repasse / Venda Antecipada, 
   ok(i.every(x => x >= 0) && i[0] < i[1] && i[1] < i[2], "cobrança: botões Pix · Boleto · Cartão, nesta ordem (" + nomes.join(" | ") + ")");
   ok(!erros.length, "sem erros no console: " + erros.join(" | "));
 });
-await cenario("Venda Antecipada · importar a planilha do colégio (meses, OBS e Linha de Frente)", async () => {
-  // planilha como a do estúdio, com alunos inventados (VA_PLANILHA = arquivo de verdade, só para o print local)
-  const { createRequire } = await import("node:module");
-  const XLSX = createRequire(import.meta.url)("xlsx");
-  const cab = [
-    "BECA",
-    "ESCOLA / FAC.",
-    "CURSO",
-    "TURMA",
-    "FOTO ESCOLA",
-    "STATUS",
-    "VENDEDOR",
-    "ID",
-    "FORMANDO ",
-    "CELULAR 1",
-    "CEL 2 MAE ",
-    "REPONSAVEL",
-    "CPF",
-    "E-MAIL",
-    "ENDEREÇO",
-    "BAIRRO",
-    "CIDADE",
-    "QUADRO A3",
-    "PR 10X15",
-    "ALBUM",
-    "FOTOS",
-    "OBS",
-    "CANUDO",
-    "PG. 05 JUNHO",
-    "PG JULHO",
-    "PG AGOSTO",
-    "PG SETEMBRO",
-    "PG OUTUBRO",
-    "PG NOVEMBRO",
-    "PG DEZEMBRO",
-    "PG JANEIRO",
-    "PG FEVEREIRO",
-    "PG MARÇO"
-  ];
-  const lin = (beca, turma, id, nome, obs, itens, meses) => [
-    beca,
-    "C.E TESTE PALMEIRO",
-    "3° ANO",
-    turma,
-    "SIM",
-    "",
-    "ROBERTO",
-    "CETP - " + id,
-    nome,
-    21990000000 + Number(id),
-    21980000000,
-    "MAE " + nome,
-    "12345678901",
-    "-",
-    "RUA A",
-    "CENTRO",
-    "ITAGUAI",
-    ...itens,
-    obs,
-    1,
-    ...meses
-  ];
-  const nada = Array(10).fill(null);
-  const nove = v => [...Array(9).fill(v), "-"];
-  const linhas = [
-    lin("P", 3001, "01", "ANA KIT UM", "pagou", ["-", "-", "-", "-"], [65, ...nada.slice(1)]),
-    lin("M", 3001, "02", "BRUNO KIT DOIS", "pagou", ["-", "-", "-", 1], nove(41)),
-    lin("PP", 3002, "03", "CARLA ATRASADA", "atrasado", ["-", "-", "-", 1], nove(41)),
-    lin("G", 3002, "04", "DIEGO QUITOU", "Quitou", [1, 1, "-", 1], Array(10).fill(53)),
-    lin("FALTOU", 3003, "05", "ELISA BOLETO", "boleto enviado", ["-", "-", "-", "-"], [null, null, null, 65, ...nada.slice(4)]),
-    lin("P", 3003, "06", "FABIO SAIU", "-", ["-", "-", "-", "-"], nada)
-  ];
-  linhas[5][5] = "saiu da escola";
-  const ws = XLSX.utils.aoa_to_sheet([cab, ...linhas]);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Folha1");
-  const buffer = process.env.VA_PLANILHA ? fs.readFileSync(process.env.VA_PLANILHA) : XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
-  const d = Object.assign({}, base, {
-    "instituicoes/publico_ce-teste-palmeiro": { nome: "C.E. Teste Palmeiro", etapa: "VISITADO", tipo: "publico" },
-    ...(process.env.VA_PLANILHA
-      ? {
-          "instituicoes/publico_c-e-professor-ney-cidade-palmeiro": {
-            nome: "C.E. Professor Ney Cidade Palmeiro",
-            etapa: "VISITADO",
-            tipo: "publico"
-          }
-        }
-      : {})
-  });
+await cenario("Venda Antecipada · Cobranças e mandar a turma para a Linha de Frente", async () => {
+  // turma pronta (alunos inventados): 5 alunos, 2 sem kit de fotos
+  const d = Object.assign({}, base, JSON.parse(fs.readFileSync(AQUI + "fixture-va.json", "utf8")));
   const { pg, erros, store } = await abrir(ADRIANO, migrar(d));
   await ir(pg, "#formaturas");
   await pg.locator("#viewFormaturas .seg", { hasText: "Venda Antecipada" }).click();
   await calmo(pg);
-  await pg.getByRole("button", { name: "Importar planilha" }).click();
-  const sh = pg.locator(".sheet:visible").filter({ hasText: "Importar planilha · Venda Antecipada" }).last();
-  await sh.locator("input[type=file]").setInputFiles({ name: "turma.xlsx", mimeType: "application/octet-stream", buffer });
-  await sh.locator(".kpis").waitFor({ timeout: 8000 });
-  ok((await sh.getByLabel("Colégio", { exact: true }).inputValue()).includes("palmeiro"), "acha o colégio pelo nome da planilha");
-  if (process.env.VA_PRINT) {
-    await pg.setViewportSize({ width: 900, height: 1600 });
-    await sh.locator("details", { hasText: "Para conferir" }).locator("summary").click();
-    await sh.evaluate(e => (e.querySelector(".panel") || e).scrollTo(0, 0));
-    await sh.screenshot({ path: process.env.VA_PRINT });
+  // Cobranças: lista no desenho do app, com busca e colégio
+  await pg.locator("#fmChips button", { hasText: "Cobranças" }).click();
+  await calmo(pg);
+  await pg
+    .locator("#fmCorpo")
+    .getByRole("button", { name: /Todas do mês/ })
+    .click();
+  await pg.getByLabel("Buscar aluno").fill("carla");
+  await calmo(pg);
+  ok(
+    (await pg.locator("#fmCorpo .lc-linha").count()) === 1 &&
+      (await pg.locator("#fmCorpo .lc-linha").first().textContent()).includes("CETP-03"),
+    "Cobranças: busca pelo nome, uma linha por aluno com o ID"
+  );
+  await pg.getByLabel("Buscar aluno").fill("");
+  // turma: manda quem não tem kit de fotos para a Linha de Frente, quando quiser
+  await pg.locator("#fmChips button", { hasText: "Colégios fechados" }).click();
+  await calmo(pg);
+  await pg.locator("#fmCorpo .lc-linha", { hasText: "Teste Palmeiro" }).click();
+  await calmo(pg);
+  await pg.locator("#fmCorpo .lc-item", { hasText: "C.E. Teste Palmeiro" }).getByRole("button", { name: "👥 Alunos e parcelas" }).click();
+  await calmo(pg);
+  await pg.getByRole("button", { name: /Mandar para a Linha de Frente \(2\)/ }).click();
+  await pg.locator(".sheet:visible").last().getByRole("button", { name: "Mandar 2" }).click();
+  await calmo(pg);
+  let st2 = await store();
+  for (let t = 0; t < 20 && Object.keys(st2).filter(k => k.startsWith("formaturaAlunos/")).length < 2; t++) {
+    await pg.waitForTimeout(250);
+    st2 = await store();
   }
-  if (process.env.VA_PRINT2) {
-    await sh.getByRole("button", { name: /Importar \d+ alunos/ }).click();
-    await calmo(pg);
-    await pg.setViewportSize({ width: 900, height: 1500 });
-    await pg.evaluate(() => window.scrollTo(0, 0));
-    await pg.setViewportSize({ width: 900, height: 1100 });
-    await pg.locator("#viewFormaturas").screenshot({ path: process.env.VA_PRINT2 });
-    await pg.locator("#fmChips button", { hasText: "Colégios fechados" }).click();
-    await calmo(pg);
-    await pg.locator("#fmCorpo .lc-linha", { hasText: "Ney" }).click();
-    await pg.locator("#fmCorpo .lc-item", { hasText: "Ney" }).getByRole("button", { name: "👥 Alunos e parcelas" }).click();
-    await calmo(pg);
-    await pg
-      .locator(".sheet:visible")
-      .last()
-      .screenshot({ path: process.env.VA_PRINT2.replace(".png", "-turma.png") });
-  }
-  if (!process.env.VA_PLANILHA) {
-    const txt = await sh.textContent();
-    ok(
-      /Sem kit de fotos\s*2/.test(txt) && /Para conferir\s*1/.test(txt) && /Atrasados\s*1/.test(txt),
-      "prévia: quitados, atrasados, para conferir e Linha de Frente"
-    );
-    ok(/FABIO SAIU|Fabio Saiu/i.test(txt), "quem saiu da escola fica fora");
-    await sh.getByRole("button", { name: /Importar 5 alunos/ }).click();
-    await calmo(pg);
-    const st = await store();
-    const fs0 = Object.entries(st)
-      .filter(([k, v]) => k.startsWith("formandos/") && v.instId === "publico_ce-teste-palmeiro")
-      .map(([, v]) => v);
-    const por = n => fs0.find(f => f.nome === n) || {};
-    ok(fs0.length === 5, "5 alunos na Venda Antecipada");
-    ok(
-      por("BRUNO KIT DOIS").kitId === "k02" && por("BRUNO KIT DOIS").pagas >= 1 && por("BRUNO KIT DOIS").codigo.endsWith("CETP-02"),
-      "Kit 02 pelo valor, pagas pela OBS, ID com o ano"
-    );
-    ok(por("DIEGO QUITOU").pagas === 10 && por("DIEGO QUITOU").proxVenc === "", "Quitou: todas as parcelas pagas");
-    ok(por("ELISA BOLETO").pagas === 0, "boleto enviado: entra sem parcela paga");
-    ok(
-      !Object.entries(st).some(([k, v]) => k.startsWith("formaturaAlunos/") && v.instId === "publico_ce-teste-palmeiro"),
-      "Linha de Frente: ninguém vai sozinho na importação"
-    );
-    ok(st["instituicoes/publico_ce-teste-palmeiro"].etapa === "FECHADO", "o colégio fica Fechado");
-    ok(
-      Object.entries(st).filter(([k, v]) => k.startsWith("importacoes/") && v.modulo === "vendaAntecipada").length === 1,
-      "importação guardada para desfazer"
-    );
-    // Cobranças: lista no desenho do app, com busca e colégio
-    await pg.locator("#fmChips button", { hasText: "Cobranças" }).click();
-    await calmo(pg);
-    await pg
-      .locator("#fmCorpo")
-      .getByRole("button", { name: /Todas do mês/ })
-      .click();
-    await pg.getByLabel("Buscar aluno").fill("carla");
-    await calmo(pg);
-    ok(
-      (await pg.locator("#fmCorpo .lc-linha").count()) === 1 &&
-        (await pg.locator("#fmCorpo .lc-linha").first().textContent()).includes("CETP-03"),
-      "Cobranças: busca pelo nome, uma linha por aluno com o ID"
-    );
-    await pg.getByLabel("Buscar aluno").fill("");
-    // turma: manda quem não tem kit de fotos para a Linha de Frente, quando quiser
-    await pg.locator("#fmChips button", { hasText: "Colégios fechados" }).click();
-    await calmo(pg);
-    await pg.locator("#fmCorpo .lc-linha", { hasText: "Teste Palmeiro" }).click();
-    await calmo(pg);
-    await pg.locator("#fmCorpo .lc-item", { hasText: "C.E. Teste Palmeiro" }).getByRole("button", { name: "👥 Alunos e parcelas" }).click();
-    await calmo(pg);
-    await pg.getByRole("button", { name: /Mandar para a Linha de Frente \(2\)/ }).click();
-    await pg.locator(".sheet:visible").last().getByRole("button", { name: "Mandar 2" }).click();
-    await calmo(pg);
-    let st2 = await store();
-    for (let t = 0; t < 20 && Object.keys(st2).filter(k => k.startsWith("formaturaAlunos/")).length < 2; t++) {
-      await pg.waitForTimeout(250);
-      st2 = await store();
-    }
-    const lf = Object.entries(st2)
-      .filter(([k, v]) => k.startsWith("formaturaAlunos/") && v.instId === "publico_ce-teste-palmeiro")
-      .map(([, v]) => v);
-    ok(lf.length === 2 && lf.every(x => x.seg === "lf" && x.codigo), "botão: quem só tem o Kit 01 vai para a Linha de Frente");
-  }
+  const lf = Object.entries(st2)
+    .filter(([k, v]) => k.startsWith("formaturaAlunos/") && v.instId === "publico_ce-teste-palmeiro")
+    .map(([, v]) => v);
+  ok(lf.length === 2 && lf.every(x => x.seg === "lf" && x.codigo), "botão: quem só tem o Kit 01 vai para a Linha de Frente");
   ok(!erros.length, "sem erros no console: " + erros.join(" | "));
 });
 await cenario("Produtos e estoque (entrada, estorno com motivo, preço mínimo)", async () => {
@@ -7196,9 +6878,9 @@ await cenario("📲 Lead automático do WhatsApp do estúdio no Funil (28/11/202
 await cenario("Venda Antecipada · Pix, Boleto e Cartão pelo Inter (03/12/2026)", async () => {
   const f = Object.assign({}, base["formandos/f1"], {
     instNome: "C.E. PROFESSOR NEY CIDADE PALMEIRO",
-    nome: "JULIA VITORIA BELEM DE OLIVEIRA GONÇALVES",
+    nome: "JULIA EXEMPLO DE OLIVEIRA GONÇALVES",
     cpf: "529.982.247-25",
-    tel: "21969891124",
+    tel: "21900000103",
     kit: "Kit 02",
     valor: 328,
     parcelas: 8,
@@ -7471,10 +7153,10 @@ await cenario("Venda Antecipada · parcelas atrasadas juntas no boleto do Inter 
   const regras = await import("../../js/regras.js");
   const f = Object.assign({}, base["formandos/f1"], {
     instNome: "CIEP 156 - DOUTOR ALBERT SABIN",
-    nome: "JULIA VICTORIA SOUZA",
+    nome: "JULIA EXEMPLO SOUZA",
     cpf: "529.982.247-25",
     endereco: { cep: "26510000", rua: "Rua A", numero: "1", bairro: "Centro", cidade: "Nilópolis", uf: "RJ" },
-    tel: "21969891124",
+    tel: "21900000103",
     kit: "Kit 02",
     valor: 410,
     parcelas: 10,

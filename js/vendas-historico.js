@@ -1,10 +1,10 @@
 // Dashboard → 📈 Histórico (só admin): os resumos de cada ano (planilhas "PERCENTUAL PR"), com gráficos.
 // Fica guardado em resumos/historico = { anos: { "2021": { ano, colegios: [...], atualizadoEm } }, importadoEm, importadoPor }
 // (resumos: só o admin lê e grava). As contas estão em historico-dados.js.
-import { el, sheet, field, botoes, carregarLib, title } from "./ui.js";
+import { el, title } from "./ui.js";
 import * as U from "./util.js";
 import { brl, reais } from "./regras.js";
-import { lerPercentual, anoDaPlanilha, resumoDoAno, colegiosNosAnos, destaques } from "./historico-dados.js";
+import { resumoDoAno, colegiosNosAnos, destaques } from "./historico-dados.js";
 
 const AZUL = "#b3202a", // (29/11/2026) gráficos no vermelho do Z7; o nome ficou AZUL para não mexer no resto
   GRAFITE = "#3f4652",
@@ -18,9 +18,6 @@ let anoSel = null;
 export async function areaHistorico(corpo, D) {
   const { C } = D;
   if (!C.isAdmin) return;
-  const topo = el("div", "agact");
-  topo.append(U.mkBtn("📥 Importar planilhas PERCENTUAL", "btn-sm btn-primary", () => importar(D, () => areaDeNovo(corpo, D))));
-  corpo.append(topo);
   const espera = el("p", "hint", "Carregando o histórico…");
   corpo.append(espera);
   let hs = [];
@@ -37,23 +34,11 @@ export async function areaHistorico(corpo, D) {
   if (!corpo.isConnected) return; // trocou de aba enquanto carregava
   espera.remove();
   if (!hs.length) {
-    corpo.append(
-      el(
-        "div",
-        "empty",
-        "Nenhum ano no histórico ainda. Toque em “📥 Importar planilhas PERCENTUAL” e escolha as planilhas de cada ano (ex.: “2021 - PERCENTUAL PR.xlsx”)."
-      )
-    );
+    corpo.append(el("div", "empty", "Nenhum ano no histórico ainda."));
     return;
   }
   desenhar(corpo, D, hs);
 }
-function areaDeNovo(corpo, D) {
-  D.limpar();
-  corpo.innerHTML = "";
-  areaHistorico(corpo, D);
-}
-
 function desenhar(corpo, D, hs) {
   const { caixa, tabela } = D;
   const rs = hs.map(resumoDoAno);
@@ -324,83 +309,4 @@ function grafico(D, box, cfg) {
   D.registrar(
     new Chart(c, { type: cfg.type, data: cfg.data, options: Object.assign({ maintainAspectRatio: false }, cfg.options, { plugins }) })
   );
-}
-
-// Importar as planilhas PERCENTUAL (uma ou várias; o ano vem do nome do arquivo ou da aba)
-function importar(D, aoTerminar) {
-  const { C } = D;
-  sheet("Importar planilhas PERCENTUAL", (p, close) => {
-    p.append(
-      el(
-        "p",
-        "hint",
-        "Escolha as planilhas “PERCENTUAL” de cada ano (pode selecionar várias). O ano vem do nome do arquivo (ex.: “2023 - PERCENTUAL PR.xlsx”). Importar o mesmo ano de novo substitui os números daquele ano."
-      )
-    );
-    const inp = el("input");
-    inp.type = "file";
-    inp.accept = ".xlsx,.xls,.csv";
-    inp.multiple = true;
-    p.append(field("Planilhas", inp));
-    const out = el("div", "imp");
-    p.append(out, botoes(close, "Salvar no histórico"));
-    const ok = p.querySelector("button[type=submit]");
-    ok.disabled = true;
-    let lidos = [];
-    inp.onchange = async () => {
-      out.innerHTML = "";
-      ok.disabled = true;
-      lidos = [];
-      try {
-        const X = await carregarLib("xlsx");
-        for (const f of inp.files) {
-          try {
-            const wb = X.read(await f.arrayBuffer(), { type: "array", cellDates: true, codepage: 65001 });
-            const ano = anoDaPlanilha(f.name, wb.SheetNames);
-            if (!ano) {
-              out.append(el("p", "err", `${f.name}: não achei o ano no nome do arquivo (ex.: “2023 - PERCENTUAL PR.xlsx”).`));
-              continue;
-            }
-            if (lidos.some(x => x.ano === ano))
-              out.append(el("p", "err", `${f.name}: o ano ${ano} veio em mais de uma planilha; fica a última.`));
-            const h = lerPercentual(X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "", raw: true }), ano);
-            const r = resumoDoAno(h).geral;
-            lidos = lidos.filter(x => x.ano !== ano).concat(h);
-            out.append(
-              el(
-                "p",
-                null,
-                `${ano}: ${h.colegios.length} colégios · ${r.alunos} alunos · ${r.vendas} vendas (${pc(r.conversao)}) · ${moeda(r.total)}`
-              )
-            );
-          } catch (e) {
-            out.append(el("p", "err", `${f.name}: não consegui ler (${e.message || e}).`));
-          }
-        }
-        ok.disabled = !lidos.length;
-      } catch (e) {
-        out.append(el("p", "err", "Não consegui ler: " + (e.message || e)));
-      }
-    };
-    p.addEventListener("submit", async ev => {
-      ev.preventDefault();
-      if (!lidos.length) return;
-      ok.disabled = true;
-      try {
-        const anos = {};
-        lidos.forEach(h => (anos[h.ano] = h));
-        await C.FS.setDoc(
-          C.FS.doc(C.db, "resumos", "historico"),
-          { anos, importadoEm: new Date().toISOString(), importadoPor: C.me || C.email || "" },
-          { merge: true }
-        );
-        U.toast(`Histórico salvo: ${Object.keys(anos).sort().join(", ")} ✅`);
-        close();
-        aoTerminar();
-      } catch (e) {
-        ok.disabled = false;
-        C.handleErr(e);
-      }
-    });
-  });
 }

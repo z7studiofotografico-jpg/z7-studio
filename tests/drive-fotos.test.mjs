@@ -105,7 +105,7 @@ test("pasta por ano das prévias (Prévias 2026 / PREVIAS) é reconhecida; a do 
 
 import { lerNomeAluno as _ler } from "../js/drive-fotos.js";
 test("nome do aluno nos formatos novos das prévias", () => {
-  assert.deepEqual([_ler("01 - CIEP 225 - LORENA RODRIGUES").num, _ler("01 - CIEP 225 - LORENA RODRIGUES").nome], [1, "LORENA RODRIGUES"]);
+  assert.deepEqual([_ler("01 - CIEP 225 - LORENA EXEMPLO").num, _ler("01 - CIEP 225 - LORENA EXEMPLO").nome], [1, "LORENA EXEMPLO"]);
   assert.deepEqual([_ler("26 -CIEP336- 07 - SOFIA SOUZA").num, _ler("26 -CIEP336- 07 - SOFIA SOUZA").nome], [7, "SOFIA SOUZA"]);
   assert.deepEqual(
     [_ler("01 - CIEP 460-2022- JAMILLE DE BRITO.jpg").num, _ler("01 - CIEP 460-2022- JAMILLE DE BRITO.jpg").nome],
@@ -119,7 +119,7 @@ test("nome do aluno nos formatos novos das prévias", () => {
 });
 
 test("nome do aluno: número colado na sigla e sufixo -1", () => {
-  assert.deepEqual([_ler("2024 - CEPD 08 - THAIS GUEDES").num, _ler("2024 - CEPD 08 - THAIS GUEDES").nome], [8, "THAIS GUEDES"]);
+  assert.deepEqual([_ler("2024 - CEPD 08 - TAIS GOMES").num, _ler("2024 - CEPD 08 - TAIS GOMES").nome], [8, "TAIS GOMES"]);
   assert.deepEqual(
     [_ler("2025 -CIEP169- 01 - MARIA CLARA ABREU-1").num, _ler("2025 -CIEP169- 01 - MARIA CLARA ABREU-1").nome],
     [1, "MARIA CLARA ABREU"]

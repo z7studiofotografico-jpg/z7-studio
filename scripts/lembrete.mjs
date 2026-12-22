@@ -266,7 +266,7 @@ for (const t of tokensSnap.docs) {
     enviados++;
   } catch (e) {
     const code = e?.errorInfo?.code || e?.code || "";
-    console.warn(`Falha para ${nome || "aparelho"}: ${code}`);
+    console.warn(`Falha para um aparelho: ${code}`);
     // Aparelho desinstalou o app ou trocou de navegador: remove o cadastro antigo.
     if (
       ["messaging/registration-token-not-registered", "messaging/invalid-registration-token", "messaging/invalid-argument"].includes(code)
