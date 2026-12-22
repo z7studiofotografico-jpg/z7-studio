@@ -1899,7 +1899,7 @@ await cenario("Pedro (vendedor: Linha de Frente, Agendamento, Instituições)", 
     ok((await pg.textContent("#viewRepasse")).length > 50, "PR (Linha de Frente) abre");
     ok(!/Outra Da Ana/i.test(await pg.textContent("#rList")), "Para hoje da equipe: só os contatos dela (o da Ana não aparece)");
     // (19/11/2026) a equipe não separa da fila: só o Adriano passa os alunos para ela
-    ok(await pg.locator("#rLoteBtn").isHidden(), "equipe não vê o botão de separar alunos da fila");
+    ok(await pg.locator("#rPassarCol").isHidden(), "equipe não vê o botão de passar alunos da fila");
     ok(await pg.locator("#rsFila").isHidden(), "equipe não vê a fila");
     ok(/o Adriano separa para você/.test(await pg.textContent("#rLote")), "avisa que o Adriano separa os alunos");
     // "+ Aluno" no PR, sem planilha: entra separado para quem incluiu
@@ -3013,18 +3013,12 @@ await cenario("PR por colégio e ano · passar para a equipe", async () => {
     ops.includes(`${Y - 1} - C.E. João Cardoso (2)`) && ops.includes(`${Y - 2} - C.E. João Cardoso (1)`),
     "lista de escolas com o ano e o nome do cadastro: " + ops.slice(1).join(" | ")
   );
-  await pg.fill("#rLoteBusca", "cardos");
-  const ops2 = await pg.$$eval("#rLoteEscola option", os => os.map(o => o.textContent));
-  ok(
-    ops2.length === 3 && ops2.slice(1).every(o => /Cardoso/.test(o)) && (await pg.inputValue("#rLoteEscola")) !== "",
-    "procurar colégio: escreve parte do nome e a lista mostra só ele, com os anos (já escolhido): " + ops2.join(" | ")
-  );
-  await pg.fill("#rLoteBusca", "zzz");
-  ok(
-    /Nenhum colégio/.test((await pg.$$eval("#rLoteEscola option", os => os.map(o => o.textContent))).join()),
-    "procurar colégio: avisa quando não acha"
-  );
-  await pg.fill("#rLoteBusca", "");
+  const buscaCol = pg.locator("#rLoteEscola + .sel-busca input");
+  await buscaCol.fill("cardos");
+  const ops2 = await pg.locator("#rLoteEscola + .sel-busca button").allTextContents();
+  ok(ops2.length === 2 && ops2.every(o => /Cardoso/.test(o)), "procurar colégio: mostra só ele, com os anos: " + ops2.join(" | "));
+  await buscaCol.press("Enter");
+  ok((await pg.inputValue("#rLoteEscola")) !== "", "Enter escolhe o colégio");
   await ir(pg, "#inst-publico");
   await pg.locator("#iChips .chip", { hasText: "Todas" }).click();
   await pg.locator("#iList button.lc-linha").filter({ hasText: "C.E. João Cardoso" }).click();
@@ -4288,6 +4282,66 @@ await cenario("Um mês específico, fora da ordem: Pix, boleto, cartão e baixa 
   ok(f2.pagas === 4 && f2.proxVenc === "2027-03-05" && f2.vencs[7] === "2027-06-05", "desfazer: junho volta para o lugar dele");
   ok(!erros.length, "sem erros na tela" + (erros.length ? ": " + erros[0] : ""));
 });
+await cenario("Sem botões repetidos: passar parte da fila, para a equipe ou para mim, e excluir com o colégio escolhido (22/12/2026)", async () => {
+  const Y = new Date().getFullYear();
+  const al = (n, o) =>
+    Object.assign(
+      { nome: "FILA " + n, nomeBusca: "FILA " + n, escola: "C.E. TESTE", ano: Y, codigo: "26CET-0" + n, etapa: "NA FILA", contatos: [], resp: "", respEmail: "" },
+      o
+    );
+  const d = Object.assign({}, base, {
+    "config/repasse_meta": { escolas: { "C.E. TESTE": 5 }, anos: { [Y]: 5 }, escolasAno: { ["C.E. TESTE|" + Y]: 5 } },
+    "alugueis/ax": { instId: "i1", instNome: "COLEGIO ALFA", ano: Y, nome: "Aluguel Lote", status: "Cadastrado", produtos: [], historico: [], respEmail: "" },
+    "becasUso/aluno_ax": { x: 1 }
+  });
+  for (const n of [1, 2, 3, 4, 5]) d["repasse/fl" + n] = al(n);
+  const { pg, erros, store } = await abrir(ADRIANO, migrar(d), { compacta: true });
+  pg.setDefaultTimeout(8000);
+  await ir(pg, "#pr");
+  ok(!(await pg.locator("#rLoteBtn, #rVerAlunos, #rLoteBusca").count()), "saíram o Separar alunos, o Ver / excluir alunos e a 2ª busca");
+  const valor = await pg.locator("#rLoteEscola option").evaluateAll(os => (os.find(o => /teste/i.test(o.textContent)) || {}).value || "");
+  const passar = async (quem, n) => {
+    await pg.selectOption("#rLoteEscola", valor);
+    if (process.env.FOTOS && quem !== PEDRO) await pg.locator("#rLote").screenshot({ path: process.env.FOTOS + "/lote.png" });
+    await pg.locator("#rPassarCol").click();
+    const sh = pg.locator(".sheet:visible").last();
+    await sh.locator("select").selectOption(quem);
+    await sh.getByLabel(/Quantos alunos/).fill(String(n));
+    await sh.getByText(/dos \d alunos da fila/).waitFor();
+    if (process.env.FOTOS) await pg.addStyleTag({ content: "#toast,.toast{display:none!important}" });
+    if (process.env.FOTOS && quem !== PEDRO) await sh.locator("form, .panel").first().screenshot({ path: process.env.FOTOS + "/passar.png" });
+    await sh.getByRole("button", { name: "Passar", exact: true }).click();
+    await sh.waitFor({ state: "detached" });
+    await calmo(pg);
+  };
+  await passar(PEDRO, 2);
+  await passar(ADRIANO, 1);
+  const f = Object.entries(await store()).filter(([k]) => /^repasse\/fl/.test(k)).map(([, v]) => v);
+  const de = e => f.filter(x => x.respEmail === e && x.etapa === "SEPARADO");
+  ok(de(PEDRO).length === 2 && de(ADRIANO).length === 1 && f.filter(x => x.etapa === "NA FILA").length === 2, "2 para o Pedro, 1 para mim e 2 continuam na fila");
+  ok(de(ADRIANO)[0] && de(ADRIANO)[0].followup === dia(0), "o que passei para mim já entra para hoje");
+  await pg.selectOption("#rLoteEscola", valor);
+  await pg.getByRole("button", { name: "🗑️ Excluir alunos em lote" }).click();
+  await calmo(pg);
+  const linhas = pg.locator("#rList .lc-item", { hasText: /Fila \d/ });
+  await linhas.nth(4).waitFor();
+  ok((await linhas.count()) === 5, "com o colégio escolhido, a exclusão em lote mostra todos os alunos dele");
+  await linhas.first().locator(".lc-linha").click();
+  await pg.getByRole("button", { name: "🗑️ Excluir selecionados (1)" }).click();
+  await pg.getByRole("button", { name: "Sim, excluir 1" }).click();
+  await pg.waitForFunction(() => [...window.__store.keys()].filter(k => k.startsWith("repasse/fl")).length === 4);
+  await linhas.nth(4).waitFor({ state: "detached" }).catch(() => {});
+  ok((await linhas.count()) === 4, "dá para excluir um só, e ele sai da lista");
+  await ir(pg, "#becas");
+  ok(!(await pg.getByRole("button", { name: "🗑️ Excluir alunos deste colégio" }).count()), "Aluguel: um botão só de excluir");
+  await pg.getByRole("button", { name: "🗑️ Excluir alunos em lote" }).click();
+  await pg.locator("#alLista .lc-item", { hasText: /Aluguel Lote/i }).locator(".lc-linha").click();
+  await pg.getByRole("button", { name: "🗑️ Excluir selecionados (1)" }).click();
+  await pg.getByRole("button", { name: "Sim, excluir 1" }).click();
+  await pg.waitForFunction(() => !window.__store.has("alugueis/ax") && !window.__store.has("becasUso/aluno_ax"));
+  ok(true, "Aluguel: o aluno sai junto com o uso dele no estoque");
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
 await cenario("Excluir em lote no PR: sai o aluno, a prévia e o link; quem já pagou fica (22/12/2026)", async () => {
   const Y = new Date().getFullYear();
   const al = (n, o) =>
@@ -5136,7 +5190,7 @@ await cenario("Formaturas · abas Linha de Frente / Repasse / Venda Antecipada, 
   await calmo(pg);
   ok(
     await pg
-      .locator("#viewFormaturas #rLoteBtn")
+      .locator("#viewFormaturas #rPassarCol")
       .waitFor({ state: "visible", timeout: 8000 })
       .then(() => true)
       .catch(() => false),
@@ -6743,7 +6797,7 @@ await cenario("Equipe só com o que é dela e histórico de alterações (19/11/
   const a = await abrir(PEDRO, migrar(base));
   await ir(a.pg, "#pr");
   await calmo(a.pg);
-  ok(await a.pg.locator("#rLoteBtn").isHidden(), "vendedor não separa da fila");
+  ok(await a.pg.locator("#rPassarCol").isHidden(), "vendedor não separa da fila");
   if (process.env.FOTOS)
     await a.pg
       .locator("#viewRepasse")

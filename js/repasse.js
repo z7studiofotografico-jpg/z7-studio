@@ -79,16 +79,7 @@ const linha = it =>
     selo: x => (!ehFormatura() && vendaDe(x) !== "pr" ? `${ICONE_KIT[vendaDe(x)]} ${NOME_VENDA[vendaDe(x)]}` : ""),
     selecao: selMass && selMass.paraLinha()
   });
-import {
-  refreshStats,
-  refreshLote,
-  separarLote,
-  loadMeta,
-  pintarEscolas,
-  escolaEscolhida,
-  gruposPR,
-  nomesDoCadastro
-} from "./repasse-lote.js";
+import { refreshStats, refreshLote, loadMeta, pintarEscolas, escolaEscolhida, gruposPR, nomesDoCadastro } from "./repasse-lote.js";
 export { ETAPAS } from "./repasse-estado.js";
 let unsubList = null,
   mounted = false,
@@ -242,7 +233,7 @@ function mount() {
   g.id = "rGuide";
   g.innerHTML = `<summary>Como funciona o PR</summary><ol>
     <li><b>Linha de Frente</b> são os ensaios deste ano; <b>Repasse</b> são os dos anos anteriores. Em 1º de janeiro tudo vira sozinho: a Linha de Frente do ano que acabou passa para o Repasse.</li>
-    <li><b>Os alunos chegam separados</b>: o Adriano separa da fila para cada pessoa (no quadro abaixo, em <b>Separar alunos</b>). Nunca vem o mesmo aluno duas vezes. Vá com calma nas mensagens novas para o WhatsApp não bloquear o número.</li>
+    <li><b>Os alunos chegam separados</b>: o Adriano separa da fila para cada pessoa (no quadro abaixo, em <b>Passar alunos do colégio</b>). Nunca vem o mesmo aluno duas vezes. Vá com calma nas mensagens novas para o WhatsApp não bloquear o número.</li>
     <li>Cada cartão mostra <b>para quem mandar</b> (mãe, pai ou aluno) e a mensagem pronta. O 1º contato só pede permissão para mandar a prévia.</li>
     <li>Respondeu que quer ver? Toque em <b>Quer ver a prévia</b>, depois em <b>🖼️ Prévia</b>: arraste a foto do aluno e o app monta o kit pronto para enviar.</li>
     <li><b>Pagou?</b> Toque em <b>Pagou</b>. O cartão pede para <b>confirmar o endereço</b> (ou agendar a retirada no estúdio) e vai para <b>Entregar</b>, separado por cidade e bairro para montar a rota.</li>
@@ -259,13 +250,10 @@ function mount() {
   const lote = el("div", "lote");
   lote.id = "rLote";
   lote.innerHTML = `<div><b>Seu lote de hoje</b><span id="rLoteTxt">…</span><small class="lnum" id="rLoteNum" hidden></small><p class="wait" id="rLoteAviso" hidden></p></div>
-    <div class="lote-esc"><div class="quick"><select id="rLoteEscola" aria-label="Escola do lote"><option value="">Turmas mais recentes primeiro</option></select>
-    <button class="btn btn-primary btn-sm" id="rLoteBtn" type="button">Separar contatos</button></div>
-    <input id="rLoteBusca" type="search" placeholder="🔎 Procurar colégio (ex.: yonne)" aria-label="Procurar colégio na lista">
+    <div class="lote-esc"><div class="quick"><select id="rLoteEscola" aria-label="Escola do lote"><option value="">Escolha o colégio…</option></select></div>
     <div class="quick" id="rFerColegio" hidden>
-      <button class="btn btn-sm" id="rPassarCol" type="button">📤 Passar o colégio para a equipe</button>
+      <button class="btn btn-sm" id="rPassarCol" type="button">📤 Passar alunos do colégio</button>
       <button class="btn btn-sm" id="rPrecos" type="button">💰 Tabela de preço</button>
-      <button class="btn btn-sm" id="rVerAlunos" type="button">👥 Ver / excluir alunos</button>
       <button class="btn btn-sm btn-danger" id="rExcluirCol" type="button">🗑️ Excluir colégio inteiro</button>
       <button class="btn btn-sm" id="rAcertar" type="button">🔄 Acertar a lista</button>
       <button class="btn btn-sm" id="rConv" type="button">💬 Conversas e dúvidas</button>
@@ -295,17 +283,26 @@ function mount() {
   selMass = montarSelecao(C, {
     col: colNome,
     box: selBar,
-    apagar: it => import("./juntar-colegio.js").then(m => m.apagarAluno(C, colNome(), it)),
+    apagar: it =>
+      import("./juntar-colegio.js").then(m => m.apagarAluno(C, colNome(), it)).then(() => mudarItems(items.filter(x => x.id !== it.id))), // a Buscar não fica escutando o banco
     protegido: it => it.etapa === "PAGO" || it.etapa === "ENTREGUE" || !!it.pagoEm
   });
-  if (C.isAdmin) hb.append(selMass.botao(() => renderList()));
+  if (C.isAdmin)
+    hb.append(
+      // (22/12/2026) com um colégio escolhido no quadro, abre todos os alunos dele para marcar (era o "Ver / excluir alunos")
+      selMass.botao(() => {
+        const v = $("rLoteEscola").value;
+        if (!selMass.ativo || !v || $("rEscola").value === v) return renderList();
+        openTab("buscar");
+        $("rEscola").value = v;
+        buscar();
+      })
+    );
   const list = el("section", "grid lc-lista");
   list.id = "rList";
   list.setAttribute("aria-live", "polite");
   v.append(selBar, list);
 
-  $("rLoteBtn").onclick = separarLote;
-  $("rLoteBusca").oninput = () => pintarEscolas();
   let tq;
   $("rQ").addEventListener("input", () => {
     clearTimeout(tq);
@@ -341,14 +338,6 @@ function mount() {
       import("./passar-pr.js")
         .then(m => m.passarGrupo(C, { de, colNome: colNome(), formatura: ehFormatura(), aoTerminar: depoisDaLista }))
         .catch(e => C.handleErr(e));
-  };
-  // ver os alunos desse colégio (na Busca) para excluir um por um no 🗑️ do cartão
-  $("rVerAlunos").onclick = () => {
-    const v = $("rLoteEscola").value;
-    if (!grupoDoLote()) return;
-    openTab("buscar");
-    $("rEscola").value = v;
-    buscar();
   };
   $("rConv").onclick = () => import("./conversas-analise.js").then(m => m.abrirAnalise(C)).catch(e => C.handleErr(e));
   // a lista com números errados ou colégio sem ninguém: conta de novo, colégio por colégio

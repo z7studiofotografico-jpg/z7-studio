@@ -1,5 +1,5 @@
-// PR: números do topo, lote do dia (separar contatos da fila) e a lista de escolas
-import { el, title, avisoErro, sheet as sheetQ, botoes as botoesQ } from "./ui.js";
+// PR: números do topo, lote do dia e a lista de escolas
+import { el, title, avisoErro } from "./ui.js";
 import * as U from "./util.js";
 import { pintarSeletor } from "./numeros-tela.js";
 import { chaveColegio } from "./historico-dados.js";
@@ -9,7 +9,6 @@ import {
   FS,
   db,
   col,
-  tab,
   seg,
   meta,
   mudarMeta,
@@ -23,13 +22,11 @@ import {
   soMinha,
   noSeg,
   $,
-  tela,
   metaNome,
   vendasMes,
   textoVendasMes,
   meuOuLivre
 } from "./repasse-estado.js";
-import { registrarAtividade } from "./atividades.js";
 import { contarFases } from "./pr-fases.js";
 
 export async function refreshStats() {
@@ -101,8 +98,6 @@ export function anosRepasse() {
   for (let a = Y - 1; a >= de; a--) out.push(a);
   return out;
 }
-// Quantos separar: a pessoa decide a cada vez ("Deseja separar quantos alunos?"); sem número fixo por dia
-const MAX_POR_VEZ = 100;
 export async function refreshLote() {
   // qual WhatsApp usar: o da empresa (admin) ou os da própria pessoa (equipe); aparece mesmo sem internet para contar
   pintarSeletor($("rLoteNum"), C, seg);
@@ -127,125 +122,12 @@ export async function refreshLote() {
       ? (n ? ` ${n} aluno${n > 1 ? "s" : ""} novo${n > 1 ? "s" : ""} hoje.` : "") + " Os alunos novos o Adriano separa para você."
       : n
         ? ` ${n} separado${n > 1 ? "s" : ""} hoje.`
-        : " Separe os alunos que você vai trabalhar hoje.";
+        : " Escolha o colégio e passe os alunos para a equipe ou para você.";
     $("rLoteAviso").hidden = true;
     $("rLote").classList.remove("lote-aviso");
-    $("rLoteBtn").disabled = false;
-    $("rLoteBtn").textContent = n ? "Separar mais alunos" : "Separar alunos";
-    $("rLoteBtn").dataset.n = n;
   } catch (e) {
     console.warn(e);
     $("rLoteTxt").textContent = " Não foi possível contar agora.";
-  }
-}
-// "Deseja separar quantos alunos?": a pessoa digita o número (o app nunca separa sozinho)
-export function perguntarQuantos() {
-  return new Promise(res => {
-    let fim = false;
-    const acaba = v => {
-      if (!fim) {
-        fim = true;
-        res(v);
-      }
-    };
-    sheetQ(
-      "Deseja separar quantos alunos?",
-      (p, close) => {
-        const q = el("input");
-        q.type = "number";
-        q.min = "1";
-        q.max = String(MAX_POR_VEZ);
-        q.required = true;
-        q.value = "10";
-        q.setAttribute("aria-label", "Quantos alunos separar");
-        p.append(q, el("p", "hint", "Nunca vem o mesmo aluno duas vezes, nem aluno caído."), botoesQ(close, "Separar"));
-        p.addEventListener("submit", ev => {
-          ev.preventDefault();
-          const n = Math.min(MAX_POR_VEZ, Math.max(1, parseInt(q.value, 10) || 0));
-          acaba(n);
-          close();
-        });
-        setTimeout(() => q.select(), 30);
-      },
-      { onClose: () => acaba(0) }
-    );
-  });
-}
-export async function separarLote() {
-  if (!C.isAdmin) return U.toast("Os alunos novos o Adriano separa para você.");
-  if (!C.me) return;
-  const quantos = await perguntarQuantos();
-  if (!quantos) return;
-  const ja = Number($("rLoteBtn").dataset.n || 0);
-  let falta = quantos;
-  const esc = escolaEscolhida($("rLoteEscola").value);
-  // Repasse: do ano mais recente para o mais antigo; com escola escolhida, só o ano dela
-  const anos = ehFormatura()
-    ? [esc && esc.ano ? esc.ano : null]
-    : esc && esc.ano
-      ? [esc.ano]
-      : seg === "lf"
-        ? [...anosLF()].reverse()
-        : anosRepasse();
-  $("rLoteBtn").disabled = true;
-  try {
-    // candidatos: um pouco mais que o necessário, porque outra pessoa pode pegar alguns ao mesmo tempo
-    const cand = [];
-    for (const a of anos) {
-      if (cand.length >= falta * 2) break;
-      // (Formatura: a frente vem do campo seg; aluno Caído nunca está "NA FILA", então nunca vem)
-      const filtros = [FS.where("etapa", "==", "NA FILA"), ...(a ? [FS.where("ano", "==", a)] : []), ...baseSeg()];
-      if (esc) filtros.push(esc.nomes.length > 1 ? FS.where("escola", "in", esc.nomes) : FS.where("escola", "==", esc.nomes[0]));
-      const s0 = await FS.getDocs(FS.query(col, ...filtros, FS.orderBy(FS.documentId()), FS.limit(falta * 2 - cand.length)));
-      s0.docs.forEach(d => cand.push(d.ref));
-    }
-    if (!cand.length) {
-      U.toast(esc ? "Essa escola não tem mais ninguém na fila." : "A fila acabou! 🎉");
-      return;
-    }
-    // transação: só fica com quem ainda está NA FILA (dois vendedores nunca pegam o mesmo contato)
-    const hoje = U.todayStr(),
-      agora = new Date().toISOString();
-    const pegos = await FS.runTransaction(db, async tx => {
-      const lidos = [];
-      for (const r of cand) lidos.push(await tx.get(r));
-      const livres = lidos.filter(d => d.exists() && d.data().etapa === "NA FILA" && !d.data().excluido).slice(0, falta);
-      livres.forEach(d =>
-        tx.update(d.ref, {
-          etapa: "SEPARADO",
-          resp: C.me,
-          respEmail: C.email || "",
-          separadoEm: hoje,
-          separadoSeg: seg,
-          followup: hoje,
-          atualizadoEm: agora
-        })
-      );
-      return livres;
-    });
-    if (!pegos.length) {
-      U.toast("Outra pessoa separou esses contatos agora. Toque de novo.");
-      refreshLote();
-      return;
-    }
-    const total = ja + pegos.length;
-    registrarAtividade(C, {
-      tipo: "hoje",
-      n: pegos.length,
-      lista: ehFormatura() ? "formatura" : "pr",
-      texto: `separou ${pegos.length} aluno${pegos.length > 1 ? "s" : ""} para hoje` + (esc ? ` (${esc.rotulo || esc.nomes[0]})` : "")
-    });
-    U.toast(
-      `${pegos.length} aluno${pegos.length > 1 ? "s" : ""} separado${pegos.length > 1 ? "s" : ""} para você · ${total} hoje` +
-        (pegos.length < quantos ? ` (a fila só tinha ${pegos.length})` : "")
-    );
-    refreshLote();
-    refreshStats();
-    if (tab !== "hoje") tela.openTab("hoje");
-  } catch (e) {
-    C.handleErr(e);
-  } finally {
-    $("rLoteBtn").disabled = false;
   }
 }
 // nome de cada colégio no cadastro de Instituições (chave → nome), para a lista mostrar "C.E. João Cardoso"
@@ -265,18 +147,6 @@ export async function nomesDoCadastro() {
 // As listas de escola (lote e busca): uma linha por colégio e ano ("2026 - C.E. João Cardoso").
 // Linha de Frente: só o ano atual; Repasse: os anos anteriores.
 export let gruposPR = [];
-// "Procurar colégio": escreve parte do nome (ex.: "yonne") e a lista mostra só os colégios que batem, com os anos
-const norm = t =>
-  String(t || "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[.\-]/g, " ");
-export const bateBusca = (rotulo, busca) => {
-  const ps = norm(busca).split(/\s+/).filter(Boolean);
-  const r = norm(rotulo);
-  return ps.every(p => r.includes(p));
-};
 export function pintarEscolas() {
   const temAno = Object.keys(meta.escolasAno || {}).length;
   gruposPR = temAno ? gruposEscolas(meta, cadastroNomes || {}, a => ehFormatura() || (seg === "lf" ? a >= ANO() : a < ANO())) : [];
@@ -287,15 +157,12 @@ export function pintarEscolas() {
     const first0 = sel.options[0];
     sel.innerHTML = "";
     sel.append(first0);
-    const busca = id === "rLoteEscola" && $("rLoteBusca") ? $("rLoteBusca").value.trim() : "";
     if (temAno)
-      gruposPR
-        .filter(g => !busca || bateBusca(g.rotulo, busca))
-        .forEach(g => {
-          const o = el("option", null, `${g.rotulo} (${g.n})`);
-          o.value = g.valor;
-          sel.append(o);
-        });
+      gruposPR.forEach(g => {
+        const o = el("option", null, `${g.rotulo} (${g.n})`);
+        o.value = g.valor;
+        sel.append(o);
+      });
     // (antes da atualização de dados: só o nome, sem o ano)
     else
       Object.keys(meta.escolas || {})
@@ -306,9 +173,6 @@ export function pintarEscolas() {
           sel.append(o);
         });
     sel.value = [...sel.options].some(o => o.value === cur) ? cur : "";
-    // procurou e achou: já escolhe o primeiro colégio (o mais recente)
-    if (busca && !sel.value && sel.options.length > 1) sel.value = sel.options[1].value;
-    if (busca) sel.options[0].textContent = sel.options.length > 1 ? "Turmas mais recentes primeiro" : "Nenhum colégio com esse nome";
   });
 }
 // o valor escolhido numa das listas → { ano, nomes } (ou só o nome, nas listas antigas)

@@ -230,35 +230,10 @@ export async function patchParticipacao(C, a, modo) {
   patch.historico = [...(a.historico || []), { de, para: nome, em: new Date().toISOString(), por: C.me || "" }].slice(-30);
   return patch;
 }
-
-// apaga os alunos do colégio e ano escolhidos; quem tem beca fora ou produto reservado/baixado fica (para não
-// bagunçar o estoque) e o app avisa quantos ficaram
-export async function excluirDoColegio(C, lst, ano) {
-  const { FS, db } = C;
-  const presos = lst.filter(
-    a => a.status === "Retirou a beca" || (a.produtos || []).some(p => p.estado === "reservado" || p.estado === "baixado")
-  );
-  const vai = lst.filter(a => !presos.includes(a));
-  if (!vai.length) return U.toast("Todos esses alunos têm beca fora ou produto no estoque: exclua um por um.");
-  const ok = await confirmar(
-    "Excluir os alunos deste colégio?",
-    `Apagar ${vai.length} aluno${vai.length === 1 ? "" : "s"} (${title(lst[0].instNome || "")}, ${ano || "todos os anos"})?` +
-      (presos.length ? ` ${presos.length} com beca fora ou produto no estoque ficam (exclua um por um).` : "") +
-      " Não dá para desfazer.",
-    { perigo: true, sim: "Sim, excluir" }
-  );
-  if (!ok) return;
-  try {
-    for (let i = 0; i < vai.length; i += 400) {
-      const b = FS.writeBatch(db);
-      vai.slice(i, i + 400).forEach(a => {
-        b.delete(FS.doc(db, "alugueis", a.id));
-        b.delete(FS.doc(db, USO, idUso("aluno", a.id))); // a cópia do estoque
-      });
-      await b.commit();
-    }
-    U.toast(`${vai.length} aluno${vai.length === 1 ? "" : "s"} excluído${vai.length === 1 ? "" : "s"} ✅`);
-  } catch (e) {
-    C.handleErr(e);
-  }
+// apaga um aluno do aluguel e a cópia dele no uso do estoque (🗑️ Excluir alunos em lote)
+export async function apagarAluguel({ FS, db }, a) {
+  const b = FS.writeBatch(db);
+  b.delete(FS.doc(db, "alugueis", a.id));
+  b.delete(FS.doc(db, USO, idUso("aluno", a.id)));
+  await b.commit();
 }

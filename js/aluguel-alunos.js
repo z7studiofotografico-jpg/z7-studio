@@ -126,7 +126,12 @@ export function mostrarAlunos(ctx, v, o) {
   corpo.id = "alLista";
   corpo.append(el("div", "empty", "Carregando…"));
   const selBar = Object.assign(el("div", "sel-bar"), { hidden: true });
-  selMass = montarSelecao(C, { col: "alugueis", box: selBar, protegido: protegidoAluguel });
+  selMass = montarSelecao(C, {
+    col: "alugueis",
+    box: selBar,
+    protegido: protegidoAluguel,
+    apagar: a => import("./aluguel-lote.js").then(m => m.apagarAluguel(C, a))
+  });
   v.append(k, filtros, resumo, chips, q, ...(C.isAdmin ? [selMass.botao(render), selBar] : [selBar]), corpo);
   o.unsubs.push(
     FS.onSnapshot(
@@ -283,7 +288,6 @@ function render() {
         return m.botaoTrazerDoPR(C, i0, Number(filtro.ano || ANO()), doCol, r);
       })
       .catch(e => console.warn("[Z7] trazer do PR", e));
-    // admin: excluir os alunos desse colégio e ano (importou errado, turma duplicada…)
     // o colégio inteiro de uma vez: medimos todo mundo no colégio, então passa todos para a próxima etapa
     r.append(
       " ",
@@ -295,13 +299,6 @@ function render() {
         import("./aluguel-lote.js").then(m => m.avancarColegio(C, doCol, mudarStatus, true)).catch(e => C.handleErr(e))
       )
     );
-    if (C.isAdmin)
-      r.append(
-        " ",
-        U.mkBtn("🗑️ Excluir alunos deste colégio", "btn-danger btn-sm", () =>
-          import("./aluguel-lote.js").then(m => m.excluirDoColegio(C, doCol, filtro.ano))
-        )
-      );
   } else r.hidden = true;
   // status
   const chips = $("alChips");
