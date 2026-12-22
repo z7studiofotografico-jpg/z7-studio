@@ -1,18 +1,16 @@
-// TEMPORÁRIO, só leitura: conta quem tem código (só números)
+// TEMPORÁRIO, só leitura: quem está sem código (só números)
 import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { TIPOS_ENSAIO } from "../js/agenda-tempo.js";
-import { tipoIdEnsaio } from "../js/ensaio-id.js";
 initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
 const db = getFirestore();
 const ler = async c => (await db.collection(c).get()).docs.map(d => ({ id: d.id, ...d.data() }));
-const [ens, leads, rep, fa, fo, ids] = await Promise.all(["ensaios", "leads", "repasse", "formaturaAlunos", "formandos", "ids"].map(ler));
+const [ens, fa, inst] = await Promise.all(["ensaios", "formaturaAlunos", "instituicoes"].map(ler));
 const cont = (l, f) => JSON.stringify(l.reduce((m, x) => ((m[f(x)] = (m[f(x)] || 0) + 1), m), {}));
-const tipo = t => (TIPOS_ENSAIO.includes(t) ? t : t ? "outro texto" : "vazio");
-console.log("CONTA ensaios", ens.length, cont(ens, x => [String(x.data || "").slice(0, 4), tipo(x.tipo), x.leadId ? "comLead" : "semLead", x.codigo ? "comCod" : "semCod", x.status || "-"].join("|")));
-const L = Object.fromEntries(leads.map(l => [l.id, l]));
-console.log("CONTA ensaio com lead", cont(ens.filter(x => x.leadId), x => { const l = L[x.leadId]; return l ? [l.etapa, tipoIdEnsaio(l.servico) || "semtipo", l.codigoEnsaio ? "leadCod" : "leadSem", x.codigo === (l.codigoEnsaio || "") ? "igual" : "dif"].join("|") : "lead sumiu"; }));
-const f = leads.filter(l => l.etapa === "FECHADO");
-console.log("CONTA fechados", f.length, "de", leads.length, cont(f, l => [String(l.fechadoEm || "").slice(0, 4), tipoIdEnsaio(l.servico) || "semtipo", l.codigoEnsaio ? "comCod" : "semCod", ens.some(e => e.leadId === l.id) ? "naAgenda" : "foraAgenda"].join("|")));
-console.log("CONTA contadores", JSON.stringify(ids.filter(x => x.id.startsWith("ensaio_")).map(x => [x.id, x.ultimo])));
-for (const [n, l] of [["repasse", rep], ["formaturaAlunos", fa], ["formandos", fo]]) console.log("CONTA", n, l.length, cont(l, x => (x.codigo ? "comCod" : "semCod") + "|" + (x.ano || "-")));
+console.log("CONTA kind", cont(ens, x => (x.kind || "ensaio") + "|" + (x.tipo ? "t" : "-")));
+const s = fa.filter(x => !x.codigo);
+console.log("CONTA campos", cont(s.flatMap(x => Object.keys(x).filter(k => x[k] !== "" && x[k] != null)), k => k));
+const nomes = new Set(inst.map(i => i.nome));
+console.log("CONTA sem", s.length, cont(s, x => [x.ano, x.escola ? "comEscola" : "semEscola", nomes.has(x.escola) ? "cadastrada" : "naoCad", x.instId ? "inst" : "-", x.etapa || "-", x.kit || "-"].join("|")));
+console.log("CONTA escolas distintas", new Set(s.map(x => x.escola + x.ano)).size);
+const comEsc = fa.filter(x => x.codigo);
+console.log("CONTA mesmas escolas com cod", s.filter(x => comEsc.some(y => y.escola === x.escola && y.ano === x.ano)).length, "formato", cont(comEsc, x => String(x.codigo).replace(/[A-Z]+/g, "A").replace(/\d+/g, "9")));
