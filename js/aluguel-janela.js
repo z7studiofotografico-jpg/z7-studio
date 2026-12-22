@@ -40,7 +40,7 @@ export function abaHistorico(box, a) {
         "p",
         "notes",
         [
-          x.em ? U.fmtDate(String(x.em).slice(0, 10)) + "/" + String(x.em).slice(0, 4) : "",
+          x.em ? U.fmtDiaMes(String(x.em).slice(0, 10)) + "/" + String(x.em).slice(0, 4) : "",
           x.txt || [x.de, x.para].filter(Boolean).join(" → "),
           x.por ? U.first(x.por) : ""
         ]

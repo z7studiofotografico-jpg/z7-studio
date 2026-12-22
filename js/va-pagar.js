@@ -29,11 +29,9 @@ async function copiar(txt, msg) {
   }
 }
 
-// cabeçalho comum: a parcela atual, o valor e o vencimento
-function infoParcela(f) {
-  const n = pagasDe(f) + 1;
-  return { n, total: nParcelas(f), valor: valorParcela(f, n), venc: vencDa(f, n) };
-}
+// o Pix e o boleto do Inter vencem em até 60 dias; o link do cartão vai até R$ 5.000 (limites do site)
+const MAX_DIAS = 60,
+  MAX_CARTAO = 5000;
 
 const quaisParc = o => (o.q > 1 ? `das parcelas ${o.de} a ${o.ate}` : `da parcela ${o.de}`);
 
@@ -105,11 +103,13 @@ export function pedirParcelasValor(f, o = {}) {
           vc = el("input");
           vc.type = "date";
           vc.min = U.todayStr();
-          vc.max = somaDias(U.todayStr(), 60);
+          vc.max = somaDias(U.todayStr(), MAX_DIAS);
           // (09/12/2026) o Pix não vale mais só "hoje": vale até o vencimento da parcela (ou +5 dias, se já venceu),
           // para não expirar no mesmo dia. Mesmo assim dá para encurtar/alongar na mão (até 60 dias).
           const vencParcela = vencDa(f, pagasDe(f) + 1);
-          const padraoPix = vencParcela && vencParcela > U.todayStr() ? vencParcela : somaDias(U.todayStr(), 5);
+          // (22/12/2026) parcela adiantada, que vence daqui a mais de 60 dias: fica no máximo (antes a tela não deixava gerar)
+          const padraoPix =
+            !vencParcela || vencParcela <= U.todayStr() ? somaDias(U.todayStr(), 5) : vencParcela > vc.max ? vc.max : vencParcela;
           vc.value = o.comVenc === "pix" ? padraoPix : somaDias(U.todayStr(), 3);
           fp.append(field(o.comVenc === "pix" ? "Pix vale até" : "Vencimento do boleto", vc));
         }
@@ -134,6 +134,11 @@ export function pedirParcelasValor(f, o = {}) {
             valor = lerReais(v.value);
           if (!(valor > 0)) {
             err.textContent = "Coloque o valor.";
+            err.hidden = false;
+            return;
+          }
+          if (o.max && valor > o.max) {
+            err.textContent = `O link do cartão vai até ${brl(o.max)}. Escolha menos parcelas ou use o Pix.`;
             err.hidden = false;
             return;
           }
@@ -267,7 +272,7 @@ function mostrarDoAluno(C, f, c, tipo) {
       // (03/12/2026) troca de kit, outro valor ou outras parcelas: cancela esta e gera outra
       if (C.isAdmin)
         act.append(
-          U.mkBtn("✏️ Mudar parcelas ou valor", "", async () => {
+          U.mkBtn("✏️ Pagar mais parcelas ou mudar o valor", "", async () => {
             if (!confirm("Cancelar esta cobrança no Inter e gerar outra?")) return;
             try {
               await cancelarDoAluno(C, f, c);
@@ -298,22 +303,29 @@ function mostrarDoAluno(C, f, c, tipo) {
   );
 }
 
-// 💳 Cartão: link da InfinitePay com o valor desta parcela (o código do formando fica em linkParcela)
+// 💳 Cartão: link da InfinitePay (o código do formando fica em linkParcela). (22/12/2026) pergunta de quais parcelas:
+// dá para pagar várias de uma vez, também as que ainda vão vencer. "linkParcelaRef" guarda o que o link cobre, para a
+// baixa automática registrar todas.
 export async function pagarCartao(C, f) {
   if (quitado(f)) return U.toast("Este aluno já está quitado ✓");
-  const p = infoParcela(f);
-  const codigo = f.linkParcela || codigoNovo();
+  const e = await pedirParcelasValor(f, { titulo: `💳 Cartão · ${primeiro(f)}`, ok: "💳 Criar o link do cartão", max: MAX_CARTAO });
+  if (!e) return;
+  const total = nParcelas(f),
+    codigo = f.linkParcela || codigoNovo();
   const fd = new FormData();
   fd.append("c", codigo);
-  fd.append("valor", String(Math.round(Number(p.valor) * 100)));
-  fd.append("desc", `Formatura · parcela ${p.n}/${p.total} · ${title(f.nome || "")}`.slice(0, 120));
+  fd.append("valor", String(Math.round(Number(e.valor) * 100)));
+  const quais = e.q > 1 ? `parcelas ${e.de} a ${e.ate} de ${total}` : `parcela ${e.de}/${total}`;
+  fd.append("desc", `Formatura · ${quais} · ${title(f.nome || "")}`.slice(0, 120));
   const t = C.token ? await C.token() : "";
   const r = await fetch(API_SITE + "/cobrar.php", { method: "POST", body: fd, headers: { Authorization: "Bearer " + t } });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.url) throw new Error(j.erro || "Não consegui criar o link do cartão (" + r.status + ").");
-  if (!f.linkParcela) await C.FS.updateDoc(C.FS.doc(C.db, "formandos", f.id), { linkParcela: codigo });
+  const ref = { n: e.de, q: e.q, valor: e.valor };
+  await C.FS.updateDoc(C.FS.doc(C.db, "formandos", f.id), { linkParcela: codigo, linkParcelaRef: ref });
+  Object.assign(f, { linkParcela: codigo, linkParcelaRef: ref });
   const textoPara = x =>
-    `${oi(x)} Aqui é do Z7 Studio 📸 Para pagar a parcela ${p.n}/${p.total}${x.q === "aluno" ? "" : " da formatura" + deQuem(f, x)} (${brl(p.valor)}) no cartão, ` +
+    `${oi(x)} Aqui é do Z7 Studio 📸 Para pagar ${e.q > 1 ? "as" : "a"} ${quais}${x.q === "aluno" ? "" : " da formatura" + deQuem(f, x)} (${brl(e.valor)}) no cartão, ` +
     `é só abrir este link:\n${j.url}\nO pagamento é pela InfinitePay, seguro, e a confirmação chega para a gente na hora 😊`;
   escolherQuem(quemCobrar(f, C.P), x => {
     abrirZap(x.tel, textoPara(x));

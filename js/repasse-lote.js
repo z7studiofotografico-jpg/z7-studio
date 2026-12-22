@@ -14,6 +14,7 @@ import {
   meta,
   mudarMeta,
   ANO,
+  anosLF,
   ANO_MIN,
   ABERTAS,
   baseLF,
@@ -33,8 +34,7 @@ import { contarFases } from "./pr-fases.js";
 
 export async function refreshStats() {
   const today = U.todayStr(),
-    mes = today.slice(0, 8) + "01",
-    Y = ANO();
+    mes = today.slice(0, 8) + "01";
   const set = (id, v) => {
     const x = $(id);
     if (x) x.textContent = v;
@@ -77,7 +77,7 @@ export async function refreshStats() {
     // Fila: conta por ano (só filtros de igualdade, não precisa de índice extra no Firebase)
     // (19/11/2026) a fila é só do Adriano: a equipe não vê os alunos sem dono
     if (!C.isAdmin) return;
-    const anos = ehFormatura() ? [null] : seg === "lf" ? [Y] : anosRepasse();
+    const anos = ehFormatura() ? [null] : seg === "lf" ? anosLF() : anosRepasse();
     const cs = await Promise.all(
       anos.map(a =>
         FS.getCountFromServer(FS.query(col, FS.where("etapa", "==", "NA FILA"), ...(a ? [FS.where("ano", "==", a)] : baseSeg())))
@@ -180,7 +180,13 @@ export async function separarLote() {
   let falta = quantos;
   const esc = escolaEscolhida($("rLoteEscola").value);
   // Repasse: do ano mais recente para o mais antigo; com escola escolhida, só o ano dela
-  const anos = ehFormatura() ? [esc && esc.ano ? esc.ano : null] : esc && esc.ano ? [esc.ano] : seg === "lf" ? [ANO()] : anosRepasse();
+  const anos = ehFormatura()
+    ? [esc && esc.ano ? esc.ano : null]
+    : esc && esc.ano
+      ? [esc.ano]
+      : seg === "lf"
+        ? [...anosLF()].reverse()
+        : anosRepasse();
   $("rLoteBtn").disabled = true;
   try {
     // candidatos: um pouco mais que o necessário, porque outra pessoa pode pegar alguns ao mesmo tempo

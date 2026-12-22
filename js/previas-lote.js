@@ -250,7 +250,7 @@ export function abrirPreviasLote(C, o = {}) {
     livre = !site;
   const colNome = (site && site.colNome) || "repasse";
   const titSite = site ? `📤 Prévias para o site · ${site.col.nome}${site.col.ano ? " · " + site.col.ano : ""}` : "";
-  sheet(livre ? "📥 Importação · prévias de uma pasta" : titSite, (p, close) => {
+  sheet(livre ? "🖼️ Folha de fotos da turma" : titSite, (p, close) => {
     p.append(
       el(
         "p",

@@ -32,7 +32,7 @@ export function atividadeDoPatch(it, patch, hoje) {
     if (fase === "retorno")
       return {
         tipo: "retorno",
-        texto: `marcou retorno de ${quem}` + (patch.followup ? ` para ${patch.followup.slice(8, 10)}/${patch.followup.slice(5, 7)}` : "")
+        texto: `marcou retorno de ${quem}` + (patch.followup ? ` para ${U.fmtDate(patch.followup)}` : "")
       };
     return { tipo: "negociando", texto: `passou ${quem} para negociando` + (patch.objecaoAtual ? ` (${patch.objecaoAtual})` : "") };
   }

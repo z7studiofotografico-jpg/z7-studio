@@ -778,7 +778,7 @@ function relatorioFunil() {
   const fechados = leads.filter(l => l.etapa === "FECHADO" && (l.fechadoEm || "").slice(0, 7) === ym);
   const conferidos = fechados.filter(l => l.conferido !== false);
   const soma = lst => money(reais(lst.reduce((a, l) => a + centavos(l.valor), 0)));
-  const dataBR = d => (d ? U.fmtDate(d) + "/" + d.slice(0, 4) : "");
+  const dataBR = d => (d ? U.fmtDiaMes(d) + "/" + d.slice(0, 4) : "");
   return {
     titulo: "Funil de vendas",
     subtitulo: C.isAdmin ? "Todos os leads" : "Leads livres e os seus",

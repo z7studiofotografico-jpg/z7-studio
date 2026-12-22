@@ -1,4 +1,4 @@
-// 📋 Alunos por colégio: escolhe o colégio (e o ano) e marca o que sai na lista. Sai em ordem de ID,
+// 📋 Imprimir lista do colégio: escolhe o colégio (e o ano) e marca o que sai na lista. Sai em ordem de ID,
 // para imprimir (ou salvar em PDF) ou como planilha. A escolha das colunas fica guardada para a próxima vez.
 import { el, sheet, field, title } from "./ui.js";
 import * as U from "./util.js";
@@ -71,7 +71,7 @@ export function abrirRelatorioAlunos(o) {
   const grupos = gruposEscolas(o.meta || {}, o.cadastro || {});
   const marcadas = colunasGuardadas();
   sheet(
-    "📋 Alunos por colégio",
+    "📋 Imprimir lista do colégio",
     (p, fechar) => {
       p.append(el("p", "hint", "Escolha o colégio e marque o que sai na lista. Os alunos saem em ordem de ID."));
       const busca = el("input");

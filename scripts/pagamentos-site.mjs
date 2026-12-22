@@ -6,7 +6,7 @@ import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { DONOS } from "./config.mjs";
-import { patchPago, patchSinal, patchParcela, patchBecasSite, ONDE, atividadeDoPagamento } from "../js/pagamentos-site.js";
+import { patchPago, patchSinal, patchParcela, parcelasPagas, patchBecasSite, ONDE, atividadeDoPagamento } from "../js/pagamentos-site.js";
 
 const API = "https://z7studio.com.br/previas-api/pagamentos.php";
 const COMPROU = ["PAGO", "ENTREGUE"];
@@ -76,7 +76,7 @@ for (const p of pagamentos) {
       if (r)
         avisos.push({
           para: [...DONOS, String(achou.it.respEmail || "").toLowerCase()].filter(Boolean),
-          title: `💳 ${primeiro(achou.it.nome)} pagou a parcela ${r.pagas} da formatura (${p.forma === "pix" ? "Pix" : "cartão"} ${brl(Number(p.valor) / 100)})`,
+          title: `💳 ${primeiro(achou.it.nome)} pagou ${parcelasPagas(achou.it, r)} da formatura (${p.forma === "pix" ? "Pix" : "cartão"} ${brl(Number(p.valor) / 100)})`,
           body: `${achou.it.instNome || ""}. Já está registrada no app.`
         });
       console.log("Parcela paga:", achou.ref.id, r ? "registrada" : "já estava");

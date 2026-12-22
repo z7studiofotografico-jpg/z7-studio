@@ -2226,11 +2226,11 @@ await cenario("Relatórios para imprimir (um por card)", async () => {
       await pg.locator("#relatorio .rel-escolha summary").click();
       await pg.locator("#relatorio").getByRole("button", { name: "Fechar" }).click();
     });
-    // 📋 Alunos por colégio: escolhe o colégio e as colunas; sai em ordem de ID
+    // 📋 Imprimir lista do colégio: escolhe o colégio e as colunas; sai em ordem de ID
     await etapa(pg, "alunos por colégio", async () => {
       await ir(pg, "#pr");
-      await pg.getByRole("button", { name: "📋 Alunos por colégio" }).click();
-      const sh = pg.locator(".sheet").filter({ hasText: "Alunos por colégio" }).last();
+      await pg.getByRole("button", { name: "📋 Imprimir lista do colégio" }).click();
+      const sh = pg.locator(".sheet").filter({ hasText: "Imprimir lista do colégio" }).last();
       await sh.locator("#relAlunosEscola").waitFor({ timeout: 4000 });
       const n = await sh.locator("#relAlunosEscola option").count();
       ok(n > 1, `alunos por colégio: lista os colégios (${n - 1})`);
@@ -3666,9 +3666,9 @@ await cenario("Agendamento · Importação: prévias de qualquer pasta, sem muda
     window.showDirectoryPicker = async () => fila.shift();
   });
   await ir(pg, "#agenda");
-  const bt = pg.locator("#viewAgenda").getByRole("button", { name: "📥 Importação" });
+  const bt = pg.locator("#viewAgenda").getByRole("button", { name: "🖼️ Folha de fotos da turma" });
   await bt.waitFor({ timeout: 8000 });
-  ok(await bt.isVisible(), "Agenda tem o botão 📥 Importação, ao lado das Fichas");
+  ok(await bt.isVisible(), "Agenda tem o botão 🖼️ Folha de fotos da turma, ao lado das Fichas");
   await bt.click();
   const sh = pg.locator(".sheet:visible").last();
   ok(!/Pular quem já comprou/.test(await sh.textContent()), "importação livre: entram todos (sem pular ninguém)");
@@ -3736,7 +3736,7 @@ await cenario("Agendamento · Importação: folha da turma (20 por página, nome
     window.showDirectoryPicker = async () => fila.shift();
   });
   await ir(pg, "#agenda");
-  await pg.locator("#viewAgenda").getByRole("button", { name: "📥 Importação" }).click();
+  await pg.locator("#viewAgenda").getByRole("button", { name: "🖼️ Folha de fotos da turma" }).click();
   const sh = pg.locator(".sheet:visible").last();
   await sh.getByLabel("Colégio (cabeçalho)").fill("Legacy School Nova Iguaçu");
   await sh.getByLabel("Turma (cabeçalho)").fill("5º ano A");
@@ -4114,6 +4114,132 @@ await cenario("Excluir fotos do aluno (uma, todas) e mandar as certas, sem Googl
   st = await store();
   ok(!st["repasse/em"] && !site[ch] && !st["previasSite/abcdefgh23"], "aluno excluído: some do app, e as fotos e o link saem do site");
   ok(google === 0, "nenhuma chamada ao Google Drive");
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
+await cenario("Pagamento adiantado e alunos do ano que vem (22/12/2026)", async () => {
+  const agora = "2026-12-22T10:00:00";
+  const d = Object.assign({}, base);
+  const f = Object.assign({}, base["formandos/f1"], {
+    nome: "JULIA ADIANTADA",
+    tel: "21900000103",
+    cpf: "529.982.247-25",
+    endereco: { cep: "26510000", rua: "Rua A", numero: "1", bairro: "Centro", cidade: "Nilopolis", uf: "RJ" },
+    valor: 410,
+    parcelas: 10,
+    pagas: 4,
+    primeiroVenc: "2026-11-05",
+    proxVenc: "2027-03-05",
+    pagamentos: [1, 2, 3, 4].map(() => ({ data: "2026-12-10", valor: 41 }))
+  });
+  delete f.cobInter;
+  delete f.vencs;
+  d["formandos/f1"] = f;
+  const al = (n, o) =>
+    Object.assign(
+      {
+        nome: "FUTURO " + n,
+        nomeBusca: "FUTURO " + n,
+        escola: "COLEGIO ALFA",
+        ano: 2027,
+        codigo: "27CALFA-0" + n,
+        codigoBusca: "27CALFA0" + n,
+        contatos: [{ tipo: "Mãe", tel: "2190000200" + n }],
+        telefones: ["2190000200" + n],
+        resp: "Adriano Vinicius",
+        respEmail: ADRIANO
+      },
+      o
+    );
+  Object.assign(d, {
+    "repasse/fu1": al(1, { etapa: "SEPARADO", followup: "2026-12-22" }),
+    "repasse/fu2": al(2, { etapa: "PAGO", pagoEm: "2026-12-22", valor: 270 }),
+    "repasse/fu4": al(4, { etapa: "CAÍDO" }),
+    "alugueis/fa1": { instId: "i1", instNome: "COLEGIO ALFA", ano: 2027, nome: "Futuro Aluguel", serie: "5º ano", status: "Cadastrado", produtos: [], historico: [], valor: 80, respEmail: "" }
+  });
+  const { pg, erros } = await abrir(ADRIANO, migrar(d), { agora });
+  pg.setDefaultTimeout(8000);
+  const pedidos = [];
+  await pg.route(/previas-api\/(inter|cobrar)\.php/, rt => {
+    pedidos.push(rt.request().postData());
+    return rt.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({ tipo: "pix", url: "https://x.y/z", ref: "Z7A", pix: "000201AA", linha: "077", codigo: "c", venc: "2027-02-20" })
+    });
+  });
+  await ir(pg, "#formaturas");
+  const item = pg.locator("#fmCorpo .lc-item", { hasText: /Julia/i }).first();
+  ok(/vence 05\/03\/2027/.test(await item.innerText()), "a parcela do ano que vem mostra o ano no vencimento");
+  const pagar = async (nome, foto) => {
+    const antes = pedidos.length;
+    await item.locator(".lc-cartao").getByRole("button", { name: nome }).click();
+    const sq = pg.locator(".sheet:not([id]):visible").last();
+    await sq.locator("select").first().selectOption("3");
+    if (process.env.FOTOS) await sq.screenshot({ path: `${process.env.FOTOS}/adiantado-${foto}.png` });
+    await sq.locator("button[type=submit]").click();
+    for (let i = 0; i < 30 && pedidos.length === antes; i++) await pg.waitForTimeout(100);
+    await calmo(pg);
+    await pg.evaluate(() => document.querySelectorAll(".sheet:not([id])").forEach(x => x.remove()));
+    return (pedidos[antes] || "").replace(/\r\n/g, " ");
+  };
+  const pix = await pagar("💠 Pix", "pix");
+  ok(/12300/.test(pix) && /2027-02-20/.test(pix), "Pix de 3 parcelas de 2027 sai agora, com validade no máximo (60 dias)");
+  const cartao = await pagar("💳 Cartão", "cartao");
+  ok(/12300/.test(cartao) && /parcelas 5 a 7 de 10/.test(cartao), "Cartão: um link só para as 3 parcelas escolhidas");
+  const ref = await pg.evaluate(() => (window.__store.get("formandos/f1") || {}).linkParcelaRef);
+  ok(ref && ref.n === 5 && ref.q === 3 && ref.valor === 123, "Cartão: guarda o que o link cobre, para a baixa automática registrar as 3");
+  await ir(pg, "#repasse");
+  for (const [nome, quem] of [
+    ["A trabalhar", "Futuro 1"],
+    ["Vendido/Entregar", "Futuro 2"],
+    ["Caídos", "Futuro 4"]
+  ]) {
+    await aba(pg, nome);
+    await pg.waitForTimeout(200);
+    ok((await pg.innerText("#rList")).includes(quem), `PR · ${nome}: aparece o aluno do ano que vem`);
+  }
+  await ir(pg, "#becas");
+  const b27 = pg.getByRole("button", { name: /1 aluno de 2027/ });
+  ok(await b27.count(), "Aluguel: avisa que já existe aluno do ano que vem");
+  if (await b27.count()) await b27.first().click();
+  await calmo(pg);
+  ok(/Futuro Aluguel/i.test(await pg.innerText("#alLista")), "Aluguel: um toque mostra o aluno do ano que vem");
+  ok(!erros.length, "sem erros na tela" + (erros.length ? ": " + erros[0] : ""));
+});
+await cenario("Excluir em lote no PR: sai o aluno, a prévia e o link; quem já pagou fica (22/12/2026)", async () => {
+  const Y = new Date().getFullYear();
+  const al = (n, o) =>
+    Object.assign(
+      { nome: "LOTE " + n, nomeBusca: "LOTE " + n, escola: "C.E. TESTE", ano: Y, codigo: "26CET-0" + n, etapa: "SEPARADO", contatos: [] },
+      { resp: "Adriano Vinicius", respEmail: ADRIANO, followup: dia(0), linkPrevia: "linklote" + n },
+      o
+    );
+  const d = Object.assign({}, base, {
+    "repasse/lt1": al(1),
+    "repasse/lt2": al(2),
+    "repasse/lt3": al(3, { pagoEm: dia(-1) })
+  });
+  for (const n of [1, 2, 3]) d["previasSite/linklote" + n] = { nome: "Lote " + n, fotos: [], vistos: 0, cliques: 0 };
+  const { pg, erros, ctx, store } = await abrir(ADRIANO, d, { compacta: true });
+  const h = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+  const apagados = [];
+  await ctx.route(/z7studio\.com\.br\/previas/, rt => {
+    const corpo = rt.request().postData() || "";
+    if (/name="apagar"/.test(corpo)) apagados.push(corpo);
+    return rt.fulfill({ status: 200, headers: h, contentType: "application/json", body: '{"ok":true}' });
+  });
+  await ir(pg, "#pr");
+  await calmo(pg);
+  await pg.getByRole("button", { name: "🗑️ Excluir alunos em lote" }).click();
+  await calmo(pg);
+  for (const n of [1, 2, 3]) await pg.locator("#rList .lc-item", { hasText: "Lote " + n }).locator(".lc-linha").click();
+  await pg.getByRole("button", { name: "🗑️ Excluir selecionados (3)" }).click();
+  await pg.getByRole("button", { name: "Sim, excluir 2" }).click();
+  await pg.waitForFunction(() => !window.__store.has("repasse/lt2") && !window.__store.has("previasSite/linklote2"), null, { timeout: 8000 });
+  const st = await store();
+  ok(!st["repasse/lt1"] && !st["repasse/lt2"] && !!st["repasse/lt3"], "exclui os marcados e protege quem já pagou");
+  ok(!st["previasSite/linklote1"] && !st["previasSite/linklote2"] && !!st["previasSite/linklote3"], "o link da prévia sai junto");
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 await cenario("Conferir fotos e 📤 Enviar foto (admin grava a prévia no site)", async () => {

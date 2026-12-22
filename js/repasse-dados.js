@@ -53,12 +53,12 @@ export function historicoPlanilha(it) {
 export const nomeEtapaPR = e => (e === "INTERESSADO" ? "PROVÁVEL VENDA" : e || "");
 export function situacaoTxt(it, s) {
   const ABERTAS = ["SEPARADO", "CONTATADO", "INTERESSADO"];
-  const dia = d => (d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "");
+  const dia = d => U.fmtDate(String(d || "").slice(0, 10));
   const r = it.retorno;
   // (28/11/2026) etapas da equipe (pr-fases.js): o próximo passo de cada uma
   const f = faseDe(it);
   if (f === "retorno" && r && r.data && r.hora)
-    return `${s === "late" ? "⚠️ " : ""}📅 ${dia(it.followup || r.data)}/${(it.followup || r.data).slice(0, 4)} às ${r.hora} – entrar em contato com ${r.com || "o cliente"}${r.motivo ? " · " + r.motivo : ""}`;
+    return `${s === "late" ? "⚠️ " : ""}📅 ${U.fmtDiaMes(it.followup || r.data)}/${(it.followup || r.data).slice(0, 4)} às ${r.hora} – entrar em contato com ${r.com || "o cliente"}${r.motivo ? " · " + r.motivo : ""}`;
   if (f === "retorno")
     return it.followup ? `${s === "late" ? "⚠️ Passou da data: " : "📅 Retorno "}${dia(it.followup)}` : "⚠️ Sem data: marque o retorno";
   if (f === "interessados")
@@ -114,7 +114,7 @@ export function prazoEntrega(it, hoje) {
   const fimMs = d(it.pagoEm) + PRAZO_DIAS * 864e5;
   const fim = new Date(fimMs).toISOString().slice(0, 10);
   const falta = Math.round((fimMs - d(hoje)) / 864e5);
-  const dm = fim.slice(8, 10) + "/" + fim.slice(5, 7);
+  const dm = U.fmtDate(fim);
   const cor = falta <= 0 ? "vermelho" : falta <= 3 ? "amarelo" : "verde";
   const texto =
     falta < 0

@@ -254,7 +254,7 @@ export async function areaComissoes(corpo, p, nomeP, D) {
       el(
         "span",
         null,
-        `${U.fmtDate(x.data)}/${String(x.data).slice(0, 4)}${x.criadoEm ? " às " + new Date(x.criadoEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : ""} · ${U.first(nomeDe(x.pessoa))} · ${mod}${x.forma ? " · " + x.forma : ""}${x.adiantado ? " · ⏩ adiantado" : ""}${x.obs ? " · " + x.obs : ""}`
+        `${U.fmtDiaMes(x.data)}/${String(x.data).slice(0, 4)}${x.criadoEm ? " às " + new Date(x.criadoEm).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : ""} · ${U.first(nomeDe(x.pessoa))} · ${mod}${x.forma ? " · " + x.forma : ""}${x.adiantado ? " · ⏩ adiantado" : ""}${x.obs ? " · " + x.obs : ""}`
       ),
       el("b", null, brl(x.valor))
     );

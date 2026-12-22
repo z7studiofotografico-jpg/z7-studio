@@ -427,7 +427,7 @@ function desenhar(T) {
       "p",
       "hint",
       ct.inicio
-        ? `Contrato da turma: parcelas todo dia 05 a partir de ${U.fmtDate(ct.inicio)}/${ct.inicio.slice(0, 4)}. Quem entra depois paga em menos parcelas e termina junto.`
+        ? `Contrato da turma: parcelas todo dia 05 a partir de ${U.fmtDiaMes(ct.inicio)}/${ct.inicio.slice(0, 4)}. Quem entra depois paga em menos parcelas e termina junto.`
         : "Contrato da turma: 1º vencimento ainda não definido (o Adriano define em “📅 Contrato da turma”). Até lá, começa no próximo dia 05."
     )
   );
@@ -495,10 +495,7 @@ function desenhar(T) {
   T.lst.innerHTML = "";
   if (!T.lista.length) {
     const e = el("div", "empty");
-    e.append(
-      el("strong", null, "Nenhum aluno ainda"),
-      el("span", null, "Toque em “+ Aluno”" + (C.isAdmin ? " ou importe a planilha da turma." : "."))
-    );
+    e.append(el("strong", null, "Nenhum aluno ainda"), el("span", null, "Toque em “+ Aluno”."));
     T.lst.append(e);
     return;
   }
@@ -620,8 +617,8 @@ function card(T, f, candSet) {
         "div",
         "fu ok",
         f.entregueEm
-          ? `📦 Entregue em ${U.fmtDate(f.entregueEm)}/${f.entregueEm.slice(0, 4)}`
-          : `📦 Quitado em ${U.fmtDate(quitadoEm(f))} · entrega até ${U.fmtDate(previsaoEntrega(f))}/${previsaoEntrega(f).slice(0, 4)}`
+          ? `📦 Entregue em ${U.fmtDiaMes(f.entregueEm)}/${f.entregueEm.slice(0, 4)}`
+          : `📦 Quitado em ${U.fmtDate(quitadoEm(f))} · entrega até ${U.fmtDiaMes(previsaoEntrega(f))}/${previsaoEntrega(f).slice(0, 4)}`
       )
     );
   if (saiu && f.devolucao) e.append(el("div", "fu", `↩️ Devolução: ${brl(f.devolucao.valor)} (${f.devolucao.regra})`));
@@ -706,7 +703,7 @@ function relatorioTurma(T) {
     titulo: "Turma · " + title(T.inst.nome),
     subtitulo: [
       T.inst.formatura && T.inst.formatura.data
-        ? "Formatura " + U.fmtDate(T.inst.formatura.data) + "/" + T.inst.formatura.data.slice(0, 4)
+        ? "Formatura " + U.fmtDiaMes(T.inst.formatura.data) + "/" + T.inst.formatura.data.slice(0, 4)
         : "",
       arr.length + (arr.length === 1 ? " aluno" : " alunos")
     ]

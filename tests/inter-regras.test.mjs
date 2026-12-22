@@ -27,7 +27,16 @@ test("CPF: valida os dígitos", () => {
 test("gera a próxima parcela só dentro da janela de 10 dias", () => {
   assert.equal(parcelaParaEmitir(base, "2026-11-20"), null);
   const p = parcelaParaEmitir(base, "2026-12-01");
-  assert.deepEqual(p, { n: 1, venc: "2026-12-10", vencOriginal: "2026-12-10", valor: 100, principal: 100, multa: 0, juros: 0, diasAtraso: 0 });
+  assert.deepEqual(p, {
+    n: 1,
+    venc: "2026-12-10",
+    vencOriginal: "2026-12-10",
+    valor: 100,
+    principal: 100,
+    multa: 0,
+    juros: 0,
+    diasAtraso: 0
+  });
   // já gerada e em aberto: não gera de novo
   assert.equal(parcelaParaEmitir(Object.assign({}, base, { cobInter: { n: 1, situacao: "A_RECEBER" } }), "2026-12-01"), null);
   // "Gerar agora" fora da janela
@@ -106,6 +115,25 @@ test("cartão da parcela: registra uma vez e pede para cancelar o boleto do Inte
   assert.equal(patch.pagamentos[0].forma, "Cartão");
   assert.equal(patch["cobInter.cancelar"], true);
   assert.equal(patchParcela(Object.assign({}, f, { pagamentos: patch.pagamentos }), p, "2026-12-05"), null);
+});
+
+test("cartão de várias parcelas de uma vez (pagamento adiantado): registra todas, em ordem", () => {
+  const f = { valor: 410, parcelas: 10, primeiroVenc: "2027-03-05", status: "ativo", cobInter: { n: 1, situacao: "A_RECEBER" } };
+  const paga = (aluno, valor) => patchParcela(aluno, { transaction_nsu: "t" + valor, valor, forma: "credit_card" }, "2026-12-22");
+  const tres = paga(Object.assign({ linkParcelaRef: { n: 1, q: 3, valor: 123 } }, f), 12300);
+  assert.equal(tres.pagas, 3);
+  assert.deepEqual(
+    tres.pagamentos.map(x => x.valor),
+    [41, 41, 41]
+  );
+  assert.equal(tres.proxVenc, "2027-06-05");
+  assert.equal(tres["cobInter.cancelar"], true);
+  // valor negociado e juros do cartão pagos pelo cliente
+  assert.equal(paga(Object.assign({ linkParcelaRef: { n: 1, q: 5, valor: 164 } }, f), 16400).pagas, 5);
+  assert.equal(paga(Object.assign({ linkParcelaRef: { n: 1, q: 3, valor: 123 } }, f), 13500).pagas, 3);
+  // link antigo de 1 parcela pago depois de criar outro de 3; e link de 2 sem a anotação
+  assert.equal(paga(Object.assign({ linkParcelaRef: { n: 1, q: 3, valor: 123 } }, f), 4100).pagas, 1);
+  assert.equal(paga(f, 8200).pagas, 2);
 });
 
 test("de quais parcelas é o pagamento: atrasadas, meses e divisão do valor negociado", () => {

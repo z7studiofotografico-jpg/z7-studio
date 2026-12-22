@@ -167,7 +167,7 @@ async function sugerirTrocas(C, travados, para, mudarStatus, msg) {
   msg.append(el("p", "notice", "💡 O estoque é o limite. Sugestão de troca de tamanho (o mais perto com beca livre):"), ul, btn);
 }
 export async function avisoSemEstoque(dia, falta, abrirEstoque, a = null, para = "", C = null) {
-  const txt = `No dia ${dia.slice(8, 10)}/${dia.slice(5, 7)} não tem livre: ${falta.join(", ")}.`;
+  const txt = `No dia ${U.fmtDate(dia)} não tem livre: ${falta.join(", ")}.`;
   // (24/11/2026) o estoque é o limite: sugere o tamanho mais perto que tem livre e troca com um toque
   const T = a && para && C ? await import("./aluguel-troca.js") : null;
   const z = T ? T.sugerirTamanho(a, faltaNoDia) : "";

@@ -46,7 +46,7 @@ export function abrirEscolherPrevias(C, insts, nomeCartao, escola = "") {
       insts
     );
     if (!lista.length) {
-      info.textContent = "Nenhum colégio tem alunos no PR ou na Formatura ainda. Cadastre os alunos ou importe a planilha primeiro.";
+      info.textContent = "Nenhum colégio tem alunos no PR ou na Formatura ainda. Cadastre os alunos primeiro.";
       p.append(U.mkBtn("Fechar", "", close));
       return;
     }

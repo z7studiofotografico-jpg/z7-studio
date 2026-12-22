@@ -25,7 +25,7 @@ export async function agendarColegio(ctx, dia) {
       el(
         "p",
         "hint",
-        (dia ? `Dia ${U.fmtDate(dia)}/${dia.slice(0, 4)}. ` : "") +
+        (dia ? `Dia ${U.fmtDiaMes(dia)}/${dia.slice(0, 4)}. ` : "") +
           "Para o dia de fotos no colégio (medir beca e fazer o ensaio do PR), a formatura, o Paspatur ou o aluguel de becas no colégio. A data fica segurada até a Luciana aprovar."
       )
     );

@@ -166,7 +166,7 @@ function desenhar(corpo, D, hs) {
   const b6 = caixa(
     corpo,
     `${anoSel} · destaques`,
-    h.atualizadoEm ? "planilha atualizada em " + U.fmtDate(h.atualizadoEm) + "/" + h.atualizadoEm.slice(0, 4) : ""
+    h.atualizadoEm ? "planilha atualizada em " + U.fmtDiaMes(h.atualizadoEm) + "/" + h.atualizadoEm.slice(0, 4) : ""
   );
   D.lista(
     b6,

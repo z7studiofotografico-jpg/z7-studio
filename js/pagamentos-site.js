@@ -5,7 +5,7 @@
 import * as U from "./util.js";
 import { API_SITE } from "./site-previas.js";
 import { pagamentosDe, quitado, valorParcela, proxVenc } from "./regras.js";
-import { aberta, patchPagoInter } from "./inter-regras.js";
+import { aberta, patchPagoInter, parcelasDoCartao, dividirValor } from "./inter-regras.js";
 
 const LISTAS = ["repasse", "paspatur"];
 const COMPROU = ["PAGO", "ENTREGUE"];
@@ -57,7 +57,12 @@ export const patchBecasSite = (it, p, hoje = U.todayStr()) =>
     data: hoje
   });
 
-// (03/12/2026) parcela da formatura paga no cartão pelo link da parcela (💳 Cartão): registra a próxima parcela.
+// "a parcela 3" ou "as parcelas 3 a 5" (texto dos avisos)
+export const parcelasPagas = (antes, patch) => {
+  const de = pagamentosDe(antes).length + 1;
+  return patch.pagas > de ? `as parcelas ${de} a ${patch.pagas}` : `a parcela ${patch.pagas}`;
+};
+// (03/12/2026) parcela da formatura paga no cartão pelo link da parcela (💳 Cartão): registra as parcelas do link, em ordem.
 // Devolve null se esse pagamento já foi registrado (o app e o robô podem ver o mesmo) ou se o aluno está quitado.
 export function patchParcela(f, p, hoje = U.todayStr()) {
   const transacao = String(p.transaction_nsu || "");
@@ -65,12 +70,16 @@ export function patchParcela(f, p, hoje = U.todayStr()) {
   if (quitado(f) || (transacao && lst.some(x => x.transacao === transacao))) return null;
   const n = lst.length + 1;
   const valor = Math.round(Number(p.valor) || 0) / 100 || valorParcela(f, n);
-  lst.push({ data: hoje, valor, por: "InfinitePay (automático)", forma: p.forma === "pix" ? "Pix" : "Cartão", transacao });
+  // (22/12/2026) o link pode ser de várias parcelas de uma vez (pagamento adiantado)
+  const q = parcelasDoCartao(f, valor, f.linkParcelaRef);
+  dividirValor(f, n, q, valor).forEach(v =>
+    lst.push({ data: hoje, valor: v, por: "InfinitePay (automático)", forma: p.forma === "pix" ? "Pix" : "Cartão", transacao })
+  );
   const ci = f.cobInter;
   return Object.assign(
     { pagamentos: lst, pagas: lst.length, proxVenc: proxVenc(Object.assign({}, f, { pagamentos: lst })), ultimoPag: hoje },
     // a cobrança do Inter desta parcela é cancelada pelo robô (não paga duas vezes)
-    ci && ci.n === n && aberta(ci.situacao) ? { "cobInter.cancelar": true } : {}
+    ci && ci.n >= n && ci.n < n + q && aberta(ci.situacao) ? { "cobInter.cancelar": true } : {}
   );
 }
 export function patchSinal(p, hoje = U.todayStr(), lead = {}) {
@@ -139,7 +148,7 @@ export async function registrarPagamentos(C) {
         const patch = patchParcela(Object.assign({ id: a.id }, a.it), p);
         if (patch) {
           await C.FS.updateDoc(C.FS.doc(C.db, "formandos", a.id), Object.assign(patch, { atualizadoEm: new Date().toISOString() }));
-          U.toast(`💳 ${U.first(a.it.nome || "")} pagou a parcela ${patch.pagas} no ${p.forma === "pix" ? "Pix" : "cartão"} ✅`);
+          U.toast(`💳 ${U.first(a.it.nome || "")} pagou ${parcelasPagas(a.it, patch)} no ${p.forma === "pix" ? "Pix" : "cartão"} ✅`);
           n++;
         }
       } else if (a.col === "leads") {

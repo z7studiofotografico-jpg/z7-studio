@@ -80,6 +80,23 @@ export function opcoesParcelas(f, hoje) {
   }
   return { atras, ops };
 }
+// (22/12/2026) quantas parcelas o cartão pagou de uma vez. "ref" = o que foi pedido no último link ({ q, valor });
+// o cliente pode parcelar no cartão e pagar os juros, então o valor recebido pode vir até 35% maior. Sem o ref, ou se
+// foi pago um link antigo, procura quantas parcelas da tabela somam o valor.
+export function parcelasDoCartao(f, valor, ref) {
+  const n = pagasDe(f) + 1,
+    max = Math.max(1, Math.min(nParcelas(f) - n + 1, 36)),
+    v = Number(valor) || 0;
+  const pedidas = Math.min(Number(ref && ref.q) || 0, max),
+    pedido = Number(ref && ref.valor) || 0;
+  if (pedidas && Math.abs(pedido - v) < 0.01) return pedidas;
+  let soma = 0;
+  for (let q = 1; q <= max; q++) {
+    soma += valorParcela(f, n + q - 1);
+    if (Math.abs(soma - v) < 0.01) return q;
+  }
+  return pedidas && pedido > 0 && v > pedido && v <= pedido * 1.35 ? pedidas : 1;
+}
 // quanto fica em cada parcela quando paga q de uma vez: o valor certo de cada uma; se pagou outro valor (negociação),
 // divide igual e a última fica com os centavos que sobrarem
 export function dividirValor(f, n, q, valor) {

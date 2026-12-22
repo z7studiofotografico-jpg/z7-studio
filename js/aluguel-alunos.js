@@ -10,6 +10,7 @@ import { problemaCadastro } from "./aluguel-troca.js";
 import { botoesContratoColegio } from "./contrato-imprimir.js";
 import { ordemCodigo } from "./aluno-id.js";
 import { kpisValores, limparCacheValores, etiquetaRecep, TIPOS_FILTRO, tipoDoAluno, botaoNovaInstituicao } from "./aluguel-resumo.js";
+import { botoesOutrosAnos } from "./aluguel-resumo.js";
 import { cartaoDoTipo } from "./instituicoes-dados.js";
 import { bloco, el, title, field, inp, inpReais, sel, sheet, botoes, wa, clicavel } from "./ui.js";
 import * as U from "./util.js";
@@ -61,7 +62,7 @@ let abrirEst = null; // abre o Estoque (vem do Aluguel de becas)
 let selMass = null; // excluir em massa (protege quem tem beca fora/reservada ou já retirou)
 const protegidoAluguel = a =>
   a.status === "Retirou a beca" || (a.produtos || []).some(p => p.estado === "reservado" || p.estado === "baixado");
-const fmtDia = d => (d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "");
+const fmtDia = d => U.fmtDate(d);
 export const faltaNoDia = a => faltaDoAlunoNoDia(C.P.estoque || {}, avulsosLista, lista, a);
 const avisoSemEstoque = (dia, falta, a, para) => import("./aluguel-lote.js").then(m => m.avisoSemEstoque(dia, falta, abrirEst, a, para, C));
 // Agenda → Aluguel de becas: abre os alunos já filtrados no colégio e ano
@@ -245,6 +246,7 @@ function render() {
     render();
   };
   f.append(field("Ano", sAno), field("Instituição", sTipo), field("Colégio", sInst));
+  f.append(...botoesOutrosAnos(vis, filtro.ano, ano => ((filtro.ano = ano), render())));
   // resumo do colégio: quantos alugaram, situação na instituição
   const r = $("alResumo");
   if (filtro.inst) {
@@ -345,7 +347,7 @@ function render() {
   if (selMass) selMass.barra(arr.slice(0, 400), render);
   if (!arr.length) {
     const e = el("div", "empty");
-    e.append(el("strong", null, "Nenhum aluno aqui"), el("span", null, "Toque em “+ Aluno” ou importe a planilha do colégio."));
+    e.append(el("strong", null, "Nenhum aluno aqui"), el("span", null, "Toque em “+ Aluno” para cadastrar."));
     corpo.append(e);
     return;
   }

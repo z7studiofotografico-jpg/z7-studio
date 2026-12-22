@@ -64,7 +64,7 @@ export function abrirNaoFechou(C, it, salvar) {
           proximoPasso: "Retorno (não fechou)",
           atendendo: null
         },
-        "Anotado: voltar em " + U.fmtDate(ret.value) + "/" + ret.value.slice(0, 4)
+        "Anotado: voltar em " + U.fmtDiaMes(ret.value) + "/" + ret.value.slice(0, 4)
       );
       close();
     });
@@ -97,7 +97,7 @@ export function listaNaoFecharam(itens) {
                   title(i.nome),
                   x.concorrente && "concorrente: " + x.concorrente,
                   x.detalhe,
-                  x.retorno && "retorno: " + U.fmtDate(x.retorno) + "/" + x.retorno.slice(0, 4)
+                  x.retorno && "retorno: " + U.fmtDiaMes(x.retorno) + "/" + x.retorno.slice(0, 4)
                 ]
                   .filter(Boolean)
                   .join(" · ")

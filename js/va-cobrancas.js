@@ -30,8 +30,8 @@ export function renderAlunosVA(corpo, fs, o, tipo) {
     regua: false,
     vazio:
       tipo === "adesao"
-        ? "Nenhuma adesão (Kit 01) ainda. Importe a planilha do colégio ou abra a turma e inclua os alunos."
-        : "Nenhum kit vendido ainda. Importe a planilha do colégio ou abra a turma e inclua os alunos."
+        ? "Nenhuma adesão (Kit 01) ainda. Abra a turma e inclua os alunos."
+        : "Nenhum kit vendido ainda. Abra a turma e inclua os alunos."
   });
 }
 

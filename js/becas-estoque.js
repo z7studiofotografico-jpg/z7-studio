@@ -170,7 +170,7 @@ export function abrirEstoqueBecas(C, uso, aoSalvar, o = {}) {
       f.append(el("label", null, "Ver o dia"), d);
       p.append(f);
     }
-    const dm = o.dia ? " " + o.dia.slice(8, 10) + "/" + o.dia.slice(5, 7) : "";
+    const dm = o.dia ? " " + U.fmtDate(o.dia) : "";
     const fora = (o2, k) => (n0((o2 || {})[k]) ? ` · ${n0(o2[k])} separadas${dm}` : "");
     const tab = (titulo, tipos, atual, emUso) => {
       const f = el("div", "field");

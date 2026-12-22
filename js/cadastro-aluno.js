@@ -334,7 +334,7 @@ export function abrirCadastroAluno(C, o = {}) {
       // Linha de Frente ou Repasse (PR, Paspatur e Formatura)
       const frente = sel(
         [
-          ["lf", "Linha de Frente (ano atual)"],
+          ["lf", "Linha de Frente (este ano em diante)"],
           ["rep", "Repasse (anos anteriores)"]
         ],
         Number(o.ano || ANO()) < ANO() ? "rep" : "lf"
@@ -343,7 +343,7 @@ export function abrirCadastroAluno(C, o = {}) {
       const fFrente = field("Entra na lista", frente);
       frente.addEventListener("change", () => {
         if (frente.value === "rep" && Number(ano.value) >= ANO()) ano.value = String(ANO() - 1);
-        if (frente.value === "lf") ano.value = String(ANO());
+        if (frente.value === "lf" && !(Number(ano.value) >= ANO())) ano.value = String(ANO());
         pintar();
         conferir();
       });
@@ -781,7 +781,7 @@ async function guardarNumero(C, ano, inst, codigo) {
   }
 }
 
-// Planilha do 📋 Alunos por colégio e das fichas lidas
+// Planilha do 📋 Imprimir lista do colégio e das fichas lidas
 export async function baixarPlanilha(nome, lista, campos) {
   const { carregarLib } = await import("./ui.js");
   const { linhasPlanilha } = await import("./cadastro-regras.js");

@@ -85,18 +85,18 @@ export function show() {
       () => C.me
     )
   );
-  // (17/11/2026: o "📥 Importação" das prévias de qualquer pasta foi para o Aluguel de becas)
+  // (17/11/2026: o "🖼️ Folha de fotos da turma (antiga Importação)" das prévias de qualquer pasta foi para o Aluguel de becas)
   // 🖨️ Fichas de identificação e autorização para imprimir (18/11/2026), no lugar e na cor da antiga Importação
   hb.append(
     U.mkBtn("🖨️ Fichas", "btn-azul btn-sm", () => import("./fichas-impressao.js").then(m => m.escolherFichas()).catch(e => C.handleErr(e)))
   );
-  // 📥 Importação também aqui, ao lado das Fichas, em roxo (18/11/2026); continua no Aluguel de becas
+  // 🖼️ Folha de fotos da turma (antiga Importação) também aqui, ao lado das Fichas, em roxo (18/11/2026); continua no Aluguel de becas
   // (a Agenda é desenhada antes de o app saber quem é admin: o botão aparece sempre e confere ao tocar)
   hb.append(
-    U.mkBtn("📥 Importação", "btn-roxo btn-sm", () =>
+    U.mkBtn("🖼️ Folha de fotos da turma", "btn-roxo btn-sm", () =>
       C.isAdmin || C.aprovador
         ? import("./previas-lote.js").then(m => m.abrirPreviasLote(C, { livre: true })).catch(e => C.handleErr(e))
-        : U.toast("A Importação é só do Adriano e da Luciana.")
+        : U.toast("A Folha de fotos é só do Adriano e da Luciana.")
     )
   );
   head.append(hb);

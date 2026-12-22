@@ -202,7 +202,7 @@ function mount() {
   hb.append(botaoRelatorio(relatorioPR, () => C.me));
   // 📋 lista de alunos de um colégio, com as colunas que a pessoa escolher (em ordem de ID)
   hb.append(
-    U.mkBtn("📋 Alunos por colégio", "btn-sm", async () => {
+    U.mkBtn("📋 Imprimir lista do colégio", "btn-sm", async () => {
       try {
         const [m, cadastro] = await Promise.all([import("./relatorio-alunos.js"), nomesDoCadastro()]);
         m.abrirRelatorioAlunos({
@@ -292,7 +292,12 @@ function mount() {
   v.append(busca);
 
   const selBar = Object.assign(el("div", "sel-bar"), { hidden: true });
-  selMass = montarSelecao(C, { col: colNome, box: selBar, protegido: it => it.etapa === "PAGO" || it.etapa === "ENTREGUE" || !!it.pagoEm });
+  selMass = montarSelecao(C, {
+    col: colNome,
+    box: selBar,
+    apagar: it => import("./juntar-colegio.js").then(m => m.apagarAluno(C, colNome(), it)),
+    protegido: it => it.etapa === "PAGO" || it.etapa === "ENTREGUE" || !!it.pagoEm
+  });
   if (C.isAdmin) hb.append(selMass.botao(() => renderList()));
   const list = el("section", "grid lc-lista");
   list.id = "rList";
@@ -556,7 +561,7 @@ async function buscar() {
         cods = pareceCodigo(txt)
           ? codigosDaBusca(
               txt,
-              Array.from({ length: 12 }, (_, i) => ANO() - i)
+              Array.from({ length: 13 }, (_, i) => ANO() + 1 - i)
             )
           : [];
       mudarItems(
@@ -590,7 +595,7 @@ async function buscar() {
         "in",
         codigosDaBusca(
           txt,
-          Array.from({ length: 12 }, (_, i) => ANO() - i)
+          Array.from({ length: 13 }, (_, i) => ANO() + 1 - i)
         )
       ),
       FS.limit(30)
@@ -750,7 +755,7 @@ const NOMES_ABA = Object.assign(Object.fromEntries(FASES.map(([k, n]) => [k, n])
 // (Formaturas usa o mesmo relatório nas abas Linha de Frente e Repasse)
 export function relatorioPR() {
   const txt = id => ($(id) ? $(id).textContent : "–");
-  const dataBR = d => (d ? U.fmtDate(d) + "/" + String(d).slice(0, 4) : "");
+  const dataBR = d => (d ? U.fmtDiaMes(d) + "/" + String(d).slice(0, 4) : "");
   const esc = $("rEscola") ? $("rEscola").value : "";
   // escola escolhida na busca: lista na ordem do ID (para a separação das fotos)
   const lista = naTela().sort(

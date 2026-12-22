@@ -3,7 +3,7 @@
 import { ordemCodigo } from "./aluno-id.js";
 import { el, title, sheet } from "./ui.js";
 import * as U from "./util.js";
-import { C, FS, col, colNome, ANO, baseSeg, ehFormatura, seg } from "./repasse-estado.js";
+import { C, FS, col, colNome, anosLF, baseSeg, ehFormatura, seg } from "./repasse-estado.js";
 import { anosRepasse } from "./repasse-lote.js";
 
 const POR_PAGINA = 50;
@@ -37,7 +37,7 @@ export function abrirFilaPorColegio(aoTerminar) {
     p.append(info);
     let alunos = [];
     try {
-      const anos = ehFormatura() ? [null] : seg === "lf" ? [ANO()] : anosRepasse();
+      const anos = ehFormatura() ? [null] : seg === "lf" ? anosLF() : anosRepasse();
       const qs = await Promise.all(
         anos.map(a => FS.getDocs(FS.query(col, FS.where("etapa", "==", "NA FILA"), ...(a ? [FS.where("ano", "==", a)] : baseSeg()))))
       );
