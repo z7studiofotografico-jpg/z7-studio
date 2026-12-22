@@ -1509,3 +1509,49 @@ html body .btn.btn-laranja.btn-laranja:not(.btn-primary):not(.btn-verde):hover {
   gap: 4px;
   font-size: clamp(0.66rem, 3vw, 0.86rem);
 }
+/* Venda Antecipada: o WhatsApp em uso é o 1º quadro da linha dos números; no celular, uma linha baixa em cima deles */
+.kpi-whats .lnum {
+  display: block;
+  margin: 0;
+}
+.kpi-whats .whats select,
+.kpi-whats .whats b {
+  width: 100%;
+  margin: 0;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: clamp(0.78rem, 1.45vw, 1.1rem);
+  font-weight: 700;
+}
+.kpi-whats .whats select {
+  cursor: pointer;
+}
+@media (max-width: 600px) {
+  .kpis .kpi-whats {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .kpi-whats .lnum,
+  .kpi-whats .whats select,
+  .kpi-whats .whats b {
+    width: auto;
+    font-size: 1rem;
+  }
+}
+/* Venda Antecipada: a busca do aluno na mesma altura do colégio */
+.va-busca {
+  align-items: start;
+}
+/* o filtro "Toda a equipe" ocupa a linha (no celular ficava cortado) */
+@media (max-width: 600px) {
+  .tipos-pr > .filtro-pessoa {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
+}

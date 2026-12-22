@@ -4453,6 +4453,43 @@ await cenario("Sem botões repetidos: passar parte da fila, para a equipe ou par
   ok(true, "Aluguel: o aluno sai junto com o uso dele no estoque");
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
+// (22/12/2026) "fazer a mesma coisa na formatura": o topo igual ao do PR e, na Venda Antecipada, o WhatsApp num quadro pequeno
+await cenario("Formatura: topo igual ao do PR e o WhatsApp em uso junto dos números", async () => {
+  const Y = new Date().getFullYear();
+  const al = n => ({ nome: "FORMANDO " + n, nomeBusca: "FORMANDO " + n, escola: "C.E. TESTE", ano: Y, seg: "lf", etapa: n < 3 ? "NA FILA" : "SEPARADO", resp: n < 3 ? "" : "Pedro Vendedor", respEmail: n < 3 ? "" : PEDRO, contatos: [{ tipo: "aluno", nome: "F" + n, tel: "2199999000" + n }] });
+  const d = Object.assign({}, base, { "config/formatura_meta": { escolas: { "C.E. TESTE": 4 }, anos: { [Y]: 4 }, escolasAno: { ["C.E. TESTE|" + Y]: 4 } } });
+  for (const n of [1, 2, 3, 4]) d["formaturaAlunos/fx" + n] = al(n);
+  const { pg, erros } = await abrir(ADRIANO, d, { compacta: true });
+  pg.setDefaultTimeout(8000);
+  await ir(pg, "#formaturas");
+  for (const [nome, sel] of [["Venda Antecipada", ".kpi-whats"], ["Linha de Frente", ".stats-pr"]]) {
+    await pg.locator(".segs3 .seg", { hasText: nome }).click();
+    await pg.locator(sel).waitFor();
+    await calmo(pg);
+    for (const w of [360, 420, 1280]) {
+      await pg.setViewportSize({ width: w, height: 1000 });
+      const m = await pg.evaluate(s0 => {
+        const z = document.querySelector(s0 + " .whats");
+        const c = z.closest(".kpi, .stat").getBoundingClientRect(),
+          f = z.firstChild.getBoundingClientRect();
+        return { dentro: f.right <= c.right + 1 && f.left >= c.left - 1, altura: c.height, sobra: document.documentElement.scrollWidth - innerWidth };
+      }, sel);
+      ok(m.dentro && m.altura < 90 && m.sobra <= 0, nome + ": WhatsApp cabe no quadro em " + w + " px " + JSON.stringify(m));
+      if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/form-" + (nome[0] === "V" ? "va" : "lf") + "-" + w + ".png" });
+    }
+    if (nome[0] === "V") {
+      ok(await pg.locator("#fmKpis .kpi-whats [data-frente]").or(pg.locator("#fmKpis .kpi-whats .lnum")).count(), "o quadro continua depois de atualizar os números");
+      await pg.locator("#fmKpis .kpi", { hasText: "Parcelas atrasadas" }).click();
+      ok((await pg.locator("#fmKpis .kpi-whats").count()) === 1, "trocar de lista não repete nem apaga o WhatsApp");
+    }
+  }
+  ok((await pg.textContent("#rsFila")) === "4", "conta os 4 da Formatura: 2 sem responsável e 2 já passados");
+  await pg.locator("#rsFila").click();
+  await pg.locator(".fila-col").first().waitFor();
+  const txF = await pg.locator(".fila-col").first().textContent();
+  ok(/Pedro \(2\)/.test(txF) && /sem responsável \(2\)/.test(txF), "a lista mostra com quem estão: " + txF);
+  ok(!erros.length, "sem erros " + erros.join("; "));
+});
 await cenario("Excluir em lote no PR: sai o aluno, a prévia e o link; quem já pagou fica (22/12/2026)", async () => {
   const Y = new Date().getFullYear();
   const al = (n, o) =>

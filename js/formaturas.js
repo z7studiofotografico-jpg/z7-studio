@@ -164,9 +164,9 @@ const ajuda = f =>
 // Venda Antecipada: os contratos (kits e parcelas), com o painel de cobrança
 function mostrarVA(v) {
   // qual WhatsApp usar nas cobranças: o da empresa (admin) ou os da própria pessoa (equipe)
-  const nUse = el("p", "lnum");
-  v.append(nUse);
-  pintarSeletor(nUse, C, "cobranca");
+  const zap = el("div", "kpi kpi-whats"); // (22/12/2026) num quadro pequeno, junto dos números (como no PR)
+  zap.append(el("small", null, "📱 WhatsApp em uso"), el("span", "lnum"));
+  pintarSeletor(zap.lastChild, C, "cobranca", true);
   const sub = el("div", "chips");
   sub.id = "fmTurmas";
   sub.setAttribute("role", "tablist");
@@ -191,7 +191,7 @@ function mostrarVA(v) {
   v.append(sub);
   const k = el("div", "kpis");
   k.id = "fmKpis";
-  v.append(k);
+  v.append(k), k.append(zap);
   const chips = el("div", "chips");
   chips.id = "fmChips";
   v.append(chips);
@@ -400,7 +400,7 @@ function render() {
   const atr = cf.filter(atrasado),
     aVencer = cf.filter(f => !atrasado(f));
   const doMes = somar(cf.map(f => valorParcela(f, pagasDe(f) + 1)));
-  k.innerHTML = "";
+  k.replaceChildren(k.firstChild); // o 1º é o WhatsApp em uso
   const kp = [
     ["Parcelas atrasadas", String(atr.length)],
     ["Vencem até o fim do mês", String(aVencer.length)],
