@@ -3,6 +3,7 @@
 // entram na Etapa 2. Roda tudo no computador; as fotos não saem de lá.
 import { el, title, sheet, sel } from "./ui.js";
 import * as U from "./util.js";
+import { lerColegios } from "./leitura-unica.js";
 import { abrirImagem } from "./rostos-motor.js";
 import { lerPastas, montarAlunos } from "./rostos-separar.js";
 
@@ -33,7 +34,7 @@ export function abrirSepararPorRosto(C) {
     // colégio, ano e destino (para a Etapa 2, o cadastro)
     const insts = [];
     try {
-      (await C.FS.getDocs(C.FS.collection(C.db, "instituicoes"))).forEach(d => insts.push({ id: d.id, ...d.data() }));
+      insts.push(...(await lerColegios(C)));
     } catch (e) {
       return C.handleErr(e);
     }

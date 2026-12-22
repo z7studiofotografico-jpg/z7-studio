@@ -7,6 +7,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { DONOS } from "./config.mjs";
 import { patchPago, patchSinal, patchParcela, parcelasPagas, patchBecasSite, ONDE, atividadeDoPagamento } from "../js/pagamentos-site.js";
+import { contarLeituras } from "./leituras.mjs";
 
 const API = "https://z7studio.com.br/previas-api/pagamentos.php";
 const COMPROU = ["PAGO", "ENTREGUE"];
@@ -27,6 +28,7 @@ if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
 const credencial = cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT));
 initializeApp({ credential: credencial });
 const db = getFirestore();
+contarLeituras(db, "pagamentos-site");
 // o site aceita quem consegue ler a área do administrador no banco: a conta de serviço consegue
 const { access_token } = await credencial.getAccessToken();
 const chamar = async (o = {}) => {

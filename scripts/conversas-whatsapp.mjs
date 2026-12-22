@@ -5,6 +5,7 @@
 import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { lerAviso, juntarConversa, tel11, leadDoWhatsApp, NUMERO_ESTUDIO, foneBonito, chaveNome } from "../js/whatsapp-eventos.js";
+import { contarLeituras, sair } from "./leituras.mjs";
 
 const API = "https://z7studio.com.br/previas-api/wa-fila.php";
 const COLECOES = ["repasse", "paspatur", "formaturaAlunos"];
@@ -16,6 +17,7 @@ if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
 const credencial = cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT));
 initializeApp({ credential: credencial });
 const db = getFirestore();
+contarLeituras(db, "conversas-whatsapp");
 const { access_token } = await credencial.getAccessToken();
 const chamar = async (o = {}) => {
   const r = await fetch(
@@ -30,7 +32,7 @@ const { arquivos = {}, recusados = [] } = await chamar();
 if (recusados.length) console.warn("Webhook recusou (últimas):", recusados.join(" | "));
 const nomes = Object.keys(arquivos);
 console.log(`${nomes.length} arquivo(s) na fila.`);
-if (!nomes.length) process.exit(0);
+if (!nomes.length) await sair();
 
 const msgs = [],
   contas = [],

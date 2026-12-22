@@ -6,6 +6,7 @@ import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import fs from "node:fs";
 import { planejarIds } from "./acertar-ids-plano.mjs";
+import { contarLeituras, podeLerMuito } from "./leituras.mjs";
 
 const SIMULAR = String(process.env.SIMULAR || "") === "true";
 if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
@@ -14,6 +15,8 @@ if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
 }
 initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
 const db = getFirestore();
+contarLeituras(db, "acertar-ids");
+await podeLerMuito();
 const ler = async q => (await q.get()).docs.map(d => ({ id: d.id, ...d.data() }));
 
 const [insts, alunos, ids] = await Promise.all([

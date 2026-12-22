@@ -3,7 +3,8 @@
 // na hora (o chamador recalcula). Assim o botão leva para conferir, e a comissão fica igual aos recebimentos.
 import { el, title, sheet } from "./ui.js";
 import * as U from "./util.js";
-import { lerFontes } from "./fontes-resumo.js";
+import { fontesDoResumo, conferidosNaLeitura } from "./resumo-gerar.js";
+import { gravacoes } from "./leitura-unica.js";
 import { ondeEsta } from "./contrato-colegio-regras.js";
 
 const nome = title; // apelido curto
@@ -25,11 +26,7 @@ async function carregar(C, tipo) {
       }));
   }
   // contrato do colégio: os mesmos dados do Dashboard (contratos dos últimos 2 anos e seus pagamentos) + nomes dos colégios
-  const ler = async (c, filtros) =>
-    (await FS.getDocs(FS.query(FS.collection(db, c), ...filtros.map(([a, o, vv]) => FS.where(a, o, vv))))).docs.map(d =>
-      Object.assign({ id: d.id }, d.data())
-    );
-  const fontes = await lerFontes(ler, U.todayStr(), Number((C.P || {}).versaoDados) || 0);
+  const fontes = await fontesDoResumo(C);
   const nomeInst = {};
   (fontes.insts || []).forEach(i => (nomeInst[i.id] = i.nome));
   const out = [];
@@ -85,7 +82,9 @@ export function abrirConferir(C, tipo, aoConferir) {
         );
         const conferir = async alvos => {
           try {
+            const antes = gravacoes();
             for (const it of alvos) await C.FS.updateDoc(it.ref, it.patch);
+            await conferidosNaLeitura(alvos, antes); // a comissão atualiza na hora, sem ler tudo de novo
             itens = itens.filter(x => !alvos.includes(x));
             mudou = true;
             U.toast(alvos.length > 1 ? `${alvos.length} vendas conferidas ✅` : "Venda conferida ✅");

@@ -126,6 +126,7 @@ export function onSnapshot(q, cb, erroCb, erroCb2) {
     };
   }
   const L = [q, cb];
+  if (!listeners.some(x => JSON.stringify(x[0]) === JSON.stringify(q))) cobra(q, run(q).size);
   listeners.push(L);
   window.__ultimo = Date.now();
   setTimeout(() => {
@@ -165,12 +166,20 @@ function confereDoc(r, novo) {
 window.__confereConsulta = confereConsulta;
 // registra as leituras (o teste confere que telas não leem coleções inteiras sem precisar)
 window.__leituras = [];
+// quantos documentos o banco mandou, por coleção (22/12/2026): uma lista que já está ligada não é cobrada de novo
+window.__docs = {};
+const cobra = (q, n) => {
+  const col = (q.c || q).n;
+  window.__docs[col] = (window.__docs[col] || 0) + Math.max(1, n);
+};
 // leituras também contam como "em andamento" (o teste espera o app terminar de ler antes de conferir)
 export const getDocs = conta(async q => {
   confereConsulta(q);
   const qq = q.t === "col" ? { c: q, k: [] } : q;
   window.__leituras.push({ col: qq.c.n, filtros: qq.k.filter(x => x.w).length });
-  return run(qq);
+  const r = run(qq);
+  cobra(qq, r.size);
+  return r;
 });
 export const getDoc = conta(async r => {
   confereDoc(r);

@@ -7,6 +7,7 @@ import { getMessaging } from "firebase-admin/messaging";
 import { somaDias } from "../js/regras.js";
 import { candidatosPosFoto } from "../js/contrato.js";
 import { DONOS, APROVADORES } from "./config.mjs";
+import { contarLeituras } from "./leituras.mjs";
 
 const OPEN = ["NOVO LEAD", "QUALIFICADO", "PROPOSTA ENVIADA", "FOLLOW-UP"];
 const APP_URL = (process.env.APP_URL || "").replace(/\/?$/, "/");
@@ -18,6 +19,7 @@ if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
 }
 initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
 const db = getFirestore();
+contarLeituras(db, "lembrete");
 const messaging = getMessaging();
 
 // Data de hoje em Brasília, no formato AAAA-MM-DD (o mesmo que o app grava).

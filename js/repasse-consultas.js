@@ -15,7 +15,8 @@ import {
   noSeg,
   meuOuLivre
 } from "./repasse-estado.js";
-import { emAndamento, ouvirJuntas } from "./repasse-equipe.js";
+import { emAndamento } from "./repasse-equipe.js";
+import { ETAPAS_EQUIPE, abertosPR, acompanhar } from "./leitura-unica.js";
 import { contarFases } from "./pr-fases.js";
 import { consultaPessoa } from "./pessoa-janela.js";
 import * as U from "./util.js";
@@ -26,11 +27,14 @@ const soMinhaCaidos = () => (C.isAdmin ? [] : [FS.where("respEmail", "==", C.ema
 
 // (28/11/2026) as etapas da equipe (A trabalhar … Provável venda) vêm de uma consulta só: os alunos em andamento
 // da pessoa (o admin: de todos, com o filtro por pessoa da tela); a tela separa pela etapa (pr-fases.js)
-export const ETAPAS_EQUIPE = [...ABERTAS, "INCOMPLETO"];
-export function consultasAbertas() {
-  if (!C.isAdmin) return [emAndamento(C.email || "", ETAPAS_EQUIPE)];
-  const base = ehFormatura() ? baseSeg() : seg === "lf" ? baseLF() : [];
-  return [FS.query(col, ...base, FS.where("etapa", "in", ETAPAS_EQUIPE), FS.limit(3000))];
+// (22/12/2026) no PR a lista é a mesma do Início (leitura-unica.js), para o banco mandar os alunos uma vez só
+export function ouvirAbertas(aoMudar, falhou) {
+  if (!ehFormatura()) return acompanhar(C, ...abertosPR(C), aoMudar, falhou);
+  const consulta = () =>
+    C.isAdmin
+      ? FS.query(col, ...baseSeg(), FS.where("etapa", "in", ETAPAS_EQUIPE), FS.limit(3000))
+      : emAndamento(C.email || "", ETAPAS_EQUIPE);
+  return acompanhar(C, `${colNome()}-abertos-${seg}`, consulta, aoMudar, falhou);
 }
 
 // quantos em cada etapa (e os atrasados), ao vivo; aoMudar(contagem). Liga uma vez por lista/frente/pessoa.
@@ -42,8 +46,7 @@ export function ouvirContagemFases(aoMudar) {
   chaveOuvida = chave;
   if (parar) parar();
   aoMudar(null);
-  parar = ouvirJuntas(
-    consultasAbertas(),
+  parar = ouvirAbertas(
     docs => {
       const arr = docs
         .map(d => Object.assign({ id: d.id }, d.data()))
@@ -52,6 +55,13 @@ export function ouvirContagemFases(aoMudar) {
     },
     e => console.warn("[Z7] contagem das etapas", e)
   );
+}
+
+// saiu do PR: para de acompanhar (volta a ligar quando a tela abrir de novo)
+export function pararContagem() {
+  if (parar) parar();
+  parar = null;
+  chaveOuvida = "";
 }
 
 export function consultaDaAba(k, todosEntregues = false) {

@@ -11,17 +11,59 @@ import {
 import { avisoErro } from "./ui.js";
 import { cadastroPendente } from "./instituicao-cadastro.js";
 import { todayStr, addDays, first } from "./util.js";
+import { lerColegios, lerUmaVez, abertosPR } from "./leitura-unica.js";
 const $ = id => document.getElementById(id);
 // ctx = o mesmo do app (me, isAdmin, pode, email, aprovador, P, carteira); Funil = módulo do funil (contagem dos leads)
 export function criarInicio(ctx, Funil) {
   const db = ctx.db,
     pode = m => ctx.pode(m);
   let repCount = { at: 0, n: null };
+  // (22/12/2026) os números ficam guardados no aparelho: fechar e abrir o app não conta tudo de novo antes da hora
+  // (cada cartão tem o seu prazo; muda o dia ou a pessoa, conta de novo)
+  const GUARDA = "z7inicio";
+  let restaurado = "";
+  const deQuem = () => [ctx.email, ctx.isAdmin ? "admin" : "equipe", todayStr()].join("|");
+  function guardar(nome, dados) {
+    if (ctx.verComo) return;
+    try {
+      const g = JSON.parse(localStorage.getItem(GUARDA) || "{}");
+      const base = g.quem === deQuem() ? g : { quem: deQuem() };
+      localStorage.setItem(GUARDA, JSON.stringify(Object.assign(base, { [nome]: dados })));
+    } catch (_) {}
+  }
+  function restaurar() {
+    if (ctx.verComo || restaurado === deQuem()) return;
+    restaurado = deQuem();
+    try {
+      const g = JSON.parse(localStorage.getItem(GUARDA) || "{}");
+      if (g.quem !== restaurado) return;
+      if (g.rep && !repCount.at) Object.assign(repCount, g.rep);
+      if (g.inst && !instCount.at) instCount = g.inst;
+      if (g.agenda && !agCount.at) {
+        agCount.at = g.agenda.at;
+        $("tAgenda").textContent = g.agenda.texto;
+      }
+      // Formaturas e Becas têm o mesmo prazo: só vale se os cartões que a pessoa tem foram guardados
+      const fb = g.fb || {};
+      const falta = (pode("formaturas") && !fb.formaturas) || (pode("becas") && !fb.becas);
+      if (!fbCount.at && !falta && (fb.formaturas || fb.becas)) {
+        fbCount.at = Math.min(...[fb.formaturas, fb.becas].filter(Boolean).map(x => x.at));
+        if (fb.formaturas) $("tFormaturas").textContent = fb.formaturas.texto;
+        if (fb.becas) $("tBecas").textContent = fb.becas.texto;
+      }
+    } catch (_) {}
+  }
+  let fbGuarda = {};
+  function guardarFb(nome, texto) {
+    fbGuarda = Object.assign({}, fbGuarda, { [nome]: { at: fbCount.at, texto } });
+    guardar("fb", fbGuarda);
+  }
   function renderHome() {
     // (29/11/2026, visual clássico) o título diz onde você está; embaixo, o dia e quem está usando
     $("hello").textContent = "Início";
     const dia = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
     if ($("helloSub")) $("helloSub").textContent = dia.charAt(0).toUpperCase() + dia.slice(1) + (ctx.me ? " · " + first(ctx.me) : "");
+    restaurar();
     const { late, today } = Funil.contagem();
     $("tVendas").textContent = ctx.isAdmin ? "Abrir" : "Meu desempenho";
     avisoConferir();
@@ -30,15 +72,8 @@ export function criarInicio(ctx, Funil) {
       try {
         if (localStorage.getItem("z7listaColegios") !== todayStr()) {
           localStorage.setItem("z7listaColegios", todayStr());
-          FS.getDocs(query(collection(db, "instituicoes"), FS.limit(2000)))
-            .then(s =>
-              import("./cadastro-aluno.js").then(m =>
-                m.gravarListaColegios(
-                  ctx,
-                  s.docs.map(d => Object.assign({ id: d.id }, d.data()))
-                )
-              )
-            )
+          lerColegios(ctx)
+            .then(l => import("./cadastro-aluno.js").then(m => m.gravarListaColegios(ctx, l)))
             .catch(e => console.warn("[Z7] lista de colégios", e));
         }
       } catch (_) {}
@@ -65,19 +100,12 @@ export function criarInicio(ctx, Funil) {
       repCount.at = Date.now();
       // (28/11/2026) o card mostra quantos passaram do prazo (retorno vencido ou 3 dias sem resposta), a bolinha
       // vermelha das etapas da equipe (pr-fases.js); o admin vê a equipe toda, a equipe só os seus
-      const abertos = ["SEPARADO", "CONTATADO", "INTERESSADO"];
-      const filtros = ctx.isAdmin
-        ? [where("etapa", "in", abertos)]
-        : [
-            ...(pode("rep") ? [] : [where("ano", "==", new Date().getFullYear())]),
-            where("respEmail", "==", ctx.email),
-            where("etapa", "in", abertos)
-          ];
       if (pode("rep") || pode("lf"))
-        Promise.all([FS.getDocs(query(collection(db, "repasse"), ...filtros, FS.limit(3000))), import("./pr-fases.js")])
-          .then(([s, m]) => {
+        Promise.all([lerUmaVez(ctx, ...abertosPR(ctx)), import("./pr-fases.js")])
+          .then(([docs, m]) => {
             const hoje = todayStr();
-            repCount.n = s.docs.filter(d => m.atrasadoFase(d.data(), hoje)).length;
+            repCount.n = docs.filter(d => m.atrasadoFase(d.data(), hoje)).length;
+            guardar("rep", { at: repCount.at, n: repCount.n });
             paintRep();
           })
           .catch(e => avisoErro(e, "contar o PR"));
@@ -105,7 +133,9 @@ export function criarInicio(ctx, Funil) {
     const hoje = todayStr();
     // Parcelas atrasadas = próximo vencimento em aberto (proxVenc) antes de hoje. O admin conta no servidor, sem baixar nada.
     const pinta = n => {
-      $("tFormaturas").textContent = n ? `⚠️ ${n} parcela${n > 1 ? "s" : ""} atrasada${n > 1 ? "s" : ""}` : "Abrir";
+      const texto = n ? `⚠️ ${n} parcela${n > 1 ? "s" : ""} atrasada${n > 1 ? "s" : ""}` : "Abrir";
+      $("tFormaturas").textContent = texto;
+      guardarFb("formaturas", texto);
     };
     if (pode("formaturas")) {
       if (ctx.isAdmin)
@@ -130,7 +160,9 @@ export function criarInicio(ctx, Funil) {
           const p = [];
           if (at) p.push(`⚠️ ${at} devolução${at > 1 ? "ões" : ""} atrasada${at > 1 ? "s" : ""}`);
           if (ret) p.push(`${ret} retirada${ret > 1 ? "s" : ""} hoje/amanhã`);
-          $("tBecas").textContent = p.join(" · ") || "Abrir";
+          const texto = p.join(" · ") || "Abrir";
+          $("tBecas").textContent = texto;
+          guardarFb("becas", texto);
         })
         .catch(e => avisoErro(e, "contar as becas"));
   }
@@ -141,7 +173,9 @@ export function criarInicio(ctx, Funil) {
     if (Date.now() - agCount.at < 10 * 60000) return;
     agCount.at = Date.now();
     const eu = ctx.aprovador;
+    let semErro = true;
     const falhou = (onde, v) => e => {
+      semErro = false;
       avisoErro(e, onde);
       return v;
     };
@@ -188,7 +222,9 @@ export function criarInicio(ctx, Funil) {
       const lem = amanha.filter(e => e.status !== "remarcar" && !e.lembrado && e.tel).length;
       if (lem) p.push(`${lem} lembrete${lem > 1 ? "s" : ""} para amanhã`);
       if (at) p.push(`⚠️ ${at} entrega${at > 1 ? "s" : ""} atrasada${at > 1 ? "s" : ""}`);
-      $("tAgenda").textContent = p.join(" · ") || "Abrir";
+      const texto = p.join(" · ") || "Abrir";
+      $("tAgenda").textContent = texto;
+      if (semErro) guardar("agenda", { at: agCount.at, texto });
     });
   }
   // Retornos de hoje por tipo de instituição (cartões da tela Instituições e da tela inicial)
@@ -203,8 +239,8 @@ export function criarInicio(ctx, Funil) {
           FS.getDocs(query(collection(db, "instituicoes"), where("followup", "<=", hj), FS.limit(500))),
           FS.getDocs(query(collection(db, "instituicoes"), where("formatura.status", "in", ["pendente", "confirmado"]), FS.limit(500)))
         ])
-      : FS.getDocs(ctx.carteira("instituicoes")).then(s => {
-          const docs = s.docs;
+      : lerColegios(ctx).then(l => {
+          const docs = l.map(x => ({ id: x.id, data: () => x }));
           // colégios da planilha que esta pessoa precisa completar (aviso na tela inicial)
           instCount.cad = docs.filter(d => cadastroPendente(d.data()) && d.data().respEmail === ctx.email).length;
           const f = fn => ({ docs: docs.filter(d => fn(d.data())) });
@@ -228,6 +264,7 @@ export function criarInicio(ctx, Funil) {
           if (!vistos.has(d.id) && !(df && df.data && df.status !== "recusado")) por[x.tipo] = (por[x.tipo] || 0) + 1;
         });
         instCount.por = por;
+        guardar("inst", instCount);
         paintInst();
       })
       .catch(e => avisoErro(e, "contar os retornos das instituições"));

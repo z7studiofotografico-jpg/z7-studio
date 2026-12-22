@@ -6,6 +6,7 @@ import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { DONOS } from "./config.mjs";
+import { contarLeituras } from "./leituras.mjs";
 
 // dia = dia do mês do vencimento (o Cora Pro foi assinado em 25/11/2026)
 export const CONTAS = [
@@ -44,6 +45,7 @@ if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
 }
 initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
 const db = getFirestore();
+contarLeituras(db, "contas");
 const messaging = getMessaging();
 const tokens = (await db.collection("tokens").get()).docs.filter(t => DONOS.includes(String(t.get("email") || "").toLowerCase()));
 let enviados = 0;

@@ -27,6 +27,7 @@ import {
   vencsDaCobranca,
   cobrancaJaPaga
 } from "../js/inter-regras.js";
+import { contarLeituras } from "./leituras.mjs";
 
 const APP_URL = (process.env.APP_URL || "").replace(/\/?$/, "/");
 const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
@@ -44,6 +45,7 @@ if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
 }
 initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
 const db = getFirestore();
+contarLeituras(db, "inter-cobrancas");
 const cfgRef = db.collection("config").doc("inter");
 const cfg = (await cfgRef.get()).data() || {};
 const LIGADO = cfg.ligado === true;

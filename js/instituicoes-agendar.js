@@ -3,6 +3,7 @@ import { bloco, el, title, field, inp, sel, sheet, botoes as actions, parseTel }
 import { openEvento, nomeEvento, marcadosDe, proxDe, KINDS } from "./eventos.js";
 import { confirmar } from "./confirmar.js";
 import * as U from "./util.js";
+import { lerColegios } from "./leitura-unica.js";
 import { TIPOS, CARTOES, CARGOS, norm } from "./instituicoes-dados.js";
 import { C, FS, col, tipo, iniciar } from "./instituicoes-estado.js";
 // Agenda → "+ Agendar colégio": escolhe o colégio e o tipo (dia de fotos do PR ou formatura)
@@ -12,8 +13,7 @@ export async function agendarColegio(ctx, dia) {
   if (!C) iniciar(ctx);
   let lista = [];
   try {
-    lista = (await FS.getDocs(C.carteira("instituicoes", FS.limit(3000)))).docs
-      .map(d => Object.assign({ id: d.id }, d.data()))
+    lista = (await lerColegios(C))
       .filter(i => !i.arquivado && !(i.excluido && i.excluido.em)) // (24/11/2026) sem os juntados e arquivados (repetidos)
       .sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR"));
   } catch (e) {

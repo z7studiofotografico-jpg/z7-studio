@@ -2,13 +2,23 @@
 // de 200 mil e o app parou de ler. Aqui cada aparelho soma quantos documentos cada tela leu do servidor (o que vem da
 // cópia guardada no aparelho não conta: não é cobrado) e grava um resumo a cada poucos minutos em leituras/{dia}_{quem}_{aparelho}.
 // ⚙️ Ajustes → "📊 Leituras de hoje" (só o admin) mostra quem e qual tela mais leu.
+import { showNotice, toast } from "./util.js";
+import { diaDoLimite, LIMITE_DIA, LIMITE_AVISO } from "./leituras-dia.js";
+// Firestore com aviso de limite: toda consulta com limit(n) que voltar cheia avisa que a lista pode estar incompleta
+// (antes os dados eram cortados em silêncio)
+export const limites = new WeakMap();
+export function confereLimite(q, s) {
+  const n = limites.get(q);
+  if (!n || !s || s.size < n) return;
+  console.warn("[Z7] consulta chegou ao limite de " + n, q);
+  showNotice(`Uma das listas chegou ao limite de ${n} itens e pode estar incompleta. Use a busca ou os filtros, e avise o Adriano.`);
+}
 let base = null; // { FS, db, email }
 let dia = "";
 let por = {}; // "tela · coleção" → documentos
 let total = 0;
 let sujo = false;
 let timer = null;
-const hoje = () => new Date(Date.now() - 3 * 36e5).toISOString().slice(0, 10); // dia de Brasília
 const aparelho = (() => {
   try {
     let a = localStorage.getItem("z7aparelho");
@@ -35,11 +45,11 @@ export function caminho(q) {
   } catch (_) {}
   return "?";
 }
-const tela = () => (location.hash || "#home").replace(/[?].*$/, "").slice(0, 30) || "#home";
+const tela = () => ((globalThis.location && location.hash) || "#home").replace(/[?].*$/, "").slice(0, 30) || "#home";
 // n documentos lidos do servidor pela consulta q
 export function contar(q, n) {
   if (!(n > 0)) return;
-  const d = hoje();
+  const d = diaDoLimite();
   if (d !== dia) {
     dia = d;
     por = {};
@@ -78,10 +88,51 @@ async function gravar() {
     console.warn("[Z7] leituras", e && e.code);
   }
 }
-export function ligarLeituras(FS, db, email) {
+const nPt = n => Number(n).toLocaleString("pt-BR");
+async function lerDoDia(FS, db) {
+  const s = await FS.getDocs(FS.query(FS.collection(db, "leituras"), FS.where("dia", "==", diaDoLimite()), FS.limit(200)));
+  return s.docs.map(x => x.data());
+}
+// (22/12/2026) administradores: de meia em meia hora soma o dia (aparelhos e robôs) e avisa se passou de 35 mil.
+// O aviso fica no Início até o limite zerar, para dar tempo de deixar o que gasta muito para o dia seguinte.
+const CONFERE_MS = 30 * 60000;
+let conferidoEm = 0;
+export async function conferirLimite(admin) {
+  if (!admin || !base || document.hidden || Date.now() - conferidoEm < CONFERE_MS) return;
+  conferidoEm = Date.now();
+  try {
+    const soma = (await lerDoDia(base.FS, base.db)).reduce((t, x) => t + (x.total || 0), 0);
+    pintarAviso(soma);
+  } catch (e) {
+    console.warn("[Z7] limite de leituras", e && e.code);
+  }
+}
+function pintarAviso(soma) {
+  let av = document.getElementById("hLeituras");
+  const passou = soma >= LIMITE_AVISO;
+  if (!passou) return av && (av.hidden = true);
+  if (!av) {
+    const antes = document.querySelector("#viewHome .tiles");
+    if (!antes) return;
+    av = document.createElement("p");
+    av.id = "hLeituras";
+    av.className = "notice";
+    antes.before(av);
+    toast("⚠️ O banco está perto do limite de hoje. Veja o aviso no Início.");
+  }
+  av.hidden = false;
+  av.textContent =
+    `⚠️ O banco já fez ${nPt(soma)} das ${nPt(LIMITE_DIA)} leituras grátis de hoje. Se passar do limite, o app para até as 5h da manhã. ` +
+    "Deixe para amanhã o que não for urgente. Para ver o que gastou: Ajustes → Leituras de hoje.";
+}
+export function ligarLeituras(FS, db, email, ehAdmin = () => false) {
   base = { FS, db, email };
   if (timer) return;
-  timer = setInterval(gravar, 3 * 60000);
+  timer = setInterval(() => {
+    gravar();
+    conferirLimite(ehAdmin());
+  }, 3 * 60000);
+  setTimeout(() => conferirLimite(ehAdmin()), 15000);
   document.addEventListener("visibilitychange", () => document.hidden && gravar());
 }
 
@@ -89,11 +140,9 @@ export function ligarLeituras(FS, db, email) {
 export async function abrirLeituras(C) {
   const { sheet, el } = await import("./ui.js");
   await gravar();
-  const d = hoje();
   let docs = [];
   try {
-    const s = await C.FS.getDocs(C.FS.query(C.FS.collection(C.db, "leituras"), C.FS.where("dia", "==", d), C.FS.limit(200)));
-    docs = s.docs.map(x => x.data());
+    docs = await lerDoDia(C.FS, C.db);
   } catch (e) {
     docs = [];
   }
@@ -105,7 +154,7 @@ export async function abrirLeituras(C) {
     soma += x.total || 0;
     Object.entries(x.por || {}).forEach(([k, n]) => (porTela[k] = (porTela[k] || 0) + n));
   });
-  const fmt = n => Number(n).toLocaleString("pt-BR");
+  const fmt = nPt;
   sheet(
     "📊 Leituras de hoje",
     (p, close) => {
@@ -113,8 +162,8 @@ export async function abrirLeituras(C) {
         el(
           "p",
           "hint",
-          `Total: ${fmt(soma)} leituras em ${docs.length} aparelho(s). O plano grátis do banco aguenta 50 mil por dia. ` +
-            "O resumo de cada aparelho chega a cada 3 minutos."
+          `Total: ${fmt(soma)} leituras, somando os aparelhos e os robôs. O plano grátis do banco aguenta 50 mil por dia. ` +
+            "O resumo de cada aparelho chega a cada 3 minutos. O dia do banco começa por volta das 5h da manhã."
         )
       );
       p.append(el("h3", null, "Quem leu"));

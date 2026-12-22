@@ -59,7 +59,8 @@ import { chipFase } from "./pr-fases-tela.js";
 import { renderPessoa } from "./pessoa-janela.js";
 import {
   consultaDaAba,
-  consultasAbertas,
+  ouvirAbertas,
+  pararContagem,
   ouvirContagemFases,
   LIMITE_ENTREGUES,
   listaParaBusca,
@@ -136,6 +137,13 @@ function mostrar(container) {
   avisoEdicoes();
   refreshLote();
   openTab(tab);
+}
+
+// saiu da tela: para de acompanhar as listas
+export function hide() {
+  pararContagem();
+  if (unsubList) unsubList();
+  unsubList = null;
 }
 
 // Instituições → janela do colégio → "Ver alunos": abre a Busca já com o colégio e o ano escolhidos.
@@ -484,7 +492,15 @@ function avisoPreco() {
 }
 // contagem das etapas (os botões), ligada enquanto a lista está aberta (repasse-consultas.js)
 let contagem = null;
-const ouvirContagem = () => ouvirContagemFases(c => (contagem = c) && $("rChips") && renderChips());
+const ouvirContagem = () =>
+  ouvirContagemFases(c => {
+    contagem = c;
+    if (!c) return;
+    // os mesmos números vão para o relatório do PR
+    numerosPR.negociando = c.negociando.n;
+    numerosPR.provavel = c.interessados.n;
+    if ($("rChips")) renderChips();
+  });
 function openTab(k) {
   // abas antigas (Para hoje, Incompletos) → A trabalhar
   if (k === "hoje" || k === "incompletos") k = "trabalhar";
@@ -506,16 +522,12 @@ function openTab(k) {
     U.showNotice("Não foi possível carregar o Repasse. Verifique a internet.");
   };
   // Para hoje do admin (meuOuLivre): os dele sempre inteiros (a consulta geral tem limite); ver repasse-equipe.js
-  const qs = CHAVES_FASE.includes(k) ? consultasAbertas() : q ? [q] : null;
-  if (qs)
-    unsubList = ouvirJuntas(
-      qs,
-      docs => {
-        mudarItems(docs.map(d => Object.assign({ id: d.id }, d.data())));
-        renderList();
-      },
-      falhou
-    );
+  const chegou = docs => {
+    mudarItems(docs.map(d => Object.assign({ id: d.id }, d.data())));
+    renderList();
+  };
+  if (CHAVES_FASE.includes(k)) unsubList = ouvirAbertas(chegou, falhou);
+  else if (q) unsubList = ouvirJuntas([q], chegou, falhou);
   if (k === "buscar") {
     $("rQ").focus();
     buscar();

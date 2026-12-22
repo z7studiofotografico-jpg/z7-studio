@@ -4,7 +4,6 @@
 //   • Comissões: a MESMA tela de comissões de antes (saiu do Dashboard e veio pra cá).
 // A equipe (ex.: Roberto) não entra aqui: a aba é só admin, e os dados sensíveis já são só-admin nas regras do Firebase.
 import { periodo as somaPeriodo, descompactarResumo } from "./calc.js";
-import { lerFontes } from "./fontes-resumo.js";
 import { coletarRecebimentos, resumoPorForma, coletarAReceber, porOrigem } from "./pagamentos-coleta.js";
 import { areaComissoes, relatorioComissoes } from "./comissoes.js";
 import { rodape } from "./vendas-partes.js";
@@ -156,13 +155,13 @@ function desenhar() {
 }
 
 // recalcula o resumo na hora (a comissão conferida aparece sem esperar a atualização de madrugada do Dashboard)
-async function atualizarComissoes() {
+async function atualizarComissoes(novo) {
   if (comAtualizando) return;
   comAtualizando = true;
   try {
     const rg = await import("./resumo-gerar.js");
     // calcula na hora e já mostra o número certo (a comissão conferida aparece); a gravação do resumo é só conveniência
-    resumo = await rg.calcularResumo(C);
+    resumo = await rg.calcularResumo(C, novo === true);
     comAtualizado = true;
     rg.gravarResumo(C, resumo).catch(e => console.warn("[Z7] gravar resumo", e));
   } catch (e) {
@@ -179,7 +178,7 @@ function desenharComissoes(corpo) {
   const bAt = U.mkBtn(comAtualizando ? "🔄 Atualizando…" : "🔄 Atualizar agora", "btn-sm", () => {
     bAt.disabled = true;
     bAt.textContent = "🔄 Atualizando…";
-    atualizarComissoes();
+    atualizarComissoes(true);
   });
   bAt.disabled = comAtualizando;
   topo.append(bAt);
@@ -208,11 +207,8 @@ function desenharComissoes(corpo) {
 }
 
 async function carregarRecebimentos() {
-  const ler = async (c, filtros) =>
-    (await FS.getDocs(FS.query(FS.collection(db, c), ...filtros.map(([a, o, vv]) => FS.where(a, o, vv))))).docs.map(d =>
-      Object.assign({ id: d.id }, d.data())
-    );
-  const fontes = await lerFontes(ler, U.todayStr(), Number((C.P || {}).versaoDados) || 0);
+  const { fontesDoResumo } = await import("./resumo-gerar.js");
+  const fontes = await fontesDoResumo(C);
   recs = coletarRecebimentos(fontes, U.todayStr());
   aReceber = coletarAReceber(fontes.forms || [], U.todayStr());
 }

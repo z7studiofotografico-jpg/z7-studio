@@ -2,6 +2,7 @@
 import { el, emBlocos, blocosDesde, title, field, inp, sel, sheet, botoes as actions, parseTel } from "./ui.js";
 import { reservarVarios, msgErroData, camposEvento, produtos, avisarColegioPorEmail } from "./eventos.js";
 import * as U from "./util.js";
+import { lerColegios } from "./leitura-unica.js";
 import { siglaDe } from "./aluno-id.js";
 import { lerCep, mostrarCep, buscarCep } from "./cep.js";
 import { TIPOS, CARTOES, CARGOS, FOTOGRAFO, RESULTADOS, PASSOS, SEGMENTOS, semSeries, norm, anoQueVem } from "./instituicoes-dados.js";
@@ -246,7 +247,7 @@ export function openForm(it) {
       if (!it) {
         let todas = items;
         try {
-          todas = (await FS.getDocs(C.carteira("instituicoes", FS.limit(3000)))).docs.map(d => Object.assign({ id: d.id }, d.data()));
+          todas = await lerColegios(C);
         } catch (_) {}
         const r = await import("./colegio-repetido.js").then(m => m.perguntarSeRepetido(C, body.nome, todas));
         if (r && r.usar) {

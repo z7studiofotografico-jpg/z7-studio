@@ -5,10 +5,13 @@
 import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { acertoDoUso, donosAlugueis, donosAvulsos, USO } from "../js/becas-uso.js";
+import { contarLeituras, podeLerMuito } from "./leituras.mjs";
 
 const SIMULAR = String(process.env.SIMULAR || "") === "true";
 initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
 const db = getFirestore();
+contarLeituras(db, "donos-becas");
+await podeLerMuito();
 const ler = async nome => (await db.collection(nome).get()).docs.map(d => ({ id: d.id, ...d.data() }));
 const [alunos, avulsos, contratos, copias] = await Promise.all([ler("alugueis"), ler("becas"), ler("contratosColegio"), ler(USO)]);
 const SEM_CONTRATO = String(process.env.SEM_CONTRATO || "")

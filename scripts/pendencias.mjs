@@ -6,6 +6,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { pendenciasDe } from "../js/pendencias-equipe.js";
 import { DONOS } from "./config.mjs";
+import { contarLeituras, sair } from "./leituras.mjs";
 
 const APP_URL = (process.env.APP_URL || "").replace(/\/?$/, "/");
 if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
@@ -14,6 +15,7 @@ if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
 }
 initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
 const db = getFirestore();
+contarLeituras(db, "pendencias");
 const messaging = getMessaging();
 const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 const dados = s => s.docs.map(d => d.data());
@@ -22,7 +24,7 @@ const usuarios = (await db.collection("usuarios").get()).docs.map(d => Object.as
 const equipe = usuarios.filter(u => u.ativo !== false && u.papel !== "admin" && !DONOS.includes(String(u.email).toLowerCase()));
 if (!equipe.length) {
   console.log("Ninguém da equipe cadastrado: nada a enviar.");
-  process.exit(0);
+  await sair();
 }
 const [instPend, instRet, instOk, rep, leads] = await Promise.all([
   db.collection("instituicoes").where("cadastroPendente", "==", true).get(),
@@ -35,7 +37,7 @@ const vistos = new Set();
 const inst = [...instPend.docs, ...instRet.docs, ...instOk.docs].filter(d => !vistos.has(d.id) && vistos.add(d.id)).map(d => d.data());
 const avisos = equipe.map(p => pendenciasDe(p, { inst, rep: dados(rep), leads: dados(leads) }, hoje)).filter(Boolean);
 console.log(`${hoje}: ${avisos.length} pessoa(s) da equipe com pendências.`);
-if (!avisos.length) process.exit(0);
+if (!avisos.length) await sair();
 
 const principal = DONOS[0];
 const tokens = (await db.collection("tokens").get()).docs.filter(t => String(t.get("email") || "").toLowerCase() === principal);

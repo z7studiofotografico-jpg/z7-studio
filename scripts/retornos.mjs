@@ -7,6 +7,7 @@ import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { DONOS } from "./config.mjs";
+import { contarLeituras, sair } from "./leituras.mjs";
 
 const APP_URL = (process.env.APP_URL || "").replace(/\/?$/, "/");
 const ABERTAS = ["SEPARADO", "CONTATADO", "INTERESSADO"];
@@ -18,6 +19,7 @@ if (!process.env.FIREBASE_SERVICE_ACCOUNT) {
 }
 initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
 const db = getFirestore();
+contarLeituras(db, "retornos");
 const messaging = getMessaging();
 
 // agora em Brasília, no mesmo formato gravado pelo app
@@ -49,7 +51,7 @@ for (const col of COLS) {
   }
 }
 console.log(`Agora ${agora}: ${avisos.length} retorno(s) para avisar.`);
-if (!avisos.length) process.exit(0);
+if (!avisos.length) await sair();
 
 const usuarios = new Map((await db.collection("usuarios").get()).docs.map(d => [d.id, d.data()]));
 const tokens = (await db.collection("tokens").get()).docs;

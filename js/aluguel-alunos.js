@@ -14,6 +14,7 @@ import { botoesOutrosAnos } from "./aluguel-resumo.js";
 import { cartaoDoTipo } from "./instituicoes-dados.js";
 import { bloco, el, title, field, inp, inpReais, sel, sheet, botoes, wa, clicavel } from "./ui.js";
 import * as U from "./util.js";
+import { lerColegios } from "./leitura-unica.js";
 import { lerReais, brl } from "./regras.js";
 import { confirmar, confirmarStatus, excluir, faixaExclusao, ocultoParaMim, perguntarSeEnviou, pedirTexto } from "./confirmar.js";
 import {
@@ -164,12 +165,9 @@ export function mostrarAlunos(ctx, v, o) {
       render();
     })
   );
-  FS.getDocs(C.carteira("instituicoes", FS.limit(1500)))
-    .then(s => {
-      insts = s.docs
-        .map(d => Object.assign({ id: d.id }, d.data()))
-        .filter(i => !i.arquivado && !ocultoParaMim(C, i))
-        .sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR"));
+  lerColegios(C)
+    .then(l => {
+      insts = l.filter(i => !i.arquivado && !ocultoParaMim(C, i)).sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR"));
       render();
     })
     .catch(() => {});

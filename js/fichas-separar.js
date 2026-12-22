@@ -7,6 +7,7 @@
 // Precisa do Chrome ou do Edge no computador (acesso às pastas). As fotos não são alteradas: só mudam de lugar e de nome.
 import { el, title, sheet, field, sel } from "./ui.js";
 import * as U from "./util.js";
+import { lerColegios } from "./leitura-unica.js";
 import { acharPapel, fotoDaFicha, idFicha } from "./fichas.js";
 import { lerCodigo } from "./aluno-id.js";
 
@@ -164,7 +165,7 @@ export function abrirSepararPelaFicha(C, depois) {
       }
       let insts = [];
       try {
-        (await C.FS.getDocs(C.FS.collection(C.db, "instituicoes"))).forEach(d => insts.push({ id: d.id, ...d.data() }));
+        insts.push(...(await lerColegios(C)));
       } catch (e) {
         return C.handleErr(e);
       }

@@ -4,12 +4,14 @@
 // O registro do GitHub é público: aqui não sai nome, e-mail nem telefone.
 import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
+import { contarLeituras } from "./leituras.mjs";
 
 const SIMULAR = String(process.env.SIMULAR || "") !== "false";
 const FINAL = String(process.env.FINAL || "").replace(/\D/g, "");
 if (FINAL.length !== 4) throw new Error("Informe os 4 últimos números do WhatsApp da pessoa.");
 initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
 const db = getFirestore();
+contarLeituras(db, "acesso-virada");
 const equipe = (await db.collection("usuarios").get()).docs.filter(d => d.get("ativo") !== false && d.get("papel") !== "admin");
 const tem = (d, m) => (d.get("modulos") || []).includes(m);
 const sn = v => (v ? "sim" : "não");

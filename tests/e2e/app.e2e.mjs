@@ -531,8 +531,12 @@ const aba = async (pg, nome) => {
 };
 // Cada cenário roda numa aba nova; um erro (ex.: tempo esgotado) conta como falha e o resto continua.
 // SO=palavra roda só os cenários com essa palavra no nome (ex.: SO=pedro).
+// PARTE=2/4 roda só a 2ª de 4 partes (com PORTA diferente, as partes rodam ao mesmo tempo).
 const abertos = [];
+let nCenario = 0;
+const [PARTE, PARTES] = (process.env.PARTE || "1/1").split("/").map(Number);
 async function cenario(nome, fn) {
+  if (nCenario++ % PARTES !== PARTE - 1) return;
   if (process.env.SO && !nome.toLowerCase().includes(process.env.SO.toLowerCase())) return;
   console.log(nome + ":");
   try {
@@ -1077,7 +1081,7 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
       /O que precisa de você/.test(resumoTxt) && /venda do PR a conferir/.test(resumoTxt) && /vs\.|: zero/.test(resumoTxt),
       "Dashboard · Resumo: o que precisa de você no topo e a comparação com o período anterior"
     );
-    ok(!/Atualizar agora/.test(await pg.textContent("#viewVendas")), "Dashboard sem o botão Atualizar agora (atualiza sozinho)");
+    ok(/Atualizar agora/.test(await pg.textContent("#viewVendas")), "Dashboard com o botão Atualizar agora (sozinho, só a cada 6 horas)");
     // equipe tem aba própria
     await pg.locator(".vdareas").getByText("👥 Equipe").click();
     await calmo(pg);
@@ -7725,6 +7729,38 @@ await cenario("Venda Antecipada · parcelas atrasadas juntas no boleto do Inter 
     ok(!(await store())["formandos/f1"].cobInter, "e sai do aluno (pode gerar outra)");
   }
   ok(!erros.length, "sem erros");
+});
+await cenario("Menos leituras do banco: a mesma lista não é lida de novo em cada tela (22/12/2026)", async () => {
+  const d = Object.assign({}, base);
+  const Y = new Date().getFullYear();
+  for (let i = 0; i < 400; i++)
+    d["repasse/ml" + i] = { nome: "ALUNO " + i, nomeBusca: "ALUNO " + i, escola: "COLEGIO ALFA", ano: Y, etapa: "SEPARADO", resp: "Pedro Vendedor", respEmail: PEDRO, contatos: [], telefones: [] };
+  for (let i = 0; i < 70; i++) d["instituicoes/ml" + i] = { nome: "COLEGIO ML " + i, tipo: "publico", etapa: "A VISITAR", respEmail: "" };
+  const { pg, erros, store } = await abrir(ADRIANO, migrar(d));
+  await calmo(pg);
+  const docs = () => pg.evaluate(() => Object.assign({}, window.__docs));
+  for (const h of ["#pr", "#home", "#becas", "#pr", "#comissoes", "#pagamentos", "#vendas", "#home"]) await ir(pg, h);
+  const a = await docs();
+  console.log("    documentos lidos: " + JSON.stringify(a) + " · total " + Object.values(a).reduce((t, n) => t + n, 0));
+  ok(a.repasse < 2 * 400, "alunos do PR em andamento: lidos uma vez para o Início e o PR (" + a.repasse + ")");
+  ok(a.instituicoes < 2 * 80, "colégios: lidos uma vez para todas as telas (" + a.instituicoes + ")");
+  // reabrir o app: os números do Início voltam do aparelho, sem contar de novo
+  const texto = await pg.textContent("#tRepasse");
+  await pg.reload();
+  await pg.waitForSelector("#viewHome:not([hidden])");
+  await calmo(pg);
+  const b = await docs();
+  ok(!b.repasse && !b.instituicoes && (await pg.textContent("#tRepasse")) === texto, "reabrir o app não lê o PR nem os colégios: " + JSON.stringify(b));
+  // aviso de limite: 36 mil leituras no dia (aparelhos + robôs)
+  await pg.evaluate(async () => {
+    const dia = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
+    window.__store.set("leituras/x", { dia, email: "robôs do GitHub", total: 36000, por: {} });
+    await (await import("./js/leituras.js")).conferirLimite(true);
+  });
+  ok(/36\.\d{3} das 50\.000/.test(await pg.locator("#hLeituras").textContent()), "passou de 35 mil: aviso no Início");
+  if (process.env.FOTO) await pg.screenshot({ path: process.env.FOTO });
+  await store();
+  ok(!erros.length, "sem erros no console: " + erros.join(" | "));
 });
 
 await browser.close();

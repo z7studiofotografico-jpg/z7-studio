@@ -31,8 +31,8 @@ const AREAS = [
   // Equipe por último. Comissões saiu daqui para o card 💳 Pagamentos (02/12/2026).
   ["equipe", "👥 Equipe"]
 ];
-// o resumo se refaz sozinho ao abrir quando tem mais de 1 hora (o botão "Atualizar agora" saiu)
-const VELHO_MS = 60 * 60 * 1000;
+// o resumo se refaz sozinho ao abrir quando tem mais de 6 horas
+const VELHO_MS = 6 * 60 * 60 * 1000; // (22/12/2026) era 1 hora
 const $ = id => document.getElementById(id);
 const MESES_C = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const PERIODOS = [
@@ -68,6 +68,8 @@ export async function show(areaInicial) {
   head.append(el("h2", null, "Dashboard"));
   const hb = el("div", "agact");
   hb.append(botaoRelatorio(relatorioDash, () => C.me));
+  // (22/12/2026) voltou: os números se refazem sozinhos a cada 6 horas; aqui, na hora
+  hb.append(U.mkBtn("🔄 Atualizar agora", "btn-sm", () => atualizar()));
   head.append(hb);
   v.append(head);
   // um card de cada vez: cada área tem os seus números, gráfico e equipe
@@ -149,7 +151,7 @@ async function atualizar(quieto) {
   const aviso = $("vdAtualizando");
   if (aviso) aviso.hidden = false;
   try {
-    resumo = await (await import("./resumo-gerar.js")).gerarResumo(C);
+    resumo = await (await import("./resumo-gerar.js")).gerarResumo(C, !quieto);
     await carregarChart().catch(() => {});
     desenhar();
   } catch (e) {

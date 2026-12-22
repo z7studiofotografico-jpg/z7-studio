@@ -8,6 +8,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getAuth } from "firebase-admin/auth";
 import { conviteEmail } from "./convite.mjs";
 import nodemailer from "nodemailer";
+import { contarLeituras, sair } from "./leituras.mjs";
 
 const { FIREBASE_SERVICE_ACCOUNT, GMAIL_USER, GMAIL_APP_PASSWORD } = process.env;
 if (!FIREBASE_SERVICE_ACCOUNT) {
@@ -21,9 +22,10 @@ if (!GMAIL_USER || !GMAIL_APP_PASSWORD) {
 
 initializeApp({ credential: cert(JSON.parse(FIREBASE_SERVICE_ACCOUNT)) });
 const db = getFirestore();
+contarLeituras(db, "emails");
 const fila = await db.collection("emails").where("status", "==", "pendente").limit(30).get();
 console.log(`${fila.size} e-mail(s) na fila.`);
-if (fila.empty) process.exit(0);
+if (fila.empty) await sair();
 
 // Não manda e-mail velho: se as datas já passaram, se ficou mais de 10 dias na fila (ex.: Gmail ainda não
 // estava configurado) ou se já existe um mais novo para o mesmo colégio.
@@ -51,7 +53,7 @@ for (const d of fila.docs) {
     console.log(`Descartado (${motivo}): ${d.id}`);
   } else enviar.push(d);
 }
-if (!enviar.length) process.exit(0);
+if (!enviar.length) await sair();
 const mail = nodemailer.createTransport({ service: "gmail", auth: { user: GMAIL_USER, pass: GMAIL_APP_PASSWORD.replace(/\s/g, "") } });
 const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 let ok = 0;

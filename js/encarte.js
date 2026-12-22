@@ -2,7 +2,8 @@
 // faculdade, curso) → foto da turma. Olha o tipo no cadastro de Instituições; colégio que não está lá: adivinha pelo
 // nome (C.E., CIEP, Municipal, Estadual… = público). Na prévia dá para trocar.
 import { chaveColegio } from "./historico-dados.js";
-import { C, FS } from "./repasse-estado.js";
+import { C } from "./repasse-estado.js";
+import { lerColegios } from "./leitura-unica.js";
 
 let tipos = null; // chave do colégio → tipo no cadastro
 async function tiposDoCadastro() {
@@ -10,9 +11,9 @@ async function tiposDoCadastro() {
   tipos = {};
   try {
     if (C.pode("colegios") || C.isAdmin)
-      (await FS.getDocs(C.carteira("instituicoes", FS.limit(1000)))).forEach(d => {
-        const k = chaveColegio(d.data().nome || "");
-        if (k && d.data().tipo) tipos[k] = d.data().tipo;
+      (await lerColegios(C)).forEach(i => {
+        const k = chaveColegio(i.nome || "");
+        if (k && i.tipo) tipos[k] = i.tipo;
       });
   } catch (_) {}
   return tipos;

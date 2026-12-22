@@ -3,6 +3,7 @@
 // para os que o cadastro não reconhece, o 🔀 junta com o nome certo à mão.
 import { el, sheet } from "./ui.js";
 import * as U from "./util.js";
+import { lerColegios } from "./leitura-unica.js";
 import { META_DE, abrirJuntar, renomearGrupo } from "./juntar-colegio.js";
 import { propostasPadrao } from "./colegio-nome.js";
 
@@ -42,7 +43,7 @@ export function abrirPadronizarColegios(C) {
       p.append(corpoP);
       let insts, trocar, semMatch;
       try {
-        insts = (await C.FS.getDocs(C.FS.query(C.FS.collection(C.db, "instituicoes"), C.FS.limit(3000)))).docs.map(d => d.data());
+        insts = await lerColegios(C);
         trocar = [];
         semMatch = [];
         for (const colNome of Object.keys(META_DE)) {

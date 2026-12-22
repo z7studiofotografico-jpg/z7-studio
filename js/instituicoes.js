@@ -4,6 +4,7 @@
 import { el, title, emPartes, clicavel } from "./ui.js";
 import { linhaEvento, KINDS_FORMATURA } from "./eventos.js";
 import * as U from "./util.js";
+import { lerColegios } from "./leitura-unica.js";
 import { botaoRelatorio, contar } from "./relatorio.js";
 import { contatoRel } from "./aluno-id.js";
 import { TIPOS, CARTOES, ETAPAS, ABERTAS, SEGMENTOS, cartaoDoTipo, norm, status, pendFotos } from "./instituicoes-dados.js";
@@ -59,9 +60,7 @@ export function show(t) {
     hb.append(
       U.mkBtn("🔀 Colégios repetidos", "", async () => {
         try {
-          const todas = (await FS.getDocs(FS.query(FS.collection(C.db, "instituicoes"), FS.limit(3000)))).docs.map(d =>
-            Object.assign({ id: d.id }, d.data())
-          );
+          const todas = await lerColegios(C);
           (await import("./colegio-repetido.js")).abrirRepetidos(C, todas);
         } catch (e) {
           C.handleErr(e);

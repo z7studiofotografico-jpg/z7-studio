@@ -5,6 +5,7 @@
 // O mesmo aluno (mesmo ID) em vários módulos é um aluno só: o app procura antes de gravar e avisa.
 import { el, title, field, inp, inpReais, sel, sheet } from "./ui.js";
 import * as U from "./util.js";
+import { lerColegios } from "./leitura-unica.js";
 import { lerReais } from "./regras.js";
 import { codigoBusca } from "./aluno-id.js";
 import { BECAS, TAMANHOS, FAIXAS, CAPELOS, COM_MENOS_LONGA, ligarTamanhoUnico } from "./becas-estoque.js";
@@ -27,16 +28,14 @@ async function colegios(C) {
     l.filter(i => !i.arquivado && !(i.excluido && i.excluido.em)).sort((a, b) => (a.nome || "").localeCompare(b.nome || "", "pt-BR"));
   // admin: lê tudo e já atualiza a lista de nomes que a equipe usa
   if (C.isAdmin) {
-    const s = await FS.getDocs(FS.query(FS.collection(db, "instituicoes"), FS.limit(2000)));
-    const l = limpa(s.docs.map(d => Object.assign({ id: d.id }, d.data())));
+    const l = limpa(await lerColegios(C));
     gravarListaColegios(C, l).catch(e => console.warn("[Z7] lista de colégios", e));
     return l;
   }
   // quem cuida de colégios: os colégios da carteira (19/11/2026: a "Ajuda no cadastro" saiu do sistema)
   if (C.pode("colegios") || C.pode("formaturas"))
     try {
-      const q = FS.query(FS.collection(db, "instituicoes"), FS.where("respEmail", "in", ["", C.email]), FS.limit(2000));
-      const l = limpa((await FS.getDocs(q)).docs.map(d => Object.assign({ id: d.id }, d.data())));
+      const l = limpa(await lerColegios(C));
       if (l.length) return l;
     } catch (e) {
       console.warn("[Z7] colégios", e);

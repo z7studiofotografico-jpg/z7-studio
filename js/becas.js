@@ -6,6 +6,7 @@ import { el, emBlocos, title, field, inp, inpReais, sheet, botoes, wa as abrirWa
 import { ENDERECO, ESTUDIO } from "./mensagens.js";
 import { lerReais, centavos, reais, brl } from "./regras.js";
 import * as U from "./util.js";
+import { lerColegios } from "./leitura-unica.js";
 import { botaoRelatorio } from "./relatorio.js";
 import { contratoAvulso } from "./contrato-imprimir.js";
 import { linhaGenerica } from "./lista-compacta.js";
@@ -515,16 +516,10 @@ export function form(x, pre) {
     dl.id = "bcEv" + Date.now();
     ev.setAttribute("list", dl.id);
     if (C.pode("colegios"))
-      FS.getDocs(C.carteira("instituicoes", FS.where("etapa", "==", "FECHADO"), FS.limit(300)))
-        .then(s =>
-          s.docs
-            .filter(d => d.data().etapa === "FECHADO")
-            .forEach(d => {
-              const o = el("option");
-              o.value = title(d.data().nome);
-              dl.append(o);
-            })
-        )
+      lerColegios(C)
+        .then(l => {
+          for (const i of l.filter(x => x.etapa === "FECHADO")) dl.append(Object.assign(el("option"), { value: title(i.nome) }));
+        })
         .catch(e => avisoErro(e, "listar os colégios"));
     const r2 = el("div", "row2");
     r2.append(field("Tipo", tipo), field("Evento / local", ev));

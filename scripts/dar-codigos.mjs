@@ -4,10 +4,13 @@
 import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { planejarCodigos } from "./dar-codigos-plano.mjs";
+import { contarLeituras, podeLerMuito } from "./leituras.mjs";
 
 const SIMULAR = process.env.SIMULAR !== "false";
 initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
 const db = getFirestore();
+contarLeituras(db, "dar-codigos");
+await podeLerMuito();
 const ler = async q => (await q.get()).docs.map(d => ({ id: d.id, ...d.data() }));
 const campos = ["nome", "escola", "ano", "codigo", "excluido"];
 // o plano gratuito do banco tem limite de leituras por dia: o PR só é lido nos colégios de quem está sem ID

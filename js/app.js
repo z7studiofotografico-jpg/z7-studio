@@ -55,7 +55,8 @@ import { ligarBuscaSelect } from "./busca-select.js";
 import * as Equipe from "./equipe.js";
 import { definirExtras as feriadosExtras } from "./feriados.js";
 import { icone, ligarIconesEmoji } from "./icones.js";
-import { contar, custo, ligarLeituras } from "./leituras.js";
+import { contar, custo, ligarLeituras, limites, confereLimite } from "./leituras.js";
+import { avisarGravacao } from "./leitura-unica.js";
 
 const $ = id => document.getElementById(id);
 const CFG = self.Z7_CONFIG || {};
@@ -201,9 +202,6 @@ let repasseMod = null,
   prodMod = null,
   curView = "home";
 const APROVADORES = (CFG.aprovadores || []).map(e => String(e).toLowerCase());
-// Firestore com aviso de limite: toda consulta com limit(n) que voltar cheia avisa que a lista pode estar incompleta
-// (antes os dados eram cortados em silêncio)
-const limites = new WeakMap();
 const FSv = Object.assign({}, FS, {
   limit(n) {
     const c = FS.limit(n);
@@ -221,9 +219,11 @@ const FSv = Object.assign({}, FS, {
   },
   // (15/12/2026) toda leitura do servidor entra no contador (leituras.js): para achar a tela que estoura o limite
   onSnapshot(q, ...a) {
-    const ok = a[0];
-    if (typeof ok === "function")
-      a[0] = s => {
+    // as opções podem vir antes da função; quem escuta só a cópia do aparelho não gasta leitura
+    const i = typeof a[0] === "function" ? 0 : a[0] && a[0].source !== "cache" ? 1 : -1;
+    const ok = a[i];
+    if (ok)
+      a[i] = s => {
         contar(q, custo(s));
         confereLimite(q, s);
         ok(s);
@@ -255,10 +255,11 @@ const FSv = Object.assign({}, FS, {
   updateDoc: gravando("updateDoc"),
   addDoc: gravando("addDoc"),
   deleteDoc: gravando("deleteDoc"),
-  runTransaction: soLeitura("runTransaction"),
+  runTransaction: (...a) => soLeitura("runTransaction")(...a).finally(() => avisarGravacao()),
   writeBatch(...a) {
     const b = FS.writeBatch(...a);
-    if (!verComo) return b;
+    const commit = b.commit.bind(b);
+    if (!verComo) return Object.assign(b, { commit: () => commit().finally(() => avisarGravacao()) });
     const nada = {
       set: () => nada,
       update: () => nada,
@@ -284,15 +285,10 @@ function gravando(nome) {
     const r = await f(...a);
     const quem = { nome: me || "", email: ((user && user.email) || "").toLowerCase() };
     const alvo = nome === "addDoc" ? r : a[0];
+    avisarGravacao(caminho(alvo));
     registrar(FS, db, caminho(alvo), ACAO[nome], nome === "deleteDoc" ? {} : a[1], quem);
     return r;
   };
-}
-function confereLimite(q, s) {
-  const n = limites.get(q);
-  if (!n || !s || s.size < n) return;
-  console.warn("[Z7] consulta chegou ao limite de " + n, q);
-  showNotice(`Uma das listas chegou ao limite de ${n} itens e pode estar incompleta. Use a busca ou os filtros, e avise o Adriano.`);
 }
 const ctx = {
   db,
@@ -447,6 +443,7 @@ async function route() {
   $("btnBack").hidden = key === "home";
   $("btnBack").replaceChildren(icone("chevronLeft", 16), INST_NOMES[key] ? "Instituições" : "Início");
   if (agendaMod && key !== "agenda") agendaMod.hide();
+  if (repasseMod && !["pr", "repasse", "formaturas"].includes(key)) repasseMod.hide();
   if (vendasMod && key !== "vendas") vendasMod.hide();
   if (pagMod && key !== "pagamentos" && key !== "comissoes") pagMod.hide();
   if (formMod && key !== "formaturas") formMod.hide();
@@ -707,7 +704,12 @@ Equipe.init({
 function startData() {
   unsub.forEach(f => f());
   unsub = [];
-  ligarLeituras(FSv, db, () => emailReal());
+  ligarLeituras(
+    FSv,
+    db,
+    () => emailReal(),
+    () => isAdmin && !verComo
+  );
   const em = (user.email || "").toLowerCase();
   let bootstrapped = false;
   unsub.push(

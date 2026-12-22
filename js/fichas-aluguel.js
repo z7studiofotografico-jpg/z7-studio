@@ -3,6 +3,7 @@
 // faixa, capelo e o kit (Beca, Paspatur, Canudo, Certificado). O valor sai dos preços do Contrato do colégio.
 import { el, title, sheet, field, sel } from "./ui.js";
 import * as U from "./util.js";
+import { lerColegios } from "./leitura-unica.js";
 import { fotoDaFicha, chaveGrupo, chaveGrupoCol, contatosDaFicha, acharExistente, soNumero, menorLivre } from "./fichas.js";
 import { lerCodigo, fmtCodigo, codigoBusca } from "./aluno-id.js";
 import { TAMANHOS, FAIXAS, CAPELOS, ligarTamanhoUnico } from "./becas-estoque.js";
@@ -24,7 +25,7 @@ export function enviarFichasAluguel(C, depois) {
     );
     const insts = [];
     try {
-      (await C.FS.getDocs(C.FS.collection(C.db, "instituicoes"))).forEach(d => insts.push({ id: d.id, ...d.data() }));
+      insts.push(...(await lerColegios(C)));
     } catch (e) {
       return C.handleErr(e);
     }

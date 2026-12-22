@@ -1,6 +1,7 @@
 // PR: números do topo, lote do dia e a lista de escolas
 import { el, title, avisoErro } from "./ui.js";
 import * as U from "./util.js";
+import { lerColegios } from "./leitura-unica.js";
 import { pintarSeletor } from "./numeros-tela.js";
 import { chaveColegio } from "./historico-dados.js";
 import { gruposEscolas, escolhaDe } from "./escolas-pr.js";
@@ -15,7 +16,6 @@ import {
   ANO,
   anosLF,
   ANO_MIN,
-  ABERTAS,
   baseLF,
   baseSeg,
   ehFormatura,
@@ -24,10 +24,9 @@ import {
   $,
   metaNome,
   vendasMes,
-  textoVendasMes,
-  meuOuLivre
+  textoVendasMes
 } from "./repasse-estado.js";
-import { contarFases, PARA_TRABALHAR } from "./pr-fases.js";
+import { PARA_TRABALHAR } from "./pr-fases.js";
 
 // os números que o relatório do PR mostra (na tela, eles estão nas abas e no quadro do lote)
 export const numerosPR = { negociando: "–", fila: "–", provavel: "–" };
@@ -39,33 +38,12 @@ export async function refreshStats() {
     if (x) x.textContent = v;
   };
   try {
-    const lf = seg === "lf";
-    // números do topo (12/11/2026): o admin conta a equipe toda, que já passa de 300 alunos em andamento
-    const [h, m] = await Promise.all(
-      lf
-        ? [
-            FS.getDocs(FS.query(col, ...baseLF(), ...soMinha(), FS.where("etapa", "in", ABERTAS), FS.limit(3000))),
-            FS.getDocs(FS.query(col, ...baseLF(), ...soMinha(), FS.where("etapa", "in", ["PAGO", "ENTREGUE"]), FS.limit(1000)))
-          ]
-        : C.isAdmin
-          ? [
-              FS.getDocs(FS.query(col, FS.where("etapa", "in", ABERTAS), FS.limit(3000))),
-              FS.getDocs(FS.query(col, FS.where("pagoEm", ">=", mes), FS.limit(500)))
-            ]
-          : [
-              FS.getDocs(FS.query(col, ...soMinha(), FS.where("etapa", "in", ABERTAS), FS.limit(3000))),
-              FS.getDocs(FS.query(col, ...soMinha(), FS.where("etapa", "in", ["PAGO", "ENTREGUE"]), FS.limit(1000)))
-            ]
+    // só as vendas do mês (22/12/2026: os números das etapas vêm da lista que já está na tela, sem ler de novo)
+    const m = await FS.getDocs(
+      C.isAdmin
+        ? FS.query(col, FS.where("pagoEm", ">=", mes), FS.limit(500))
+        : FS.query(col, ...(seg === "lf" ? baseLF() : []), ...soMinha(), FS.where("etapa", "in", ["PAGO", "ENTREGUE"]), FS.limit(1000))
     );
-    const docs = s0 => s0.docs.map(d => d.data()).filter(noSeg);
-    // (28/11/2026) os números das etapas da equipe (pr-fases.js): Negociando e Provável venda
-    // (o admin: só os seus e os sem responsável; os da equipe ficam no botão de cada pessoa)
-    const fases = contarFases(
-      docs(h).filter(x => !C.isAdmin || meuOuLivre(x)),
-      today
-    );
-    numerosPR.negociando = fases.negociando.n;
-    numerosPR.provavel = fases.interessados.n;
     const doMes = m.docs
       .map(d => Object.assign({ id: d.id }, d.data()))
       .filter(noSeg)
@@ -137,9 +115,9 @@ export async function nomesDoCadastro() {
   cadastroNomes = {};
   try {
     if (C.pode("colegios") || C.isAdmin)
-      (await FS.getDocs(C.carteira("instituicoes", FS.limit(1000)))).forEach(d => {
-        const k = chaveColegio(d.data().nome || "");
-        if (k) cadastroNomes[k] = d.data().nome;
+      (await lerColegios(C)).forEach(i => {
+        const k = chaveColegio(i.nome || "");
+        if (k) cadastroNomes[k] = i.nome;
       });
   } catch (_) {}
   return cadastroNomes;
