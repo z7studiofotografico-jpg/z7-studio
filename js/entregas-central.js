@@ -9,10 +9,11 @@
 //   🛒 Avulsas    → não comprou kit: as fotos com marca d'água, ele escolhe e paga cada uma (sem preço até você pôr)
 //   📄 Relatório → o período: enviadas, baixadas, pendentes, fotos extras vendidas e quanto entrou
 // Leituras do banco: só ao abrir (uma consulta por tipo, sem ficar ouvindo); as entregas vêm do site, sem banco.
-import { el, title, sheet, wa, abrirEmail } from "./ui.js";
+import { el, title, sheet, abrirEmail } from "./ui.js";
 import * as U from "./util.js";
 import { linhaGenerica } from "./lista-compacta.js";
 import { confirmar } from "./confirmar.js";
+import { waPelo, quadroEntrega } from "./numeros-celular.js";
 import {
   api,
   abrirEntregaSite,
@@ -320,7 +321,7 @@ export async function abrirCentral(C, ctx) {
       f.type = "button";
       f.onclick = close;
       fim.append(f);
-      p.append(chips, filtros, corpo, fim);
+      p.append(quadroEntrega(C), chips, filtros, corpo, fim);
       carregar();
     },
     { div: true, wide: true }
@@ -431,7 +432,9 @@ export async function abrirCentral(C, ctx) {
               const m = msgLembrete({ nome: p.nome, codigo: h.codigo, expira: h.expira, q: p.q, aluno: h.cliente });
               // quem só tem e-mail recebe o lembrete por lá
               const foi =
-                !p.tel && p.email ? abrirEmail(p.email, "Lembrete: suas fotos · Z7 Studio Fotográfico", m, U.toast) : wa(p.tel, m, U.toast);
+                !p.tel && p.email
+                  ? abrirEmail(p.email, "Lembrete: suas fotos · Z7 Studio Fotográfico", m, U.toast)
+                  : waPelo(C, "entrega", p.tel, m);
               if (foi && temPessoas(h.pessoas)) api(C, { acao: "enviado", codigo: h.codigo, q: p.q }).catch(() => {});
             }
           )

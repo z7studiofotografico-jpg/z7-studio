@@ -1237,6 +1237,29 @@ html body .btn.btn-laranja.btn-laranja:not(.btn-primary):not(.btn-verde):hover {
 .agact > .btn-laranja {
   order: 1 !important;
 }
+/* qual WhatsApp usar para mandar as fotos (22/12/2026): o nome e o número na mesma linha */
+.entrega-whats {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  white-space: nowrap;
+}
+.entrega-whats > b {
+  font-size: clamp(0.8rem, 3.4vw, 0.95rem);
+}
+.entrega-whats .whats select,
+.entrega-whats .whats b {
+  margin: 0;
+  color: var(--fg);
+  font-size: clamp(0.85rem, 3.6vw, 1.05rem);
+  font-weight: 700;
+}
 .central-entregas .central-abas {
   display: flex;
   flex-wrap: wrap;

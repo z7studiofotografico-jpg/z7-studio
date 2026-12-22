@@ -7,9 +7,10 @@
 // O relatório (o que ele escolheu, comprou e baixou) fica guardado no aluno para sempre, mesmo depois de apagadas.
 // Só o admin sobe, muda as regras, renova e apaga (site/publico/previas-api/entrega.php); a equipe vê o link e a
 // senha (guardados no aluno, em "entregaSite") e manda pelo WhatsApp.
-import { el, title, sheet, wa, emailOk, abrirEmail } from "./ui.js";
+import { el, title, sheet, emailOk, abrirEmail } from "./ui.js";
 import * as U from "./util.js";
 import { confirmar } from "./confirmar.js";
+import { waPelo, quadroEntrega } from "./numeros-celular.js";
 import { API_SITE } from "./site-previas.js";
 import {
   PESSOAS,
@@ -350,7 +351,7 @@ export function abrirEntregaSite(C, alvo) {
         const dados = Object.assign({}, ent, { nome: p.nome, aluno: alvo.nome, deQue: alvo.deQue, q, regras: regrasAtuais() });
         if (porEmail) {
           if (!abrirEmail(p.email, assuntoEntrega(dados), msgEntrega(dados), U.toast)) return;
-        } else if (!wa(p.tel, rel && rel.enviadoEm && !pronta(rel) ? msgLembrete(dados) : msgEntrega(dados), U.toast)) return;
+        } else if (!waPelo(C, "entrega", p.tel, rel && rel.enviadoEm && !pronta(rel) ? msgLembrete(dados) : msgEntrega(dados))) return;
         try {
           await salvarNoCadastro();
           const r = await api(C, { acao: "enviado", codigo: ent.codigo, q, pessoas: JSON.stringify(pessoas) });
@@ -530,7 +531,7 @@ export function abrirEntregaSite(C, alvo) {
               : "👀 O cliente ainda não abriu"
           )
         );
-        corpo.append(info, el("h3", "", "Quem recebeu e baixou"), listaPessoas());
+        corpo.append(info, el("h3", "", "Quem recebeu e baixou"), quadroEntrega(C), listaPessoas());
         if (C.isAdmin) {
           const dp = el("details", "entrega-det");
           dp.append(

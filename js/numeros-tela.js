@@ -250,6 +250,8 @@ export function seletorWhats(C, frente, curto = false) {
       if (s.value === ops[0]) localStorage.removeItem(chaveEscolha(C, frente));
       else localStorage.setItem(chaveEscolha(C, frente), s.value);
     } catch (_) {}
+    // a mesma escolha aparece em duas telas abertas (a Central e a janela da entrega): as duas mudam juntas
+    document.querySelectorAll(`[data-frente="${frente}"] select`).forEach(o => (o.value = s.value));
     U.toast("Agora use o WhatsApp " + fmtTel(s.value) + (s.value === ops[0] ? " (o pré-definido)" : ""));
   };
   box.append(s);
