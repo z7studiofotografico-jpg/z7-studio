@@ -3,6 +3,7 @@
 // O aviso não tem assinatura, então nada é aceito sem conferir direto com a InfinitePay (payment_check).
 // Pagamento confirmado fica guardado em previas/pagamentos/<transação>.json, até o app marcar o aluno como Pago.
 require __DIR__ . '/pagamento-comum.php';
+require_once __DIR__ . '/robo-comum.php';
 $j = json_decode((string) file_get_contents('php://input'), true);
 if (!is_array($j)) $j = [];
 $pega = function ($k, $alt = null) use ($j) {
@@ -50,5 +51,7 @@ if (!is_file($arq) && !is_file($arq . '.feito')) {
     'recibo' => preg_match('#^https://#', $recibo) ? substr($recibo, 0, 300) : '',
     'em' => gmdate('c'),
   ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), LOCK_EX);
+  // (22/12/2026) o robô marca o aluno como Pago na hora, mesmo com o app fechado
+  z7_acordar_robo('pagamentos-site.yml');
 }
 z7_resposta(200, ['pago' => true]);

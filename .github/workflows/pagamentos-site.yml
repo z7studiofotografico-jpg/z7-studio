@@ -5,6 +5,11 @@ on:
     # a cada 10 minutos: o aluno vira Pago mesmo com o app fechado
     - cron: "*/10 * * * *"
   workflow_dispatch:
+    inputs:
+      motivo:
+        description: "O site preenche com 'pagamento' quando o dinheiro acabou de chegar. Rodando à mão, deixe vazio."
+        required: false
+        default: ""
 
 concurrency:
   group: pagamentos-site
