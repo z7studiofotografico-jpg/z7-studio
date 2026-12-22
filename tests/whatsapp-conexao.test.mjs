@@ -18,3 +18,11 @@ test("site sem responder: o erro diz o motivo e não é tratado como falta de in
     return true;
   });
 });
+test("todo endereço do site montado com API_SITE começa com barra (22/12/2026: faltava no wa-conectar)", async () => {
+  const fs = await import("node:fs");
+  const pasta = new URL("../js/", import.meta.url);
+  const ruins = fs
+    .readdirSync(pasta)
+    .filter(f => f.endsWith(".js") && /API_SITE \+ ["'`][^/?]/.test(fs.readFileSync(new URL(f, pasta), "utf8")));
+  assert.deepEqual(ruins, []);
+});

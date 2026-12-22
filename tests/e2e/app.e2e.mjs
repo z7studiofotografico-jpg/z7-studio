@@ -3384,7 +3384,7 @@ await cenario("Liberar o WhatsApp: o resultado fica na tela e o motivo da falha 
   const { pg, erros, store } = await abrir(PEDRO, dados);
   let quedas = 0;
   const site = { avisos: true };
-  await pg.route(/wa-conectar\.php/, rt =>
+  await pg.route("https://z7studio.com.br/previas-api/wa-conectar.php", rt =>
     quedas-- > 0
       ? rt.abort()
       : rt.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ ok: true, feito: site }) })

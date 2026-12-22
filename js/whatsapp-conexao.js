@@ -273,7 +273,7 @@ export async function conectar(C) {
             f.append("numero", info.phone_number_id || "");
             f.append("email", C.email || "");
             f.append("nome", C.me || "");
-            const res = await enviarAoSite(API_SITE + "wa-conectar.php", {
+            const res = await enviarAoSite(API_SITE + "/wa-conectar.php", {
               method: "POST",
               body: f,
               headers: { Authorization: "Bearer " + t }
