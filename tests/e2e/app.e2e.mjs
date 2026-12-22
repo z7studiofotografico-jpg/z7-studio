@@ -749,7 +749,7 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
     await pg.locator(".panel.wide").getByRole("button", { name: "+ Aluno" }).click();
     await calmo(pg);
     const f = pg.locator(".sheet").last();
-    await f.getByLabel("Nome").fill("Julia Costa");
+    await f.getByLabel("Nome", { exact: true }).fill("Julia Costa");
     await f.getByLabel("Kit", { exact: true }).selectOption("outro");
     await f.getByLabel("Qual kit").fill("Kit especial");
     await f.getByLabel("Valor total").fill("400");
@@ -795,7 +795,7 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
       return pg.locator(".sheet").last();
     };
     let fk = await novoFormando();
-    await fk.getByLabel("Nome").fill("Bia Antecipada");
+    await fk.getByLabel("Nome", { exact: true }).fill("Bia Antecipada");
     await fk.getByLabel("Kit", { exact: true }).selectOption("k04");
     await calmo(pg);
     ok(
@@ -807,8 +807,8 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
     await calmo(pg);
     // todo formando entra pelo menos com o Kit 01 (adesão)
     fk = await novoFormando();
-    await fk.getByLabel("Nome").fill("Caio Kit Um");
-    await fk.getByLabel("WhatsApp").fill("21966665555");
+    await fk.getByLabel("Nome", { exact: true }).fill("Caio Kit Um");
+    await fk.getByLabel("WhatsApp", { exact: true }).fill("21966665555");
     ok(
       (await fk.getByLabel("Kit", { exact: true }).inputValue()) === "k01" && (await fk.getByLabel("Valor total").inputValue()) === "65,00",
       "novo formando já vem com o Kit 01 (R$ 65,00)"
@@ -843,7 +843,7 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
       "turma avisa os valores diferentes da tabela padrão"
     );
     fk = await novoFormando();
-    await fk.getByLabel("Nome").fill("Dani Turma");
+    await fk.getByLabel("Nome", { exact: true }).fill("Dani Turma");
     await fk.getByLabel("Kit", { exact: true }).selectOption("k04");
     await calmo(pg);
     ok((await fk.getByLabel("Valor total").inputValue()) === "790,00", "formando novo usa a tabela da turma (R$ 790,00)");
@@ -979,7 +979,7 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
     await fk.locator("button[type=submit]").click();
     await calmo(pg);
     fk = pg.locator(".sheet").last();
-    await fk.getByLabel("Nome").fill("Eva Direto");
+    await fk.getByLabel("Nome", { exact: true }).fill("Eva Direto");
     await fk.locator("button[type=submit]").click();
     await esperaNome(pg, "Eva Direto");
     s = await store();
