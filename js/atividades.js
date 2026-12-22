@@ -3,6 +3,7 @@
 // dia por pessoa e a lista. "Marcar como visto" zera o número (guardado no aparelho).
 import { el, sheet } from "./ui.js";
 import * as U from "./util.js";
+import { horas, telasDoDia, tempoPorPessoa } from "./tempo-uso.js";
 
 const COR_TIPO = { caido: "ativ-caido", venda: "ativ-venda", interessado: "ativ-provavel" };
 export const NOMES_LISTA = { pr: "PR", paspatur: "Paspatur", formatura: "Formatura", inst: "Instituições" };
@@ -66,6 +67,7 @@ export function registrarAtividade(C, a) {
 export function resumoPorPessoa(lista) {
   const m = new Map();
   lista.forEach(a => {
+    if (a.tipo === "tempo") return; // tempo de trabalho: aparece em separado
     const k = a.email || a.por;
     const x = m.get(k) || { por: a.por || a.email, email: a.email, conta: {}, total: 0 };
     x.conta[a.tipo] = (x.conta[a.tipo] || 0) + (Number(a.n) || 1);
@@ -92,6 +94,88 @@ const lerVisto = () => {
     return "";
   }
 };
+
+// ⏱️ Tempo de trabalho (22/12/2026): uma linha por pessoa da equipe, com o tempo de hoje e o botão da semana
+function quadroTempo(C, p, semana) {
+  const pessoas = tempoPorPessoa(semana);
+  (C.vendedoresEmails || []).forEach(em => {
+    if (!pessoas.some(x => x.email === em)) pessoas.push({ por: (C.usuarios[em] || {}).nome || em, email: em, dias: {} });
+  });
+  if (!pessoas.length) return;
+  const hoje = U.todayStr();
+  const minHoje = x => (x.dias[hoje] || { min: 0 }).min;
+  p.append(el("h3", null, "⏱️ Tempo de trabalho"));
+  pessoas
+    .sort((a, b) => minHoje(b) - minHoje(a) || a.por.localeCompare(b.por, "pt-BR"))
+    .forEach(x => {
+      const d = x.dias[hoje];
+      const l = el("div", "ativ-tempo" + (d ? " on" : ""));
+      const t = el("div");
+      t.append(el("b", null, `${U.first(x.por)} · hoje ${d && d.min ? horas(d.min) : d ? "sem tempo contado" : "sem uso"}`));
+      if (d) {
+        t.append(el("small", null, `Começou às ${d.ini} · último uso às ${d.fim}`));
+        const telas = telasDoDia(d);
+        if (telas.length) t.append(el("small", null, telas.map(([n, m]) => `${n} ${horas(m)}`).join(" · ")));
+      } else {
+        const ult = Object.keys(x.dias).sort().pop();
+        t.append(el("small", null, ult ? `Última vez: ${U.fmtDate(ult)} às ${x.dias[ult].fim}` : "Nenhum uso anotado nos últimos 7 dias"));
+      }
+      l.append(
+        t,
+        U.mkBtn("Ver a semana", "", () => verSemana(x))
+      );
+      p.append(l);
+    });
+}
+function verSemana(x) {
+  sheet(
+    `Semana de ${U.first(x.por)}`,
+    (p, close) => {
+      const total = Object.values(x.dias).reduce((s, d) => s + d.min, 0);
+      p.append(el("p", "hint", `Últimos 7 dias · total ${horas(total)}`));
+      const tb = el("table", "ativ-semana");
+      const linha = (tag, cels) => {
+        const tr = el("tr");
+        cels.forEach(c => tr.append(el(tag, null, c)));
+        tb.append(tr);
+      };
+      linha("th", ["Dia", "Tempo", "Das · até", "Onde", "Ações"]);
+      for (let i = 0; i < 7; i++) {
+        const dia = U.addDays(-i),
+          d = x.dias[dia];
+        const sem = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"][new Date(dia + "T12:00").getDay()];
+        linha("td", [
+          `${sem} ${U.fmtDate(dia)}`,
+          !d ? "sem uso" : d.min ? horas(d.min) : "não contado",
+          d ? `${d.ini} · ${d.fim}` : "-",
+          d
+            ? telasDoDia(d)
+                .map(([n]) => n)
+                .join(", ") || "-"
+            : "-",
+          String(d ? d.acoes : 0)
+        ]);
+      }
+      p.append(
+        tb,
+        el(
+          "p",
+          "notice",
+          "Conta só o tempo com o app aberto na tela e a pessoa mexendo. Parou 5 minutos, para de contar. Conversa no WhatsApp, ligação e visita na rua não entram."
+        ),
+        el(
+          "p",
+          "hint",
+          "“Não contado” quer dizer que a pessoa usou o app, mas o tempo não foi medido (dias antes de 22/12/2026 ou uso bem curto)."
+        )
+      );
+      const a = el("div", "actions");
+      a.append(U.mkBtn("Fechar", "", close));
+      p.append(a);
+    },
+    { div: true }
+  );
+}
 
 // Botão do admin no topo (btn = o "👤 Adriano"). Liga/desliga sozinho conforme quem está usando (atualizar()).
 export function painelAtividades(C, btn) {
@@ -138,14 +222,22 @@ export function painelAtividades(C, btn) {
   };
   const abrir = async () => {
     if (!C.isAdmin) return;
-    // hoje inteiro (mesmo o que já foi visto) para o resumo; as novas ficam marcadas
-    let doDia = [];
+    // os últimos 7 dias: hoje inteiro (mesmo o que já foi visto) para o resumo, e o tempo de trabalho de cada dia
+    let semana = [];
     try {
-      const s = await C.FS.getDocs(C.FS.query(C.FS.collection(C.db, "atividades"), C.FS.where("dia", "==", U.todayStr()), C.FS.limit(500)));
-      doDia = s.docs.map(d => d.data()).filter(a => a.email !== C.email);
+      const s = await C.FS.getDocs(
+        C.FS.query(
+          C.FS.collection(C.db, "atividades"),
+          C.FS.where("dia", ">=", U.addDays(-6)),
+          C.FS.orderBy("dia", "desc"),
+          C.FS.limit(2000)
+        )
+      );
+      semana = s.docs.map(d => d.data()).filter(a => a.email !== C.email);
     } catch (e) {
-      console.warn("[Z7] atividades do dia", e);
+      console.warn("[Z7] atividades da semana", e);
     }
+    const doDia = semana.filter(a => a.dia === U.todayStr());
     // datas para confirmar: o mesmo cartão do Agendamento (aprovar ou recusar)
     let cartoes = [];
     if (pend.length && C.aprovador) {
@@ -173,6 +265,7 @@ export function painelAtividades(C, btn) {
           });
           p.append(g);
         }
+        quadroTempo(C, p, semana);
         const res = resumoPorPessoa(doDia);
         p.append(el("h3", null, "Hoje"));
         if (!res.length) p.append(el("p", "hint", "Ninguém da equipe registrou atividade hoje."));

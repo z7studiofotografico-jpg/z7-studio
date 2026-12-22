@@ -2924,6 +2924,40 @@ button.lc-linha.lc-sel .lc-check::after {
 .ativ-pessoa small {
   opacity: 0.8;
 }
+.ativ-tempo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line, #ddd);
+  border-left: 5px solid #9a969c;
+  border-radius: 12px;
+}
+.ativ-tempo.on {
+  border-left-color: #2e7d4f;
+}
+.ativ-tempo small {
+  display: block;
+  opacity: 0.8;
+}
+.ativ-tempo .btn {
+  flex-shrink: 0;
+}
+.ativ-semana {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+.ativ-semana th,
+.ativ-semana td {
+  text-align: left;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--line, #ddd);
+}
+.ativ-semana td:nth-child(2) {
+  font-weight: 600;
+}
 .ativ-lista {
   margin: 0 0 12px;
   padding-left: 18px;

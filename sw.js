@@ -136,6 +136,7 @@ const SHELL = [
   "./js/repasse-equipe.js",
   "./js/repasse-consultas.js",
   "./js/atividades.js",
+  "./js/tempo-uso.js",
   "./js/repasse-mensagens.js",
   "./js/repasse-cartao.js",
   "./js/repasse-janelas.js",

@@ -3327,6 +3327,55 @@ await cenario("Para hoje de cada um · botão da pessoa · atividades da equipe"
   );
   ok(!erros.length, "sem erros (aviso)" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
+await cenario("Tempo de trabalho da equipe: conta na equipe e aparece para o admin (22/12/2026)", async () => {
+  const { pg, erros, store } = await abrir(PEDRO, Object.assign({}, base));
+  await ir(pg, "#pr");
+  await calmo(pg);
+  // já tinha 9 min 50 s guardados no aparelho; mais 30 s mexendo fecham o bloco de 10 minutos
+  await pg.evaluate(
+    ([email, dia]) =>
+      localStorage.setItem("z7tempo", JSON.stringify({ email, dia, telas: { pr: 590, inst: 120 }, ini: "00:00", fim: "00:12", ate: 0 })),
+    [PEDRO, iso(new Date())]
+  );
+  await pg.mouse.click(5, 400);
+  await pg.waitForTimeout(2500);
+  await pg.evaluate(() => document.querySelector("#btnBack").click());
+  await calmo(pg);
+  let s = await store();
+  const t = Object.values(s).filter(v => v && v.tipo === "tempo");
+  ok(t.length === 2 && t.every(v => v.email === PEDRO && v.n >= 1 && !v.em), "equipe: o tempo vai em blocos, por tela, sem o campo em");
+  ok(/^00:00-\d\d:\d\d$/.test(t[0].texto), "guarda a hora em que começou e a última");
+  s["atividades/x1"] = {
+    tipo: "negociando",
+    texto: "passou Aluno Exemplo para negociando",
+    n: 1,
+    lista: "pr",
+    por: "Pedro Vendedor",
+    email: PEDRO,
+    dia: dia(-2),
+    em: dia(-2) + "T15:00:00.000Z"
+  };
+  ok(!erros.length, "sem erros (equipe)" + (erros.length ? ": " + erros.join(" | ") : ""));
+  const a = await abrir(ADRIANO, s);
+  await a.pg.waitForTimeout(300);
+  await a.pg.locator("#btnMe").click();
+  const sh = a.pg.locator(".sheet:visible").last();
+  await sh.getByText("Tempo de trabalho").waitFor({ timeout: 6000 });
+  const l = sh.locator(".ativ-tempo", { hasText: "Pedro" });
+  ok(/hoje 1[12] min/.test(await l.textContent()) && /PR \d+ min · Instituições 2 min/.test(await l.textContent()), "admin: tempo de hoje e onde");
+  ok(/hoje sem uso/.test(await sh.locator(".ativ-tempo", { hasText: "Ana ·" }).textContent()), "quem não usou aparece como sem uso");
+  ok(/Novas \(1\)/.test(await sh.textContent()), "o tempo não entra nas Novas");
+  if (process.env.FOTOS) await a.pg.screenshot({ path: process.env.FOTOS + "/tempo-hoje.png" });
+  await l.getByRole("button", { name: "Ver a semana" }).click();
+  const w = a.pg.locator(".sheet:visible").last();
+  await w.locator(".ativ-semana").waitFor({ timeout: 4000 });
+  ok((await w.locator(".ativ-semana tr").count()) === 8, "semana: 7 dias");
+  ok(/não contado/.test(await w.locator(".ativ-semana").textContent()), "dia só com ação, sem tempo medido, não vira zero");
+  if (process.env.FOTOS) await a.pg.screenshot({ path: process.env.FOTOS + "/tempo-semana.png" });
+  ok(!a.erros.length, "sem erros (admin)" + (a.erros.length ? ": " + a.erros.join(" | ") : ""));
+  // admin não conta o próprio tempo
+  ok((await a.pg.evaluate(() => localStorage.getItem("z7tempo"))) === null, "o tempo do admin não é contado");
+});
 await cenario("WhatsApp (gravar conversas): botão no PR, janela e aviso de desconectado (28/11/2026)", async () => {
   const dados = Object.assign({}, base, {
     "config/app": Object.assign({}, base["config/app"], { waAppId: "1012405381921701", waConfigId: "1833930534481237" }),
