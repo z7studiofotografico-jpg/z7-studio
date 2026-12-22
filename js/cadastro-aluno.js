@@ -812,23 +812,6 @@ export const CAMPOS_ALUGUEL = [
   ["devolucao", "Devolução"],
   ["obs", "Observação"]
 ];
-export const CAMPOS_PR = [
-  ["codigo", "ID"],
-  ["nome", "Aluno"],
-  TEL_ALUNO,
-  ["escola", "Colégio"],
-  ["ano", "Ano"],
-  ["turma", "Turma"],
-  ...COLUNAS_CONTATOS,
-  ...COLUNAS_ENDERECO,
-  ["vendaComo", "Kit"],
-  ["etapa", "Etapa"],
-  ["resp", "Responsável na equipe"],
-  ["valor", "Valor"],
-  ["formaPag", "Forma de pagamento"],
-  ["pagoEm", "Pago em"],
-  ["obs", "Observação"]
-];
 export async function baixarPlanilha(nome, lista, campos) {
   const { carregarLib } = await import("./ui.js");
   const { linhasPlanilha } = await import("./cadastro-regras.js");

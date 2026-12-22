@@ -218,14 +218,6 @@ function mount() {
       }
     })
   );
-  // backup: a lista da aba aberta numa planilha
-  hb.append(
-    U.mkBtn("⬇️ Planilha", "btn-sm", () =>
-      import("./cadastro-aluno.js")
-        .then(m => m.baixarPlanilha(ehFormatura() ? "formatura" : "pr", naTela(), m.CAMPOS_PR))
-        .catch(e => C.handleErr(e))
-    )
-  );
   head.append(hb);
   v.append(head);
   import("./whatsapp-conexao.js").then(m => m.montar(C, hb, v)).catch(e => console.warn("[Z7] WhatsApp (gravar conversas)", e));

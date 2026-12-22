@@ -1,5 +1,5 @@
 // ⬇️ Planilha (backup): a lista que está na tela numa planilha, uma informação por coluna
-// (contatos separados: nome numa coluna e telefone na outra). Aluguel e PR usam CAMPOS_ALUGUEL e CAMPOS_PR do cadastro.
+// (contatos separados: nome numa coluna e telefone na outra). O Aluguel usa CAMPOS_ALUGUEL do cadastro.
 import * as U from "./util.js";
 
 const contatosNumerados = n =>
