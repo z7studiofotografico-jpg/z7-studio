@@ -1498,3 +1498,14 @@ html body .btn.btn-laranja.btn-laranja:not(.btn-primary):not(.btn-verde):hover {
     font-size: 1rem;
   }
 }
+/* Alunos para trabalhar no sistema: os 2 botões de cada colégio do mesmo tamanho, com o nome numa linha só */
+.fila-topo .fila-acoes {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.fila-topo .fila-acoes .btn {
+  padding-inline: 4px;
+  gap: 4px;
+  font-size: clamp(0.66rem, 3vw, 0.86rem);
+}

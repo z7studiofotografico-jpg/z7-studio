@@ -27,7 +27,7 @@ import {
   textoVendasMes,
   meuOuLivre
 } from "./repasse-estado.js";
-import { contarFases } from "./pr-fases.js";
+import { contarFases, PARA_TRABALHAR } from "./pr-fases.js";
 
 // os números que o relatório do PR mostra (na tela, eles estão nas abas e no quadro do lote)
 export const numerosPR = { negociando: "–", fila: "–", provavel: "–" };
@@ -73,13 +73,13 @@ export async function refreshStats() {
     Object.assign(vendasMes, { n: doMes.length, v: doMes.reduce((a, x) => a + (Number(x.valor) || 0), 0), pronto: true, lista: doMes });
     set("rsMes", U.money(vendasMes.v));
     set("rVendMes", textoVendasMes());
-    // Fila: conta por ano (só filtros de igualdade, não precisa de índice extra no Firebase)
+    // Alunos para trabalhar: na fila ou já passados, sem mensagem ainda. Conta por ano (só filtros de igualdade, não precisa de índice extra no Firebase)
     // (19/11/2026) a fila é só do Adriano: a equipe não vê os alunos sem dono
     if (!C.isAdmin) return;
     const anos = ehFormatura() ? [null] : seg === "lf" ? anosLF() : anosRepasse();
     const cs = await Promise.all(
       anos.map(a =>
-        FS.getCountFromServer(FS.query(col, FS.where("etapa", "==", "NA FILA"), ...(a ? [FS.where("ano", "==", a)] : baseSeg())))
+        FS.getCountFromServer(FS.query(col, FS.where("etapa", "in", PARA_TRABALHAR), ...(a ? [FS.where("ano", "==", a)] : baseSeg())))
       )
     );
     numerosPR.fila = cs.reduce((a, c) => a + c.data().count, 0);

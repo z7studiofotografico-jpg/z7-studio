@@ -251,9 +251,9 @@ function mount() {
 
   const st = el("section", "stats stats-pr");
   // (22/12/2026, pedido do Adriano) saíram Negociando e Provável venda (os números já estão nas abas); "Na fila" virou
-  // "Alunos para passar"; e o WhatsApp em uso, que ficava grande em cima do colégio, veio para cá
+  // "Alunos para trabalhar no sistema"; e o WhatsApp em uso, que ficava grande em cima do colégio, veio para cá
   st.innerHTML = `<div class="stat stat-whats"><span class="lnum" id="rLoteNum" hidden></span><small>📱 WhatsApp em uso</small></div>
-    <div class="stat"><b id="rsFila">–</b><small>Alunos para passar</small></div>
+    <div class="stat"><b id="rsFila">–</b><small>Alunos para trabalhar no sistema</small></div>
     <div class="stat won"><b id="rsMes">–</b><small>Vendido no mês</small></div>`;
   v.append(st);
 
@@ -367,7 +367,7 @@ function mount() {
   // números do topo levam para a lista deles
   const irPara = (id, fn) => clicavel($(id).closest(".stat"), fn, "Ver a lista");
   irPara("rsMes", () => import("./vendas-mes.js").then(m => m.abrirVendasMes(vendasMes, linha)).catch(e => C.handleErr(e)));
-  // os que ainda não foram passados: quem são, por colégio (com "Passar o colégio inteiro")
+  // os que ainda não receberam mensagem: quem são, por colégio (com "Passar o colégio inteiro")
   irPara("rsFila", () => import("./fila-colegios.js").then(m => m.abrirFilaPorColegio(depoisDaLista)).catch(e => C.handleErr(e)));
   try {
     if (!localStorage.getItem("z7rguide")) g.open = true;
@@ -766,7 +766,7 @@ export function relatorioPR() {
         titulo: "Números",
         kpis: [
           ["Negociando", numerosPR.negociando],
-          ["Alunos para passar", numerosPR.fila],
+          ["Alunos para trabalhar no sistema", numerosPR.fila],
           ["Provável venda", numerosPR.provavel],
           ["Vendido no mês", txt("rsMes")]
         ]

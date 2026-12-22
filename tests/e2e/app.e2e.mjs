@@ -1258,14 +1258,14 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
     // PR: admin confere a venda feita pelo vendedor
     await ir(pg, "#pr");
     await calmo(pg);
-    // (22/12/2026) saíram os quadros Negociando e Provável venda; "Na fila" virou "Alunos para passar"
+    // (22/12/2026) saíram os quadros Negociando e Provável venda; "Na fila" virou "Alunos para trabalhar no sistema"
     ok(!(await pg.locator("#rsHoje, #rsInt").count()), "saíram os quadros Negociando e Provável venda");
-    await pg.locator(".stat", { hasText: "Alunos para passar" }).click();
-    const fila = pg.locator(".sheet").filter({ hasText: "Alunos para passar, por colégio" });
+    await pg.locator(".stat", { hasText: "Alunos para trabalhar no sistema" }).click();
+    const fila = pg.locator(".sheet").filter({ hasText: "Alunos para trabalhar no sistema" });
     await fila.getByText("COLEGIO ALFA").first().waitFor({ timeout: 8000 });
     ok(
       /\d+ alunos/.test(await fila.textContent()) && (await fila.getByRole("button", { name: /Passar o colégio inteiro/ }).count()) > 0,
-      "Alunos para passar: abre por colégio com Passar o colégio inteiro"
+      "Alunos para trabalhar: abre por colégio com Passar o colégio inteiro"
     );
     await fila.getByRole("button", { name: "Fechar" }).click();
     // "Vendido no mês": tocar abre as vendas do mês (quadro por vendedor e a lista do dia)
@@ -4415,8 +4415,18 @@ await cenario("Sem botões repetidos: passar parte da fila, para a equipe ou par
     await sh.waitFor({ state: "detached" });
     await calmo(pg);
   };
+  const paraTrab = async () => (await calmo(pg), Number(await pg.locator("#rsFila").textContent()));
+  const antes = await paraTrab();
   await passar(PEDRO, 2);
   await passar(ADRIANO, 1);
+  ok((await paraTrab()) === antes, "passar aluno não zera o Alunos para trabalhar (" + antes + ")");
+  await pg.locator("#rsFila").click();
+  const jt = pg.locator(".sheet").filter({ hasText: "Alunos para trabalhar no sistema" }).last();
+  await jt.locator(".fila-col", { hasText: /TESTE/i }).first().waitFor();
+  const txT = await jt.locator(".fila-col", { hasText: /TESTE/i }).first().textContent();
+  ok(/5 alunos/.test(txT) && /Pedro \(2\)/.test(txT) && /sem responsável \(2\)/.test(txT), "mostra com quem estão: " + txT);
+  if (process.env.FOTOS) await jt.locator(".panel").screenshot({ path: process.env.FOTOS + "/para-trabalhar.png" });
+  await jt.getByRole("button", { name: "Fechar" }).click();
   const f = Object.entries(await store()).filter(([k]) => /^repasse\/fl/.test(k)).map(([, v]) => v);
   const de = e => f.filter(x => x.respEmail === e && x.etapa === "SEPARADO");
   ok(de(PEDRO).length === 2 && de(ADRIANO).length === 1 && f.filter(x => x.etapa === "NA FILA").length === 2, "2 para o Pedro, 1 para mim e 2 continuam na fila");
