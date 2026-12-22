@@ -25,7 +25,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
   exit;
 }
 $corpo = file_get_contents('php://input');
-if ($corpo === false || strlen($corpo) > 5 * 1024 * 1024) {
+// (o histórico antigo vem em pedaços grandes: até 30 MB)
+if ($corpo === false || strlen($corpo) > 30 * 1024 * 1024) {
+  $log = dirname(__DIR__) . '/previas/wa/recusados.txt';
+  if (!is_dir(dirname($log))) @mkdir(dirname($log), 0750, true);
+  @file_put_contents($log, gmdate('c') . ' grande-demais ' . strlen((string) $corpo) . "\n", FILE_APPEND | LOCK_EX);
   http_response_code(413);
   exit;
 }

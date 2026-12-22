@@ -3252,6 +3252,13 @@ await cenario("Liberar o WhatsApp: o resultado fica na tela e o motivo da falha 
   await pg.locator(".sheet:visible", { hasText: "WhatsApp liberado ✅" }).waitFor({ timeout: 8000 });
   ok(true, "site caiu um instante: tentou de novo e liberou");
   await pg.locator(".sheet:visible").last().getByRole("button", { name: "Fechar" }).click();
+  // a Meta recusou o pedido do histórico: a tela diz (antes passava em silêncio e as conversas antigas não vinham)
+  Object.assign(site, { history: false, historico_erro: "131000" });
+  await liberar();
+  const sh = pg.locator(".sheet:visible", { hasText: "falta o histórico" });
+  await sh.waitFor({ timeout: 8000 });
+  ok(/erro 131000/.test(await sh.textContent()), "histórico recusado: a tela mostra o erro");
+  await sh.getByRole("button", { name: "Fechar" }).click();
   await pg.evaluate(() => (window.__resp = {}));
   await liberar();
   const f = pg.locator(".sheet:visible", { hasText: "ainda não foi ligado" });

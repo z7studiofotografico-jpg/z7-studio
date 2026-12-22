@@ -263,7 +263,7 @@ export async function conectar(C) {
                   : "A Meta não devolveu o código" + (info.evento ? " (" + info.evento + ")." : ".")
               )
             );
-          U.toast("Liberando o WhatsApp…");
+          U.toast("Liberando o WhatsApp… pode levar 1 minuto. Não feche.");
           try {
             const t = C.token ? await C.token() : "";
             const f = new FormData();
@@ -281,9 +281,14 @@ export async function conectar(C) {
             const j = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(j.erro || "O site não conseguiu ligar o número (" + res.status + ").");
             if (!(j.feito && j.feito.avisos)) throw new Error("A Meta não aceitou mandar as conversas para o app.");
+            const semHist = j.feito.history === false;
             resultado(
-              "WhatsApp liberado ✅",
-              "As conversas começam a ser gravadas. Se a lista do PR estava travada, ela volta quando o app atualizar."
+              semHist ? "WhatsApp liberado, mas falta o histórico ⚠️" : "WhatsApp liberado ✅",
+              semHist
+                ? `As conversas novas já são gravadas. A Meta não aceitou mandar as antigas (erro ${j.feito.historico_erro || "sem número"}). Tire uma foto desta tela e mande ao Adriano, sem desconectar.`
+                : "As conversas começam a ser gravadas" +
+                    (j.feito.history ? ", e o histórico antigo foi pedido à Meta (pode demorar algumas horas)" : "") +
+                    ". Se a lista do PR estava travada, ela volta quando o app atualizar."
             );
           } catch (e) {
             falhou(C, e);

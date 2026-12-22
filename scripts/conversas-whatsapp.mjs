@@ -168,6 +168,13 @@ contas.forEach(c => {
   e.evento = c.evento;
   e.eventoEm = c.em;
   if (c.email) Object.assign(e, { email: c.email, nome: c.nome || "" });
+  if (c.pedidos) {
+    e.pedidos = c.pedidos;
+    for (const [t, p] of Object.entries(c.pedidos))
+      console.log(
+        `Pedido à Meta (${t === "history" ? "histórico" : "contatos"}): ${p.ok ? "aceito" : "RECUSADO, erro " + (p.erro || p.http)} em ${p.vezes} tentativa(s).`
+      );
+  }
   e.conectado = !["ACCOUNT_OFFBOARDED", "PARTNER_REMOVED", "ACCOUNT_DELETED"].includes(c.evento);
 });
 if (Object.keys(estado).length) {

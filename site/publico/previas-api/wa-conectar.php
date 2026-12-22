@@ -63,10 +63,26 @@ if ($waba) {
 }
 // 3) histórico das conversas e contatos do WhatsApp Business (só nas primeiras 24 h depois de conectar)
 if ($numero) {
+  // (22/12/2026) logo depois de ligar, a Meta às vezes ainda não aceita o pedido: tenta até 3 vezes e guarda a resposta
+  // (antes a falha passava em silêncio e o histórico não vinha). Cada pedido só vale uma vez por ligação.
+  @set_time_limit(180);
+  $pedidos = [];
   foreach (['smb_app_state_sync', 'history'] as $tipo) {
-    [$st] = z7_graph('POST', G . $numero . '/smb_app_data', $token, ['messaging_product' => 'whatsapp', 'sync_type' => $tipo]);
+    foreach ([0, 3, 6] as $n => $espera) {
+      if ($espera) sleep($espera);
+      [$st, $r] = z7_graph('POST', G . $numero . '/smb_app_data', $token, ['messaging_product' => 'whatsapp', 'sync_type' => $tipo]);
+      if ($st === 200) break;
+    }
     $feito[$tipo] = $st === 200;
+    $pedidos[$tipo] = [
+      'ok' => $st === 200,
+      'vezes' => $n + 1,
+      'http' => $st,
+      'erro' => trim(($r['error']['code'] ?? '') . ' ' . ($r['error']['error_subcode'] ?? '')),
+      'pedido' => (string) ($r['request_id'] ?? ''), // o número para reclamar com a Meta se o histórico não chegar
+    ];
   }
+  $feito['historico_erro'] = $pedidos['history']['ok'] ? '' : ($pedidos['history']['erro'] ?: (string) $pedidos['history']['http']);
   // o número de telefone (para ligar ao dono no app)
   [$st, $n] = z7_graph('GET', G . $numero . '?fields=display_phone_number,verified_name', $token);
   $tel = $so($n['display_phone_number'] ?? '');
@@ -78,6 +94,7 @@ if ($numero) {
     'email' => strtolower(trim((string) ($_POST['email'] ?? ''))),
     'nome' => mb_substr((string) ($_POST['nome'] ?? ''), 0, 80),
     'em' => gmdate('c'),
+    'pedidos' => $pedidos,
   ]], JSON_UNESCAPED_UNICODE);
   file_put_contents($dir . '/' . gmdate('Ymd-H') . '.jsonl', $linha . "\n", FILE_APPEND | LOCK_EX);
   $feito['tel'] = $tel;
