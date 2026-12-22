@@ -84,8 +84,12 @@ test("quem conectou o número vira o dono", () => {
     numero: "21900000001",
     em: "2026-11-28T16:00:00Z",
     email: "pessoa@equipe.com",
-    nome: "Pessoa"
+    nome: "Pessoa",
+    pedidos: null
   });
+  // a resposta da Meta ao pedido do histórico vai junto (22/12/2026)
+  const pedidos = { history: { ok: false, vezes: 3, http: 400, erro: "131000", pedido: "" } };
+  assert.deepEqual(lerAviso({ z7_conectado: { tel: "5521900000001", pedidos } }).contas[0].pedidos, pedidos);
 });
 test("bloqueio do WhatsApp: só a equipe, só ligado, sem número ou desconectado; liberar hoje", async () => {
   const { bloqueado } = await import("../js/whatsapp-conexao.js").catch(() => ({}));
