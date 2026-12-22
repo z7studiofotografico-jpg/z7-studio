@@ -23,11 +23,13 @@ e 400 em 3x vira 133,34 + 133,33 + 133,33. No banco o valor fica em reais com no
 - `tests/firebase/`: regras de segurança no emulador do Firebase (roda no GitHub a cada envio).
 - `tests/e2e/app.e2e.mjs`: abre o app de verdade num navegador com um Firebase falso e testa os fluxos
   (precisa de `npm install` em `tests/e2e`).
-- `.github/workflows/testes.yml` roda os testes a cada alteração.
+- `.github/workflows/testes.yml` roda os testes rápidos a cada alteração. O app no navegador (uns 9 minutos) só roda
+  quando alguém pede em Actions → Testes; as regras do Firebase, só quando mudam (`testes-regras.yml`).
 
 ## Rotinas no GitHub
 - **Lembrete das 9h** (`lembrete.yml`): notificação no celular de segunda a sábado.
 - **E-mails** (`emails.yml`): envia as datas confirmadas para os colégios (precisa do Gmail configurado).
+  De rotina, roda junto com os retornos (`retornos.yml`), para gastar menos minutos do GitHub.
 - **Resumo do Dashboard** (`resumo.yml`): toda madrugada, para o Dashboard abrir lendo 1 documento.
 
 ## Configuração (uma vez)

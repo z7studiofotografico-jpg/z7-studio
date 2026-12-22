@@ -7,14 +7,21 @@ const BASE = process.argv[2];
 const RAIZ = new URL("../", import.meta.url).pathname;
 const erros = [];
 const arquivos = listarApp(RAIZ);
-for (const a of arquivos) {
+const conferir = async a => {
   const r = await fetch(new URL(a, BASE));
   const b = Buffer.from(await r.arrayBuffer());
   if (!r.ok) erros.push(`${a}: resposta ${r.status}`);
   else if (!b.equals(fs.readFileSync(path.join(RAIZ, a)))) erros.push(`${a}: diferente do projeto`);
   if (["index.html", "sw.js", "js/app.js", "manifest.webmanifest", "modelos/face_detection_yunet_2023mar_dyn.onnx"].includes(a))
     console.log(a, r.status, r.headers.get("content-type"), "|", r.headers.get("cache-control"), "|", r.headers.get("server"));
-}
+};
+// 8 de cada vez: rápido, sem sobrecarregar a hospedagem
+const fila = [...arquivos];
+await Promise.all(
+  Array.from({ length: 8 }, async () => {
+    while (fila.length) await conferir(fila.shift());
+  })
+);
 const inicio = await fetch(BASE);
 if (!inicio.ok || !(await inicio.text()).includes("manifest.webmanifest")) erros.push(`endereço inicial: resposta ${inicio.status}`);
 for (const [a, esperado] of [

@@ -1,4 +1,4 @@
-// Testa as regras do Firebase no emulador (roda no GitHub, em .github/workflows/testes.yml).
+// Testa as regras do Firebase no emulador (roda no GitHub, em .github/workflows/testes-regras.yml).
 import { test, before, after, beforeEach } from "node:test";
 import fs from "node:fs";
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";

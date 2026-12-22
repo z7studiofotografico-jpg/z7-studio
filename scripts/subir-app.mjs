@@ -44,6 +44,7 @@ try {
   const { enviar, apagar } = mudancas(antes, agora);
   console.log(`Pasta ${PASTA}: ${enviar.length} para enviar, ${apagar.length} para apagar, ${conteudo.size} no total.`);
   const feito = { ...antes };
+  let enviados = 0;
   for (const a of enviar) {
     await ftp.cd(base);
     const dir = path.posix.dirname(a);
@@ -53,6 +54,8 @@ try {
     await ftp.uploadFrom(Readable.from([conteudo.get(a)]), nome + ".z7novo");
     await ftp.rename(nome + ".z7novo", nome);
     feito[a] = agora[a];
+    // guarda de 25 em 25: se o envio parar no meio, a próxima rodada continua de onde parou
+    if (++enviados % 25 === 0) await guardarLista(feito);
   }
   for (const a of apagar) {
     await ftp.cd(base);
