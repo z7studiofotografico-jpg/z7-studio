@@ -13,7 +13,7 @@ import { reportarErro } from "./erros.js";
 const VERSAO = "v25.0";
 let estado = null;
 
-// os números ligados e de quem são: config/whatsapp → numeros { "21971059512": { email, nome, conectado, ultimaEnviada } }
+// os números ligados e de quem são: config/whatsapp → numeros { "21900000001": { email, nome, conectado, ultimaEnviada } }
 async function lerEstado(C) {
   try {
     const d = await C.FS.getDoc(C.FS.doc(C.db, "config", "whatsapp"));

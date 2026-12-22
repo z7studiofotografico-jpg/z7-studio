@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { lerAviso, juntarConversa, tel11, semMensagem, leadDoWhatsApp, falaDeEnsaio } from "../js/whatsapp-eventos.js";
 
-const meta = { display_phone_number: "5521971059512", phone_number_id: "111" };
+const meta = { display_phone_number: "5521900000001", phone_number_id: "111" };
 const aviso = (field, value) => ({
   object: "whatsapp_business_account",
   entry: [{ id: "W", time: 1795880000, changes: [{ field, value }] }]
@@ -21,12 +21,12 @@ test("mensagem do cliente, cópia do que a equipe mandou pelo celular e históri
     txt: "Quanto fica?",
     em: new Date(1795880000 * 1000).toISOString(),
     id: "wamid.1",
-    numero: "21971059512"
+    numero: "21900000001"
   });
   const e = lerAviso(
     aviso("smb_message_echoes", {
       metadata: meta,
-      message_echoes: [{ from: "5521971059512", to: "5521988887777", id: "wamid.2", timestamp: "1795880100", type: "audio", audio: {} }]
+      message_echoes: [{ from: "5521900000001", to: "5521988887777", id: "wamid.2", timestamp: "1795880100", type: "audio", audio: {} }]
     })
   );
   assert.equal(e.msgs[0].de, "estudio");
@@ -42,7 +42,7 @@ test("mensagem do cliente, cópia do que a equipe mandou pelo celular e históri
               id: "5521988887777",
               messages: [
                 { from: "5521988887777", id: "h1", timestamp: "1795000000", type: "text", text: { body: "oi" } },
-                { from: "5521971059512", id: "h2", timestamp: "1795000100", type: "text", text: { body: "Olá!" } }
+                { from: "5521900000001", id: "h2", timestamp: "1795000100", type: "text", text: { body: "Olá!" } }
               ]
             }
           ]
@@ -78,13 +78,13 @@ test("avisos do WhatsApp: desconectado e 10 dias sem mensagem, só para o dono (
   if (!avisosWhatsApp) return; // (o módulo usa o navegador; os avisos são testados no navegador)
 });
 test("quem conectou o número vira o dono", () => {
-  const a = lerAviso({ z7_conectado: { tel: "5521971059512", email: "ozroberto@gmail.com", nome: "Roberto", em: "2026-11-28T16:00:00Z" } });
+  const a = lerAviso({ z7_conectado: { tel: "5521900000001", email: "pessoa@equipe.com", nome: "Pessoa", em: "2026-11-28T16:00:00Z" } });
   assert.deepEqual(a.contas[0], {
     evento: "Z7_CONECTADO",
-    numero: "21971059512",
+    numero: "21900000001",
     em: "2026-11-28T16:00:00Z",
-    email: "ozroberto@gmail.com",
-    nome: "Roberto"
+    email: "pessoa@equipe.com",
+    nome: "Pessoa"
   });
 });
 test("bloqueio do WhatsApp: só a equipe, só ligado, sem número ou desconectado; liberar hoje", async () => {
@@ -148,7 +148,7 @@ test("lead automático: veio de anúncio → Meta Ads", () => {
   assert.match(l.notas, /Ensaio de formatura/);
 });
 test("lead automático: não no número do Roberto e não quando só o estúdio escreveu", () => {
-  const roberto = [{ tel: "21988887777", de: "cliente", numero: "21971059512", txt: "Oi" }];
+  const roberto = [{ tel: "21988887777", de: "cliente", numero: "21900000001", txt: "Oi" }];
   assert.equal(leadDoWhatsApp("21988887777", roberto), null);
   const soEstudio = [{ tel: "21988887777", de: "estudio", numero: "21998817771", txt: "Oi" }];
   assert.equal(leadDoWhatsApp("21988887777", soEstudio), null);

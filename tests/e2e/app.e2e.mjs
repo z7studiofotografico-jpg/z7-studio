@@ -3422,7 +3422,7 @@ await cenario("WhatsApp (gravar conversas): botão no PR, janela e aviso de desc
     "config/app": Object.assign({}, base["config/app"], { waAppId: "1012405381921701", waConfigId: "1833930534481237" }),
     "config/whatsapp": {
       numeros: {
-        21971059512: { email: PEDRO, nome: "Pedro Silva", conectado: false, ultimaEnviada: dia(-2) + "T10:00:00.000Z" }
+        21900000001: { email: PEDRO, nome: "Pedro Silva", conectado: false, ultimaEnviada: dia(-2) + "T10:00:00.000Z" }
       }
     }
   });
@@ -3442,7 +3442,7 @@ await cenario("WhatsApp (gravar conversas): botão no PR, janela e aviso de desc
   await pg.getByRole("button", { name: "📱 WhatsApp" }).click();
   const j = pg.locator(".sheet:visible").last();
   await j.getByText("Liberar o WhatsApp").first().waitFor({ timeout: 4000 });
-  ok(/21971059512: desconectado/.test(await j.textContent()), "janela mostra o número e se está conectado");
+  ok(/21900000001: desconectado/.test(await j.textContent()), "janela mostra o número e se está conectado");
   if (process.env.FOTOS) await j.screenshot({ path: process.env.FOTOS + "/wa-janela.png" });
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
   await pg.close();
