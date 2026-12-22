@@ -2729,13 +2729,14 @@ await cenario("ID do ensaio na Agenda: estúdio e externo (22/12/2026)", async (
   await sh.getByLabel("Dia").fill(dia(3));
   await sh.getByLabel("Dia").dispatchEvent("change");
   await sh.getByLabel("Horário").fill("10:00");
-  await foto(pg, "ensaio-codigo-form");
+  if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/ensaio-codigo-form.png" });
   await sh.locator("button[type=submit]").click();
   await calmo(pg);
   const c = Object.values(await store()).find(x => x.cliente === "Clara Externa");
   ok(c && c.local === "externo" && c.codigo === "001-EXT-" + dia(3).slice(2, 4), "ensaio externo ganha o ID → " + (c && c.codigo));
   ok(/001-EST-/.test(await pg.textContent("#viewAgenda")) && /001-EXT-/.test(await pg.textContent("#viewAgenda")), "os IDs aparecem na Agenda");
-  await foto(pg, "ensaio-codigo-agenda");
+  await pg.getByText("001-EST-" + aa).first().scrollIntoViewIfNeeded();
+  if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/ensaio-codigo-agenda.png" });
   ok(erros.length === 0, "sem erros no console" + (erros.length ? ": " + erros.slice(0, 3).join(" | ") : ""));
 });
 

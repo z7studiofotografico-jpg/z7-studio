@@ -122,7 +122,9 @@ export function openEnsaio(x, pre) {
     dur.value = String(x ? x.duracao || 60 : 60);
     const r2 = el("div", "row2");
     r2.append(field("Tipo de ensaio", tipo), field("Onde vai ser", local));
-    p.append(r2, field("Duração", dur));
+    const rDur = el("div", "row2");
+    rDur.append(field("Duração", dur));
+    p.append(r2, rDur);
     const data = el("input");
     data.type = "date";
     data.required = true; // (11/11/2026: aceita data que já passou, para lançar depois)
