@@ -3,7 +3,7 @@
 // Venda Antecipada) e quem não comprou kit (fotos avulsas). Cada aluno mostra DE ONDE são as fotos, O QUE comprou e
 // COMO pagou, para ter certeza do que está enviando. Abas:
 //   Para enviar  → vendido e pago, ainda sem fotos no site (ensaios dos últimos 3 meses)
-//   No site      → o link já foi; ainda não baixou (com os dias que faltam)
+//   Aguardando baixar → o link já foi; ainda não baixou (com os dias que faltam)
 //   ⏰ Lembrar    → sai do site em até 3 dias e não baixou
 //   Entregues    → baixou ou disse "Recebi" (e as que saíram sem baixar)
 //   🛒 Avulsas    → não comprou kit: as fotos com marca d'água, ele escolhe e paga cada uma (sem preço até você pôr)
@@ -328,7 +328,7 @@ export async function abrirCentral(C, ctx) {
     const baixou = h.baixouTudoEm || h.recebidoEm;
     const falta = Math.round((new Date(h.expira + "T12:00") - new Date(hoje() + "T12:00")) / 864e5);
     const rel = relatorioEnxuto(h);
-    const selo = baixou ? (h.recebidoEm ? "RECEBEU" : "BAIXOU") : h.apagadaEm ? "SAIU SEM BAIXAR" : falta <= 3 ? "LEMBRAR" : "NO SITE";
+    const selo = baixou ? (h.recebidoEm ? "RECEBEU" : "BAIXOU") : h.apagadaEm ? "SAIU SEM BAIXAR" : falta <= 3 ? "LEMBRAR" : "AGUARDANDO BAIXAR";
     return {
       id: "site:" + h.codigo,
       col,
@@ -586,7 +586,7 @@ export async function abrirCentral(C, ctx) {
     const ab = separarSite(site, hoje());
     const abas = [
       ["enviar", "Para enviar", enviar.length],
-      ["site", "No site", ab.site.length],
+      ["site", "Aguardando baixar", ab.site.length],
       ["avulsas", "🛒 Avulsas", avulsas ? avulsas.length : "…"],
       ["entregues", "Entregues", ab.entregues.length],
       ["lembrar", "⏰ Lembrar", ab.lembrar.length],
@@ -735,7 +735,7 @@ export async function abrirCentral(C, ctx) {
     [
       ["Enviadas", r.enviadas],
       ["Baixaram", r.baixaram],
-      ["No site", r.pendentes],
+      ["Aguardando baixar", r.pendentes],
       ["Saíram sem baixar", r.perdidas],
       ["Fotos extras", r.fotosExtras],
       ["Extras vendidas", reais(r.valorExtras)]
@@ -761,7 +761,7 @@ export async function abrirCentral(C, ctx) {
           ? "Baixou"
           : h.apagadaEm
             ? "Saiu sem baixar"
-            : "No site até " + dataBR(h.expira);
+            : "Aguardando baixar, até " + dataBR(h.expira);
       const cel = [
         dataBR(h.criada).slice(0, 5),
         title(h.cliente || ""),
@@ -790,7 +790,7 @@ export async function abrirCentral(C, ctx) {
         const w = window.open("", "_blank");
         if (!w) return U.toast("Libere as janelas do navegador para imprimir");
         w.document.write(
-          `<html><head><meta charset="utf-8"><title>Relatório de entregas</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%;font-size:12px}td,th{border:1px solid #ccc;padding:4px 6px;text-align:left}</style></head><body><h2>Relatório de entregas · ${PER[periodo][0]}</h2><p>Enviadas ${r.enviadas} · Baixaram ${r.baixaram} · No site ${r.pendentes} · Saíram sem baixar ${r.perdidas} · Fotos extras ${r.fotosExtras} (${reais(r.valorExtras)})</p>${t.outerHTML}</body></html>`
+          `<html><head><meta charset="utf-8"><title>Relatório de entregas</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%;font-size:12px}td,th{border:1px solid #ccc;padding:4px 6px;text-align:left}</style></head><body><h2>Relatório de entregas · ${PER[periodo][0]}</h2><p>Enviadas ${r.enviadas} · Baixaram ${r.baixaram} · Aguardando baixar ${r.pendentes} · Saíram sem baixar ${r.perdidas} · Fotos extras ${r.fotosExtras} (${reais(r.valorExtras)})</p>${t.outerHTML}</body></html>`
         );
         w.document.close();
         w.print();
