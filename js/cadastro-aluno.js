@@ -8,18 +8,7 @@ import * as U from "./util.js";
 import { lerReais } from "./regras.js";
 import { codigoBusca } from "./aluno-id.js";
 import { BECAS, TAMANHOS, FAIXAS, CAPELOS, COM_MENOS_LONGA, ligarTamanhoUnico } from "./becas-estoque.js";
-import {
-  COLUNAS_CONTATOS,
-  TEL_ALUNO,
-  COLUNAS_ENDERECO,
-  prefixoId,
-  idDoAluno,
-  faltaParaSalvar,
-  conferirRepetido,
-  NOMES_MODULO,
-  moduloPR,
-  siglaDoColegio
-} from "./cadastro-regras.js";
+import { prefixoId, idDoAluno, faltaParaSalvar, conferirRepetido, NOMES_MODULO, moduloPR, siglaDoColegio } from "./cadastro-regras.js";
 
 const ANO = () => new Date().getFullYear();
 // quais módulos a pessoa pode cadastrar
@@ -792,26 +781,7 @@ async function guardarNumero(C, ano, inst, codigo) {
   }
 }
 
-// ⬇️ Baixar planilha (backup no Drive): a lista que está na tela, com todos os campos
-export const CAMPOS_ALUGUEL = [
-  ["codigo", "ID"],
-  ["nome", "Aluno"],
-  TEL_ALUNO,
-  ["instNome", "Colégio"],
-  ["ano", "Ano"],
-  ["serie", "Série"],
-  ...COLUNAS_CONTATOS,
-  ...COLUNAS_ENDERECO,
-  ["becaTipo", "Beca"],
-  ["tamanho", "Tamanho"],
-  ["faixa", "Faixa"],
-  ["capelo", "Capelo"],
-  ["valor", "Valor"],
-  ["status", "Situação"],
-  ["retirada", "Retirada"],
-  ["devolucao", "Devolução"],
-  ["obs", "Observação"]
-];
+// Planilha do 📋 Alunos por colégio e das fichas lidas
 export async function baixarPlanilha(nome, lista, campos) {
   const { carregarLib } = await import("./ui.js");
   const { linhasPlanilha } = await import("./cadastro-regras.js");

@@ -3,7 +3,6 @@
 import { buscarDoServidor } from "./funil-busca.js";
 import { avisoErro, emPartes, norm, clicavel, emBlocos } from "./ui.js";
 import { linhaGenerica } from "./lista-compacta.js";
-import { botaoPlanilha, CAMPOS_LEADS } from "./planilha-backup.js";
 import { campoReais, centavos, reais } from "./regras.js";
 import { nextStep } from "./funil-mensagens.js";
 import * as U from "./util.js";
@@ -677,16 +676,7 @@ function ligar() {
     at.textContent = "🔄 Atualizar";
     at.title = "Busca os leads novos agora (sozinho, o Funil busca às 8h, 12h e 16h)";
     at.onclick = () => (buscarLeads ? buscarLeads(true) : null);
-    $("btnNew").before(
-      at,
-      b,
-      botaoPlanilha(
-        "funil",
-        () => leads,
-        CAMPOS_LEADS,
-        e => C.handleErr(e)
-      )
-    );
+    $("btnNew").before(at, b);
   }
   $("btnCancel").onclick = closeForm;
   $("sheet").addEventListener("click", e => {

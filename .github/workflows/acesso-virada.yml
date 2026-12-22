@@ -1,0 +1,34 @@
+name: Acesso na virada do ano
+
+# Roda só quando alguém manda (Actions → Acesso na virada do ano → Run workflow).
+# Deixe "simular" marcado para ver antes o que vai mudar.
+on:
+  workflow_dispatch:
+    inputs:
+      simular:
+        description: "Só mostrar o que mudaria (não grava)"
+        type: boolean
+        default: true
+      final:
+        description: "4 últimos números do WhatsApp de trabalho da pessoa"
+        required: true
+
+jobs:
+  acesso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar
+        working-directory: scripts
+        run: npm install --no-audit --no-fund
+      - name: Acesso na virada do ano
+        working-directory: scripts
+        run: node acesso-virada.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          SIMULAR: ${{ inputs.simular }}
+          FINAL: ${{ inputs.final }}

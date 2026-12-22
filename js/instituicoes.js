@@ -5,7 +5,6 @@ import { el, title, emPartes, clicavel } from "./ui.js";
 import { linhaEvento, KINDS_FORMATURA } from "./eventos.js";
 import * as U from "./util.js";
 import { botaoRelatorio, contar } from "./relatorio.js";
-import { botaoPlanilha, CAMPOS_INST } from "./planilha-backup.js";
 import { contatoRel } from "./aluno-id.js";
 import { TIPOS, CARTOES, ETAPAS, ABERTAS, SEGMENTOS, cartaoDoTipo, norm, status, pendFotos } from "./instituicoes-dados.js";
 import { C, FS, tipo, items, mudarTipo, mudarItems, iniciar, lockInfo, mensagem, save, claim } from "./instituicoes-estado.js";
@@ -55,14 +54,6 @@ export function show(t) {
       )
     );
   hb.append(botaoRelatorio(relatorioInst, () => C.me));
-  hb.append(
-    botaoPlanilha(
-      "colegios-" + tipo,
-      () => items.filter(i => !ocultoParaMim(C, i)),
-      CAMPOS_INST,
-      e => C.handleErr(e)
-    )
-  );
   // (23/11/2026) admin: colégios cadastrados mais de uma vez → junta num só
   if (C.isAdmin)
     hb.append(

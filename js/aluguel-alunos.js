@@ -92,9 +92,6 @@ export function mostrarAlunos(ctx, v, o) {
     botaoRelatorio(
       () => relatorioAluguel(C, lista, filtro, insts),
       () => C.me
-    ),
-    U.mkBtn("⬇️ Planilha", "btn-sm", () =>
-      import("./cadastro-aluno.js").then(m => m.baixarPlanilha("aluguel-becas", lista, m.CAMPOS_ALUGUEL)).catch(e => C.handleErr(e))
     )
   );
   head.append(hb);
