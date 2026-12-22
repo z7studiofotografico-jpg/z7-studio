@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prévia · Tempo de trabalho da equipe</title>
+    <link rel="stylesheet" href="css/app.css" />
+    <style>
+      body { background: #e9e6e1; padding: 24px; margin: 0; }
+      .telas { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; width: 1120px; align-items: start; }
+      .tela { background: #fff; border-radius: 16px; padding: 22px; }
+      .tela h2 { margin: 0 0 4px; }
+      .n { color: #6b6670; margin: 0 0 14px; font-size: 14px; }
+      .p { display: grid; grid-template-columns: 70px 1fr 160px; gap: 10px; align-items: center; margin: 8px 0; }
+      .p b { font-size: 15px; }
+      .p input { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #dedadb; border-radius: 8px; font: inherit; font-size: 15px; background: #f7f5f1; }
+      .q { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; border: 1px solid #dedadb; border-left: 5px solid #9b979e; border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+      .q.ok { border-left-color: #2c7a4b; } .q.ab { border-left-color: #c98a16; }
+      .q small { color: #6b6670; display: block; font-size: 13px; }
+      .b { border: 1px solid #dedadb; background: #fff; border-radius: 8px; padding: 9px 12px; font: inherit; font-size: 14px; }
+      .b.v { background: #b3202a; border-color: #b3202a; color: #fff; }
+      .cx { background: #fff7ea; border: 1px solid #f0ddb8; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin: 12px 0; }
+    </style>
+  </head>
+  <body>
+    <div class="telas">
+      <section class="tela">
+        <h2>Atividades da equipe</h2>
+        <h3>⏱️ Tempo de trabalho</h3>
+        <div class="q ok"><div><b>Vendedor Exemplo · hoje 2h40</b><small>Entrou às 09:12 · última ação às 13:05</small><small>PR 2h05 · Instituições 25 min · Agendamento 10 min</small></div><button class="b">Ver a semana</button></div>
+        <div class="q"><div><b>Outra pessoa da equipe · hoje sem uso</b><small>Última vez: 19/12 às 21:00</small></div><button class="b">Ver a semana</button></div>
+        <h3>Hoje</h3>
+        <p class="n" style="font-size:15px"><b>Vendedor Exemplo</b><br />8 negociando · 2 retornos marcados · 1 venda</p>
+        <h3>Novas (11)</h3>
+        <p class="n">13:05 · Vendedor Exemplo passou Aluno Exemplo (Colégio Exemplo) para negociando (PR)<br />12:48 · Vendedor Exemplo marcou retorno de Aluna Exemplo para 28/12 (PR)</p>
+        <button class="b v">✓ Marcar como visto</button> <button class="b">Fechar</button>
+      </section>
+      <section class="tela">
+        <h2>Ver a semana · Vendedor Exemplo</h2>
+        <p class="n">Últimos 7 dias · total 9h50</p>
+        <table style="width:100%;border-collapse:collapse;font-size:15px" cellpadding="8">
+          <tr style="text-align:left;color:#6b6670"><th>Dia</th><th>Tempo</th><th>Das · até</th><th>Onde</th><th>Ações</th></tr>
+          <tr style="border-top:1px solid #dedadb"><td>Ter 22/12</td><td><b>2h40</b></td><td>09:12 · 13:05</td><td>PR, Instituições</td><td>11</td></tr>
+          <tr style="border-top:1px solid #dedadb"><td>Seg 21/12</td><td><b>sem uso</b></td><td>-</td><td>-</td><td>0</td></tr>
+          <tr style="border-top:1px solid #dedadb"><td>Dom 20/12</td><td><b>1h20</b></td><td>10:20 · 13:10</td><td>PR</td><td>2</td></tr>
+          <tr style="border-top:1px solid #dedadb"><td>Sáb 19/12</td><td><b>1h05</b></td><td>20:00 · 21:05</td><td>PR</td><td>6</td></tr>
+        </table>
+        <div class="cx">Conta só o tempo com o app aberto na tela e a pessoa mexendo. Parou 5 minutos, para de contar. Conversa feita no WhatsApp e visita na rua não entram.</div>
+        <p class="n">Números de exemplo. O tempo começa a contar no dia em que for publicado.</p>
+      </section>
+    </div>
+  </body>
+</html>
