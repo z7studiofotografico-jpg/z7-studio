@@ -83,7 +83,7 @@ export async function refreshStats() {
       )
     );
     numerosPR.fila = cs.reduce((a, c) => a + c.data().count, 0);
-    set("rFilaTxt", ` Na fila: ${numerosPR.fila} aluno${numerosPR.fila === 1 ? "" : "s"}.`);
+    set("rsFila", numerosPR.fila);
   } catch (e) {
     console.warn(e);
   }
@@ -105,6 +105,8 @@ export async function refreshLote() {
   const equipe = !C.isAdmin;
   const esc = $("rLote") && $("rLote").querySelector(".lote-esc");
   if (esc) esc.hidden = equipe;
+  const fila = $("rsFila") && $("rsFila").closest(".stat");
+  if (fila) fila.hidden = equipe;
   try {
     const c = await FS.getCountFromServer(
       FS.query(

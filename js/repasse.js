@@ -250,15 +250,16 @@ function mount() {
   v.append(g);
 
   const st = el("section", "stats stats-pr");
-  // (22/12/2026, pedido do Adriano) saíram Negociando, Na fila e Provável venda (os números já estão nas abas e no
-  // quadro do lote); no lugar, o WhatsApp em uso, que ficava grande em cima do colégio
-  st.innerHTML = `<div class="stat"><span class="lnum" id="rLoteNum" hidden></span><small>📱 WhatsApp em uso</small></div>
+  // (22/12/2026, pedido do Adriano) saíram Negociando e Provável venda (os números já estão nas abas); "Na fila" virou
+  // "Alunos para passar"; e o WhatsApp em uso, que ficava grande em cima do colégio, veio para cá
+  st.innerHTML = `<div class="stat stat-whats"><span class="lnum" id="rLoteNum" hidden></span><small>📱 WhatsApp em uso</small></div>
+    <div class="stat"><b id="rsFila">–</b><small>Alunos para passar</small></div>
     <div class="stat won"><b id="rsMes">–</b><small>Vendido no mês</small></div>`;
   v.append(st);
 
   const lote = el("div", "lote");
   lote.id = "rLote";
-  lote.innerHTML = `<div><b>Seu lote de hoje</b><span id="rLoteTxt">…</span><span id="rFilaTxt"></span><p class="wait" id="rLoteAviso" hidden></p></div>
+  lote.innerHTML = `<div><b>Seu lote de hoje</b><span id="rLoteTxt">…</span><p class="wait" id="rLoteAviso" hidden></p></div>
     <div class="lote-esc"><div class="quick"><select id="rLoteEscola" aria-label="Escola do lote"><option value="">Escolha o colégio…</option></select></div>
     <div class="quick" id="rFerColegio" hidden>
       <button class="btn btn-sm" id="rPassarCol" type="button">📤 Passar alunos<span class="so-pc">&nbsp;do colégio</span></button>
@@ -366,6 +367,8 @@ function mount() {
   // números do topo levam para a lista deles
   const irPara = (id, fn) => clicavel($(id).closest(".stat"), fn, "Ver a lista");
   irPara("rsMes", () => import("./vendas-mes.js").then(m => m.abrirVendasMes(vendasMes, linha)).catch(e => C.handleErr(e)));
+  // os que ainda não foram passados: quem são, por colégio (com "Passar o colégio inteiro")
+  irPara("rsFila", () => import("./fila-colegios.js").then(m => m.abrirFilaPorColegio(depoisDaLista)).catch(e => C.handleErr(e)));
   try {
     if (!localStorage.getItem("z7rguide")) g.open = true;
     g.addEventListener("toggle", () => {
@@ -763,7 +766,7 @@ export function relatorioPR() {
         titulo: "Números",
         kpis: [
           ["Negociando", numerosPR.negociando],
-          ["Na fila", numerosPR.fila],
+          ["Alunos para passar", numerosPR.fila],
           ["Provável venda", numerosPR.provavel],
           ["Vendido no mês", txt("rsMes")]
         ]

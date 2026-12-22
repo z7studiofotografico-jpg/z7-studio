@@ -1258,9 +1258,16 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
     // PR: admin confere a venda feita pelo vendedor
     await ir(pg, "#pr");
     await calmo(pg);
-    // (22/12/2026) os quadros Negociando, Na fila e Provável venda saíram; a fila fica escrita no quadro do lote
-    ok(!(await pg.locator("#rsHoje, #rsFila, #rsInt").count()), "saíram os 3 quadros de números");
-    ok(/Na fila: \d+ aluno/.test(await pg.textContent("#rLote")), "o quadro do lote diz quantos estão na fila");
+    // (22/12/2026) saíram os quadros Negociando e Provável venda; "Na fila" virou "Alunos para passar"
+    ok(!(await pg.locator("#rsHoje, #rsInt").count()), "saíram os quadros Negociando e Provável venda");
+    await pg.locator(".stat", { hasText: "Alunos para passar" }).click();
+    const fila = pg.locator(".sheet").filter({ hasText: "Alunos para passar, por colégio" });
+    await fila.getByText("COLEGIO ALFA").first().waitFor({ timeout: 8000 });
+    ok(
+      /\d+ alunos/.test(await fila.textContent()) && (await fila.getByRole("button", { name: /Passar o colégio inteiro/ }).count()) > 0,
+      "Alunos para passar: abre por colégio com Passar o colégio inteiro"
+    );
+    await fila.getByRole("button", { name: "Fechar" }).click();
     // "Vendido no mês": tocar abre as vendas do mês (quadro por vendedor e a lista do dia)
     await pg.locator("#rsMes").click();
     const vm = pg.locator(".sheet").filter({ hasText: "Vendas de" });
@@ -1894,7 +1901,7 @@ await cenario("Pedro (vendedor: Linha de Frente, Agendamento, Instituições)", 
     ok(!/Outra Da Ana/i.test(await pg.textContent("#rList")), "Para hoje da equipe: só os contatos dela (o da Ana não aparece)");
     // (19/11/2026) a equipe não separa da fila: só o Adriano passa os alunos para ela
     ok(await pg.locator("#rPassarCol").isHidden(), "equipe não vê o botão de passar alunos da fila");
-    ok(!/Na fila/.test(await pg.textContent("#rLote")), "equipe não vê a fila");
+    ok(await pg.locator("#rsFila").isHidden(), "equipe não vê a fila");
     ok(/o Adriano separa para você/.test(await pg.textContent("#rLote")), "avisa que o Adriano separa os alunos");
     // "+ Aluno" no PR, sem planilha: entra separado para quem incluiu
     let fa = await incluirAluno(pg, { nome: "Paulo Manual", colegio: "Colegio Alfa", tel: "21933332222", contato: "Marta" });
