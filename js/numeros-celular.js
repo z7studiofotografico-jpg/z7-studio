@@ -3,10 +3,10 @@
 // o WhatsApp certo do número em uso (o do seletor 📱 da tela): assim ninguém manda pelo número errado.
 // Funciona no Android. No iPhone não dá para escolher o app pelo link: o app só lembra qual número usar.
 // A marcação fica só neste aparelho (cada celular tem os seus apps).
-import { el } from "./ui.js";
+import { el, wa } from "./ui.js";
 import * as U from "./util.js";
 import { FRENTES, fmtTel, opcoesWhats } from "./numeros.js";
-import { whatsAtivo } from "./numeros-tela.js";
+import { whatsAtivo, pintarSeletor } from "./numeros-tela.js";
 
 export const APPS = {
   whatsapp: { nome: "WhatsApp", pacote: "com.whatsapp" },
@@ -85,6 +85,32 @@ export function secaoNesteCelular(C, box) {
     r.append(el("label", null, fmtTel(n)), s);
     box.append(r);
   });
+}
+
+// Abre a conversa pelo número em uso nesta frente. No Android com o app marcado em Ajustes, abre direto o WhatsApp
+// certo; no computador e no iPhone o link não escolhe o número: o app lembra qual usar.
+export function waPelo(C, frente, tel, msg) {
+  const n = whatsAtivo(C, frente);
+  const app = n && ehAndroid() ? appDoNumero(C, n) : "";
+  let d = String(tel || "").replace(/\D/g, "");
+  if (d.length === 10 || d.length === 11) d = "55" + d;
+  const url = app && d ? linkNoApp(`https://wa.me/${d}?text=${encodeURIComponent(msg)}`, app) : "";
+  if (url) {
+    U.toast(`Abrindo no ${APPS[app].nome} · ${fmtTel(n)}`);
+    (window.__abrirLink || (u => (location.href = u)))(url);
+    return true;
+  }
+  if (!wa(tel, msg, U.toast)) return false;
+  if (opcoesWhats(C, frente).length > 1) U.toast(`Confira: mande pelo WhatsApp ${fmtTel(n)}`);
+  return true;
+}
+// O quadro "📱 Enviar pelo WhatsApp [ número ▾ ]" da Central de Entregas e da janela da entrega
+export function quadroEntrega(C) {
+  const q = el("div", "entrega-whats");
+  const s = el("span");
+  q.append(el("b", null, "📱 Enviar pelo WhatsApp"), s);
+  pintarSeletor(s, C, "entrega", true);
+  return q;
 }
 
 // A frente da tela aberta (o seletor 📱 visível diz qual é)
