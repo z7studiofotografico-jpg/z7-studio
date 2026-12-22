@@ -1258,15 +1258,9 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
     // PR: admin confere a venda feita pelo vendedor
     await ir(pg, "#pr");
     await calmo(pg);
-    // "Na fila": tocar abre quem são, por colégio, com o botão de passar o colégio inteiro
-    await pg.locator("#rsFila").click();
-    const fila = pg.locator(".sheet").filter({ hasText: "Na fila: por colégio" });
-    await fila.getByText("COLEGIO ALFA").first().waitFor({ timeout: 8000 });
-    ok(
-      /\d+ alunos/.test(await fila.textContent()) && (await fila.getByRole("button", { name: /Passar o colégio inteiro/ }).count()) > 0,
-      "Na fila: abre por colégio com Passar o colégio inteiro"
-    );
-    await fila.getByRole("button", { name: "Fechar" }).click();
+    // (22/12/2026) os quadros Negociando, Na fila e Provável venda saíram; a fila fica escrita no quadro do lote
+    ok(!(await pg.locator("#rsHoje, #rsFila, #rsInt").count()), "saíram os 3 quadros de números");
+    ok(/Na fila: \d+ aluno/.test(await pg.textContent("#rLote")), "o quadro do lote diz quantos estão na fila");
     // "Vendido no mês": tocar abre as vendas do mês (quadro por vendedor e a lista do dia)
     await pg.locator("#rsMes").click();
     const vm = pg.locator(".sheet").filter({ hasText: "Vendas de" });
@@ -1900,7 +1894,7 @@ await cenario("Pedro (vendedor: Linha de Frente, Agendamento, Instituições)", 
     ok(!/Outra Da Ana/i.test(await pg.textContent("#rList")), "Para hoje da equipe: só os contatos dela (o da Ana não aparece)");
     // (19/11/2026) a equipe não separa da fila: só o Adriano passa os alunos para ela
     ok(await pg.locator("#rPassarCol").isHidden(), "equipe não vê o botão de passar alunos da fila");
-    ok(await pg.locator("#rsFila").isHidden(), "equipe não vê a fila");
+    ok(!/Na fila/.test(await pg.textContent("#rLote")), "equipe não vê a fila");
     ok(/o Adriano separa para você/.test(await pg.textContent("#rLote")), "avisa que o Adriano separa os alunos");
     // "+ Aluno" no PR, sem planilha: entra separado para quem incluiu
     let fa = await incluirAluno(pg, { nome: "Paulo Manual", colegio: "Colegio Alfa", tel: "21933332222", contato: "Marta" });
@@ -2616,7 +2610,7 @@ await cenario("WhatsApp de trabalho (empresa x equipe, troca com autorização)"
     // equipe: PR mostra o próprio número; pede troca em Ajustes
     const { pg, erros, store } = await abrir(PEDRO, comNumero());
     await ir(pg, "#pr");
-    ok(/Use o WhatsApp \(21\) 95555-0000/.test(await pg.textContent("#rLoteNum")), "equipe: PR mostra o próprio WhatsApp de trabalho");
+    ok(/\(21\) 95555-0000/.test(await pg.textContent("#rLoteNum")), "equipe: PR mostra o próprio WhatsApp de trabalho");
     await ir(pg, "#home");
     await pg.click("#btnPrices");
     await pg.getByRole("button", { name: "📱 Pedir troca de número" }).click();
@@ -4388,13 +4382,19 @@ await cenario("Sem botões repetidos: passar parte da fila, para a equipe ou par
         const m = await pg.evaluate(() => {
           const r = s => [...document.querySelectorAll(s)].map(e => e.getBoundingClientRect());
           const bts = r("#rFerColegio .btn");
-          const campos = r("#rLote .lnum select, #rLoteEscola, #rFerColegio");
+          const campos = r(innerWidth < 760 ? "#rLoteEscola, #rLote .sel-busca, #rFerColegio" : "#rFerColegio");
           const igual = v => Math.max(...v) - Math.min(...v) < 1.5;
           const cabe = [...document.querySelectorAll("#rFerColegio .btn")].every(b => b.scrollWidth <= b.clientWidth + 1);
           return { bts: bts.length, tam: igual(bts.map(b => b.width)) && igual(bts.map(b => b.height)), cabe, borda: igual(campos.map(c => c.left)) && igual(campos.map(c => c.right)), campos: campos.map(c => [c.left, c.right]) };
         });
         ok(m.bts === 4 && m.tam && m.cabe && m.borda, "lote alinhado em " + w + " px " + JSON.stringify(m));
-        if (process.env.FOTOS) await pg.locator("#rLote").screenshot({ path: process.env.FOTOS + "/lote-" + w + ".png" });
+        if (process.env.FOTOS) {
+          await pg.evaluate(() => (document.querySelector("#rGuide").open = false));
+          await pg.addStyleTag({ content: "header{position:static!important}#rPedidos{display:none!important}" });
+          await calmo(pg);
+          const [t, f] = await Promise.all(["#rSegs", "#rChips"].map(x => pg.locator(x).evaluate(e => { const r = e.getBoundingClientRect(); return [r.top + scrollY, r.bottom + scrollY]; })));
+          await pg.screenshot({ path: process.env.FOTOS + "/lote-" + w + ".png", fullPage: true, clip: { x: 0, y: t[0] - 8, width: w, height: f[1] - t[0] + 16 } });
+        }
         if (w === 1280) await pg.setViewportSize({ width: 420, height: 900 });
       }
     await pg.locator("#rPassarCol").click();

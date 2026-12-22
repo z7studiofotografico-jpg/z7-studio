@@ -79,7 +79,16 @@ const linha = it =>
     selo: x => (!ehFormatura() && vendaDe(x) !== "pr" ? `${ICONE_KIT[vendaDe(x)]} ${NOME_VENDA[vendaDe(x)]}` : ""),
     selecao: selMass && selMass.paraLinha()
   });
-import { refreshStats, refreshLote, loadMeta, pintarEscolas, escolaEscolhida, gruposPR, nomesDoCadastro } from "./repasse-lote.js";
+import {
+  refreshStats,
+  numerosPR,
+  refreshLote,
+  loadMeta,
+  pintarEscolas,
+  escolaEscolhida,
+  gruposPR,
+  nomesDoCadastro
+} from "./repasse-lote.js";
 export { ETAPAS } from "./repasse-estado.js";
 let unsubList = null,
   mounted = false,
@@ -237,19 +246,19 @@ function mount() {
     <li>Cada cartão mostra <b>para quem mandar</b> (mãe, pai ou aluno) e a mensagem pronta. O 1º contato só pede permissão para mandar a prévia.</li>
     <li>Respondeu que quer ver? Toque em <b>Quer ver a prévia</b>, depois em <b>🖼️ Prévia</b>: arraste a foto do aluno e o app monta o kit pronto para enviar.</li>
     <li><b>Pagou?</b> Toque em <b>Pagou</b>. O cartão pede para <b>confirmar o endereço</b> (ou agendar a retirada no estúdio) e vai para <b>Entregar</b>, separado por cidade e bairro para montar a rota.</li>
-    <li>Use o <b>WhatsApp mostrado no quadro do lote (📱)</b>: a equipe usa os próprios números de trabalho; o seletor troca por outro já liberado (ex.: o cliente bloqueou). O aviso de contatos por dia muda em ⚙️ Ajustes.</li></ol>`;
+    <li>Use o <b>WhatsApp mostrado no topo (📱)</b>: a equipe usa os próprios números de trabalho; o seletor troca por outro já liberado (ex.: o cliente bloqueou). O aviso de contatos por dia muda em ⚙️ Ajustes.</li></ol>`;
   v.append(g);
 
-  const st = el("section", "stats");
-  st.innerHTML = `<div class="stat today"><b id="rsHoje">–</b><small>Negociando</small></div>
-    <div class="stat"><b id="rsFila">–</b><small>Na fila</small></div>
-    <div class="stat"><b id="rsInt">–</b><small>Provável venda</small></div>
+  const st = el("section", "stats stats-pr");
+  // (22/12/2026, pedido do Adriano) saíram Negociando, Na fila e Provável venda (os números já estão nas abas e no
+  // quadro do lote); no lugar, o WhatsApp em uso, que ficava grande em cima do colégio
+  st.innerHTML = `<div class="stat"><span class="lnum" id="rLoteNum" hidden></span><small>📱 WhatsApp em uso</small></div>
     <div class="stat won"><b id="rsMes">–</b><small>Vendido no mês</small></div>`;
   v.append(st);
 
   const lote = el("div", "lote");
   lote.id = "rLote";
-  lote.innerHTML = `<div><b>Seu lote de hoje</b><span id="rLoteTxt">…</span><small class="lnum" id="rLoteNum" hidden></small><p class="wait" id="rLoteAviso" hidden></p></div>
+  lote.innerHTML = `<div><b>Seu lote de hoje</b><span id="rLoteTxt">…</span><span id="rFilaTxt"></span><p class="wait" id="rLoteAviso" hidden></p></div>
     <div class="lote-esc"><div class="quick"><select id="rLoteEscola" aria-label="Escola do lote"><option value="">Escolha o colégio…</option></select></div>
     <div class="quick" id="rFerColegio" hidden>
       <button class="btn btn-sm" id="rPassarCol" type="button">📤 Passar alunos<span class="so-pc">&nbsp;do colégio</span></button>
@@ -356,11 +365,7 @@ function mount() {
   };
   // números do topo levam para a lista deles
   const irPara = (id, fn) => clicavel($(id).closest(".stat"), fn, "Ver a lista");
-  irPara("rsHoje", () => openTab("negociando"));
-  irPara("rsInt", () => openTab("interessados"));
   irPara("rsMes", () => import("./vendas-mes.js").then(m => m.abrirVendasMes(vendasMes, linha)).catch(e => C.handleErr(e)));
-  // a fila: quem são, separados por colégio (com "Passar o colégio inteiro")
-  irPara("rsFila", () => import("./fila-colegios.js").then(m => m.abrirFilaPorColegio(depoisDaLista)).catch(e => C.handleErr(e)));
   try {
     if (!localStorage.getItem("z7rguide")) g.open = true;
     g.addEventListener("toggle", () => {
@@ -757,9 +762,9 @@ export function relatorioPR() {
       {
         titulo: "Números",
         kpis: [
-          ["Negociando", txt("rsHoje")],
-          ["Na fila", txt("rsFila")],
-          ["Provável venda", txt("rsInt")],
+          ["Negociando", numerosPR.negociando],
+          ["Na fila", numerosPR.fila],
+          ["Provável venda", numerosPR.provavel],
           ["Vendido no mês", txt("rsMes")]
         ]
       },

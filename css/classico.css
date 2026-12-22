@@ -1399,7 +1399,6 @@ html body .btn.btn-laranja.btn-laranja:not(.btn-primary):not(.btn-verde):hover {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
-#rLote .lnum select,
 #rLoteEscola,
 #rLote .sel-busca {
   display: block;
@@ -1407,9 +1406,6 @@ html body .btn.btn-laranja.btn-laranja:not(.btn-primary):not(.btn-verde):hover {
   max-width: none;
   min-width: 0;
   margin: 0;
-}
-#rLote .lnum select {
-  margin-top: 4px;
 }
 #rLote .sel-busca input {
   text-overflow: ellipsis;
@@ -1437,6 +1433,12 @@ html body .btn.btn-laranja.btn-laranja:not(.btn-primary):not(.btn-verde):hover {
   #rFerColegio:not([hidden]) {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+  /* o colégio e a procura na mesma linha */
+  #rLote .lote-esc > .quick:first-child {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
   #rFerColegio .btn {
     gap: 0;
   }
@@ -1446,4 +1448,24 @@ html body .btn.btn-laranja.btn-laranja:not(.btn-primary):not(.btn-verde):hover {
   #rFerColegio .so-pc {
     display: inline;
   }
+}
+/* o topo do PR: o WhatsApp em uso e o vendido no mês, lado a lado */
+.stats-pr {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.stats-pr .lnum {
+  display: block;
+  margin: 0;
+}
+.stats-pr .whats select,
+.stats-pr .whats b {
+  max-width: 100%;
+  margin: 0;
+  padding: 2px 4px 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: clamp(0.95rem, 4.2vw, 1.25rem);
+  font-weight: 700;
+  cursor: pointer;
 }

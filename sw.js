@@ -168,7 +168,6 @@ const SHELL = [
   "./js/contrato-colegio-regras.js",
   "./js/lista-compacta.js",
   "./js/funil-mensagens.js",
-  "./js/fila-colegios.js",
   "./js/fichas.js",
   "./js/pessoa-janela.js",
   "./js/janela-aluno.js",

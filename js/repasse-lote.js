@@ -29,6 +29,8 @@ import {
 } from "./repasse-estado.js";
 import { contarFases } from "./pr-fases.js";
 
+// os números que o relatório do PR mostra (na tela, eles estão nas abas e no quadro do lote)
+export const numerosPR = { negociando: "–", fila: "–", provavel: "–" };
 export async function refreshStats() {
   const today = U.todayStr(),
     mes = today.slice(0, 8) + "01";
@@ -62,8 +64,8 @@ export async function refreshStats() {
       docs(h).filter(x => !C.isAdmin || meuOuLivre(x)),
       today
     );
-    set("rsHoje", fases.negociando.n);
-    set("rsInt", fases.interessados.n);
+    numerosPR.negociando = fases.negociando.n;
+    numerosPR.provavel = fases.interessados.n;
     const doMes = m.docs
       .map(d => Object.assign({ id: d.id }, d.data()))
       .filter(noSeg)
@@ -80,10 +82,8 @@ export async function refreshStats() {
         FS.getCountFromServer(FS.query(col, FS.where("etapa", "==", "NA FILA"), ...(a ? [FS.where("ano", "==", a)] : baseSeg())))
       )
     );
-    set(
-      "rsFila",
-      cs.reduce((a, c) => a + c.data().count, 0)
-    );
+    numerosPR.fila = cs.reduce((a, c) => a + c.data().count, 0);
+    set("rFilaTxt", ` Na fila: ${numerosPR.fila} aluno${numerosPR.fila === 1 ? "" : "s"}.`);
   } catch (e) {
     console.warn(e);
   }
@@ -100,13 +100,11 @@ export function anosRepasse() {
 }
 export async function refreshLote() {
   // qual WhatsApp usar: o da empresa (admin) ou os da própria pessoa (equipe); aparece mesmo sem internet para contar
-  pintarSeletor($("rLoteNum"), C, seg);
+  pintarSeletor($("rLoteNum"), C, seg, true);
   // (19/11/2026) só o Adriano separa alunos da fila; a equipe trabalha os que ele passou para ela
   const equipe = !C.isAdmin;
   const esc = $("rLote") && $("rLote").querySelector(".lote-esc");
   if (esc) esc.hidden = equipe;
-  const fila = $("rsFila") && $("rsFila").closest(".stat");
-  if (fila) fila.hidden = equipe;
   try {
     const c = await FS.getCountFromServer(
       FS.query(
@@ -122,7 +120,7 @@ export async function refreshLote() {
       ? (n ? ` ${n} aluno${n > 1 ? "s" : ""} novo${n > 1 ? "s" : ""} hoje.` : "") + " Os alunos novos o Adriano separa para você."
       : n
         ? ` ${n} separado${n > 1 ? "s" : ""} hoje.`
-        : " Escolha o colégio e passe os alunos para a equipe ou para você.";
+        : " Escolha o colégio e passe os alunos.";
     $("rLoteAviso").hidden = true;
     $("rLote").classList.remove("lote-aviso");
   } catch (e) {
