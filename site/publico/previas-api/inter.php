@@ -79,6 +79,9 @@ $id = substr(preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($_POST['id'] ?? ''))
 $n = (int) ($_POST['n'] ?? 0);
 // (03/12/2026) parcelas atrasadas juntas: q parcelas a partir da n (o robô registra todas)
 $q = max(1, min(36, (int) ($_POST['q'] ?? 1)));
+// (22/12/2026) os vencimentos das parcelas que esta cobrança paga: o robô acha as parcelas por eles (mês fora da ordem)
+$vs = array_slice(array_values(array_filter(explode(',', (string) ($_POST['vs'] ?? '')), fn($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $v))), 0, 36);
+$fora = !empty($_POST['fora']) && $vs;
 $valor = (int) ($_POST['valor'] ?? 0);
 if (!in_array($acao, ['pix', 'boleto'], true) || !in_array($col, Z7I_COLS, true) || !$id) z7_resposta(400, ['erro' => 'Pedido inválido.']);
 if ($valor < 100 || $valor > 2000000) z7_resposta(400, ['erro' => 'Valor inválido.']);
@@ -87,7 +90,7 @@ $hoje = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-
 // (03/12/2026) o vencimento que a equipe escolheu (hoje até 60 dias); sem ele, o boleto vence em 3 dias e o Pix em 24 h
 $vencPed = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($_POST['venc'] ?? '')) && $_POST['venc'] >= $hoje
   && $_POST['venc'] <= (new DateTime($hoje))->modify('+60 days')->format('Y-m-d') ? (string) $_POST['venc'] : '';
-$chave = substr(sha1("$col|$id|$acao|$valor|$n" . ($q > 1 ? "|$q" : '') . ($vencPed ? "|$vencPed" : '')), 0, 24);
+$chave = substr(sha1("$col|$id|$acao|$valor|$n" . ($q > 1 ? "|$q" : '') . ($vencPed ? "|$vencPed" : '') . ($fora ? '|' . implode(',', $vs) : '')), 0, 24);
 $ja = z7i_ler($chave);
 
 if ($acao === 'pix') {
@@ -109,7 +112,7 @@ if ($acao === 'pix') {
     'solicitacaoPagador' => $desc,
   ], $tok);
   if ($st >= 300 || empty($r['pixCopiaECola'])) z7_resposta(502, ['erro' => 'O Inter não gerou o Pix agora. Tente de novo.', 'detalhe' => $st . ' ' . $er]);
-  $d = ['tipo' => 'pix', 'ref' => $txid, 'col' => $col, 'id' => $id, 'n' => $n, 'q' => $q, 'valor' => $valor, 'pix' => $r['pixCopiaECola'], 'linha' => '', 'venc' => $vencPed ?: $hoje, 't' => time()];
+  $d = ['tipo' => 'pix', 'ref' => $txid, 'col' => $col, 'id' => $id, 'n' => $n, 'q' => $q, 'vs' => $vs, 'valor' => $valor, 'pix' => $r['pixCopiaECola'], 'linha' => '', 'venc' => $vencPed ?: $hoje, 't' => time()];
   z7i_gravar($chave, $d);
   z7_resposta(200, $d);
 }
@@ -166,7 +169,7 @@ for ($i = 0; $i < 10 && !$linha; $i++) {
   $linha = $d2['boleto']['linhaDigitavel'] ?? '';
   $pix = $d2['pix']['pixCopiaECola'] ?? '';
 }
-$d = ['tipo' => 'boleto', 'ref' => $seu, 'codigo' => $cod, 'col' => $col, 'id' => $id, 'n' => $n, 'q' => $q, 'valor' => $valor, 'pix' => $pix, 'linha' => $linha, 'venc' => $venc, 't' => time()];
+$d = ['tipo' => 'boleto', 'ref' => $seu, 'codigo' => $cod, 'col' => $col, 'id' => $id, 'n' => $n, 'q' => $q, 'vs' => $vs, 'valor' => $valor, 'pix' => $pix, 'linha' => $linha, 'venc' => $venc, 't' => time()];
 z7i_gravar($chave, $d);
 if (!$linha) z7_resposta(202, $d + ['aviso' => 'O boleto foi gerado e o banco ainda está preparando a linha. Toque de novo em 1 minuto.']);
 z7_resposta(200, $d);

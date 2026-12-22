@@ -116,6 +116,8 @@ export async function cobrarInter(C, alvo0, tipo) {
     id: alvo.id,
     n: alvo.n || "",
     q: alvo.q > 1 ? alvo.q : "",
+    vs: (alvo.vs || []).join(","), // os vencimentos das parcelas pagas (a baixa acha as parcelas por eles)
+    fora: alvo.fora ? 1 : "", // um mês fora da ordem: é outra cobrança, mesmo com o mesmo valor
     venc: alvo.venc || "",
     valor: Math.round(valor * 100),
     desc: alvo.desc || "Z7 Studio"

@@ -10,9 +10,13 @@ import {
   corpoCobranca,
   faltaParaEmitir,
   textoPagarInter,
-  formaInter
+  formaInter,
+  registrarParcelas,
+  cobrancaJaPaga,
+  vencsDaCobranca
 } from "../js/inter-regras.js";
-import { patchParcela } from "../js/pagamentos-site.js";
+import { numeroDa, vencsAoMudar } from "../js/regras.js";
+import { patchParcela, parcelasPagas } from "../js/pagamentos-site.js";
 
 const base = { nome: "MARIA DA SILVA", cpf: "529.982.247-25", valor: 300, parcelas: 3, primeiroVenc: "2026-12-10", status: "ativo" };
 
@@ -29,6 +33,7 @@ test("gera a próxima parcela só dentro da janela de 10 dias", () => {
   const p = parcelaParaEmitir(base, "2026-12-01");
   assert.deepEqual(p, {
     n: 1,
+    num: 1,
     venc: "2026-12-10",
     vencOriginal: "2026-12-10",
     valor: 100,
@@ -166,7 +171,55 @@ test("pagou fora de ordem (Cora: nov e dez pagos, jul a out em aberto)", async (
   };
   assert.equal(esperadas(f, "2026-12-03") - 2, 4);
   assert.equal(proxVenc(f), "2026-07-05");
-  assert.equal(refParcelas(f, 3, 6), "Parcelas 3 a 6 de 8 · jul a out/2026");
+  assert.equal(refParcelas(f, 3, 6), "Parcelas 1 a 4 de 8 · jul a out/2026"); // o número do carnê
   const { atras } = opcoesParcelas(f, "2026-12-03");
   assert.equal(atras, 4);
+});
+
+test("um mês específico, fora da ordem: paga junho e continua devendo março (22/12/2026)", () => {
+  const f = {
+    valor: 410,
+    parcelas: 10,
+    primeiroVenc: "2026-11-05",
+    status: "ativo",
+    pagamentos: [1, 2, 3, 4].map(() => ({ data: "2026-12-10", valor: 41 })),
+    lembretes: [{ parcela: 5, etapa: "d-3" }],
+    cobInter: { n: 5, situacao: "A_RECEBER" }
+  };
+  const { ops, soltas } = opcoesParcelas(f, "2026-12-22");
+  assert.equal(ops.length, 6);
+  assert.deepEqual(
+    soltas.map(x => x.nums + " " + x.meses),
+    ["6 abr/2027", "7 mai/2027", "8 jun/2027", "9 jul/2027", "10 ago/2027"]
+  );
+  const jun = soltas[2];
+  assert.equal(refParcelas(jun.f, jun.de, jun.ate), "Parcela 8 de 10 · jun/2027");
+  const pago = { data: "2026-12-22", por: "x" };
+  const r = registrarParcelas(f, { vs: jun.vs, valor: 41, pago });
+  assert.equal(r.nums, "8");
+  assert.equal(r.patch.pagas, 5);
+  assert.equal(r.patch.proxVenc, "2027-03-05");
+  // a cobrança e o lembrete de março continuam sendo de março
+  assert.equal(r.patch["cobInter.cancelar"], undefined);
+  assert.equal(r.patch["cobInter.n"], 6);
+  assert.equal(r.patch.lembretes[0].parcela, 6);
+  const g = Object.assign({}, f, r.patch, { cobInter: { n: 6, situacao: "A_RECEBER" } });
+  assert.equal(numeroDa(g, 6), 5);
+  // Pix antigo de março (só com a posição 5) não é dado como pago; o de junho, sim; e junho não paga duas vezes
+  assert.equal(cobrancaJaPaga(g, { n: 5 }), false);
+  assert.equal(cobrancaJaPaga(g, { n: 5, vs: jun.vs }), true);
+  assert.equal(registrarParcelas(g, { vs: jun.vs, pago }).ja, true);
+  assert.equal(registrarParcelas(g, { vs: vencsDaCobranca(g, { n: 5 }), pago }).nums, "5");
+  // as próximas pulam a que já foi paga
+  const o4 = opcoesParcelas(g, "2026-12-22").ops[3];
+  assert.equal(refParcelas(g, o4.de, o4.ate), "Parcelas 5, 6, 7 e 9 de 10 · mar/2027, abr/2027, mai/2027 e jul/2027");
+  assert.equal(registrarParcelas(g, { q: 1, pago }).patch["cobInter.cancelar"], true);
+  // cartão do mês fora da ordem
+  const c = Object.assign({}, f, { linkParcelaRef: { n: 5, q: 1, valor: 41, vs: jun.vs } });
+  const pc = patchParcela(c, { transaction_nsu: "k", valor: 4100 }, "2026-12-22");
+  assert.equal(pc.vencs[4], "2027-06-05");
+  assert.equal(parcelasPagas(c, pc), "a parcela 8");
+  // mudou o 1º vencimento: a paga continua sendo a 8ª
+  assert.equal(vencsAoMudar(g, "2026-11-10", 10)[4], "2027-06-10");
+  assert.equal(vencsAoMudar(g, "2026-11-05", 7), null);
 });

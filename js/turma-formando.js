@@ -1,14 +1,29 @@
 // Turma: o formulário do formando (novo, editar, venda depois das fotos) e o ID do aluno na turma.
 // T = a turma aberta (inst, lista de formandos, opções), montada em turma.js.
 import { comAlteracao } from "./alteracoes.js";
-import { lerReais, brl, dividir, pagamentosDe, pagasDe, recebido, proxVenc, ehKit01, ativo, FORMAS } from "./regras.js";
+import {
+  numeroDa,
+  vencsDe,
+  vencsAoMudar,
+  nParcelas,
+  lerReais,
+  brl,
+  dividir,
+  pagamentosDe,
+  pagasDe,
+  recebido,
+  proxVenc,
+  ehKit01,
+  ativo,
+  FORMAS
+} from "./regras.js";
 import { kitsDe, plano, ehAdesao, anoDaTurma, vendaSugerida, proximoVenc, devolucao, DEVOLVE_DESISTENCIA } from "./contrato.js";
 import { el, title, field, inp, inpReais, sel, sheet, botoes, blocosDesde } from "./ui.js";
 import { PESSOAS, soTel, pessoasDoAluno, contatosEditados } from "./entrega-pessoas.js";
 import * as U from "./util.js";
 import { siglaDe, siglaUsada, reservarCodigo, comAno, avisoTel, codigoBusca } from "./aluno-id.js";
 import { lerCep, mostrarCep, buscarCep } from "./cep.js";
-import { cpfValido, soDigitos } from "./inter-regras.js";
+import { cpfValido, soDigitos, mudarOrdem } from "./inter-regras.js";
 import { BECAS, TAMANHOS, FAIXAS, CAPELOS, COM_MENOS_LONGA, semTamanho, ligarTamanhoUnico } from "./becas-estoque.js";
 let C, FS, db;
 const n0 = v => Number(v) || 0;
@@ -47,8 +62,15 @@ async function desfazerPagamento(f) {
     const s = await tx.get(ref);
     const atual = Object.assign({ id: f.id }, s.data());
     const lst = pagamentosDe(atual).slice(0, -1),
-      novo = Object.assign({}, atual, { pagamentos: lst });
-    tx.update(ref, { pagamentos: lst, pagas: lst.length, proxVenc: proxVenc(novo), atualizadoEm: new Date().toISOString() });
+      novo = Object.assign({}, atual, { pagamentos: lst }),
+      patch = { pagamentos: lst, pagas: lst.length };
+    // (22/12/2026) quem pagou fora da ordem: a parcela desfeita volta para o lugar dela, pela data
+    if (Array.isArray(atual.vencs)) {
+      const v = vencsDe(atual);
+      patch.vencs = novo.vencs = [...v.slice(0, lst.length), ...v.slice(lst.length).sort()];
+      Object.assign(patch, mudarOrdem(atual, novo));
+    }
+    tx.update(ref, Object.assign(patch, { proxVenc: proxVenc(novo), atualizadoEm: new Date().toISOString() }));
   });
   U.toast("Último pagamento desfeito");
 }
@@ -284,7 +306,7 @@ export function formFormando(ctx, T, f, preset) {
       box.textContent =
         "Pagamentos: " +
         pagamentosDe(f)
-          .map((pg, i) => `${i + 1}ª ${brl(pg.valor)} em ${pg.data ? U.fmtDate(pg.data) : "—"}`)
+          .map((pg, i) => `${numeroDa(f, i + 1)}ª ${brl(pg.valor)} em ${pg.data ? U.fmtDate(pg.data) : "—"}`)
           .join(" · ");
       fp.append(box);
       if (adm) {
@@ -594,6 +616,8 @@ export function formFormando(ctx, T, f, preset) {
         if (f) {
           // os pagamentos não mudam aqui; recalcula só o próximo vencimento
           const pags = pagamentosDe(f);
+          if (Array.isArray(f.vencs) && (body.primeiroVenc !== (f.primeiroVenc || "") || P !== nParcelas(f)))
+            Object.assign(body, { vencs: vencsAoMudar(f, body.primeiroVenc, P), vencsAntes: null });
           await FS.updateDoc(
             FS.doc(db, "formandos", f.id),
             comAlteracao(

@@ -7,7 +7,7 @@
 //   • Ensaio do estúdio: o valor do ensaio feito
 // A forma é agrupada em Boleto / Pix / Cartão / Dinheiro / Outro (Link e Recorrente contam como Cartão).
 // Não mexe no cálculo do Dashboard: lê as fontes e monta a lista na hora, só para o admin.
-import { centavos, pagamentosDe, formaDe, esperadas, pagasDe, nParcelas, ativo, quitado } from "./regras.js";
+import { numeroDa, centavos, pagamentosDe, formaDe, esperadas, pagasDe, nParcelas, ativo, quitado } from "./regras.js";
 import { formaForm } from "./calc.js";
 import { ondeEsta } from "./contrato-colegio-regras.js";
 
@@ -61,7 +61,7 @@ export function coletarRecebimentos(fontes, hoje) {
         como: auto ? "Baixa automática" : "Incluído à mão",
         por: p.por || "",
         ref: p.transacao || "",
-        detalhe: `Parcela ${i + 1} de ${tot}`
+        detalhe: `Parcela ${numeroDa(f, i + 1)} de ${tot}`
       });
     });
   });

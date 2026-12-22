@@ -8,17 +8,16 @@ import { pedirData } from "./confirmar.js";
 import {
   brl,
   dividir,
-  pagamentosDe,
   pagasDe,
   nParcelas,
   quitado,
   atrasado as atrasadoEm,
   vencDa,
+  numeroDa,
   valorParcela,
   recebido,
   emAberto,
   somar,
-  proxVenc,
   ehKit01,
   ativo,
   multaJuros,
@@ -42,7 +41,7 @@ import * as U from "./util.js";
 import { ordemCodigo, avisoTel, telRelatorio, contatoRel } from "./aluno-id.js";
 import { abrirRelatorio } from "./relatorio.js";
 import { formFormando } from "./turma-formando.js";
-import { cobrancaAtual, textoPagarInter, aberta, dividirValor, refParcelas } from "./inter-regras.js";
+import { cobrancaAtual, textoPagarInter, aberta, registrarParcelas, refParcelas } from "./inter-regras.js";
 import { quemCobrar, caixaCobrar, linhaFaltam, escolherQuem, deQuem } from "./va-quem.js";
 import { montarSelecao } from "./selecao-massa.js";
 let C,
@@ -72,35 +71,20 @@ export async function registrarPagamento(ctx, f, o = {}) {
     const s = await tx.get(ref);
     if (!s.exists()) throw new Error("não encontrado");
     const atual = Object.assign({ id: f.id }, s.data());
-    if (quitado(atual)) return { ja: true, n: pagasDe(atual) };
-    const lst = pagamentosDe(atual).slice(),
-      n = lst.length + 1,
-      // (03/12/2026) várias parcelas de uma vez e/ou outro valor (negociação): cada parcela com a sua parte
-      q = Math.max(1, Math.min(Number(o.q) || 1, nParcelas(atual) - n + 1)),
-      valores = o.valor ? dividirValor(atual, n, q, o.valor) : [valorParcela(atual, n)];
-    valores.forEach(v => lst.push(Object.assign({ data: dataPag, valor: v, por: C.email || "" }, o.forma ? { forma: o.forma } : {})));
-    const novo = Object.assign({}, atual, { pagamentos: lst });
-    const ci = atual.cobInter;
-    tx.update(
-      ref,
-      Object.assign(
-        {
-          pagamentos: lst,
-          pagas: lst.length,
-          proxVenc: proxVenc(novo),
-          ultimoPag: dataPag,
-          atualizadoEm: new Date().toISOString()
-        },
-        // pagou por fora: a cobrança do Inter desta parcela é cancelada pelo robô (a família não paga duas vezes)
-        ci && ci.n >= n && ci.n < n + q && aberta(ci.situacao) ? { "cobInter.cancelar": true } : {}
-      )
-    );
-    return { n, q };
+    // (03/12/2026) várias parcelas de uma vez e/ou outro valor (negociação); (22/12/2026) ou um mês fora da ordem (o.vs)
+    const reg = registrarParcelas(atual, {
+      vs: o.vs,
+      q: o.q,
+      valor: o.valor,
+      pago: Object.assign({ data: dataPag, por: C.email || "" }, o.forma ? { forma: o.forma } : {})
+    });
+    if (!reg.ja) tx.update(ref, Object.assign(reg.patch, { atualizadoEm: new Date().toISOString() }));
+    return reg;
   });
   U.toast(
     r.ja
-      ? "Esse aluno já está quitado"
-      : `${r.q > 1 ? `Parcelas ${r.n} a ${r.n + r.q - 1}` : `Parcela ${r.n}`} de ${U.first(title(f.nome))} registrada` +
+      ? "Essa parcela já estava paga"
+      : `${r.q > 1 ? "Parcelas" : "Parcela"} ${r.nums} de ${U.first(title(f.nome))} registrada${r.q > 1 ? "s" : ""}` +
           (o.forma ? ` (${o.forma})` : "")
   );
 }
@@ -111,7 +95,7 @@ export async function pagaParcela(ctx, f) {
   usar(ctx);
   const { pedirParcelasValor } = await import("./va-pagar.js");
   const e = await pedirParcelasValor(f, { titulo: `✅ Parcela paga · ${U.first(title(f.nome))}`, ok: "Registrar", comData: true });
-  if (e) await registrarPagamento(ctx, f, { data: e.data, q: e.q, valor: e.valor });
+  if (e) await registrarPagamento(ctx, f, { data: e.data, q: e.q, vs: e.vs, valor: e.valor });
 }
 // Venda Antecipada: a parcela do boleto foi paga por Pix (com a data do Pix)
 export async function pagaPorPix(ctx, f) {
@@ -186,7 +170,7 @@ export function cobrarWa(ctx, f, et, para) {
   if (mj && mj.dias > 0 && !ci) pagar += `\n(O valor já inclui multa de 2% e juros de ${mj.dias} dia(s) de atraso.)`;
   const msg = msgCobranca({
     nome: title(para.nome || ""),
-    parcela: `${prox}/${nParcelas(f)}`,
+    parcela: `${numeroDa(f, prox)}/${nParcelas(f)}`,
     item,
     valor: brl(valorMostrar),
     venc: et && et.etapa === "d0" ? "hoje" : venc ? U.fmtDate(venc) : "",

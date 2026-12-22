@@ -18,6 +18,7 @@ import {
   nParcelas,
   quitado,
   vencDa,
+  numeroDa,
   valorParcela,
   ehKit01,
   fimDoMes
@@ -54,7 +55,6 @@ let C,
   erroFn = () => {};
 const $ = id => document.getElementById(id);
 const moeda = brl;
-
 export function init(ctx) {
   C = ctx;
   FS = ctx.FS;
@@ -467,10 +467,10 @@ function cobrancas(fs) {
     .map(f => ({ f, venc: vencDa(f, pagasDe(f) + 1) }))
     .sort((a, b) => a.venc.localeCompare(b.venc) || (a.f.nome || "").localeCompare(b.f.nome || ""));
 }
+const oVA = () => ({ C, forms, insts, abrirTurma, editar: editarFormando, ajuda });
 function renderCobrancas(corpo, cob) {
-  renderCobrancasVA(corpo, cob, { C, soHoje, mudarHoje: v => ((soHoje = v), render()), insts, abrirTurma, editar: editarFormando, ajuda });
+  renderCobrancasVA(corpo, cob, Object.assign(oVA(), { soHoje, mudarHoje: v => ((soHoje = v), render()) }));
 }
-
 function resumoInst(i, lst) {
   return {
     n: lst.length,
@@ -502,7 +502,7 @@ function renderContrato(corpo, tipo) {
   const fs = meusForms().filter(
     f => ids.has(f.instId) && ativo(f) && (!emdia || !atrasado(f)) && (todos || (adesao ? ehKit01(f) : !ehKit01(f)))
   );
-  renderAlunosVA(corpo, fs, { C, insts, abrirTurma, editar: editarFormando, ajuda }, tipo);
+  renderAlunosVA(corpo, fs, oVA(), tipo);
 }
 function renderTurmas(corpo) {
   const lst = minhasInsts();
@@ -837,7 +837,7 @@ async function relatorioFormaturas() {
             title(f.instNome),
             contatoRel(f.tel, f.email),
             f.kit || (ehKit01(f) ? "Kit 01" : "Kit"),
-            `${pagasDe(f) + 1}/${nParcelas(f)}`,
+            `${numeroDa(f, pagasDe(f) + 1)}/${nParcelas(f)}`,
             moeda(valorParcela(f, pagasDe(f) + 1)),
             U.fmtDate(venc)
           ])

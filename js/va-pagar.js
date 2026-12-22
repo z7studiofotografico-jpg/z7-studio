@@ -3,7 +3,7 @@
 // Cartão = link da InfinitePay só desta parcela (o código fica no formando em "linkParcela").
 // Todos dão baixa sozinhos: ninguém precisa marcar a parcela como paga.
 import { pagasDe, nParcelas, valorParcela, vencDa, quitado, brl, lerReais, somaDias, multaJuros } from "./regras.js";
-import { cobrancaAtual, textoPagarInter, opcoesParcelas, refParcelas } from "./inter-regras.js";
+import { cobrancaAtual, textoPagarInter, opcoesParcelas, refParcelas, numerosRef } from "./inter-regras.js";
 import { lerCep } from "./cep.js";
 import { API_SITE } from "./site-previas.js";
 import { codigoNovo } from "./link-previa.js";
@@ -33,13 +33,13 @@ async function copiar(txt, msg) {
 const MAX_DIAS = 60,
   MAX_CARTAO = 5000;
 
-const quaisParc = o => (o.q > 1 ? `das parcelas ${o.de} a ${o.ate}` : `da parcela ${o.de}`);
+const quaisParc = (f, de, ate) => `${ate > de ? "das parcelas" : "da parcela"} ${numerosRef(f, de, ate)}`;
 
 // (03/12/2026) de quais parcelas e quanto: para o Pix, o boleto e o "Parcela paga". Começa nas atrasadas (todas) ou
-// na do mês; o valor muda sozinho com as parcelas e dá para mudar à mão (negociação). Com comData, pede a data também.
+// na do mês; (22/12/2026) no fim da lista, um mês só, fora da ordem. O valor muda sozinho com as parcelas e dá para mudar à mão (negociação). Com comData, pede a data também.
 export function pedirParcelasValor(f, o = {}) {
   const hojeS = U.todayStr();
-  const { atras, ops } = opcoesParcelas(f, hojeS);
+  const { atras, ops, soltas } = opcoesParcelas(f, hojeS);
   if (!ops.length) return Promise.resolve(null);
   // ao gerar boleto/Pix (o.comVenc), o valor já leva a multa de 2% e os juros de 1%/mês das parcelas em atraso
   // (regra jurídica). No registro de dinheiro recebido (o.comData) fica o valor da tabela, pra digitar o que entrou.
@@ -47,7 +47,7 @@ export function pedirParcelasValor(f, o = {}) {
     if (!o.comVenc) return 0;
     let extra = 0;
     for (let n = x.de; n <= x.ate; n++) {
-      const vc = vencDa(f, n);
+      const vc = vencDa(x.f, n);
       if (vc && vc < hojeS) {
         const m = multaJuros(valorParcela(f, n), vc, hojeS);
         extra += m.multa + m.juros;
@@ -67,19 +67,30 @@ export function pedirParcelasValor(f, o = {}) {
               "p",
               "aviso-atraso",
               `⚠️ ${atras === 1 ? "1 parcela atrasada" : atras + " parcelas atrasadas"} (${
-                atras === 1 ? "a " + ops[0].de : ops[0].de + " a " + ops[atras - 1].ate
+                atras === 1 ? "a " + ops[0].nums : ops[atras - 1].nums
               } · ${ops[atras - 1].meses})`
             )
           );
         const s = sel(
           ops.map(x => [
             String(x.q),
-            `${x.q === 1 ? "Parcela " + x.de : "Parcelas " + x.de + " a " + x.ate} · ${x.meses} · ${brl(valorCom(x))}` +
+            `${x.q === 1 ? "Parcela " : "Parcelas "}${x.nums} · ${x.meses} · ${brl(valorCom(x))}` +
               (acrescimo(x) > 0 ? " (c/ multa e juros)" : "") +
               (atras > 1 && x.q === atras ? " · todas as atrasadas" : "")
           ]),
           String(Math.max(1, atras))
         );
+        // um mês específico, sem pagar os que vêm antes (ex.: a família achou só o boleto de outubro)
+        if (soltas.length) {
+          const g = el("optgroup");
+          g.label = "Só um mês, pulando os outros";
+          soltas.forEach((x, i) => {
+            const m = acrescimo(x) > 0 ? " (c/ multa e juros)" : "";
+            g.append(new Option(`Só a parcela ${x.nums} · ${x.meses} · ${brl(valorCom(x))}${m}`, "so" + i));
+          });
+          s.append(g);
+        }
+        const escolhida = () => (s.value.startsWith("so") ? soltas[Number(s.value.slice(2))] : ops[Number(s.value) - 1]);
         const v = inpReais(valorCom(ops[Math.max(1, atras) - 1]));
         const notaMj = el("p", "hint");
         const mostrarNota = x => {
@@ -88,7 +99,7 @@ export function pedirParcelasValor(f, o = {}) {
           notaMj.hidden = !a;
         };
         s.addEventListener("change", () => {
-          const x = ops[Number(s.value) - 1];
+          const x = escolhida();
           if (x) {
             v.value = inpReais(valorCom(x)).value;
             mostrarNota(x);
@@ -130,7 +141,7 @@ export function pedirParcelasValor(f, o = {}) {
         fp.append(act);
         fp.addEventListener("submit", ev => {
           ev.preventDefault();
-          const x = ops[Number(s.value) - 1],
+          const x = escolhida(),
             valor = lerReais(v.value);
           if (!(valor > 0)) {
             err.textContent = "Coloque o valor.";
@@ -162,6 +173,7 @@ export function pedirParcelasValor(f, o = {}) {
   });
 }
 
+const soNoInter = (C, c) => import("./inter-cobrar.js").then(m => m.cancelarNoInter(C, c));
 async function cancelarDoAluno(C, f, c) {
   const { cancelarNoInter } = await import("./inter-cobrar.js");
   await cancelarNoInter(C, c);
@@ -191,7 +203,8 @@ async function gerarDoAluno(C, f, tipo) {
   if (!e) return;
   const total = nParcelas(f),
     q = e.q,
-    ref = refParcelas(f, e.de, e.ate);
+    ref = refParcelas(e.f, e.de, e.ate),
+    nums = e.nums;
   let inst = null;
   try {
     const s = f.instId ? await C.FS.getDoc(C.FS.doc(C.db, "instituicoes", f.instId)) : null;
@@ -216,15 +229,18 @@ async function gerarDoAluno(C, f, tipo) {
         escolherQuem(quemCobrar(f, C.P), p => fazer({ tel: p.tel, oi: oi(p), de: p.q === "aluno" ? "" : " da formatura" + deQuem(f, p) })),
       valor: e.valor,
       ref,
-      desc: q > 1 ? `Formatura - parcelas ${e.de} a ${e.ate} de ${total}` : `Formatura - parcela ${e.de}/${total}`,
-      oque: q > 1 ? quaisParc(e) + ` (${e.meses})` : `da parcela ${e.de}/${total} (${e.meses})`,
+      desc: q > 1 ? `Formatura - parcelas ${nums} de ${total}` : `Formatura - parcela ${nums}/${total}`,
+      oque: q > 1 ? `das parcelas ${nums} (${e.meses})` : `da parcela ${nums}/${total} (${e.meses})`,
+      vs: e.vs,
+      fora: e.fora,
       cpf: f.cpf,
       endereco: f.endereco,
       cepColegio: ec,
-      cancelar: C.isAdmin ? c => cancelarDoAluno(C, f, c) : null,
+      // a de um mês fora da ordem não ocupa o lugar da cobrança da próxima parcela (cobInter)
+      cancelar: C.isAdmin ? c => (e.fora ? soNoInter(C, c) : cancelarDoAluno(C, f, c)) : null,
       salvar: patch => {
         const x = Object.assign({}, patch);
-        if (!C.isAdmin) delete x.cobInter; // a cobrança no aluno, só o admin grava (regra do banco)
+        if (!C.isAdmin || e.fora) delete x.cobInter; // a cobrança no aluno, só o admin grava (regra do banco)
         if (x.cobInter)
           x.cobInter = Object.assign({ n: e.de }, x.cobInter, q > 1 ? { q } : {}, { ref: x.cobInter.ref || "", referente: ref });
         return Object.keys(x).length
@@ -255,7 +271,7 @@ function mostrarDoAluno(C, f, c, tipo) {
       caixa.value = codigo;
       b.append(field(pix ? "Pix Copia e Cola" : "Linha digitável do boleto", caixa));
       const textoPara = p =>
-        `${oi(p)} Aqui é do Z7 Studio 📸 Segue ${pix ? "o Pix" : "o boleto"} ${quaisParc({ q, de, ate })}${p.q === "aluno" ? "" : " da formatura" + deQuem(f, p)} ` +
+        `${oi(p)} Aqui é do Z7 Studio 📸 Segue ${pix ? "o Pix" : "o boleto"} ${quaisParc(f, de, ate)}${p.q === "aluno" ? "" : " da formatura" + deQuem(f, p)} ` +
         `(${brl(valor)}, vence ${U.fmtDate(c.venc)}).` +
         textoPagarInter(c, { nome: f.nome, boleto: !pix, ref }) +
         "\n\nDepois é só nos enviar o comprovante, por favor 😊";
@@ -315,13 +331,13 @@ export async function pagarCartao(C, f) {
   const fd = new FormData();
   fd.append("c", codigo);
   fd.append("valor", String(Math.round(Number(e.valor) * 100)));
-  const quais = e.q > 1 ? `parcelas ${e.de} a ${e.ate} de ${total}` : `parcela ${e.de}/${total}`;
+  const quais = e.q > 1 ? `parcelas ${e.nums} de ${total}` : `parcela ${e.nums}/${total}`;
   fd.append("desc", `Formatura · ${quais} · ${title(f.nome || "")}`.slice(0, 120));
   const t = C.token ? await C.token() : "";
   const r = await fetch(API_SITE + "/cobrar.php", { method: "POST", body: fd, headers: { Authorization: "Bearer " + t } });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.url) throw new Error(j.erro || "Não consegui criar o link do cartão (" + r.status + ").");
-  const ref = { n: e.de, q: e.q, valor: e.valor };
+  const ref = { n: e.de, q: e.q, valor: e.valor, vs: e.vs };
   await C.FS.updateDoc(C.FS.doc(C.db, "formandos", f.id), { linkParcela: codigo, linkParcelaRef: ref });
   Object.assign(f, { linkParcela: codigo, linkParcelaRef: ref });
   const textoPara = x =>

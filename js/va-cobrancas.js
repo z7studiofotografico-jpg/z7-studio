@@ -3,7 +3,20 @@
 // embaixo, uma linha por aluno (ID, nome, colégio · turma · kit, a parcela e o selo). Tocar abre o cartão com os botões.
 import { cobrarWa, pagaParcela, umaVez, atrasado, retornoFormando, botoesPagar } from "./turma.js";
 import { linhasRetorno } from "./retorno.js";
-import { brl, pagasDe, nParcelas, valorParcela, esperadas, ehKit01, quitado, vencDa, somar, recebido, emAberto } from "./regras.js";
+import {
+  numeroDa,
+  brl,
+  pagasDe,
+  nParcelas,
+  valorParcela,
+  esperadas,
+  ehKit01,
+  quitado,
+  vencDa,
+  somar,
+  recebido,
+  emAberto
+} from "./regras.js";
 import { etapaHoje, filtroLembretes } from "./va-regua.js";
 import { linhaGenerica } from "./lista-compacta.js";
 import { el, title } from "./ui.js";
@@ -35,7 +48,17 @@ export function renderAlunosVA(corpo, fs, o, tipo) {
   });
 }
 
-function lista(corpo, cob, o, cfg) {
+function lista(corpo, cob, o0, cfg) {
+  // (22/12/2026) depois da baixa à mão, lê o aluno de novo: a lista "Todos" não fica escutando o banco, e a tela parada
+  // fazia parecer que o pagamento adiantado não tinha entrado
+  const reler = async f => {
+    const s = await o0.C.FS.getDoc(o0.C.FS.doc(o0.C.db, "formandos", f.id));
+    if (!s.exists()) return;
+    [f, ...(o0.forms || []).filter(x => x.id === f.id && x !== f)].forEach(x => Object.assign(x, s.data()));
+    cob.filter(x => x.f === f).forEach(x => (x.venc = quitado(f) ? "" : vencDa(f, pagasDe(f) + 1)));
+    desenhar();
+  };
+  const o = Object.assign({ reler }, o0);
   const hoje = U.todayStr();
   if (!cob.length && !cfg.regua) return corpo.append(el("div", "empty", cfg.vazio));
   if (!cob.length) {
@@ -59,9 +82,9 @@ function lista(corpo, cob, o, cfg) {
   cob.forEach(({ f }) => (cont[f.instNome || "?"] = (cont[f.instNome || "?"] || 0) + 1));
   const sCol = el("select", "search");
   sCol.setAttribute("aria-label", "Colégio");
-  const o0 = el("option", null, `Todos os colégios (${cob.length})`);
-  o0.value = "";
-  sCol.append(o0);
+  const oTodos = el("option", null, `Todos os colégios (${cob.length})`);
+  oTodos.value = "";
+  sCol.append(oTodos);
   Object.keys(cont)
     .sort((a, b) => a.localeCompare(b, "pt-BR"))
     .forEach(n => {
@@ -143,7 +166,7 @@ function linha(f, venc, hoje, o) {
     sub: [title(f.instNome), f.sala || f.serie, kit].filter(Boolean).join(" · "),
     passo: q0
       ? `${nParcelas(f)}/${nParcelas(f)} parcelas pagas ✓`
-      : `Parcela ${pg + 1}/${nParcelas(f)} · ${brl(valorParcela(f, pg + 1))} · ${at ? "venceu" : "vence"} ${U.fmtDate(venc)}` +
+      : `Parcela ${numeroDa(f, pg + 1)}/${nParcelas(f)} · ${brl(valorParcela(f, pg + 1))} · ${at ? "venceu" : "vence"} ${U.fmtDate(venc)}` +
         (et && !et.enviado ? ` · 📣 lembrete: ${et.txt}` : ""),
     passoCls: at ? "late" : q0 ? "" : "today",
     selo: at ? "ATRASADO" : q0 ? "QUITADO" : "EM DIA",
@@ -177,7 +200,7 @@ function cartao(f, venc, et, at, o) {
       el(
         "div",
         "fu " + (at ? "late" : "today"),
-        `Parcela ${pg + 1}/${nParcelas(f)} · ${brl(valorParcela(f, pg + 1))} · ${at ? "venceu" : "vence"} ${U.fmtDate(venc)}` +
+        `Parcela ${numeroDa(f, pg + 1)}/${nParcelas(f)} · ${brl(valorParcela(f, pg + 1))} · ${at ? "venceu" : "vence"} ${U.fmtDate(venc)}` +
           (at && emAtraso > 1 ? ` · ${emAtraso} em atraso` : "")
       )
     );
@@ -195,7 +218,7 @@ function cartao(f, venc, et, at, o) {
       U.mkBtn(
         "✅ Parcela paga",
         "btn-ok",
-        umaVez(() => pagaParcela(C, f))
+        umaVez(() => pagaParcela(C, f).then(() => o.reler(f)))
       )
     );
   act.append(o.ajuda(f));

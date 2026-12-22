@@ -4207,6 +4207,87 @@ await cenario("Pagamento adiantado e alunos do ano que vem (22/12/2026)", async 
   ok(/Futuro Aluguel/i.test(await pg.innerText("#alLista")), "Aluguel: um toque mostra o aluno do ano que vem");
   ok(!erros.length, "sem erros na tela" + (erros.length ? ": " + erros[0] : ""));
 });
+await cenario("Um mês específico, fora da ordem: Pix, boleto, cartão e baixa à mão (22/12/2026)", async () => {
+  const agora = "2026-12-22T10:00:00";
+  const d = Object.assign({}, base);
+  const f = Object.assign({}, base["formandos/f1"], {
+    nome: "JULIA ADIANTADA",
+    tel: "21900000103",
+    cpf: "529.982.247-25",
+    endereco: { cep: "26510000", rua: "Rua A", numero: "1", bairro: "Centro", cidade: "Nilopolis", uf: "RJ" },
+    valor: 410,
+    parcelas: 10,
+    pagas: 4,
+    primeiroVenc: "2026-11-05",
+    proxVenc: "2027-03-05",
+    pagamentos: [1, 2, 3, 4].map(() => ({ data: "2026-12-10", valor: 41 }))
+  });
+  delete f.cobInter;
+  delete f.vencs;
+  d["formandos/f1"] = f;
+  const { pg, erros } = await abrir(ADRIANO, migrar(d), { agora });
+  pg.setDefaultTimeout(8000);
+  const pedidos = [];
+  await pg.route(/previas-api\/(inter|cobrar)\.php/, rt => {
+    pedidos.push(rt.request().postData());
+    return rt.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({ tipo: "pix", url: "https://x.y/z", ref: "Z7A", pix: "000201AA", linha: "077", codigo: "c", venc: "2027-02-20" })
+    });
+  });
+  await ir(pg, "#formaturas");
+  const item = pg.locator("#fmCorpo .lc-item", { hasText: /Julia/i }).first();
+  const doc = () => pg.evaluate(() => JSON.parse(JSON.stringify(window.__store.get("formandos/f1"))));
+  const escolher = async (nome, foto) => {
+    const antes = pedidos.length;
+    await item.locator(".lc-cartao").getByRole("button", { name: nome }).click();
+    const sq = pg.locator(".sheet:not([id]):visible").last();
+    const s = sq.locator("select").first();
+    if (foto && process.env.FOTOS) {
+      await s.evaluate(x => ((x.size = 12), (x.style.height = "auto")));
+      await sq.screenshot({ path: `${process.env.FOTOS}/mes-lista.png` });
+      await s.evaluate(x => x.removeAttribute("size"));
+    }
+    const op = await s.locator("option", { hasText: "Só a parcela 8 · jun/2027" }).getAttribute("value");
+    await s.selectOption(op);
+    if (foto && process.env.FOTOS) await sq.screenshot({ path: `${process.env.FOTOS}/mes-${foto}.png` });
+    await sq.locator("button[type=submit]").click();
+    if (nome !== "Parcela paga") for (let i = 0; i < 30 && pedidos.length === antes; i++) await pg.waitForTimeout(100);
+    await calmo(pg);
+    await pg.evaluate(() => document.querySelectorAll(".sheet:not([id])").forEach(x => x.remove()));
+    return (pedidos[antes] || "").replace(/\r\n/g, " ");
+  };
+  for (const [nome, foto] of [
+    ["💠 Pix", "pix"],
+    ["📄 Boleto", ""]
+  ]) {
+    const t = await escolher(nome, foto);
+    ok(/name="vs" +2027-06-05/.test(t) && /name="fora" +1/.test(t) && /parcela 8\/10/.test(t), `${nome}: cobra só a parcela de junho`);
+  }
+  ok(!(await doc()).cobInter, "a cobrança de junho não ocupa o lugar da de março");
+  const c = await escolher("💳 Cartão", "");
+  ok(/parcela 8\/10/.test(c) && ((await doc()).linkParcelaRef || {}).vs[0] === "2027-06-05", "Cartão: o link é da parcela de junho");
+  await escolher("Parcela paga", "");
+  const f1 = await doc();
+  ok(f1.pagas === 5 && f1.proxVenc === "2027-03-05" && f1.vencs[4] === "2027-06-05", "Parcela paga: junho entra como pago e março continua em aberto");
+  await item.getByText(/Faltam 5 parcelas/).waitFor({ timeout: 5000 }).catch(() => {});
+  const txt = await item.innerText();
+  ok(/Parcela 5\/10/.test(txt) && /vence 05\/03\/2027/.test(txt) && /Faltam 5 parcelas/.test(txt), "a tela continua cobrando a parcela 5, de março");
+  if (process.env.FOTOS) await item.screenshot({ path: `${process.env.FOTOS}/mes-depois.png` });
+  await item.locator(".lc-cartao").getByRole("button", { name: "Editar" }).click();
+  const ed = pg.locator(".sheet:not([id]):visible").last();
+  await ed.getByText(/8ª R/).waitFor({ timeout: 5000 }).catch(() => {});
+  ok(await ed.getByText(/8ª R/).count(), "a ficha mostra que foi a 8ª parcela");
+  const desf = ed.getByRole("button", { name: /Desfazer o último/ });
+  await desf.click();
+  await ed.getByRole("button", { name: /Toque de novo/ }).click();
+  await calmo(pg);
+  const f2 = await doc();
+  ok(f2.pagas === 4 && f2.proxVenc === "2027-03-05" && f2.vencs[7] === "2027-06-05", "desfazer: junho volta para o lugar dele");
+  ok(!erros.length, "sem erros na tela" + (erros.length ? ": " + erros[0] : ""));
+});
 await cenario("Excluir em lote no PR: sai o aluno, a prévia e o link; quem já pagou fica (22/12/2026)", async () => {
   const Y = new Date().getFullYear();
   const al = (n, o) =>

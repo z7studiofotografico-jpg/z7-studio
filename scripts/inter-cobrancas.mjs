@@ -13,7 +13,7 @@ import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { DONOS } from "./config.mjs";
 import { conectar, seuNumero, ambiente } from "./inter-api.mjs";
-import { pagamentosDe, pagasDe, valorParcela, proxVenc, quitado, nParcelas, somaDias, brl } from "../js/regras.js";
+import { pagasDe, vencsDe, valorParcela, nParcelas, somaDias, brl } from "../js/regras.js";
 import {
   parcelaParaEmitir,
   faltaParaEmitir,
@@ -23,7 +23,9 @@ import {
   aberta,
   patchPagoInter,
   JANELA_DIAS,
-  dividirValor
+  registrarParcelas,
+  vencsDaCobranca,
+  cobrancaJaPaga
 } from "../js/inter-regras.js";
 
 const APP_URL = (process.env.APP_URL || "").replace(/\/?$/, "/");
@@ -73,36 +75,38 @@ const feitoNoSite = ref => {
 };
 
 // registra a parcela n do formando (venda antecipada)
-// (03/12/2026) q > 1: as parcelas atrasadas pagas juntas numa cobrança só (n, n+1, ... n+q-1)
-async function baixaParcela(id, n, valorPago, forma, data, q = 1) {
-  const ref = db.collection("formandos").doc(id);
+// (03/12/2026) c.q > 1: as parcelas atrasadas pagas juntas numa cobrança só (n, n+1, ... n+q-1)
+// (22/12/2026) c.vs = os vencimentos que a cobrança paga: pode ser um mês fora da ordem
+async function baixaParcela(id, c, valorPago, forma, data) {
+  const ref = db.collection("formandos").doc(id),
+    n = Number(c.n) || 0;
   const res = await db.runTransaction(async tx => {
     const s = await tx.get(ref);
     if (!s.exists) return { sem: true };
     const f = Object.assign({ id: s.id }, s.data());
-    const patchCob = { "cobInter.situacao": "RECEBIDO" };
-    if (pagasDe(f) + 1 !== n || quitado(f)) {
-      tx.update(ref, Object.assign(patchCob, { atualizadoEm: agora() }));
-      return { f, dobro: pagasDe(f) >= n };
+    const vs = vencsDaCobranca(f, c),
+      valor = Number(valorPago) > 0 ? Number(valorPago) : 0;
+    // sem as datas (aluno sem 1º vencimento): só a próxima, pela posição
+    const r =
+      !vs.length && pagasDe(f) + 1 !== n
+        ? { ja: true }
+        : registrarParcelas(f, { vs, q: c.q, valor, pago: { data, por: "Inter (automático)", forma } });
+    if (r.ja) {
+      if (f.cobInter && f.cobInter.n <= pagasDe(f)) tx.update(ref, { "cobInter.situacao": "RECEBIDO", atualizadoEm: agora() });
+      return { f, dobro: true, nums: vs.map(v => vencsDe(f).filter(x => x < v).length + 1).join(", ") || n };
     }
-    const lst = pagamentosDe(f).slice();
-    const qq = Math.max(1, Math.min(Number(q) || 1, nParcelas(f) - n + 1));
-    const valor = Number(valorPago) > 0 ? Number(valorPago) : 0;
-    // cada parcela com o seu valor; se pagou outro valor (negociação), divide igual (js/inter-regras.js)
-    dividirValor(f, n, qq, valor).forEach(v => lst.push({ data, valor: v, por: "Inter (automático)", forma }));
-    const novo = Object.assign({}, f, { pagamentos: lst });
-    tx.update(
-      ref,
-      Object.assign(patchCob, { pagamentos: lst, pagas: lst.length, proxVenc: proxVenc(novo), ultimoPag: data, atualizadoEm: agora() })
-    );
-    return { f, valor: valor || valorParcela(f, n), forma, qq };
+    // a cobrança guardada no aluno era desta parcela: recebida, não precisa cancelar aqui (cancelarIrmas cuida da outra)
+    const minha = r.patch["cobInter.cancelar"];
+    delete r.patch["cobInter.cancelar"];
+    tx.update(ref, Object.assign(r.patch, minha ? { "cobInter.situacao": "RECEBIDO" } : {}, { atualizadoEm: agora() }));
+    return { f, valor: valor || valorParcela(f, n), forma, qq: r.q, nums: r.nums };
   });
   if (res.sem) return;
   const quem = [...DONOS, String(res.f.respEmail || "").toLowerCase()].filter(Boolean);
   if (res.dobro)
     avisos.push({
       para: DONOS,
-      title: `⚠️ ${primeiro(res.f.nome)}: parcela ${n} paga no Inter, mas já estava registrada`,
+      title: `⚠️ ${primeiro(res.f.nome)}: parcela ${res.nums} paga no Inter, mas já estava registrada`,
       body: "Pode ter pago duas vezes. Confira na Venda Antecipada."
     });
   else if (res.valor) {
@@ -110,8 +114,8 @@ async function baixaParcela(id, n, valorPago, forma, data, q = 1) {
       para: quem,
       title:
         res.qq > 1
-          ? `🏦 ${primeiro(res.f.nome)} pagou as parcelas ${n} a ${n + res.qq - 1} de ${nParcelas(res.f)} (${res.forma} ${brl(res.valor)})`
-          : `🏦 ${primeiro(res.f.nome)} pagou a parcela ${n}/${nParcelas(res.f)} (${res.forma} ${brl(res.valor)})`,
+          ? `🏦 ${primeiro(res.f.nome)} pagou as parcelas ${res.nums} de ${nParcelas(res.f)} (${res.forma} ${brl(res.valor)})`
+          : `🏦 ${primeiro(res.f.nome)} pagou a parcela ${res.nums}/${nParcelas(res.f)} (${res.forma} ${brl(res.valor)})`,
       body: `${res.f.instNome || ""}. Já está registrada no app.`
     });
     resumo.baixas.push({ id, n, forma: res.forma, valor: res.valor });
@@ -166,8 +170,8 @@ async function baixa(refInter, forma, valor, data) {
   if (m && m.baixado) return;
   const site = doSite.get(refInter);
   if (!m && !site) return; // não é do app
-  if (m && (m.col || "formandos") === "formandos") await baixaParcela(m.id, m.n, valor, forma, data);
-  else if (site && site.col === "formandos") await baixaParcela(site.id, Number(site.n) || 0, valor, forma, data, Number(site.q) || 1);
+  if (m && (m.col || "formandos") === "formandos") await baixaParcela(m.id, m, valor, forma, data);
+  else if (site && site.col === "formandos") await baixaParcela(site.id, site, valor, forma, data);
   else if (site) await baixaVenda(site, forma, valor, data);
   await mRef.set(
     { baixado: true, situacao: "RECEBIDO", baixadoEm: agora(), col: (m || site).col || "formandos", id: (m || site).id },
@@ -187,12 +191,13 @@ async function cancelarIrmas() {
   const alvo = [];
   for (const s of irmas)
     for (const [ref, c] of doSite)
-      if (!pagasAgora.has(ref) && c.col === s.col && c.id === s.id && Number(c.n || 0) === Number(s.n || 0)) alvo.push(c);
+      if (!pagasAgora.has(ref) && c.col === s.col && c.id === s.id && c.col !== "formandos" && Number(c.n || 0) === Number(s.n || 0))
+        alvo.push(c);
   // e as de parcelas que já estão pagas no app (pagas antes, por qualquer meio)
   for (const [ref, c] of doSite) {
     if (pagasAgora.has(ref) || c.col !== "formandos" || !(Number(c.n) > 0) || alvo.includes(c)) continue;
     const d = await db.collection("formandos").doc(String(c.id)).get();
-    if (d.exists && pagasDe(Object.assign({ id: d.id }, d.data())) >= Number(c.n)) alvo.push(c);
+    if (d.exists && cobrancaJaPaga(Object.assign({ id: d.id }, d.data()), c)) alvo.push(c);
   }
   if (!alvo.length) return;
   let apiPix = null;
@@ -374,7 +379,7 @@ for (const d of candidatos.values()) {
     await db
       .collection("interCobrancas")
       .doc(sn)
-      .set({ col: "formandos", id: f.id, n: p.n, codigo: cod, situacao: cob.situacao, baixado: false, em: agora() });
+      .set({ col: "formandos", id: f.id, n: p.n, vs: [p.vencOriginal], codigo: cod, situacao: cob.situacao, baixado: false, em: agora() });
     await d.ref.update({ cobInter: cob, atualizadoEm: agora() });
     resumo.gerar.push({ id: f.id, nome: f.nome, inst: f.instNome || "", n: p.n, venc: p.venc, valor: p.valor });
     console.log("Gerada:", f.id, "parcela", p.n, "vence", p.venc, cob.pix ? "com Pix" : "sem Pix ainda");
