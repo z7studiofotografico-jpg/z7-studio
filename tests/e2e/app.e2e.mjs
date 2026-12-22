@@ -5801,6 +5801,7 @@ await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senh
       "ensaios/ent1": {
         cliente: "MARIA DA SILVA",
         tel: "21977776666",
+        email: "maria@exemplo.com",
         data: dia(-5),
         hora: "10:00",
         tipo: "Ensaio em estúdio",
@@ -5963,7 +5964,7 @@ await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senh
   if (process.env.FOTOS) await jan.locator(".panel").screenshot({ path: process.env.FOTOS + "/entrega-pronta.png" });
   const cs = (await store())["ensaios/ent1"].contatos || [];
   ok(cs.length === 1 && cs[0].tipo === "Mãe" && cs[0].tel === "21900000002", "a mãe ficou gravada no ensaio");
-  await jan.locator(".entrega-q", { hasText: "Mãe" }).getByRole("button", { name: "📲 Mandar no WhatsApp" }).click();
+  await jan.locator(".entrega-q", { hasText: "Mãe" }).getByRole("button", { name: "📲 Por WhatsApp" }).click();
   await jan.locator(".entrega-q", { hasText: "Mãe" }).getByText(/Enviado/).waitFor();
   const msgMae = decodeURIComponent(await pg.evaluate(() => window.__aberto || ""));
   ok(
@@ -5971,7 +5972,7 @@ await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senh
     "a mãe recebe o link dela, dizendo de quem são as fotos"
   );
   if (process.env.FOTOS) await jan.locator(".panel").screenshot({ path: process.env.FOTOS + "/entrega-mae.png" });
-  await jan.locator(".entrega-q", { hasText: "Cliente" }).getByRole("button", { name: "📲 Mandar no WhatsApp" }).click();
+  await jan.locator(".entrega-q", { hasText: "Cliente" }).getByRole("button", { name: "📲 Por WhatsApp" }).click();
   const msg = decodeURIComponent(await pg.evaluate(() => window.__aberto || ""));
   ok(
     /wa\.me\/5521977776666/.test(msg) &&
@@ -5983,6 +5984,15 @@ await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senh
   await pg.locator(".sheet:visible").last().getByRole("button", { name: "Sim" }).click();
   await calmo(pg);
   ok(((await store())["ensaios/ent1"].entrega || {}).etapa === "Entregue", "depois de mandar, marca o ensaio como entregue");
+  // o e-mail: vem do cadastro do ensaio e abre pronto, com o link e a senha
+  await jan.locator(".entrega-q", { hasText: "Cliente" }).getByRole("button", { name: /e-mail/ }).click();
+  const mail = decodeURIComponent(await pg.evaluate(() => window.__aberto || ""));
+  ok(
+    /mail\.google\.com.*to=maria@exemplo\.com/.test(mail) && /Senha: 0427/.test(mail) && /c=abcdefgh2345/.test(mail),
+    "o e-mail do cadastro abre pronto, com o link e a senha"
+  );
+  await calmo(pg);
+  ok((await jan.locator(".entrega-q", { hasText: "Mãe" }).getByRole("button", { name: "✉️ Colocar o e-mail" }).count()) === 1, "sem e-mail: botão para colocar");
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 

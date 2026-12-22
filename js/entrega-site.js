@@ -7,11 +7,22 @@
 // O relatório (o que ele escolheu, comprou e baixou) fica guardado no aluno para sempre, mesmo depois de apagadas.
 // Só o admin sobe, muda as regras, renova e apaga (site/publico/previas-api/entrega.php); a equipe vê o link e a
 // senha (guardados no aluno, em "entregaSite") e manda pelo WhatsApp.
-import { el, title, sheet, wa } from "./ui.js";
+import { el, title, sheet, wa, emailOk, abrirEmail } from "./ui.js";
 import * as U from "./util.js";
 import { confirmar } from "./confirmar.js";
 import { API_SITE } from "./site-previas.js";
-import { PESSOAS, rotulo, soTel, telOk, pessoasDoAluno, gravarContatos, statusPessoa, pronta, temPessoas } from "./entrega-pessoas.js";
+import {
+  PESSOAS,
+  rotulo,
+  soTel,
+  telOk,
+  limpaEmail,
+  pessoasDoAluno,
+  gravarContatos,
+  statusPessoa,
+  pronta,
+  temPessoas
+} from "./entrega-pessoas.js";
 import { regrasDe, textoRegras, regrasParaSite, precisaMarca, conferirRegras } from "./entrega-regras.js";
 
 // q = de quem é o link (mae, pai); o do aluno não precisa
@@ -88,6 +99,10 @@ export function msgEntrega({ nome, deQue, codigo, senha, expira, regras, q, alun
     `As fotos ficam no site até ${dataBR(expira)}. Baixe e guarde no celular ou no computador 😉`
   );
 }
+export const assuntoEntrega = ({ deQue, q, aluno }) =>
+  (q === "mae" || q === "pai"
+    ? `As fotos${deQue ? " " + deQue : ""} de ${U.first(title(aluno || ""))}`
+    : `Suas fotos${deQue ? " " + deQue : ""}`) + " estão prontas · Z7 Studio Fotográfico";
 export function msgLembrete({ nome, codigo, expira, q, aluno }) {
   const n = U.first(title(nome || ""));
   return (
@@ -219,7 +234,9 @@ export function abrirEntregaSite(C, alvo) {
     pessoas = {};
     PESSOAS.forEach(([q]) => {
       const b = temPessoas(s) ? s[q] || { nome: cadastro[q].nome, tel: "" } : cadastro[q];
-      pessoas[q] = { nome: q === "aluno" ? alvo.nome || "" : b.nome || "", tel: soTel(b.tel) };
+      // entrega de antes do e-mail (22/12/2026): vale o do cadastro
+      const email = b === cadastro[q] || !s || (s[q] && s[q].email === undefined) ? cadastro[q].email : b.email;
+      pessoas[q] = { nome: q === "aluno" ? alvo.nome || "" : b.nome || "", tel: soTel(b.tel), email: limpaEmail(email) };
     });
     mostrado = pessoas;
   };
@@ -274,7 +291,13 @@ export function abrirEntregaSite(C, alvo) {
             linhasP[q].tel.focus();
             return null;
           }
-          r[q] = { nome: q === "aluno" ? alvo.nome || "" : linhasP[q].nome.value.trim(), tel: t };
+          const m = limpaEmail(linhasP[q].email.value);
+          if (m && !emailOk(m)) {
+            U.toast(`Confira o e-mail (${rotulo(q, ensaio)})`);
+            linhasP[q].email.focus();
+            return null;
+          }
+          r[q] = { nome: q === "aluno" ? alvo.nome || "" : linhasP[q].nome.value.trim(), tel: t, email: m };
         }
         return (pessoas = r);
       }
@@ -284,10 +307,10 @@ export function abrirEntregaSite(C, alvo) {
           if (await gravarContatos(C, C.FS, C.db, alvo.col, doc, mostrado, pessoas)) {
             cadastro = pessoasDoAluno(doc, alvo.nome, doc.tel || alvo.tel);
             mostrado = pessoas;
-            U.toast("Telefones gravados no cadastro do aluno ✅");
+            U.toast("Contatos gravados no cadastro ✅");
           }
         } catch (e) {
-          U.toast("Não consegui gravar os telefones no cadastro: " + e.message);
+          U.toast("Não consegui gravar os contatos no cadastro: " + e.message);
         }
       }
       function blocoPessoas() {
@@ -307,38 +330,47 @@ export function abrirEntregaSite(C, alvo) {
           tel.value = pessoas[q].tel || "";
           tel.placeholder = "sem telefone";
           tel.setAttribute("aria-label", "WhatsApp: " + rot);
-          linhasP[q] = { nome, tel };
-          l.append(el("b", "", rot), nome, tel);
+          const email = el("input", "entrega-email");
+          email.type = "email";
+          email.value = pessoas[q].email || "";
+          email.placeholder = "e-mail (se tiver)";
+          email.maxLength = 120;
+          email.setAttribute("aria-label", "E-mail: " + rot);
+          linhasP[q] = { nome, tel, email };
+          l.append(el("b", "", rot), nome, tel, email);
           box.append(l);
         });
         return box;
       }
-      // mandar (ou lembrar) uma pessoa: abre o WhatsApp na hora e depois conta para o site
-      async function mandar(q) {
+      // mandar (ou lembrar) uma pessoa: abre o WhatsApp (ou o e-mail) na hora e depois conta para o site
+      async function mandar(q, porEmail) {
         if (!lerPessoas()) return;
         const p = pessoas[q];
         const rel = ((ent.relatorio && ent.relatorio.pessoas) || {})[q];
         const dados = Object.assign({}, ent, { nome: p.nome, aluno: alvo.nome, deQue: alvo.deQue, q, regras: regrasAtuais() });
-        if (!wa(p.tel, rel && rel.enviadoEm && !pronta(rel) ? msgLembrete(dados) : msgEntrega(dados), U.toast)) return;
+        if (porEmail) {
+          if (!abrirEmail(p.email, assuntoEntrega(dados), msgEntrega(dados), U.toast)) return;
+        } else if (!wa(p.tel, rel && rel.enviadoEm && !pronta(rel) ? msgLembrete(dados) : msgEntrega(dados), U.toast)) return;
         try {
           await salvarNoCadastro();
           const r = await api(C, { acao: "enviado", codigo: ent.codigo, q, pessoas: JSON.stringify(pessoas) });
           site = r;
           await gravar(r);
         } catch (e) {
-          U.toast("O WhatsApp abriu, mas o site não anotou o envio: " + e.message);
+          U.toast((porEmail ? "O e-mail" : "O WhatsApp") + " abriu, mas o site não anotou o envio: " + e.message);
         }
         desenhar();
         // mandou para todos: pergunta se marca como entregue
         const s = (ent.relatorio && ent.relatorio.pessoas) || {};
-        if (alvo.aoMandar && !PESSOAS.some(([k]) => pessoas[k].tel && k !== q && !(s[k] && s[k].enviadoEm))) await alvo.aoMandar();
+        if (alvo.aoMandar && !PESSOAS.some(([k]) => (pessoas[k].tel || pessoas[k].email) && k !== q && !(s[k] && s[k].enviadoEm)))
+          await alvo.aoMandar();
       }
       function listaPessoas() {
         const box = el("div", "entrega-quem");
         const s = (ent.relatorio && ent.relatorio.pessoas) || {};
         PESSOAS.forEach(([q]) => {
           const p = pessoas[q];
-          if (!p.tel) return;
+          if (!p.tel && !p.email) return;
           const st = s[q];
           const l = el("div", "entrega-q" + (pronta(st) ? " ok" : st && st.acessos ? " abriu" : ""));
           const t = el("div");
@@ -347,20 +379,29 @@ export function abrirEntregaSite(C, alvo) {
             el("small", "", statusPessoa(st || { tel: p.tel }))
           );
           const foi = st && st.enviadoEm;
-          l.append(
-            t,
-            U.mkBtn(
-              foi ? (pronta(st) ? "📲 Mandar de novo" : "📲 Lembrar") : "📲 Mandar no WhatsApp",
-              foi ? "" : "btn-primary",
-              async () => {
-                if (!ent.fotos && !(await confirmar("Sem fotos ainda", "Ainda não tem foto no site. Mandar o link assim mesmo?"))) return;
-                await mandar(q);
-              }
-            )
-          );
+          const enviar = porEmail => async () => {
+            if (!ent.fotos && !(await confirmar("Sem fotos ainda", "Ainda não tem foto no site. Mandar o link assim mesmo?"))) return;
+            await mandar(q, porEmail);
+          };
+          const b = el("div", "entrega-bts");
+          if (p.tel)
+            b.append(
+              U.mkBtn(foi ? (pronta(st) ? "📲 Mandar de novo" : "📲 Lembrar") : "📲 Por WhatsApp", foi ? "" : "btn-primary", enviar(false))
+            );
+          if (p.email) b.append(U.mkBtn("✉️ Por e-mail", "btn-azul", enviar(true)));
+          else if (C.isAdmin)
+            b.append(
+              U.mkBtn("✉️ Colocar o e-mail", "", () => {
+                const d = corpo.querySelector(".entrega-det");
+                if (d) d.open = true;
+                if (linhasP) linhasP[q].email.focus();
+              })
+            );
+          l.append(t, b);
           box.append(l);
         });
-        if (!box.childNodes.length) box.append(el("p", "hint", "Ninguém com telefone. Coloque em “✏️ Nomes e telefones” logo abaixo."));
+        if (!box.childNodes.length)
+          box.append(el("p", "hint", "Ninguém com telefone ou e-mail. Coloque em “✏️ Nomes, telefones e e-mails” logo abaixo."));
         return box;
       }
 
@@ -448,7 +489,7 @@ export function abrirEntregaSite(C, alvo) {
             "Confira as regras abaixo (quantas fotos estão incluídas, o preço de cada foto a mais e os dias).",
             "Toque em 📤 Escolher as fotos e enviar e marque as fotos tratadas, em alta (no computador, Ctrl+A marca todas da pasta).",
             "As fotos sobem sozinhas para o site. Espere a barra chegar ao fim, sem fechar a janela.",
-            "Aparece o botão 📲 Mandar no WhatsApp: a mensagem já vai pronta com o link e a senha."
+            "Aparecem os botões 📲 Por WhatsApp e ✉️ Por e-mail: a mensagem já vai pronta com o link e a senha."
           ].forEach(t => passos.append(el("li", "", t)));
           corpo.append(el("b", "", "Como enviar"), passos);
           corpo.append(
@@ -457,7 +498,7 @@ export function abrirEntregaSite(C, alvo) {
             el(
               "p",
               "hint",
-              "Cada pessoa ganha o seu link, com a mesma senha. Sem telefone, fica de fora. O que você corrigir aqui fica gravado no aluno."
+              "Cada pessoa ganha o seu link, com a mesma senha. Sem telefone e sem e-mail, fica de fora. O que você corrigir aqui fica gravado no cadastro."
             ),
             el("h3", "", "Regras")
           );
@@ -493,9 +534,9 @@ export function abrirEntregaSite(C, alvo) {
         if (C.isAdmin) {
           const dp = el("details", "entrega-det");
           dp.append(
-            el("summary", "", "✏️ Nomes e telefones"),
+            el("summary", "", "✏️ Nomes, telefones e e-mails"),
             blocoPessoas(),
-            U.mkBtn("💾 Salvar telefones", "btn-ok", async () => {
+            U.mkBtn("💾 Salvar contatos", "btn-ok", async () => {
               if (!lerPessoas()) return;
               await salvarNoCadastro();
               try {
@@ -510,7 +551,7 @@ export function abrirEntregaSite(C, alvo) {
           );
           corpo.append(dp);
         }
-        if (PESSOAS.filter(([q]) => pessoas[q].tel).length > 1)
+        if (PESSOAS.filter(([q]) => pessoas[q].tel || pessoas[q].email).length > 1)
           corpo.append(
             el(
               "p",

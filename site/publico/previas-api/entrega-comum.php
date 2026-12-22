@@ -154,13 +154,16 @@ function ze_por_pessoas(&$j, $novas) {
   $fica = [];
   foreach (ZE_PESSOAS as $q) {
     $tel = substr(preg_replace('/\D/', '', (string) ($novas[$q]['tel'] ?? '')), 0, 13);
-    if (strlen($tel) < 10) continue;
+    $email = filter_var(mb_strtolower(trim((string) ($novas[$q]['email'] ?? ''))), FILTER_VALIDATE_EMAIL) ?: '';
+    if (strlen($tel) < 10) $tel = '';
+    if ($tel === '' && $email === '') continue; // sem telefone e sem e-mail: fica de fora
     $p = $antes[$q] ?? [];
     // entrega de antes do pai e mãe: o que já aconteceu foi com o aluno
     if (!$antes && $q === 'aluno')
       foreach (['acessos', 'ultimoAcesso', 'baixadas', 'baixouTudoEm', 'recebidoEm'] as $k) if (!empty($j[$k])) $p[$k] = $j[$k];
     $p['nome'] = mb_substr(trim(strip_tags((string) ($novas[$q]['nome'] ?? ''))), 0, 80);
     $p['tel'] = $tel;
+    $p['email'] = $email;
     $fica[$q] = $p;
   }
   $j['pessoas'] = $fica;

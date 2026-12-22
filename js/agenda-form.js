@@ -56,11 +56,18 @@ export function openEnsaio(x, pre) {
     tel.maxLength = 30;
     tel.placeholder = "(21) 9…";
     tel.value = x ? x.tel || "" : pre.tel || "";
+    const email = el("input");
+    email.type = "email";
+    email.maxLength = 120;
+    email.placeholder = "para mandar as fotos (se tiver)";
+    email.value = x ? x.email || "" : pre.email || "";
     let leadId = x ? x.leadId || "" : pre.leadId || "";
     let codigo = x ? x.codigo || "" : pre.codigo || ""; // ID do ensaio (001-EST-26); sem ID, ganha ao salvar
     const r1 = el("div", "row2");
     r1.append(field("Cliente", nome), field("WhatsApp", tel));
-    p.append(r1, dl);
+    const rEm = el("div", "row2");
+    rEm.append(field("E-mail", email));
+    p.append(r1, rEm, dl);
     const hintLead = el("p", "hint", "");
     hintLead.hidden = true;
     p.append(hintLead);
@@ -86,6 +93,7 @@ export function openEnsaio(x, pre) {
       leadId = l.id;
       codigo = l.codigoEnsaio || "";
       if (!tel.value && l.telefone) tel.value = l.telefone;
+      if (!email.value && l.email) email.value = l.email;
       const t = tipoDoLead(l.servico);
       if (t && !tipo.value) tipo.value = t;
       if (tipoIdEnsaio(l.servico) === "EXT") local.value = "externo";
@@ -207,7 +215,7 @@ export function openEnsaio(x, pre) {
     {
       const ix = e => [...p.children].indexOf(e);
       emBlocos(p, [
-        [ix(r1), ix(r2), "Cliente", "nome e WhatsApp"],
+        [ix(r1), ix(r2), "Cliente", "nome, WhatsApp e e-mail"],
         [ix(r2), ix(fs0), "Ensaio", "tipo, dia e horário"],
         [ix(fs0), p.children.length, "Pagamento e observação"]
       ]);
@@ -267,6 +275,7 @@ export function openEnsaio(x, pre) {
       const body = {
         cliente: nome.value.trim(),
         tel: tel.value.trim(),
+        email: email.value.trim().toLowerCase(),
         tipo: tipo.value,
         local: local.value,
         duracao: Number(dur.value),

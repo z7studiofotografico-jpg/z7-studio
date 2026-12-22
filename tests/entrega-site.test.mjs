@@ -267,3 +267,35 @@ test("Venda Antecipada: quantas parcelas faltam", () => {
   assert.match(textoFaltam(f, "2026-12-22"), /^Faltam 8 parcelas de 9 · R\$\s80,00 · 1 atrasada$/);
   assert.match(textoFaltam(Object.assign({}, f, { parcelas: 2, valor: 20 }), "2026-11-20"), /^Falta 1 parcela de 2 · R\$\s10,00$/);
 });
+
+test("e-mail: vem do cadastro, o digitado na entrega fica gravado e nada se perde ao editar", () => {
+  const doc = { email: "ANA@exemplo.com", contatos: [{ tipo: "Mãe", nome: "M", tel: "21900000002", email: "mae@exemplo.com" }] };
+  const p = pessoasDoAluno(doc, "ANA", "21900000001");
+  assert.deepEqual([p.aluno.email, p.mae.email, p.pai.email], ["ana@exemplo.com", "mae@exemplo.com", undefined]);
+  assert.equal(patchContatos("ensaios", doc, p, p), null);
+  const n = patchContatos("ensaios", doc, p, {
+    aluno: { ...p.aluno, email: "nova@exemplo.com" },
+    mae: { ...p.mae, email: "" },
+    pai: { nome: "P", tel: "", email: "pai@exemplo.com" }
+  });
+  assert.equal(n.email, "nova@exemplo.com");
+  assert.deepEqual(n.contatos, [doc.contatos[0], { tipo: "Pai", nome: "P", tel: "", email: "pai@exemplo.com" }]);
+  // no PR o e-mail do aluno fica no contato dele
+  const r = patchContatos(
+    "repasse",
+    { contatos: [{ tipo: "Formando", nome: "ANA", tel: "21900000001" }] },
+    pessoasDoAluno({}, "ANA", "21900000001"),
+    {
+      aluno: { nome: "ANA", tel: "21900000001", email: "ana@exemplo.com" },
+      mae: { nome: "", tel: "" },
+      pai: { nome: "", tel: "" }
+    }
+  );
+  assert.equal(r.contatos[0].email, "ana@exemplo.com");
+  const e = contatosEditados(doc, {
+    aluno: { nome: "ANA", tel: "", email: "" },
+    mae: { nome: "M", tel: "" },
+    pai: { nome: "", tel: "", email: "" }
+  });
+  assert.deepEqual(e.contatos, [{ tipo: "Mãe", nome: "M", tel: "", email: "mae@exemplo.com" }]);
+});

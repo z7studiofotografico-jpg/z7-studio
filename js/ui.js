@@ -153,6 +153,19 @@ export function wa(tel, msg, toast) {
   window.open(`https://wa.me/${d}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
   return true;
 }
+// E-mail pronto para enviar: no computador abre o Gmail; no celular, o aplicativo de e-mail (a pessoa só toca em Enviar)
+export const emailOk = e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(e || "").trim());
+export function abrirEmail(para, assunto, msg, toast) {
+  const e = String(para || "").trim();
+  if (!emailOk(e)) {
+    if (toast) toast("Sem e-mail cadastrado");
+    return false;
+  }
+  const [t, a, m] = [e, assunto, msg].map(encodeURIComponent);
+  if (matchMedia("(pointer: coarse)").matches) location.href = `mailto:${t}?subject=${a}&body=${m.replace(/%0A/g, "%0D%0A")}`;
+  else window.open(`https://mail.google.com/mail/?view=cm&fs=1&to=${t}&su=${a}&body=${m}`, "_blank", "noopener");
+  return true;
+}
 // Erro que não pode travar a tela, mas também não pode sumir: registra e, se pedir, avisa
 export function avisoErro(e, onde, toast) {
   console.warn("[Z7] " + (onde || "erro"), e);

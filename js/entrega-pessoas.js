@@ -12,6 +12,10 @@ export const soTel = t =>
   String(t || "")
     .replace(/\D/g, "")
     .replace(/^55(?=\d{10,11}$)/, "");
+export const limpaEmail = e =>
+  String(e || "")
+    .trim()
+    .toLowerCase();
 export const telOk = t => /^\d{10,11}$/.test(soTel(t));
 const dia = d =>
   String(d || "")
@@ -28,6 +32,11 @@ export function pessoasDoAluno(doc, nome, tel) {
   const r = {};
   PESSOAS.forEach(([q, , tipo]) => (r[q] = { nome: acha(tipo).nome || "", tel: soTel(acha(tipo).tel) }));
   r.aluno.nome = nome || "";
+  // o e-mail de cada um (o do aluno pode estar direto no cadastro: ensaio da Agenda e formaturas importadas)
+  PESSOAS.forEach(([q, , tipo]) => {
+    const e = limpaEmail((cs.find(c => c && c.tipo === tipo && c.email) || {}).email || (q === "aluno" && doc && doc.email));
+    if (e) r[q].email = e;
+  });
   if (!r.aluno.tel) {
     // o telefone principal do cadastro pode ser o da mãe ou o do pai: aí não é do aluno
     const t = soTel(tel);
@@ -44,6 +53,17 @@ export function patchContatos(col, doc, antes, novas) {
   PESSOAS.forEach(([q, , tipo]) => {
     const n = { nome: String(novas[q].nome || "").trim(), tel: soTel(novas[q].tel) };
     const a = antes[q];
+    // o e-mail digitado na entrega fica no cadastro (apagado aqui, o cadastro continua com ele)
+    const email = limpaEmail(novas[q].email);
+    if (email && email !== limpaEmail(a.email)) {
+      if (q === "aluno" && (col === "ensaios" || (doc && doc.email))) patch.email = email;
+      if (q !== "aluno" || col !== "ensaios") {
+        const c = contatos.find(x => x.tipo === tipo && soTel(x.tel) === soTel(a.tel)) || contatos.find(x => x.tipo === tipo);
+        if (c) c.email = email;
+        else contatos.push({ tipo, nome: n.nome, tel: n.tel, email });
+        mudou = true;
+      }
+    }
     if (!n.tel || (n.tel === soTel(a.tel) && (q === "aluno" || n.nome.toLowerCase() === String(a.nome || "").toLowerCase()))) return;
     if (q === "aluno" && (col === "ensaios" || col === "formandos")) patch.tel = n.tel;
     if (q === "aluno" && col === "ensaios") return;
@@ -71,7 +91,9 @@ export function contatosEditados(doc, novas) {
     const n = { nome: String(novas[q].nome || "").trim(), tel: soTel(novas[q].tel) };
     const i = contatos.findIndex(c => c.tipo === tipo && soTel(c.tel));
     const j = i >= 0 ? i : contatos.findIndex(c => c.tipo === tipo);
-    const vazio = !n.tel && (q === "aluno" || !n.nome);
+    if (novas[q].email !== undefined) n.email = limpaEmail(novas[q].email);
+    const vazio = !n.tel && !(n.email === undefined ? (contatos[j] || {}).email : n.email) && (q === "aluno" || !n.nome);
+    if (!n.email && !(contatos[j] || {}).email) delete n.email;
     if (j >= 0 && vazio) contatos.splice(j, 1);
     else if (j >= 0) Object.assign(contatos[j], n);
     else if (!vazio) contatos.push(Object.assign({ tipo }, n));
@@ -103,7 +125,7 @@ export async function gravarContatos(C, FS, db, col, doc, antes, novas) {
 export const pronta = p => !!(p && (p.baixouTudoEm || p.recebidoEm));
 export const temPessoas = ps => !!ps && PESSOAS.some(([q]) => ps[q]);
 export function statusPessoa(p) {
-  if (!p) return "Sem telefone: fica de fora";
+  if (!p) return "Sem telefone nem e-mail: fica de fora";
   const abriu = p.acessos ? `abriu ${p.acessos} ${p.acessos > 1 ? "vezes" : "vez"}` : "ainda não abriu";
   const l = [p.enviadoEm ? `enviado ${dia(p.enviadoEm)}` : "ainda não enviado"];
   if (p.lembradoEm) l.push(`mandado de novo ${dia(p.lembradoEm)}`);

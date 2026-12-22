@@ -1163,6 +1163,19 @@ th {
   background: var(--bg);
   color: var(--fg);
 }
+.entrega-pessoa .entrega-email {
+  grid-column: 2 / -1;
+}
+.entrega-bts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  flex: 1 1 100% !important;
+}
+.entrega-bts .btn {
+  width: 100%;
+  margin: 0;
+}
 .entrega-q {
   display: flex;
   flex-wrap: wrap;

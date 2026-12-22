@@ -446,6 +446,7 @@ async function marcarEnsaio(l) {
     await C.abrirEnsaio({
       cliente: l.nome || "",
       tel: l.telefone || "",
+      email: l.email || "",
       servico: l.servico || "",
       leadId: l.id,
       codigo: l.codigoEnsaio || "",

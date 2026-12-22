@@ -100,18 +100,25 @@ export function formFormando(ctx, T, f, preset) {
       t.inputMode = "tel";
       nm.setAttribute("aria-label", q === "aluno" ? "Nome" : "Nome: " + rot);
       t.setAttribute("aria-label", q === "aluno" ? "WhatsApp" : "WhatsApp: " + rot);
-      resp[q] = { nome: nm, tel: t };
+      const em = inp(ps0[q].email || "", "e-mail (se tiver)", 120);
+      em.type = "email";
+      em.className = "entrega-email";
+      em.setAttribute("aria-label", q === "aluno" ? "E-mail" : "E-mail: " + rot);
+      resp[q] = { nome: nm, tel: t, email: em };
       const l = el("div", "entrega-pessoa");
-      l.append(el("b", "", rot), nm, t);
+      l.append(el("b", "", rot), nm, t, em);
       fp.append(l);
     });
     const tel = resp.aluno.tel;
-    fp.append(el("p", "hint", "Nome e WhatsApp de cada um. A cobrança e a entrega das fotos usam estes telefones."));
+    fp.append(el("p", "hint", "Nome, WhatsApp e e-mail de cada um. A cobrança usa o WhatsApp; a entrega das fotos usa os dois."));
     // o que gravar: { tel (principal), contatos }. Só o aluno, sem contatos: continua só o telefone, como antes
     const lerTelefones = () => {
       const n = {};
-      PESSOAS.forEach(([q]) => (n[q] = { nome: resp[q].nome.value.trim(), tel: resp[q].tel.value }));
-      const so1 = !(cad.contatos || []).length && !["mae", "pai"].some(q => n[q].nome || soTel(n[q].tel));
+      PESSOAS.forEach(([q]) => (n[q] = { nome: resp[q].nome.value.trim(), tel: resp[q].tel.value, email: resp[q].email.value }));
+      const so1 =
+        !(cad.contatos || []).length &&
+        !n.aluno.email.trim() &&
+        !["mae", "pai"].some(q => n[q].nome || soTel(n[q].tel) || n[q].email.trim());
       return so1 ? { tel: tel.value.trim() } : contatosEditados(cad, n);
     };
     // telefone que com certeza está errado: avisa na hora (não impede salvar)

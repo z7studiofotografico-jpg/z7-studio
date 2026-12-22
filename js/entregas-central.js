@@ -9,7 +9,7 @@
 //   🛒 Avulsas    → não comprou kit: as fotos com marca d'água, ele escolhe e paga cada uma (sem preço até você pôr)
 //   📄 Relatório → o período: enviadas, baixadas, pendentes, fotos extras vendidas e quanto entrou
 // Leituras do banco: só ao abrir (uma consulta por tipo, sem ficar ouvindo); as entregas vêm do site, sem banco.
-import { el, title, sheet, wa } from "./ui.js";
+import { el, title, sheet, wa, abrirEmail } from "./ui.js";
 import * as U from "./util.js";
 import { linhaGenerica } from "./lista-compacta.js";
 import { confirmar } from "./confirmar.js";
@@ -429,7 +429,10 @@ export async function abrirCentral(C, ctx) {
             "btn-verde",
             () => {
               const m = msgLembrete({ nome: p.nome, codigo: h.codigo, expira: h.expira, q: p.q, aluno: h.cliente });
-              if (wa(p.tel, m, U.toast) && temPessoas(h.pessoas)) api(C, { acao: "enviado", codigo: h.codigo, q: p.q }).catch(() => {});
+              // quem só tem e-mail recebe o lembrete por lá
+              const foi =
+                !p.tel && p.email ? abrirEmail(p.email, "Lembrete: suas fotos · Z7 Studio Fotográfico", m, U.toast) : wa(p.tel, m, U.toast);
+              if (foi && temPessoas(h.pessoas)) api(C, { acao: "enviado", codigo: h.codigo, q: p.q }).catch(() => {});
             }
           )
         )

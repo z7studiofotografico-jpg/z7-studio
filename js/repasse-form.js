@@ -237,13 +237,21 @@ export function openDados(it) {
           cs.push({ tipo: tp.value, nome: tp.value === "Formando" ? nome.value.trim() : nm.value.trim(), tel: d });
         }
       });
+      // o e-mail (digitado na entrega das fotos) não aparece aqui: continua no contato da pessoa
+      (it.contatos || [])
+        .filter(c => c && c.email)
+        .forEach(c => {
+          const x = cs.find(y => y.tel === c.tel) || cs.find(y => y.tipo === c.tipo && !y.email);
+          if (x) x.email = c.email;
+          else if (!c.tel) cs.push(Object.assign({}, c));
+        });
       const patch = {
         nome: nome.value.trim(),
         nomeBusca: norm(nome.value),
         escola: escola.value.trim(),
         ano: Number(ano.value) || null,
         contatos: cs,
-        telefones: cs.map(c => c.tel)
+        telefones: cs.map(c => c.tel).filter(Boolean)
       };
       // ID digitado sem o ano ganha o ano do aluno (CEPNCP-7 → 26CEPNCP-07)
       if (respSel && respSel.value !== (it.respEmail || "")) {
