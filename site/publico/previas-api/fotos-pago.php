@@ -43,8 +43,9 @@ ze_mudar($c, function ($x) use ($nsu, $transacao, $pago, $forma) {
   $x['pedidos'][$achou]['valorPago'] = $pago;
   $x['compradas'] = array_values(array_unique(array_merge($x['compradas'] ?? [], $x['pedidos'][$achou]['ids'])));
   // comprou mais depois de já ter baixado: o prazo volta a contar para ele baixar as novas
-  if (!empty($x['baixouTudoEm']) || !empty($x['recebidoEm'])) {
-    $x['baixouTudoEm'] = '';
+  $algum = array_filter($x['pessoas'] ?? [], 'ze_pronto');
+  if (!empty($x['baixouTudoEm']) || !empty($x['recebidoEm']) || $algum) {
+    ze_reabrir($x);
     $x['expira'] = max($x['expira'], ze_mais_dias($x['depois'] ?? 3));
   }
   return $x;

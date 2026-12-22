@@ -1,6 +1,8 @@
 <?php
 // Z7 Studio · entrega das fotos pelo site: o lado do app (só o administrador).
 // POST acao=criar   ref, cliente, tel, tipo, avaliacao, incluidas, preco (centavos), dias, depois → a entrega nova
+// (criar também aceita pessoas = JSON {aluno, mae, pai: {nome, tel}})
+// POST acao=enviado codigo, q (aluno|mae|pai), pessoas → mandou o link para essa pessoa (grava também nomes e telefones)
 // POST acao=foto    codigo + arquivo (em alta, JPG/PNG até 60 MB), ver (JPG 1600 px), mini (JPG pequeno)
 // POST acao=ver     codigo                         → fotos, regras, prazo e o relatório (escolheu, comprou, baixou)
 // POST acao=regras  codigo, incluidas, preco, dias, depois → muda as regras
@@ -47,6 +49,7 @@ if ($acao === 'criar') {
     'versao' => 1,
   ]);
   $e['expira'] = ze_mais_dias($e['dias']);
+  ze_por_pessoas($e, json_decode((string) ($_POST['pessoas'] ?? ''), true));
   ze_gravar_json($dir . '/entrega.json', $e);
   ze_registrar($e);
   z7_resposta(200, ze_resumo($e));
@@ -124,6 +127,25 @@ if ($acao === 'foto') {
 
 if ($acao === 'ver') z7_resposta(200, ze_resumo($e));
 
+if ($acao === 'enviado') {
+  $q = (string) ($_POST['q'] ?? '');
+  $novas = json_decode((string) ($_POST['pessoas'] ?? ''), true);
+  $e = ze_mudar($codigo, function ($j) use ($q, $novas) {
+    ze_por_pessoas($j, $novas);
+    if (!isset($j['pessoas'][$q])) return $j;
+    $p = &$j['pessoas'][$q];
+    $p[empty($p['enviadoEm']) ? 'enviadoEm' : 'lembradoEm'] = date('c');
+    // os outros já tinham baixado e agora entrou mais alguém: volta o prazo normal para dar tempo
+    if (!ze_pronto($p) && (!empty($j['baixouTudoEm']) || !empty($j['recebidoEm']))) {
+      $j['baixouTudoEm'] = '';
+      $j['recebidoEm'] = '';
+      $j['expira'] = max($j['expira'], ze_mais_dias($j['dias'] ?? 15, substr($j['criada'], 0, 10)), ze_mais_dias($j['depois'] ?? 3));
+    }
+    return $j;
+  });
+  z7_resposta(200, ze_resumo($e));
+}
+
 if ($acao === 'regras') {
   $r = ze_regras_post();
   $e = ze_mudar($codigo, function ($j) use ($r) {
@@ -163,7 +185,7 @@ if ($acao === 'destravar') {
   $e = ze_mudar($codigo, function ($j) {
     $j['escolheuEm'] = '';
     $j['escolhidas'] = [];
-    $j['baixouTudoEm'] = '';
+    ze_reabrir($j);
     return $j;
   });
   z7_resposta(200, ze_resumo($e));

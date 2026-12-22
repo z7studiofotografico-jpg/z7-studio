@@ -484,6 +484,7 @@
           SITE = "https://z7studio.com.br",
           busca = new URLSearchParams(location.search),
           c = (busca.get("c") || "").toLowerCase().replace(/[^a-z0-9]/g, ""),
+          q = /^(mae|pai)$/.test(busca.get("q") || "") ? busca.get("q") : "", // o link da mãe ou do pai
           main = document.getElementById("conteudo"),
           d = null,
           lista = [],
@@ -533,7 +534,7 @@
           return b >= 1e9 ? (b / 1e9).toFixed(1).replace(".", ",") + " GB" : Math.max(1, Math.round(b / 1e6)) + " MB";
         };
         var url = function (f, v, dl) {
-          return API + "?c=" + c + "&p=" + d.passe + "&f=" + f.id + "&v=" + v + (dl ? "&dl=1" : "");
+          return API + "?c=" + c + "&p=" + d.passe + "&f=" + f.id + "&v=" + v + (q ? "&q=" + q : "") + (dl ? "&dl=1" : "");
         };
         var liberada = function (f) {
           return d.liberadas.indexOf(f.id) >= 0;
@@ -549,6 +550,7 @@
         function post(campos) {
           var f = new FormData();
           f.append("c", c);
+          if (q) f.append("q", q);
           if (d) f.append("p", d.passe);
           Object.keys(campos).forEach(function (k) {
             f.append(k, campos[k]);
@@ -736,6 +738,7 @@
             " foto" +
             (d.fotos.length === 1 ? "" : "s") +
             (d.tipo ? " " + esc(d.tipo) : "") +
+            (d.de ? " de " + esc(d.de) : "") +
             "</p></div></section>" +
             (aviso === "1" ? '<div class="faixa ok">✅ Pagamento recebido! Suas fotos novas já estão liberadas.</div>' : "") +
             (aviso === "0"
@@ -818,6 +821,7 @@
               c +
               "&p=" +
               d.passe +
+              (q ? "&q=" + q : "") +
               '&zip=1">⬇ Baixar todas <small>(' +
               tamanho(d.bytes) +
               ")</small></a></div>" +
@@ -832,11 +836,11 @@
                     '">⭐ Avaliar o Z7 no Google</a></div>'
                   : "") +
                 "</div>"
-              : '<div class="cartao secao"><h2>Já baixou e guardou?</h2><p class="marca">Confirme aqui quando suas fotos estiverem guardadas. Depois disso elas ficam mais ' +
-                d.depois +
-                " dia" +
-                (d.depois === 1 ? "" : "s") +
-                ' no site.</p><div class="botoes"><button class="btn btn-verde" id="recebi" type="button">✅ Recebi minhas fotos</button></div></div>';
+              : '<div class="cartao secao"><h2>Já baixou e guardou?</h2><p class="marca">Confirme aqui quando suas fotos estiverem guardadas.' +
+                (d.outros
+                  ? ""
+                  : " Depois disso elas ficam mais " + d.depois + " dia" + (d.depois === 1 ? "" : "s") + " no site.") +
+                '</p><div class="botoes"><button class="btn btn-verde" id="recebi" type="button">✅ Recebi minhas fotos</button></div></div>';
           } else
             h += '<p class="dica">Escolha abaixo as fotos que você quer. Cada uma sai ' + reais(d.preco) + ", no Pix ou no cartão.</p>";
           if (outras.length && d.preco)
@@ -1009,7 +1013,7 @@
             })
             .catch(function () {})
             .then(function () {
-              history.replaceState(null, "", location.pathname + "?c=" + c);
+              history.replaceState(null, "", location.pathname + "?c=" + c + (q ? "&q=" + q : ""));
               comecar();
             });
         } else comecar();

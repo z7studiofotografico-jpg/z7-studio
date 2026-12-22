@@ -25,6 +25,7 @@ import {
   tamanho,
   linkFotos
 } from "./entrega-site.js";
+import { PESSOAS, situacao, statusPessoa, faltamBaixar, temPessoas, rotulo } from "./entrega-pessoas.js";
 import { regrasDe, textoRegras, tipoPorKit } from "./entrega-regras.js";
 import { kitDe, NOME_KIT } from "./kits.js";
 import { quitado, pagasDe, nParcelas } from "./regras.js";
@@ -368,6 +369,17 @@ export async function abrirCentral(C, ctx) {
       ),
       el("div", "entrega-linha", resumoRelatorio(i.rel) || "Ainda não escolheu nem baixou")
     );
+    PESSOAS.forEach(([q]) => {
+      const p = temPessoas(h.pessoas) && h.pessoas[q];
+      if (p)
+        info.append(
+          el(
+            "div",
+            "entrega-linha",
+            `${rotulo(q, i.col === "ensaios")}${p.nome ? " (" + U.first(title(p.nome)) + ")" : ""}: ${statusPessoa(p)}`
+          )
+        );
+    });
     e.append(info);
     const act = el("div", "actions");
     if (!h.apagadaEm)
@@ -378,6 +390,12 @@ export async function abrirCentral(C, ctx) {
             nome: h.cliente,
             tel: h.tel,
             deQue: h.tipo,
+            col: i.col,
+            lerDoc: async () => {
+              if (!i.col || !i.docId) return null;
+              const s = await FS.getDoc(FS.doc(db, i.col, i.docId));
+              return s.exists() ? Object.assign({ id: s.id || i.docId }, s.data()) : null;
+            },
             tipo: "ensaio",
             entrega: {
               codigo: h.codigo,
@@ -393,9 +411,16 @@ export async function abrirCentral(C, ctx) {
         )
       );
     if (!h.apagadaEm && !(h.baixouTudoEm || h.recebidoEm))
-      act.append(
-        U.mkBtn("📲 Lembrar no WhatsApp", "btn-verde", () =>
-          wa(h.tel, msgLembrete({ nome: h.cliente, codigo: h.codigo, expira: h.expira }), U.toast)
+      faltamBaixar(h).forEach(p =>
+        act.append(
+          U.mkBtn(
+            temPessoas(h.pessoas) ? `📲 Lembrar ${rotulo(p.q, i.col === "ensaios").toLowerCase()}` : "📲 Lembrar no WhatsApp",
+            "btn-verde",
+            () => {
+              const m = msgLembrete({ nome: p.nome, codigo: h.codigo, expira: h.expira, q: p.q, aluno: h.cliente });
+              if (wa(p.tel, m, U.toast) && temPessoas(h.pessoas)) api(C, { acao: "enviado", codigo: h.codigo, q: p.q }).catch(() => {});
+            }
+          )
         )
       );
     act.append(U.mkBtn("📄 Relatório", "btn-azul", () => abrirRelatorio(h.cliente, i.rel)));
@@ -424,6 +449,8 @@ export async function abrirCentral(C, ctx) {
           deQue: i.deQue,
           tipo: i.tipo,
           origem: i.origem,
+          col,
+          doc: i.doc,
           entrega: i.doc.entregaSite,
           antes: i.doc.entregaSiteAntes,
           gravar: gravarEm(col, id),
@@ -721,9 +748,10 @@ export async function abrirCentral(C, ctx) {
     if (r.valorExtras) corpo.append(el("p", "hint", `Pix ${reais(r.pix)} · cartão ${reais(r.cartao)}`));
     const t = el("table", "central-tabela");
     const cab = el("tr");
-    ["Enviada", "Cliente", "Origem", "Fotos", "Escolheu", "Comprou", "Baixou", "Situação"].forEach(x => cab.append(el("th", "", x)));
+    const COLS = ["Enviada", "Cliente", "Origem", "Fotos", "Escolheu", "Comprou", "Baixou", ...PESSOAS.map(p => p[1]), "Situação"];
+    COLS.forEach(x => cab.append(el("th", "", x)));
     t.append(cab);
-    const linhas = [["Enviada", "Cliente", "Origem", "Fotos", "Escolheu", "Comprou", "Baixou", "Situação"].join("\t")];
+    const linhas = [COLS.join("\t")];
     r.lista.forEach(h => {
       const col = String(h.ref || "").split("/")[0];
       const comp = (h.compras || []).reduce((a, c) => [a[0] + (c.fotos || []).length, a[1] + (c.valor || 0) / 100], [0, 0]);
@@ -742,6 +770,10 @@ export async function abrirCentral(C, ctx) {
         String((h.escolhidas || []).length || "—"),
         comp[0] ? `${comp[0]} (${reais(comp[1])})` : "—",
         String((h.baixadas || []).length),
+        // entrega de antes do pai e mãe: só o cliente recebeu
+        ...PESSOAS.map(([q]) =>
+          temPessoas(h.pessoas) ? situacao(h.pessoas[q]) : q === "aluno" ? situacao(Object.assign({ enviadoEm: h.criada }, h)) : "—"
+        ),
         sit
       ];
       const tr = el("tr");

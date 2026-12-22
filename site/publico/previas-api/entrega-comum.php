@@ -133,10 +133,88 @@ function ze_nomes($e, $ids) {
   foreach ($e['fotos'] ?? [] as $f) $n[$f['id']] = $f['nome'];
   return array_values(array_filter(array_map(fn($id) => $n[$id] ?? '', $ids)));
 }
+// ——— quem recebe (aluno, mãe e pai): cada um com o seu link (&q=mae, &q=pai; sem q = o aluno) e a mesma senha ———
+const ZE_PESSOAS = ['aluno', 'mae', 'pai'];
+// de quem é este link ('' = entrega antiga, sem pessoas, ou alguém que foi tirado)
+function ze_quem($e, $q) {
+  $q = in_array($q, ZE_PESSOAS, true) ? $q : 'aluno';
+  return isset($e['pessoas'][$q]) ? $q : '';
+}
+function ze_pronto($p) {
+  return !empty($p['baixouTudoEm']) || !empty($p['recebidoEm']);
+}
+// quem recebeu o link (mandamos, ou a pessoa abriu)
+function ze_esperados($e) {
+  return array_filter($e['pessoas'] ?? [], fn($p) => !empty($p['enviadoEm']) || !empty($p['acessos']));
+}
+// nomes e telefones que vêm do app: sem telefone fica de fora; o que a pessoa já abriu e baixou continua
+function ze_por_pessoas(&$j, $novas) {
+  if (!is_array($novas)) return;
+  $antes = $j['pessoas'] ?? [];
+  $fica = [];
+  foreach (ZE_PESSOAS as $q) {
+    $tel = substr(preg_replace('/\D/', '', (string) ($novas[$q]['tel'] ?? '')), 0, 13);
+    if (strlen($tel) < 10) continue;
+    $p = $antes[$q] ?? [];
+    // entrega de antes do pai e mãe: o que já aconteceu foi com o aluno
+    if (!$antes && $q === 'aluno')
+      foreach (['acessos', 'ultimoAcesso', 'baixadas', 'baixouTudoEm', 'recebidoEm'] as $k) if (!empty($j[$k])) $p[$k] = $j[$k];
+    $p['nome'] = mb_substr(trim(strip_tags((string) ($novas[$q]['nome'] ?? ''))), 0, 80);
+    $p['tel'] = $tel;
+    $fica[$q] = $p;
+  }
+  $j['pessoas'] = $fica;
+  ze_conferir_baixou($j);
+}
+// voltou a ter foto para baixar: ninguém está pronto
+function ze_reabrir(&$j) {
+  $j['baixouTudoEm'] = '';
+  if (empty($j['pessoas'])) return;
+  $j['recebidoEm'] = '';
+  foreach ($j['pessoas'] as $q => $p) $j['pessoas'][$q] = array_merge($p, ['baixouTudoEm' => '', 'recebidoEm' => '']);
+}
+// marca as fotos baixadas (na entrega e na pessoa)
+function ze_marcar_baixadas(&$j, $ids, $q) {
+  foreach ($ids as $id) {
+    $j['baixadas'][$id] = $j['baixadas'][$id] ?? date('c');
+    if ($q !== '' && isset($j['pessoas'][$q])) $j['pessoas'][$q]['baixadas'][$id] = $j['pessoas'][$q]['baixadas'][$id] ?? date('c');
+  }
+  ze_conferir_baixou($j);
+}
+// o que o app mostra de cada pessoa
+function ze_pessoas_resumo($e) {
+  $r = [];
+  foreach ($e['pessoas'] ?? [] as $q => $p)
+    $r[$q] = [
+      'nome' => (string) ($p['nome'] ?? ''),
+      'tel' => (string) ($p['tel'] ?? ''),
+      'enviadoEm' => (string) ($p['enviadoEm'] ?? ''),
+      'lembradoEm' => (string) ($p['lembradoEm'] ?? ''),
+      'acessos' => (int) ($p['acessos'] ?? 0),
+      'ultimoAcesso' => (string) ($p['ultimoAcesso'] ?? ''),
+      'baixadas' => count($p['baixadas'] ?? []),
+      'baixouTudoEm' => (string) ($p['baixouTudoEm'] ?? ''),
+      'recebidoEm' => (string) ($p['recebidoEm'] ?? ''),
+    ];
+  return $r;
+}
 // baixou tudo o que estava liberado (ou disse que recebeu): o prazo vira "N dias depois"; se comprar mais
 // depois, o prazo volta a contar de novo
+// Com pai e mãe (22/12/2026): cada pessoa tem o seu registro, e o prazo só encurta quando TODOS os que receberam o
+// link já baixaram (ou disseram que receberam).
 function ze_conferir_baixou(&$j) {
   $lib = ze_liberadas($j);
+  if (!empty($j['pessoas'])) {
+    foreach ($j['pessoas'] as $q => $p)
+      if ($lib && empty($p['baixouTudoEm']) && !array_diff($lib, array_keys($p['baixadas'] ?? []))) $j['pessoas'][$q]['baixouTudoEm'] = date('c');
+    $espera = ze_esperados($j);
+    if (!$espera || !empty($j['baixouTudoEm']) || !empty($j['recebidoEm'])) return;
+    foreach ($espera as $p) if (!ze_pronto($p)) return;
+    $todos = !array_filter($espera, fn($p) => empty($p['baixouTudoEm']));
+    $j[$todos ? 'baixouTudoEm' : 'recebidoEm'] = date('c');
+    $j['expira'] = min($j['expira'], ze_mais_dias($j['depois'] ?? 3));
+    return;
+  }
   if (!$lib) return;
   $falta = array_diff($lib, array_keys($j['baixadas'] ?? []));
   if (!$falta && empty($j['baixouTudoEm'])) {
@@ -155,6 +233,7 @@ function ze_registrar($e) {
     'codigo' => $e['codigo'],
     'ref' => $e['ref'] ?? '',
     'cliente' => $e['cliente'] ?? '',
+    'pessoas' => ze_pessoas_resumo($e),
     'tel' => $e['tel'] ?? '',
     'tipo' => $e['tipo'] ?? '',
     'senha' => $e['senha'] ?? '',

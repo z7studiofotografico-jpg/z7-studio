@@ -158,3 +158,55 @@ test("Central: abas do site e relatório do período", () => {
   const r = contarPeriodo(l, "2026-12-01", hoje);
   assert.deepEqual([r.enviadas, r.baixaram, r.pendentes, r.perdidas, r.fotosExtras, r.valorExtras, r.pix], [3, 1, 2, 0, 2, 20, 20]);
 });
+
+import { pessoasDoAluno, patchContatos, statusPessoa, situacao, faltamBaixar } from "../js/entrega-pessoas.js";
+import { msgLembrete } from "../js/entrega-site.js";
+
+test("pai e mãe: vêm dos contatos do aluno, e o telefone principal da mãe não vira o do aluno", () => {
+  const doc = {
+    id: "r1",
+    contatos: [
+      { tipo: "Mãe", nome: "MARIA EXEMPLO", tel: "21900000002" },
+      { tipo: "Outro", nome: "", tel: "21900000009" }
+    ],
+    telefones: ["21900000002", "21900000009"]
+  };
+  const p = pessoasDoAluno(doc, "JOÃO EXEMPLO", "5521900000002");
+  assert.deepEqual(p.mae, { nome: "MARIA EXEMPLO", tel: "21900000002" });
+  assert.deepEqual(p.aluno, { nome: "JOÃO EXEMPLO", tel: "" });
+  // ensaio: só o telefone do cliente
+  assert.equal(pessoasDoAluno({}, "ANA", "(21) 90000-0001").aluno.tel, "21900000001");
+  // sem mãe nem pai: usa o contato que tiver, para ninguém ficar sem receber
+  assert.equal(pessoasDoAluno({ contatos: [{ tipo: "Responsável", tel: "21900000005" }] }, "ANA").aluno.tel, "21900000005");
+  // só a letra maiúscula mudou: não grava nada; apagar o telefone aqui não apaga no cadastro
+  assert.equal(patchContatos("repasse", doc, p, { aluno: p.aluno, mae: { nome: "Maria Exemplo", tel: "21900000002" }, pai: p.pai }), null);
+  assert.equal(patchContatos("repasse", doc, p, { aluno: p.aluno, mae: { nome: "Maria Exemplo", tel: "" }, pai: p.pai }), null);
+  const n = patchContatos("repasse", doc, p, {
+    aluno: p.aluno,
+    mae: { nome: "Maria Exemplo", tel: "21900000022" },
+    pai: { nome: "José Exemplo", tel: "21 90000-0003" }
+  });
+  assert.deepEqual(n.telefones, ["21900000022", "21900000009", "21900000003"]);
+  assert.deepEqual(n.contatos[2], { tipo: "Pai", nome: "José Exemplo", tel: "21900000003" });
+  assert.equal(doc.contatos[0].tel, "21900000002");
+});
+
+test("pai e mãe: cada um com o seu link, a situação de cada um e quem lembrar", () => {
+  const base = { codigo: "abcdefgh2345", senha: "0427", expira: "2027-01-06", deQue: "da formatura", aluno: "JOÃO EXEMPLO" };
+  const m = msgEntrega(Object.assign({ nome: "MARIA", q: "mae" }, base));
+  assert.match(m, /^Oi, Maria! As fotos da formatura de João estão prontas/);
+  assert.ok(m.includes("?c=abcdefgh2345&q=mae"));
+  assert.ok(msgLembrete(Object.assign({ nome: "JOSÉ", q: "pai" }, base)).includes("as fotos de João ficam"));
+  assert.ok(!msgEntrega(Object.assign({ nome: "JOÃO", q: "aluno" }, base)).includes("&q="));
+  const baixou = { enviadoEm: "2026-12-22", acessos: 3, baixadas: 32, baixouTudoEm: "2026-12-22" };
+  const abriu = { enviadoEm: "2026-12-22", acessos: 1 };
+  assert.equal(statusPessoa(baixou), "✅ Enviado 22/12 · abriu 3 vezes · baixou as 32 fotos em 22/12");
+  assert.equal(statusPessoa(abriu), "👀 Enviado 22/12 · abriu 1 vez · ainda não baixou");
+  assert.equal(statusPessoa({}), "Ainda não enviado");
+  assert.deepEqual([situacao(baixou), situacao(abriu), situacao(null)], ["Baixou 22/12", "Abriu, não baixou", "—"]);
+  assert.deepEqual(
+    faltamBaixar({ pessoas: { aluno: baixou, mae: abriu, pai: {} } }).map(p => p.q),
+    ["mae"]
+  );
+  assert.equal(faltamBaixar({ cliente: "ANA", tel: "21900000001" })[0].tel, "21900000001");
+});

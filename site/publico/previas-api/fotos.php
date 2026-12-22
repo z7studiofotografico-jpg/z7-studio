@@ -6,6 +6,7 @@
 // POST acao=recebi   c, p                          → "Recebi minhas fotos" (o prazo vira os dias depois de baixar)
 // GET  c, p, f (id), v (t|v|o)[, dl=1]             → a foto (t = miniatura, v = para ver, o = em alta: só as liberadas)
 // GET  c, p, zip=1                                 → as fotos liberadas em alta num ZIP (sem compactar: sai na hora)
+// q = mae | pai diz de quem é o link (sem q = o aluno): o app mostra quem abriu e quem baixou
 // Senha errada 8 vezes em 15 minutos: espera 15 minutos (ninguém acha a senha tentando).
 require_once __DIR__ . '/comum.php';
 require_once __DIR__ . '/entrega-comum.php';
@@ -15,17 +16,23 @@ $c = (string) ($_REQUEST['c'] ?? '');
 $e = ze_codigo_ok($c) ? ze_ler($c) : null;
 if (!$e || ze_vencida($e)) z7_resposta(404, ['erro' => 'Este link não está mais no ar. Fale com o estúdio pelo WhatsApp.']);
 $dir = ze_pasta($c);
+$q = ze_quem($e, (string) ($_REQUEST['q'] ?? '')); // de quem é este link (aluno, mae ou pai)
 $ids_post = function () use (&$e) {
   $todas = array_flip(array_map(fn($f) => $f['id'], $e['fotos'] ?? []));
   $ids = array_values(array_unique(array_filter(explode(',', preg_replace('/[^a-f0-9,]/', '', (string) ($_POST['ids'] ?? ''))))));
   return array_values(array_filter($ids, fn($id) => isset($todas[$id])));
 };
 // o que a página precisa saber
-$estado = function ($e) {
+$estado = function ($e) use ($q) {
+  $p = $q === '' ? $e : $e['pessoas'][$q] ?? $e;
   $nome = trim((string) ($e['cliente'] ?? '')); // o nome completo cadastrado, para o estúdio saber de quem é a entrega
   $lib = ze_liberadas($e);
+  $bonito = fn($n) => mb_convert_case(mb_strtolower($n), MB_CASE_TITLE);
+  $outro = $q === 'mae' || $q === 'pai';
   return [
-    'nome' => mb_convert_case(mb_strtolower($nome), MB_CASE_TITLE),
+    'nome' => $bonito($outro ? trim((string) ($p['nome'] ?? '')) : $nome),
+    'de' => $outro ? $bonito($nome) : '', // a mãe e o pai veem de quem são as fotos
+    'outros' => count(ze_esperados($e)) > 1,
     'tipo' => (string) ($e['tipo'] ?? ''),
     'expira' => $e['expira'],
     'passe' => ze_passe($e),
@@ -34,8 +41,8 @@ $estado = function ($e) {
     'depois' => (int) ($e['depois'] ?? 3),
     'escolher' => ze_falta_escolher($e),
     'liberadas' => $lib,
-    'baixadas' => array_keys($e['baixadas'] ?? []),
-    'recebido' => !empty($e['recebidoEm']),
+    'baixadas' => array_keys($p['baixadas'] ?? []),
+    'recebido' => !empty($p['recebidoEm']),
     'avaliacao' => (string) ($e['avaliacao'] ?? ''),
     'fotos' => array_map(fn($f) => ['id' => $f['id'], 'nome' => $f['nome'], 'bytes' => $f['bytes']], $e['fotos'] ?? []),
     'bytes' => ze_bytes($e, $lib),
@@ -56,9 +63,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
       });
       z7_resposta(403, ['erro' => 'Senha errada. Confira a senha que mandamos no WhatsApp.']);
     }
-    $e = ze_mudar($c, function ($j) {
+    $e = ze_mudar($c, function ($j) use ($q) {
       $j['acessos'] = (int) ($j['acessos'] ?? 0) + 1;
       $j['ultimoAcesso'] = date('c');
+      if ($q !== '' && isset($j['pessoas'][$q])) {
+        $j['pessoas'][$q]['acessos'] = (int) ($j['pessoas'][$q]['acessos'] ?? 0) + 1;
+        $j['pessoas'][$q]['ultimoAcesso'] = date('c');
+      }
       $j['tentativas'] = [];
       return $j;
     });
@@ -93,7 +104,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $base = [
       'handle' => Z7_INFINITE_TAG,
       'order_nsu' => $nsu,
-      'redirect_url' => 'https://z7studio.com.br/fotos/?c=' . $c . '&pago=1',
+      'redirect_url' => 'https://z7studio.com.br/fotos/?c=' . $c . ($q === 'mae' || $q === 'pai' ? '&q=' . $q : '') . '&pago=1',
       'webhook_url' => 'https://z7studio.com.br/previas-api/fotos-pago.php?c=' . $c,
       'items' => [['quantity' => 1, 'price' => $valor, 'description' => $desc]],
     ];
@@ -114,8 +125,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
   }
 
   if ($acao === 'recebi') {
-    $e = ze_mudar($c, function ($j) {
-      if (empty($j['recebidoEm'])) {
+    $e = ze_mudar($c, function ($j) use ($q) {
+      if ($q !== '' && isset($j['pessoas'][$q])) {
+        if (empty($j['pessoas'][$q]['recebidoEm'])) $j['pessoas'][$q]['recebidoEm'] = date('c');
+        ze_conferir_baixou($j); // o prazo só encurta quando todos já tiverem baixado
+      } elseif (empty($j['recebidoEm'])) {
         $j['recebidoEm'] = date('c');
         $j['expira'] = min($j['expira'], ze_mais_dias($j['depois'] ?? 3));
       }
@@ -151,9 +165,8 @@ if (isset($_GET['zip'])) {
   if (!$lista) z7_resposta(404, ['erro' => 'Nenhuma foto liberada para baixar.']);
   $total = 22;
   foreach ($lista as $x) $total += 30 + 46 + 2 * strlen($x['n']) + $x['tam'];
-  ze_mudar($c, function ($j) use ($lista) {
-    foreach ($lista as $x) $j['baixadas'][$x['id']] = $j['baixadas'][$x['id']] ?? date('c');
-    ze_conferir_baixou($j);
+  ze_mudar($c, function ($j) use ($lista, $q) {
+    ze_marcar_baixadas($j, array_column($lista, 'id'), $q);
     return $j;
   });
   $quando = getdate();
@@ -188,9 +201,8 @@ $ext = $v === 'o' ? ($foto['ext'] ?? 'jpg') : 'jpg';
 $p = "$dir/$v/$id.$ext";
 if (!is_file($p)) z7_resposta(404, ['erro' => 'Foto não encontrada.']);
 if ($v === 'o')
-  ze_mudar($c, function ($j) use ($id) {
-    $j['baixadas'][$id] = $j['baixadas'][$id] ?? date('c');
-    ze_conferir_baixou($j);
+  ze_mudar($c, function ($j) use ($id, $q) {
+    ze_marcar_baixadas($j, [$id], $q);
     return $j;
   });
 header('Content-Type: ' . ($ext === 'png' ? 'image/png' : 'image/jpeg'));

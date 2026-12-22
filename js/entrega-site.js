@@ -11,9 +11,11 @@ import { el, title, sheet, wa } from "./ui.js";
 import * as U from "./util.js";
 import { confirmar } from "./confirmar.js";
 import { API_SITE } from "./site-previas.js";
+import { PESSOAS, rotulo, soTel, telOk, pessoasDoAluno, gravarContatos, statusPessoa, pronta, temPessoas } from "./entrega-pessoas.js";
 import { regrasDe, textoRegras, regrasParaSite, precisaMarca, conferirRegras } from "./entrega-regras.js";
 
-export const linkFotos = codigo => "https://z7studio.com.br/fotos/?c=" + codigo;
+// q = de quem é o link (mae, pai); o do aluno não precisa
+export const linkFotos = (codigo, q) => "https://z7studio.com.br/fotos/?c=" + codigo + (q === "mae" || q === "pai" ? "&q=" + q : "");
 export const dataBR = d => (d ? String(d).slice(0, 10).split("-").reverse().join("/") : "");
 export const tamanho = b =>
   !b ? "0 MB" : b >= 1e9 ? (b / 1e9).toFixed(1).replace(".", ",") + " GB" : Math.max(1, Math.round(b / 1e6)) + " MB";
@@ -39,7 +41,8 @@ export function relatorioEnxuto(h) {
     baixouTudoEm: h.baixouTudoEm || "",
     recebidoEm: h.recebidoEm || "",
     apagadaEm: h.apagadaEm || "",
-    acessos: h.acessos || 0
+    acessos: h.acessos || 0,
+    pessoas: temPessoas(h.pessoas) ? h.pessoas : null
   };
 }
 // o que fica guardado no aluno (a equipe lê daqui, sem perguntar ao site)
@@ -67,7 +70,10 @@ export function resumoRelatorio(rel) {
   if (rel.apagadaEm) p.push(`saiu do site em ${dataBR(rel.apagadaEm)}`);
   return p.length ? p.join(" · ").replace(/^./, x => x.toUpperCase()) : "";
 }
-export function msgEntrega({ nome, deQue, codigo, senha, expira, regras }) {
+// para a mãe e o pai (q), "aluno" diz de quem são as fotos
+export function msgEntrega({ nome, deQue, codigo, senha, expira, regras, q, aluno }) {
+  const outro = q === "mae" || q === "pai";
+  const quais = outro ? `As fotos${deQue ? " " + deQue : ""} de ${U.first(title(aluno || ""))}` : `Suas fotos${deQue ? " " + deQue : ""}`;
   const n = U.first(title(nome || ""));
   const r = regras || {};
   const escolha =
@@ -77,16 +83,16 @@ export function msgEntrega({ nome, deQue, codigo, senha, expira, regras }) {
         ? `\nLá você escolhe as fotos que quer (${reais(r.preco)} cada, no Pix ou no cartão).`
         : "";
   return (
-    `Oi${n ? ", " + n : ""}! Suas fotos${deQue ? " " + deQue : ""} estão prontas 🎉📸\n\n` +
-    `Para ver e baixar: ${linkFotos(codigo)}\nSenha: ${senha}${escolha}\n\n` +
+    `Oi${n ? ", " + n : ""}! ${quais} estão prontas 🎉📸\n\n` +
+    `Para ver e baixar${outro ? " em alta" : ""}: ${linkFotos(codigo, q)}\nSenha: ${senha}${escolha}\n\n` +
     `As fotos ficam no site até ${dataBR(expira)}. Baixe e guarde no celular ou no computador 😉`
   );
 }
-export function msgLembrete({ nome, codigo, expira }) {
+export function msgLembrete({ nome, codigo, expira, q, aluno }) {
   const n = U.first(title(nome || ""));
   return (
-    `Oi${n ? ", " + n : ""}! Passando para lembrar: suas fotos ficam no site só até ${dataBR(expira)} ⏳\n\n` +
-    `Baixe e guarde antes que elas saiam: ${linkFotos(codigo)}\n(a senha é a mesma que mandamos antes)`
+    `Oi${n ? ", " + n : ""}! Passando para lembrar: ${q === "mae" || q === "pai" ? "as fotos de " + U.first(title(aluno || "")) : "suas fotos"} ficam no site só até ${dataBR(expira)} ⏳\n\n` +
+    `Baixe e guarde antes que elas saiam: ${linkFotos(codigo, q)}\n(a senha é a mesma que mandamos antes)`
   );
 }
 
@@ -169,6 +175,12 @@ export function abrirRelatorio(nome, rel) {
           bloco(`Compradas em ${dataBR(c.em)} · ${reais(c.valor)} · ${c.forma === "pix" ? "Pix" : "cartão"}`, c.fotos)
         );
         bloco("Baixadas", rel.baixadas);
+        PESSOAS.forEach(([q, rot]) => {
+          if (!rel.pessoas || !rel.pessoas[q]) return;
+          const t = `${rot}${rel.pessoas[q].nome ? " (" + title(rel.pessoas[q].nome) + ")" : ""}: ${statusPessoa(rel.pessoas[q])}`;
+          p.append(el("p", "", t));
+          linhas.push(t);
+        });
       }
       const a = el("div", "panel-actions");
       const cp = el("button", "btn", "📋 Copiar");
@@ -190,11 +202,28 @@ export function abrirRelatorio(nome, rel) {
 
 // alvo: { ref ("ensaios/ID"), nome, tel, deQue ("do ensaio"), tipo ("ensaio"|"pr"|"completo"|"paspatur"|"formatura"),
 //         entrega (o entregaSite do aluno), gravar(patch) → Promise, aoMandar() (depois de abrir o WhatsApp),
+//         col e doc (o cadastro do aluno: de onde vêm a mãe e o pai) ou lerDoc() → Promise (busca só quando precisa),
 //         origem: [[rótulo, texto], …] (de onde são as fotos e o que comprou), antes (entrega anterior) }
 export function abrirEntregaSite(C, alvo) {
   let ent = alvo.entrega && alvo.entrega.codigo ? Object.assign({}, alvo.entrega) : null;
   let site = null; // o que o site respondeu (só o admin pergunta)
   let subindo = false;
+  // quem recebe: o que já está no site vale; senão, o que está no cadastro do aluno
+  let doc = alvo.doc || null;
+  const ensaio = /^ensaios\//.test(alvo.ref || "");
+  let cadastro = pessoasDoAluno(doc, alvo.nome, alvo.tel);
+  let pessoas = null;
+  let mostrado = null; // como a tela mostrou: só o que mudar daí vai para o cadastro
+  const montar = () => {
+    const s = (ent && ent.relatorio && ent.relatorio.pessoas) || null;
+    pessoas = {};
+    PESSOAS.forEach(([q]) => {
+      const b = temPessoas(s) ? s[q] || { nome: cadastro[q].nome, tel: "" } : cadastro[q];
+      pessoas[q] = { nome: q === "aluno" ? alvo.nome || "" : b.nome || "", tel: soTel(b.tel) };
+    });
+    mostrado = pessoas;
+  };
+  montar();
   const regrasAtuais = () => (ent && ent.regras) || regrasDe(C.P, alvo.tipo || "ensaio");
   sheet(
     "🌐 Entrega das fotos pelo site",
@@ -232,9 +261,112 @@ export function abrirEntregaSite(C, alvo) {
       };
       p.append(escolher);
       let campos = null;
+      let linhasP = null;
+
+      // os nomes e telefones da tela (null = tem telefone errado, já avisou)
+      function lerPessoas() {
+        if (!linhasP) return pessoas;
+        const r = {};
+        for (const [q] of PESSOAS) {
+          const t = soTel(linhasP[q].tel.value);
+          if (t && !telOk(t)) {
+            U.toast(`Confira o telefone (${rotulo(q, ensaio)}): precisa do DDD e do número`);
+            linhasP[q].tel.focus();
+            return null;
+          }
+          r[q] = { nome: q === "aluno" ? alvo.nome || "" : linhasP[q].nome.value.trim(), tel: t };
+        }
+        return (pessoas = r);
+      }
+      async function salvarNoCadastro() {
+        if (!doc || !alvo.col) return;
+        try {
+          if (await gravarContatos(C, C.FS, C.db, alvo.col, doc, mostrado, pessoas)) {
+            cadastro = pessoasDoAluno(doc, alvo.nome, doc.tel || alvo.tel);
+            mostrado = pessoas;
+            U.toast("Telefones gravados no cadastro do aluno ✅");
+          }
+        } catch (e) {
+          U.toast("Não consegui gravar os telefones no cadastro: " + e.message);
+        }
+      }
+      function blocoPessoas() {
+        const box = el("div", "entrega-pessoas");
+        linhasP = {};
+        PESSOAS.forEach(([q]) => {
+          const rot = rotulo(q, ensaio);
+          const l = el("div", "entrega-pessoa");
+          const nome = el("input");
+          nome.value = title(pessoas[q].nome || "");
+          nome.placeholder = "nome";
+          nome.maxLength = 80;
+          nome.setAttribute("aria-label", "Nome: " + rot);
+          if (q === "aluno") nome.disabled = true; // o nome do aluno se troca no cadastro dele (muda em todo lugar)
+          const tel = el("input");
+          tel.inputMode = "tel";
+          tel.value = pessoas[q].tel || "";
+          tel.placeholder = "sem telefone";
+          tel.setAttribute("aria-label", "WhatsApp: " + rot);
+          linhasP[q] = { nome, tel };
+          l.append(el("b", "", rot), nome, tel);
+          box.append(l);
+        });
+        return box;
+      }
+      // mandar (ou lembrar) uma pessoa: abre o WhatsApp na hora e depois conta para o site
+      async function mandar(q) {
+        if (!lerPessoas()) return;
+        const p = pessoas[q];
+        const rel = ((ent.relatorio && ent.relatorio.pessoas) || {})[q];
+        const dados = Object.assign({}, ent, { nome: p.nome, aluno: alvo.nome, deQue: alvo.deQue, q, regras: regrasAtuais() });
+        if (!wa(p.tel, rel && rel.enviadoEm && !pronta(rel) ? msgLembrete(dados) : msgEntrega(dados), U.toast)) return;
+        try {
+          await salvarNoCadastro();
+          const r = await api(C, { acao: "enviado", codigo: ent.codigo, q, pessoas: JSON.stringify(pessoas) });
+          site = r;
+          await gravar(r);
+        } catch (e) {
+          U.toast("O WhatsApp abriu, mas o site não anotou o envio: " + e.message);
+        }
+        desenhar();
+        // mandou para todos: pergunta se marca como entregue
+        const s = (ent.relatorio && ent.relatorio.pessoas) || {};
+        if (alvo.aoMandar && !PESSOAS.some(([k]) => pessoas[k].tel && k !== q && !(s[k] && s[k].enviadoEm))) await alvo.aoMandar();
+      }
+      function listaPessoas() {
+        const box = el("div", "entrega-quem");
+        const s = (ent.relatorio && ent.relatorio.pessoas) || {};
+        PESSOAS.forEach(([q]) => {
+          const p = pessoas[q];
+          if (!p.tel) return;
+          const st = s[q];
+          const l = el("div", "entrega-q" + (pronta(st) ? " ok" : st && st.acessos ? " abriu" : ""));
+          const t = el("div");
+          t.append(
+            el("b", "", rotulo(q, ensaio) + (p.nome ? " · " + U.first(title(p.nome)) : "")),
+            el("small", "", statusPessoa(st || { tel: p.tel }))
+          );
+          const foi = st && st.enviadoEm;
+          l.append(
+            t,
+            U.mkBtn(
+              foi ? (pronta(st) ? "📲 Mandar de novo" : "📲 Lembrar") : "📲 Mandar no WhatsApp",
+              foi ? "" : "btn-primary",
+              async () => {
+                if (!ent.fotos && !(await confirmar("Sem fotos ainda", "Ainda não tem foto no site. Mandar o link assim mesmo?"))) return;
+                await mandar(q);
+              }
+            )
+          );
+          box.append(l);
+        });
+        if (!box.childNodes.length) box.append(el("p", "hint", "Ninguém com telefone. Coloque em “✏️ Nomes e telefones” logo abaixo."));
+        return box;
+      }
 
       async function gravar(r) {
         ent = guardado(r, C);
+        montar();
         await alvo.gravar({ entregaSite: ent });
       }
       async function atualizar() {
@@ -301,6 +433,7 @@ export function abrirEntregaSite(C, alvo) {
       }
       function desenhar() {
         corpo.textContent = "";
+        linhasP = null;
         if (!ent) {
           const antes = alvo.antes;
           if (antes && antes.relatorio)
@@ -318,6 +451,16 @@ export function abrirEntregaSite(C, alvo) {
             "Aparece o botão 📲 Mandar no WhatsApp: a mensagem já vai pronta com o link e a senha."
           ].forEach(t => passos.append(el("li", "", t)));
           corpo.append(el("b", "", "Como enviar"), passos);
+          corpo.append(
+            el("h3", "", "Quem recebe as fotos"),
+            blocoPessoas(),
+            el(
+              "p",
+              "hint",
+              "Cada pessoa ganha o seu link, com a mesma senha. Sem telefone, fica de fora. O que você corrigir aqui fica gravado no aluno."
+            ),
+            el("h3", "", "Regras")
+          );
           corpo.append(blocoRegras());
           corpo.append(U.mkBtn("📤 Escolher as fotos e enviar", "btn-primary", () => escolher.click()));
           return;
@@ -346,14 +489,37 @@ export function abrirEntregaSite(C, alvo) {
               : "👀 O cliente ainda não abriu"
           )
         );
-        corpo.append(info);
+        corpo.append(info, el("h3", "", "Quem recebeu e baixou"), listaPessoas());
+        if (C.isAdmin) {
+          const dp = el("details", "entrega-det");
+          dp.append(
+            el("summary", "", "✏️ Nomes e telefones"),
+            blocoPessoas(),
+            U.mkBtn("💾 Salvar telefones", "btn-ok", async () => {
+              if (!lerPessoas()) return;
+              await salvarNoCadastro();
+              try {
+                const r = await api(C, { acao: "enviado", codigo: ent.codigo, q: "", pessoas: JSON.stringify(pessoas) });
+                site = r;
+                await gravar(r);
+              } catch (e) {
+                U.toast(e.message);
+              }
+              desenhar();
+            })
+          );
+          corpo.append(dp);
+        }
+        if (PESSOAS.filter(([q]) => pessoas[q].tel).length > 1)
+          corpo.append(
+            el(
+              "p",
+              "hint",
+              `Quando todos os que receberam o link baixarem, as fotos ficam mais ${regrasAtuais().depois} dia${regrasAtuais().depois === 1 ? "" : "s"} no site. Se alguém não baixar, elas ficam até ${dataBR(ent.expira)}.`
+            )
+          );
         const acoes = el("div", "actions");
         acoes.append(
-          U.mkBtn("📲 Mandar no WhatsApp", "btn-primary", async () => {
-            if (!ent.fotos && !(await confirmar("Sem fotos ainda", "Ainda não tem foto no site. Mandar o link assim mesmo?"))) return;
-            const m = msgEntrega(Object.assign({ nome: alvo.nome, deQue: alvo.deQue }, ent, { regras: regrasAtuais() }));
-            if (wa(alvo.tel, m, U.toast) && alvo.aoMandar) await alvo.aoMandar();
-          }),
           U.mkBtn("📋 Copiar", "", async () => {
             try {
               await navigator.clipboard.writeText(
@@ -480,6 +646,10 @@ export function abrirEntregaSite(C, alvo) {
           );
           return;
         }
+        if (!ent) {
+          if (!lerPessoas()) return;
+          await salvarNoCadastro();
+        }
         const regras = conf.regras;
         const marca = precisaMarca(regras);
         subindo = true;
@@ -499,7 +669,8 @@ export function abrirEntregaSite(C, alvo) {
                   acao: "criar",
                   ref: alvo.ref,
                   cliente: alvo.nome || "",
-                  tel: alvo.tel || "",
+                  tel: alvo.tel || pessoas.aluno.tel || pessoas.mae.tel || pessoas.pai.tel || "",
+                  pessoas: JSON.stringify(pessoas),
                   tipo: alvo.deQue || "",
                   avaliacao: (C.P && C.P.linkAvaliacao) || ""
                 },
@@ -552,6 +723,18 @@ export function abrirEntregaSite(C, alvo) {
       }
       desenhar();
       atualizar();
+      // entrega aberta pela lista do site: busca a mãe e o pai no cadastro do aluno
+      if (!doc && alvo.lerDoc)
+        alvo
+          .lerDoc()
+          .then(d => {
+            if (!d) return;
+            doc = d;
+            cadastro = pessoasDoAluno(d, alvo.nome, d.tel || alvo.tel);
+            montar();
+            if (!subindo) desenhar();
+          })
+          .catch(() => {});
     },
     { div: true }
   );

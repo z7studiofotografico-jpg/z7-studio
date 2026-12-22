@@ -5594,6 +5594,15 @@ await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senh
     }
     if (acao === "renovar") site.expira = dia(31);
     if (acao === "criar") criou = corpo;
+    if (acao === "criar" || acao === "enviado") {
+      const pes = JSON.parse(Buffer.from((corpo.match(/name="pessoas"\r\n\r\n([^\r]+)/) || [])[1] || "{}", "latin1").toString("utf8"));
+      const q = (corpo.match(/name="q"\r\n\r\n(\w+)/) || [])[1];
+      const antes = site.relatorio.pessoas || {};
+      const ps = {};
+      Object.keys(pes).forEach(k => pes[k].tel && (ps[k] = Object.assign({}, antes[k], pes[k])));
+      if (q && ps[q]) ps[q].enviadoEm = dia(0);
+      site.relatorio = { pessoas: ps };
+    }
     if (acao === "todas")
       return rt.fulfill({
         status: 200,
@@ -5629,7 +5638,11 @@ await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senh
               compras: [{ fotos: ["C.jpg", "D.jpg"], valor: 2000, forma: "pix", em: dia(0) }],
               baixadas: [{ nome: "A.jpg" }, { nome: "B.jpg" }],
               baixouTudoEm: dia(0) + "T11:00:00-03:00",
-              acessos: 2
+              acessos: 2,
+              pessoas: {
+                aluno: { nome: "BRUNO COSTA", tel: "21944443333", enviadoEm: dia(0), acessos: 1, baixadas: 4, baixouTudoEm: dia(0) },
+                mae: { nome: "Mãe Exemplo", tel: "21900000002", enviadoEm: dia(0), acessos: 1, baixadas: 4, baixouTudoEm: dia(0) }
+              }
             }
           ]
         })
@@ -5668,6 +5681,10 @@ await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senh
   if (process.env.FOTOS) await central.locator(".panel").screenshot({ path: process.env.FOTOS + "/central-lembrar.png" });
   await central.locator(".chip", { hasText: "Relatório" }).click();
   ok(/R\$ 20,00/.test(await central.textContent()), "Relatório: as fotos extras vendidas (R$ 20,00)");
+  ok(
+    (await central.locator(".central-tabela tr", { hasText: "Bruno" }).getByText(/^Baixou \d/).count()) === 2,
+    "Relatório: as colunas do aluno e da mãe dizem que os dois baixaram"
+  );
   if (process.env.FOTOS) await central.locator(".panel").screenshot({ path: process.env.FOTOS + "/central-relatorio.png" });
   await central.locator(".chip", { hasText: "Para enviar" }).click();
   const card = central.locator(".lc-item", { hasText: "Maria" }).first();
@@ -5675,6 +5692,10 @@ await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senh
   await card.getByRole("button", { name: "🌐 Enviar as fotos" }).click();
   const jan = pg.locator(".sheet:visible").filter({ hasText: "Entrega das fotos pelo site" }).last();
   await jan.getByRole("button", { name: "📤 Escolher as fotos e enviar" }).waitFor();
+  // quem recebe: o telefone do cliente já vem; a mãe entra aqui e fica gravada no cadastro
+  ok((await jan.getByLabel("WhatsApp: Cliente").inputValue()) === "21977776666", "o telefone do cliente vem do cadastro");
+  await jan.getByLabel("Nome: Mãe").fill("Rosa Exemplo");
+  await jan.getByLabel("WhatsApp: Mãe").fill("21 90000-0002");
   if (process.env.FOTOS) await jan.locator(".panel").screenshot({ path: process.env.FOTOS + "/entrega-vazia.png" });
   await jan
     .locator('input[type="file"]')
@@ -5696,7 +5717,17 @@ await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senh
   ok((await jan.locator(".entrega-grade img").count()) === 3, "o admin vê as miniaturas do que subiu");
   ok(/Senha: 0427/.test(await jan.textContent()), "mostra a senha");
   if (process.env.FOTOS) await jan.locator(".panel").screenshot({ path: process.env.FOTOS + "/entrega-pronta.png" });
-  await jan.getByRole("button", { name: "📲 Mandar no WhatsApp" }).click();
+  const cs = (await store())["ensaios/ent1"].contatos || [];
+  ok(cs.length === 1 && cs[0].tipo === "Mãe" && cs[0].tel === "21900000002", "a mãe ficou gravada no ensaio");
+  await jan.locator(".entrega-q", { hasText: "Mãe" }).getByRole("button", { name: "📲 Mandar no WhatsApp" }).click();
+  await jan.locator(".entrega-q", { hasText: "Mãe" }).getByText(/Enviado/).waitFor();
+  const msgMae = decodeURIComponent(await pg.evaluate(() => window.__aberto || ""));
+  ok(
+    /wa\.me\/5521900000002/.test(msgMae) && /c=abcdefgh2345&q=mae/.test(msgMae) && /fotos do ensaio de Maria/.test(msgMae),
+    "a mãe recebe o link dela, dizendo de quem são as fotos"
+  );
+  if (process.env.FOTOS) await jan.locator(".panel").screenshot({ path: process.env.FOTOS + "/entrega-mae.png" });
+  await jan.locator(".entrega-q", { hasText: "Cliente" }).getByRole("button", { name: "📲 Mandar no WhatsApp" }).click();
   const msg = decodeURIComponent(await pg.evaluate(() => window.__aberto || ""));
   ok(
     /wa\.me\/5521977776666/.test(msg) &&
