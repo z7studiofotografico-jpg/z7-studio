@@ -14,7 +14,8 @@ async function pedir(C, caminho, o = {}) {
 // os itens de uma pasta ({ id, name, mimeType }), ou null se ela ainda não estiver no site
 export async function listarNoSite(C, id) {
   if (pastas.has(id)) return pastas.get(id);
-  const r = await pedir(C, "/drive.php?id=" + encodeURIComponent(id));
+  // no-store: sem isso o navegador repetia a lista guardada por 5 min, e a foto excluída voltava para a tela
+  const r = await pedir(C, "/drive.php?id=" + encodeURIComponent(id), { cache: "no-store" });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error("O site não respondeu agora (" + r.status + "). Tente de novo.");
   const j = await r.json();

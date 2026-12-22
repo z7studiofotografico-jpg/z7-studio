@@ -221,8 +221,8 @@ export function abrirFotosDoAluno(C, it, precoTxt, cartaoTxt = "") {
 
 // ---------- Janela do aluno → Prévia e fotos ----------
 const jaBaixadas = new Map();
-// foto grande, por cima da janela; excluir (opcional): o botão "🗑️ Excluir esta foto"
-function verGrande(url, nome, excluir) {
+// foto grande, por cima da janela
+function verGrande(url, nome) {
   sheet(
     null,
     (p, close) => {
@@ -232,7 +232,6 @@ function verGrande(url, nome, excluir) {
       img.alt = nome || "Foto";
       const acoes = el("div", "actions");
       acoes.append(U.mkBtn("Fechar", "", close));
-      if (excluir) acoes.append(U.mkBtn("🗑️ Excluir esta foto", "btn-danger", () => excluir(close)));
       p.append(img, acoes);
     },
     { div: true, wide: true }
@@ -282,13 +281,15 @@ async function depoisDeExcluir(C, it, ids, patch, msg, o) {
   if (o.salvar) await o.salvar(patch, msg);
   else U.toast(msg);
 }
-// Excluir uma foto do aluno (admin e equipe). r = as fotos do aluno (para tirar também a folha, que mostraria a foto)
+const nomeDaFoto = rot => (/^\d+$/.test(rot) ? "a foto " + rot : "a " + rot.toLowerCase());
+// Excluir uma foto do aluno (admin e equipe). o.url = a miniatura, para a pergunta mostrar qual é a foto. r = as fotos do aluno (para tirar também a folha, que mostraria a foto)
 export async function excluirFoto(C, it, f, rot, r, o = {}) {
   const { confirmar } = await import("./confirmar.js");
+  const img = o.url ? Object.assign(el("img", "foto-conf"), { src: o.url, alt: "" }) : null;
   const sim = await confirmar(
-    `Excluir ${/^\d+$/.test(rot) ? "a foto " + rot : "a " + rot.toLowerCase()} de ${U.first(title(it.nome || ""))}?`,
+    `Excluir ${nomeDaFoto(rot)} de ${U.first(title(it.nome || ""))}?`,
     "Ela sai do site e a família não vê mais. As outras fotos continuam.",
-    { sim: "Sim, excluir", nao: "Cancelar", perigo: true }
+    { sim: "Sim, excluir", nao: "Cancelar", perigo: true, extra: img }
   );
   if (!sim) return false;
   const ehFolha = r.folhas.some(x => x.id === f.id);
@@ -360,7 +361,7 @@ export async function miniaturasDoAluno(C, it, box, o = {}) {
     el(
       "p",
       "hint",
-      "Toque numa foto para ver grande ou excluir só ela." +
+      "Toque numa foto para ver grande. O ✕ no canto exclui só ela." +
         (C.isAdmin ? " Para excluir todas de uma vez, use o botão vermelho embaixo." : "")
     )
   );
@@ -376,7 +377,22 @@ export async function miniaturasDoAluno(C, it, box, o = {}) {
     b.disabled = true;
     b.append(el("span", "num", rot));
     b.setAttribute("aria-label", rot === String(Number(rot)) ? "Foto " + rot : rot);
-    grade.append(b);
+    // o ✕ no canto de cima, à direita: exclui só esta foto (com a pergunta antes)
+    const x = el("button", "foto-x", "✕");
+    x.type = "button";
+    x.title = "Excluir " + nomeDaFoto(rot);
+    x.setAttribute("aria-label", x.title);
+    x.onclick = async () => {
+      x.disabled = true;
+      try {
+        if (await excluirFoto(C, it, f, rot, r, Object.assign({}, o, { url: jaBaixadas.get(f.id) }))) miniaturasDoAluno(C, it, box, o);
+      } finally {
+        x.disabled = false;
+      }
+    };
+    const cel = el("div", "foto-cel");
+    cel.append(b, x);
+    grade.append(cel);
   });
   acoes.append(
     U.mkBtn("🖼️ Enviar a folha / montar o quadro", "btn-primary", () => abrirFotosDoAluno(C, it, o.precoTxt || "", o.cartaoTxt || ""))
@@ -405,7 +421,7 @@ export async function miniaturasDoAluno(C, it, box, o = {}) {
   const D = abrirDrive(C);
   for (const [i, [f, rot]] of itens.entries()) {
     if (!box.isConnected) return;
-    const b = grade.children[i];
+    const b = grade.children[i].firstChild;
     try {
       const url = jaBaixadas.get(f.id) || URL.createObjectURL(await D.baixar(f.id));
       jaBaixadas.set(f.id, url);
@@ -414,13 +430,7 @@ export async function miniaturasDoAluno(C, it, box, o = {}) {
       img.src = url;
       b.prepend(img);
       b.disabled = false;
-      b.onclick = () =>
-        verGrande(url, rot, async fechar => {
-          if (await excluirFoto(C, it, f, rot, r, o)) {
-            fechar();
-            miniaturasDoAluno(C, it, box, o);
-          }
-        });
+      b.onclick = () => verGrande(url, rot);
     } catch (_) {
       b.append(el("small", "wait", "não abriu"));
     }

@@ -4063,9 +4063,8 @@ await cenario("Excluir fotos do aluno (uma, todas) e mandar as certas, sem Googl
     await jan.locator(".ja-fotos").scrollIntoViewIfNeeded();
     await pg.screenshot({ path: process.env.FOTOS + "/fotos-excluir.png" });
   }
-  // uma só, pela foto grande
-  await jan.locator(".ja-fotos .foto-item").nth(2).click();
-  await pg.locator(".panel.foto-grande").getByRole("button", { name: "🗑️ Excluir esta foto" }).click();
+  // uma só, pelo X no canto da foto
+  await jan.getByRole("button", { name: "Excluir a foto 2" }).click();
   if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/fotos-excluir-uma.png" });
   await pg.locator(".sheet").last().getByRole("button", { name: "Sim, excluir" }).click();
   await miniaturas(2);
@@ -4109,6 +4108,87 @@ await cenario("Excluir fotos do aluno (uma, todas) e mandar as certas, sem Googl
   ok(!st["repasse/em"] && !site[ch] && !st["previasSite/abcdefgh23"], "aluno excluído: some do app, e as fotos e o link saem do site");
   ok(google === 0, "nenhuma chamada ao Google Drive");
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
+
+// (22/12/2026) as prévias antigas: o navegador guarda a lista do colégio por 5 min; depois de excluir uma foto, a lista
+// guardada fazia a foto voltar para a tela ("o excluir esta foto não funciona"). E o X no canto de cada foto.
+await cenario("Prévias antigas: o X exclui uma foto só e ela não volta para a tela", async () => {
+  const Y = new Date().getFullYear();
+  const PASTA = "application/vnd.google-apps.folder";
+  const raiz = "raizraizraizraizraizraiz1";
+  const lista = {
+    [raiz]: [{ id: "colcolcol1", name: `Prévias - ${Y} - C.E. TESTE`, mimeType: PASTA }],
+    colcolcol1: [
+      { id: "pastaaluno1", name: "CET 01 - ALUNO ANTIGO", mimeType: PASTA },
+      { id: "folhaaluno1", name: "CET 01 - ALUNO ANTIGO.jpg", mimeType: "image/jpeg" }
+    ],
+    pastaaluno1: [1, 2, 3].map(n => ({ id: "fotoaluno" + n, name: n + ".jpg", mimeType: "image/jpeg" }))
+  };
+  const d = Object.assign({}, base);
+  Object.assign(d, {
+    "config/app": Object.assign({}, d["config/app"], { drivePrevias: raiz }),
+    "config/repasse_meta": { escolas: { "C.E. TESTE": 1 }, anos: { [Y]: 1 }, escolasAno: { ["C.E. TESTE|" + Y]: 1 } },
+    "repasse/an": { nome: "ALUNO ANTIGO", escola: "C.E. TESTE", ano: Y, codigo: "26CET-01", codigoOrig: "CET 01", etapa: "SEPARADO", separadoEm: dia(0), separadoSeg: "lf", resp: "Adriano Vinicius", respEmail: ADRIANO, followup: dia(0), contatos: [{ tipo: "aluno", nome: "Aluno Antigo", tel: "21999990000" }], historico: [] }
+  });
+  const { pg, erros, ctx, store } = await abrir(ADRIANO, d, { compacta: true });
+  pg.setDefaultTimeout(8000);
+  const h = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+  await ctx.route(/z7studio\.com\.br\/previas\//, rt =>
+    rt.fulfill({ path: AQUI + "../../icons/icon-192.png", contentType: "image/png", headers: h })
+  );
+  // o teste não passa pelo cache do navegador: imita (a resposta guardada vale 5 min, menos no pedido "no-store")
+  const guardada = {};
+  await ctx.addInitScript(() => {
+    const f = window.fetch;
+    window.fetch = (u, o) => f(/drive\.php\?/.test(String(u)) && o && o.cache === "no-store" ? u + "&semGuardar=1" : u, o);
+  });
+  await pg.reload();
+  await ctx.route(/z7studio\.com\.br\/previas-api\//, async rt => {
+    const q = rt.request();
+    const json = b => rt.fulfill({ contentType: "application/json", headers: h, body: typeof b === "string" ? b : JSON.stringify(b) });
+    if (q.method() === "OPTIONS") return rt.fulfill({ status: 204, headers: h });
+    if (!/drive\.php/.test(q.url())) return json({ alunos: {} });
+    if (q.method() === "POST") {
+      const corpo = q.postDataBuffer().toString("latin1");
+      const campo = k => (corpo.match(new RegExp('name="' + k + '"\\r\\n\\r\\n([^\\r]*)')) || [])[1] || "";
+      lista[campo("pasta")] = lista[campo("pasta")].filter(x => x.id !== campo("tirar"));
+      return json({ ok: true });
+    }
+    if (/semGuardar=1/.test(q.url()) || !guardada[q.url()]) guardada[q.url()] = JSON.stringify({ pastas: lista, nomes: {} });
+    return json(guardada[q.url()]);
+  });
+  await ir(pg, "#pr");
+  await calmo(pg);
+  await pg.locator("#rList button.lc-linha", { hasText: /Aluno Antigo/i }).first().click();
+  const jan = pg.locator(".panel.janela-aluno");
+  await jan.getByRole("tab", { name: "Prévia e fotos" }).click();
+  const miniaturas = n => pg.waitForFunction(q => document.querySelectorAll(".ja-fotos .foto-item img").length === q, n, { timeout: 8000 });
+  await miniaturas(4);
+  const xs = jan.locator(".ja-fotos .foto-x");
+  ok((await xs.count()) === 4, "um X em cada foto");
+  const canto = await pg.evaluate(() => {
+    const f = document.querySelectorAll(".ja-fotos .foto-item")[2].getBoundingClientRect(),
+      x = document.querySelectorAll(".ja-fotos .foto-x")[2].getBoundingClientRect();
+    return f.right - x.right < 8 && x.right <= f.right && x.top - f.top < 8;
+  });
+  ok(canto, "o X fica no canto de cima, à direita");
+  if (process.env.FOTOS) {
+    await jan.locator(".ja-fotos").scrollIntoViewIfNeeded();
+    await jan.locator(".ja-fotos").screenshot({ path: process.env.FOTOS + "/x-fotos.png" });
+  }
+  await jan.getByRole("button", { name: "Excluir a foto 2" }).click();
+  const conf = pg.locator(".sheet").last();
+  await conf.getByText("Excluir a foto 2 de Aluno?").waitFor();
+  if (process.env.FOTOS) await conf.locator(".panel").screenshot({ path: process.env.FOTOS + "/x-confirma.png" });
+  await conf.getByRole("button", { name: "Sim, excluir" }).click();
+  await miniaturas(2);
+  await calmo(pg);
+  await miniaturas(2);
+  ok(lista.pastaaluno1.map(x => x.id).join() === "fotoaluno1,fotoaluno3" && lista.colcolcol1.length === 1, "saiu só a foto 2 (e a folha, que a mostrava)");
+  ok(((await store())["repasse/an"].fotosExcluidas || []).length === 1, "fica anotado quem excluiu");
+  await jan.locator(".ja-fotos .foto-item").first().click();
+  await pg.locator(".panel.foto-grande img").waitFor();
+  ok(!erros.length, "sem erros " + erros.join("; "));
 });
 await cenario("Pagamento adiantado e alunos do ano que vem (22/12/2026)", async () => {
   const agora = "2026-12-22T10:00:00";
