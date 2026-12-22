@@ -10,14 +10,18 @@ initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT
 const db = getFirestore();
 const ler = async q => (await q.get()).docs.map(d => ({ id: d.id, ...d.data() }));
 const campos = ["nome", "escola", "ano", "codigo", "excluido"];
-const [ensaios, leads, alunos, repasse, instituicoes, ids] = await Promise.all([
+// o plano gratuito do banco tem limite de leituras por dia: o PR só é lido nos colégios de quem está sem ID
+const [ensaios, leads, alunos, instituicoes, ids] = await Promise.all([
   ler(db.collection("ensaios")),
   ler(db.collection("leads").select("codigoEnsaio")),
   ler(db.collection("formaturaAlunos").select(...campos)),
-  ler(db.collection("repasse").select(...campos)),
   ler(db.collection("instituicoes").select("nome", "sigla")),
   ler(db.collection("ids"))
 ]);
+const escolas = [...new Set(alunos.filter(a => !a.codigo && a.escola).map(a => a.escola))];
+const repasse = [];
+for (let i = 0; i < escolas.length; i += 30)
+  repasse.push(...(await ler(db.collection("repasse").where("escola", "in", escolas.slice(i, i + 30)).select(...campos))));
 const { ops, conta, grupos } = planejarCodigos({ ensaios, leads, alunos, repasse, instituicoes, ids });
 const novos = ops.filter(o => o.col === "formaturaAlunos").map(o => o.dados.codigo);
 const usados = new Set(alunos.map(a => a.codigo).filter(Boolean));
