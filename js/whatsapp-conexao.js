@@ -200,28 +200,69 @@ function sdk(appId) {
 function falhou(C, e) {
   reportarErro("whatsapp-liberar", e);
   if (!navigator.onLine) return C.handleErr(e);
-  U.toast("⚠️ " + ((e && e.message) || "Não deu para liberar agora.") + " Tire um print e mande ao Adriano.");
+  resultado(
+    "⚠️ O WhatsApp ainda não foi ligado",
+    ((e && e.message) || "Não deu para liberar agora.") + " Tire uma foto desta tela e mande ao Adriano."
+  );
+}
+// (22/12/2026) o resultado fica numa janela até a pessoa fechar (o aviso rápido sumia atrás da janela da Meta)
+function resultado(titulo, texto) {
+  sheet(
+    titulo,
+    (p, fechar) => {
+      const a = el("div", "actions");
+      a.append(U.mkBtn("Fechar", "btn-primary", fechar));
+      p.append(el("p", "notice", texto), a);
+    },
+    { div: true }
+  );
+}
+// manda o código ao site. Se o site não responder, tenta de novo (o código da Meta vale pouco tempo).
+export async function enviarAoSite(url, opc, { vezes = 3, espera = 2000, buscar = fetch } = {}) {
+  for (let i = 1; ; i++) {
+    try {
+      return await buscar(url, opc);
+    } catch (_) {
+      if (i >= vezes) throw new Error("O site do estúdio não respondeu, depois de " + vezes + " tentativas.");
+      await new Promise(ok => setTimeout(ok, espera));
+    }
+  }
 }
 // a janela da Meta (cadastro incorporado, opção "WhatsApp Business que já uso"); no fim, o site liga o número ao app
 export async function conectar(C) {
   try {
     const FB = await sdk(C.P.waAppId);
-    let info = {};
+    let info = {},
+      respondeu = false;
     const ouvir = ev => {
       try {
         if (!/facebook\.com$/.test(new URL(ev.origin).hostname)) return;
         const d = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
-        if (d && d.type === "WA_EMBEDDED_SIGNUP") info = Object.assign(info, d.data || {}, { evento: d.event });
+        if (d && d.type === "WA_EMBEDDED_SIGNUP") {
+          info = Object.assign(info, d.data || {}, { evento: d.event });
+          // a Meta disse que terminou, mas não devolveu o código: avisa em vez de ficar em silêncio
+          if (/^FINISH/.test(d.event || ""))
+            setTimeout(() => respondeu || falhou(C, new Error("A Meta terminou, mas não devolveu a resposta ao app.")), 30000);
+        }
       } catch (_) {}
     };
     window.addEventListener("message", ouvir);
     // (28/11/2026) a Meta só aceita função comum aqui (com async ela recusa: "Expression is of type asyncfunction")
     FB.login(
       r => {
+        respondeu = true;
         (async () => {
           window.removeEventListener("message", ouvir);
           const code = r && r.authResponse && r.authResponse.code;
-          if (!code) return U.toast(info.evento === "CANCEL" ? "Cancelado." : "Não conectou. Tente de novo.");
+          if (!code)
+            return falhou(
+              C,
+              new Error(
+                info.evento === "CANCEL"
+                  ? "A janela da Meta foi fechada antes do fim" + (info.current_step ? " (parou em " + info.current_step + ")." : ".")
+                  : "A Meta não devolveu o código" + (info.evento ? " (" + info.evento + ")." : ".")
+              )
+            );
           U.toast("Liberando o WhatsApp…");
           try {
             const t = C.token ? await C.token() : "";
@@ -232,10 +273,18 @@ export async function conectar(C) {
             f.append("numero", info.phone_number_id || "");
             f.append("email", C.email || "");
             f.append("nome", C.me || "");
-            const res = await fetch(API_SITE + "wa-conectar.php", { method: "POST", body: f, headers: { Authorization: "Bearer " + t } });
+            const res = await enviarAoSite(API_SITE + "wa-conectar.php", {
+              method: "POST",
+              body: f,
+              headers: { Authorization: "Bearer " + t }
+            });
             const j = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(j.erro || "O site não conseguiu ligar o número (" + res.status + ").");
-            U.toast("WhatsApp liberado ✅ A lista do PR volta em até 10 minutos.");
+            if (!(j.feito && j.feito.avisos)) throw new Error("A Meta não aceitou mandar as conversas para o app.");
+            resultado(
+              "WhatsApp liberado ✅",
+              "As conversas começam a ser gravadas. Se a lista do PR estava travada, ela volta quando o app atualizar."
+            );
           } catch (e) {
             falhou(C, e);
           }

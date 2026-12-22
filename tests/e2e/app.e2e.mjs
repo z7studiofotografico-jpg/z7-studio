@@ -3376,6 +3376,47 @@ await cenario("Tempo de trabalho da equipe: conta na equipe e aparece para o adm
   // admin não conta o próprio tempo
   ok((await a.pg.evaluate(() => localStorage.getItem("z7tempo"))) === null, "o tempo do admin não é contado");
 });
+await cenario("Liberar o WhatsApp: o resultado fica na tela e o motivo da falha é anotado (22/12/2026)", async () => {
+  const dados = Object.assign({}, base, {
+    "config/app": Object.assign({}, base["config/app"], { waAppId: "1", waConfigId: "2" }),
+    "config/whatsapp": { numeros: {} }
+  });
+  const { pg, erros, store } = await abrir(PEDRO, dados);
+  let quedas = 0;
+  const site = { avisos: true };
+  await pg.route(/wa-conectar\.php/, rt =>
+    quedas-- > 0
+      ? rt.abort()
+      : rt.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ ok: true, feito: site }) })
+  );
+  await pg.evaluate(() => {
+    window.__resp = { authResponse: { code: "abc" } };
+    window.FB = { __z7: true, login: cb => cb(window.__resp) };
+  });
+  await ir(pg, "#pr");
+  await calmo(pg);
+  const liberar = async () => {
+    await pg.getByRole("button", { name: "📱 WhatsApp" }).click();
+    await pg.locator(".sheet:visible").last().getByRole("button", { name: "📱 Liberar" }).click();
+  };
+  quedas = 1; // o site cai uma vez e volta
+  await liberar();
+  await pg.locator(".sheet:visible", { hasText: "WhatsApp liberado ✅" }).waitFor({ timeout: 8000 });
+  ok(true, "site caiu um instante: tentou de novo e liberou");
+  await pg.locator(".sheet:visible").last().getByRole("button", { name: "Fechar" }).click();
+  await pg.evaluate(() => (window.__resp = {}));
+  await liberar();
+  const f = pg.locator(".sheet:visible", { hasText: "ainda não foi ligado" });
+  await f.waitFor({ timeout: 8000 });
+  if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/wa-falha.png" });
+  ok(/não devolveu o código/.test(await f.textContent()), "falha: o motivo fica na tela");
+  await calmo(pg);
+  ok(
+    Object.values(await store()).some(v => v && v.onde === "whatsapp-liberar"),
+    "falha: fica anotada em Erros do app"
+  );
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
 await cenario("WhatsApp (gravar conversas): botão no PR, janela e aviso de desconectado (28/11/2026)", async () => {
   const dados = Object.assign({}, base, {
     "config/app": Object.assign({}, base["config/app"], { waAppId: "1012405381921701", waConfigId: "1833930534481237" }),
