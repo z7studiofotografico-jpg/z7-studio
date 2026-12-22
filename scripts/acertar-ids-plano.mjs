@@ -47,7 +47,7 @@ export function planejarIds(alunos, insts, contadores = {}, apelidos = {}) {
       const c = String(ano).slice(-2) + sig;
       maior[c] = Math.max(maior[c] || 0, n);
     }
-    // contagem por colégio e ano, com o nome novo (igual ao "Acertar a lista")
+    // contagem por colégio e ano, com o nome novo
     const e = nova || escola;
     if (e && ano) {
       meta.escolasAno[`${e}|${ano}`] = (meta.escolasAno[`${e}|${ano}`] || 0) + 1;

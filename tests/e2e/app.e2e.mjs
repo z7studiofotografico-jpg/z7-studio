@@ -4298,7 +4298,7 @@ await cenario("Sem botões repetidos: passar parte da fila, para a equipe ou par
   const { pg, erros, store } = await abrir(ADRIANO, migrar(d), { compacta: true });
   pg.setDefaultTimeout(8000);
   await ir(pg, "#pr");
-  ok(!(await pg.locator("#rLoteBtn, #rVerAlunos, #rLoteBusca").count()), "saíram o Separar alunos, o Ver / excluir alunos e a 2ª busca");
+  ok(!(await pg.locator("#rLoteBtn, #rVerAlunos, #rLoteBusca, #rAcertar").count()), "saíram o Separar alunos, o Ver / excluir alunos, a 2ª busca e o Acertar a lista");
   const valor = await pg.locator("#rLoteEscola option").evaluateAll(os => (os.find(o => /teste/i.test(o.textContent)) || {}).value || "");
   const passar = async (quem, n) => {
     await pg.selectOption("#rLoteEscola", valor);

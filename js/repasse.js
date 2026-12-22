@@ -255,7 +255,6 @@ function mount() {
       <button class="btn btn-sm" id="rPassarCol" type="button">📤 Passar alunos do colégio</button>
       <button class="btn btn-sm" id="rPrecos" type="button">💰 Tabela de preço</button>
       <button class="btn btn-sm btn-danger" id="rExcluirCol" type="button">🗑️ Excluir colégio inteiro</button>
-      <button class="btn btn-sm" id="rAcertar" type="button">🔄 Acertar a lista</button>
       <button class="btn btn-sm" id="rConv" type="button">💬 Conversas e dúvidas</button>
     </div></div>`;
   v.append(lote);
@@ -340,11 +339,6 @@ function mount() {
         .catch(e => C.handleErr(e));
   };
   $("rConv").onclick = () => import("./conversas-analise.js").then(m => m.abrirAnalise(C)).catch(e => C.handleErr(e));
-  // a lista com números errados ou colégio sem ninguém: conta de novo, colégio por colégio
-  $("rAcertar").onclick = () =>
-    import("./juntar-colegio.js")
-      .then(m => m.acertarLista(C, { colNome: colNome(), aoTerminar: depoisDaLista }))
-      .catch(e => C.handleErr(e));
   // (20/11/2026) a tabela de preço dos colégios (o "Juntar com outro colégio" saiu: não há mais importação)
   $("rPrecos").onclick = () => {
     const g = gruposPR.find(x => x.valor === $("rLoteEscola").value);

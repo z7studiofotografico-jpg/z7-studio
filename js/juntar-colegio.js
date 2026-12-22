@@ -224,43 +224,6 @@ export async function excluirColegio(C, { de, colNome, aoTerminar }) {
   if (aoTerminar) aoTerminar();
   return true;
 }
-// confere cada colégio e ano da lista contando os alunos de verdade (tira os que não têm mais ninguém)
-export async function acertarLista(C, { colNome, aoTerminar }) {
-  const { FS, db } = C;
-  const ref = FS.doc(db, "config", META_DE[colNome]);
-  const m = (await FS.getDoc(ref)).data() || {};
-  const col = FS.collection(db, colNome);
-  const escolasAno = {};
-  let mudou = 0;
-  // (26/11/2026) também acha os colégios que ainda não estavam na lista (alunos incluídos sem a planilha)
-  const todos = await FS.getDocs(col);
-  const achados = new Set();
-  todos.forEach(d => {
-    const x = d.data();
-    if (x.escola && x.ano) achados.add(x.escola + "|" + x.ano);
-  });
-  for (const k of new Set([...Object.keys(m.escolasAno || {}), ...achados])) {
-    const i = k.lastIndexOf("|");
-    const escola = k.slice(0, i),
-      ano = Number(k.slice(i + 1));
-    const n = (await FS.getCountFromServer(FS.query(col, FS.where("escola", "==", escola), FS.where("ano", "==", ano)))).data().count;
-    if (n !== Number(m.escolasAno[k])) mudou++;
-    if (n) escolasAno[k] = n;
-  }
-  const escolas = {},
-    anos = {};
-  Object.entries(escolasAno).forEach(([k, n]) => {
-    const i = k.lastIndexOf("|");
-    escolas[k.slice(0, i)] = (escolas[k.slice(0, i)] || 0) + n;
-    anos[k.slice(i + 1)] = (anos[k.slice(i + 1)] || 0) + n;
-  });
-  await FS.setDoc(ref, Object.assign({}, m, { escolas, anos, escolasAno }));
-  U.toast(
-    mudou ? `Lista acertada: ${mudou} colégio${mudou > 1 ? "s" : ""} corrigido${mudou > 1 ? "s" : ""} ✅` : "A lista já estava certa ✅"
-  );
-  if (aoTerminar) aoTerminar();
-}
-
 // Renomear um colégio (escola+ano) para o nome certo, movendo os alunos e acertando a lista. Reaproveita o mesmo
 // caminho do "juntar": se o nome certo já existir naquele ano, os alunos se somam a ele; senão, só troca o nome.
 // Usado pela padronização em lote (Painel do colégio). Devolve a quantidade de alunos movidos.
