@@ -1,9 +1,7 @@
 name: E-mails para os colégios
 
 on:
-  schedule:
-    # a cada 15 minutos
-    - cron: "*/15 * * * *"
+  # o envio de rotina vai junto com os retornos (retornos.yml), para gastar menos minutos do GitHub
   workflow_dispatch:
 
 concurrency:

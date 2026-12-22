@@ -1,8 +1,16 @@
 name: Testes
 
+# Minutos do GitHub são limitados quando o projeto é privado:
+# - a cada envio: regras de negócio, código do site e formatação (menos de 1 minuto);
+# - regras do Firebase: só quando elas mudam (testes-regras.yml);
+# - app no navegador (uns 9 minutos): só quando alguém pede em Actions → Testes → Run workflow.
 on:
   push:
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   testes:
@@ -19,21 +27,14 @@ jobs:
         run: php tests/site-funil.php
       - name: Código do site (aviso de pagamento do Inter)
         run: php tests/site-inter-aviso.php
-
-  estilo:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
       - name: Formatação (Prettier) e erros comuns (ESLint)
+        if: ${{ !cancelled() }}
         run: |
           npx --yes prettier@3.3.3 --check "js/*.js" "scripts/*.mjs" sw.js
           npx --yes eslint@8.57.0 --no-eslintrc -c .eslintrc.json --max-warnings 0 "js/*.js"
 
   app-no-navegador:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -54,28 +55,4 @@ jobs:
           node tests/e2e/app.e2e.mjs > saida.txt 2>&1 && { cat saida.txt; exit 0; }
           cat saida.txt
           grep -E "✗|Error|Erros" saida.txt | head -10 | sed 's/%/%25/g' | while IFS= read -r l; do echo "::error::$l"; done
-          exit 1
-
-  regras-firebase:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 21
-      - name: Instalar
-        working-directory: tests/firebase
-        run: npm install --no-audit --no-fund
-      - name: Regras do Firebase no emulador
-        working-directory: tests/firebase
-        run: |
-          cp ../../firestore.rules regras-copia.rules
-          npx firebase emulators:exec --only firestore --project z7-teste "node --test --test-reporter=tap regras.test.mjs" > saida.txt 2>&1 && exit 0
-          grep -E "^\s*not ok|^\s*(error|code|failureType|location):" saida.txt | head -10 | sed 's/%/%25/g' | while IFS= read -r l; do echo "::error::$l"; done
-          grep -B2 -A14 "^\s*not ok" saida.txt | grep -vE "^\s*$" | head -10 | sed 's/%/%25/g' | while IFS= read -r l; do echo "::warning::$l"; done
           exit 1

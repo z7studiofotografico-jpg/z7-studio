@@ -1,0 +1,37 @@
+# Regras de segurança do Firebase no emulador: só roda quando as regras ou os testes delas mudam.
+name: Testes das regras
+
+on:
+  push:
+    paths: ["firestore.rules", "tests/firebase/**", ".github/workflows/testes-regras.yml"]
+  pull_request:
+    paths: ["firestore.rules", "tests/firebase/**", ".github/workflows/testes-regras.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regras-firebase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Instalar
+        working-directory: tests/firebase
+        run: npm install --no-audit --no-fund
+      - name: Regras do Firebase no emulador
+        working-directory: tests/firebase
+        run: |
+          cp ../../firestore.rules regras-copia.rules
+          npx firebase emulators:exec --only firestore --project z7-teste "node --test --test-reporter=tap regras.test.mjs" > saida.txt 2>&1 && exit 0
+          grep -E "^\s*not ok|^\s*(error|code|failureType|location):" saida.txt | head -10 | sed 's/%/%25/g' | while IFS= read -r l; do echo "::error::$l"; done
+          grep -B2 -A14 "^\s*not ok" saida.txt | grep -vE "^\s*$" | head -10 | sed 's/%/%25/g' | while IFS= read -r l; do echo "::warning::$l"; done
+          exit 1
