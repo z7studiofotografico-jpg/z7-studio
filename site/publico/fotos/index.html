@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Playfair+Display:wght@600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap"
       rel="stylesheet"
     />
     <style>
@@ -149,11 +149,22 @@
         margin-bottom: 18px;
       }
       .topo h1 {
-        font-size: clamp(1.6rem, 5vw, 2.4rem);
+        font-size: clamp(1.35rem, 4vw, 1.9rem);
+      }
+      .topo h1 em {
+        font-weight: 600;
+        color: var(--vermelho);
       }
       .topo p {
-        margin: 6px 0 0;
+        margin: 4px 0 0;
         color: var(--suave);
+      }
+      .topo p b {
+        font-size: 1.2rem;
+        color: var(--tinta);
+      }
+      .topo.saudacao {
+        margin-bottom: 8px;
       }
       .topo .validade {
         color: var(--tinta);
@@ -281,9 +292,13 @@
         border-left: 4px solid var(--grafite2);
         font-weight: 700;
       }
-      .faixa.perto {
-        border-left-color: var(--vermelho);
+      /* até quando as fotos ficam: pequeno e em vermelho, para a pessoa prestar atenção */
+      .prazo {
+        margin: 0 0 10px;
         color: var(--vermelho);
+        font-size: 0.9rem;
+        line-height: 1.35;
+        font-weight: 700;
       }
       .faixa.ok {
         border-left-color: var(--verde);
@@ -419,6 +434,118 @@
         color: var(--suave);
         margin-top: 4px;
       }
+      .links-topo {
+        margin: 0 0 14px;
+      }
+      .links-topo h2 {
+        font-size: 1.05rem;
+        margin-bottom: 8px;
+      }
+      .links-topo .links-z7 {
+        grid-template-columns: repeat(6, 1fr);
+      }
+      /* no celular: botões baixos, três por linha, para as fotos já aparecerem na primeira tela */
+      @media (max-width: 699px) {
+        main {
+          padding-top: 14px;
+        }
+        .links-topo .links-z7 {
+          grid-template-columns: repeat(3, 1fr);
+          gap: 6px;
+        }
+        .links-topo .links-z7 a {
+          padding: 8px 4px;
+          font-size: 0.82rem;
+          text-align: center;
+          border-radius: 8px;
+          border-bottom-width: 2px;
+        }
+        .links-topo .links-z7 small {
+          display: none;
+        }
+      }
+      .baixar-todas {
+        margin: 0 0 12px;
+      }
+      .baixar-todas .btn {
+        padding: 11px 18px;
+      }
+      .explica {
+        margin: 26px 0 18px;
+        font-size: 0.8rem;
+        line-height: 1.45;
+        color: var(--suave);
+        text-align: center;
+      }
+      /* a janela para confirmar que baixou */
+      .janela {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 18px;
+        background: rgba(20, 20, 22, 0.6);
+      }
+      .janela.aberta {
+        display: flex;
+      }
+      .janela > div {
+        width: 100%;
+        max-width: 380px;
+        max-height: 100%;
+        overflow: auto;
+        background: #fff;
+        border-radius: 14px;
+        border-top: 5px solid var(--vermelho);
+        padding: 20px;
+      }
+      .janela h2 {
+        font-size: 1.3rem;
+      }
+      .janela p {
+        margin: 8px 0 14px;
+        color: var(--suave);
+        line-height: 1.45;
+      }
+      .janela label {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px;
+        border: 2px solid var(--cinza2);
+        border-radius: 10px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .janela label input {
+        flex: none;
+        width: 24px;
+        height: 24px;
+        margin: 0;
+        accent-color: var(--verde);
+      }
+      .janela .btn {
+        width: 100%;
+        margin-top: 10px;
+      }
+      .janela .btn-voltar {
+        background: var(--cinza);
+        color: var(--tinta);
+      }
+      .janela .so-sair {
+        display: block;
+        margin: 14px auto 0;
+        padding: 4px 8px;
+        border: 0;
+        background: none;
+        color: var(--suave);
+        font: inherit;
+        font-size: 0.88rem;
+        text-decoration: underline;
+        cursor: pointer;
+      }
       .marca {
         font-size: 0.85rem;
         color: var(--suave);
@@ -468,6 +595,16 @@
         <a class="btn btn-baixar" id="baixarUma" download>⬇ Baixar esta foto</a>
         <button class="btn btn-baixar" id="marcarUma" type="button">❤ Escolher</button>
         <button class="seta" id="prox" aria-label="Próxima foto">›</button>
+      </div>
+    </div>
+    <div class="janela" id="janela" role="dialog" aria-modal="true" aria-labelledby="janelaTit">
+      <div>
+        <h2 id="janelaTit"></h2>
+        <p id="janelaTxt"></p>
+        <label id="janelaMarca"><input type="checkbox" id="janelaOk" /> Já baixei e guardei minhas fotos</label>
+        <button class="btn btn-verde" id="recebi" type="button">Confirmar</button>
+        <button class="btn btn-voltar" id="janelaVoltar" type="button">Voltar para as fotos</button>
+        <button class="so-sair" id="janelaSair" type="button">Sair sem confirmar</button>
       </div>
     </div>
     <footer>
@@ -717,26 +854,28 @@
         }
         function faixa() {
           var n = diasAte(d.expira);
-          var cls = n <= 3 ? "faixa perto" : "faixa";
           return (
-            '<div class="' +
-            cls +
-            '">⏳ Suas fotos ficam aqui até ' +
+            '<p class="prazo">⏳ Suas fotos ficam aqui até ' +
             data(d.expira) +
             (n <= 0 ? " (último dia!)" : n === 1 ? " (falta 1 dia)" : " (faltam " + n + " dias)") +
-            ". Baixe e guarde no celular ou no computador.</div>"
+            ". Baixe e guarde.</p>"
           );
         }
         function desenhar() {
           sel = [];
           var aviso = lembrar("z7pago:" + c);
+          // "Maria da Silva - Ensaio Estúdio - Enfermagem": o primeiro nome na saudação, o resto ao lado das fotos
+          var partes = String(d.nome || "").split(/\s+-\s+/),
+            detalhe = partes.slice(1).join(" · ");
           var topo =
-            '<section class="topo"><div><h1>' +
-            (d.nome ? "Olá, " + esc(d.nome) + "!" : "Suas fotos") +
-            "</h1><p>" +
+            '<section class="topo saudacao"><div><h1>' +
+            (d.nome ? "<em>Olá,</em> " + esc(partes[0].trim().split(/\s+/)[0]) + "!" : "Suas fotos") +
+            "</h1><p><b>" +
             d.fotos.length +
             " foto" +
             (d.fotos.length === 1 ? "" : "s") +
+            "</b>" +
+            (detalhe ? " · " + esc(detalhe) : "") +
             (d.tipo ? " " + esc(d.tipo) : "") +
             (d.de ? " de " + esc(d.de) : "") +
             "</p></div></section>" +
@@ -809,13 +948,7 @@
           var h = topo + maisZ7();
           if (lib.length) {
             h +=
-              '<div class="topo"><p class="dica" style="margin:0">' +
-              lib.length +
-              " foto" +
-              (lib.length === 1 ? "" : "s") +
-              " para baixar. Toque numa foto para ver grande e baixar só ela." +
-              (d.incluidas >= 0 ? " A marca d'água aparece só aqui: as fotos baixadas vêm limpas." : "") +
-              '</p><a class="btn btn-todas" id="todas" href="' +
+              '<div class="baixar-todas"><a class="btn btn-todas" id="todas" href="' +
               API +
               "?c=" +
               c +
@@ -826,8 +959,9 @@
               tamanho(d.bytes) +
               ")</small></a></div>" +
               '<div id="gLib"></div>';
-            h += d.recebido
-              ? '<div class="cartao secao"><h2>Que bom que suas fotos chegaram 💛</h2><p class="marca">Elas saem do site em ' +
+            if (d.recebido)
+              h +=
+                '<div class="cartao secao"><h2>Que bom que suas fotos chegaram 💛</h2><p class="marca">Elas saem do site em ' +
                 data(d.expira) +
                 ". Guarde no celular, no computador ou na nuvem.</p>" +
                 (d.avaliacao
@@ -835,12 +969,7 @@
                     esc(d.avaliacao) +
                     '">⭐ Avaliar o Z7 no Google</a></div>'
                   : "") +
-                "</div>"
-              : '<div class="cartao secao"><h2>Já baixou e guardou?</h2><p class="marca">Confirme aqui quando suas fotos estiverem guardadas.' +
-                (d.outros
-                  ? ""
-                  : " Depois disso elas ficam mais " + d.depois + " dia" + (d.depois === 1 ? "" : "s") + " no site.") +
-                '</p><div class="botoes"><button class="btn btn-verde" id="recebi" type="button">✅ Recebi minhas fotos</button></div></div>';
+                "</div>";
           } else
             h += '<p class="dica">Escolha abaixo as fotos que você quer. Cada uma sai ' + reais(d.preco) + ", no Pix ou no cartão.</p>";
           if (outras.length && d.preco)
@@ -855,7 +984,18 @@
               (outras.length === 1 ? "" : "s") +
               ". " +
               reais(d.preco) +
-              ' cada, no Pix ou no cartão. Liberou, já pode baixar.</p><div id="gOutras"></div></section>' +
+              ' cada, no Pix ou no cartão. Liberou, já pode baixar.</p><div id="gOutras"></div></section>';
+          if (lib.length)
+            h +=
+              '<p class="explica">' +
+              lib.length +
+              " foto" +
+              (lib.length === 1 ? "" : "s") +
+              " para baixar. Toque numa foto para ver grande e baixar só ela." +
+              (d.incluidas >= 0 ? " A marca d'água aparece só aqui: as fotos baixadas vêm limpas." : "") +
+              "</p>";
+          if (outras.length && d.preco)
+            h +=
               '<div class="rodape-fixo" id="rodape"><div class="resumo"></div><div class="botoes"><button class="btn btn-verde" type="button" data-forma="pix">💠 Pagar no Pix</button><button class="btn btn-claro" type="button" data-forma="cartao">💳 No cartão</button></div></div>';
           main.innerHTML = h;
           if (lib.length) document.getElementById("gLib").replaceWith(grade(lib, false));
@@ -872,19 +1012,10 @@
           if (t)
             t.onclick = function () {
               evento("baixou_todas", { fotos: lib.length });
-            };
-          var rc = document.getElementById("recebi");
-          if (rc)
-            rc.onclick = function () {
-              post({ acao: "recebi" })
-                .then(function (j) {
-                  d = Object.assign(d, j);
-                  evento("recebeu_fotos");
-                  desenhar();
-                })
-                .catch(function (e) {
-                  alert(e.message);
-                });
+              // dá tempo de o celular perguntar se pode baixar; depois a janela pede a confirmação
+              setTimeout(function () {
+                abrirJanela("baixou");
+              }, 5000);
             };
           var av = document.getElementById("avaliar");
           if (av)
@@ -911,7 +1042,7 @@
         function maisZ7() {
           var ind = "Conheci o Z7 Studio Fotográfico, em Nilópolis, e amei as fotos! Dá uma olhada: " + SITE + "/";
           return (
-            '<section class="secao"><h2>Conheça mais do Z7</h2><p>Quadros, livros de fotos e ensaios para guardar esse momento.</p><div class="links-z7">' +
+            '<section class="links-topo"><h2>Conheça mais do Z7</h2><div class="links-z7">' +
             '<a data-ev="amostras" href="' +
             SITE +
             '/amostras/">🖼️ Amostras<small>Veja os kits prontos</small></a>' +
@@ -938,6 +1069,96 @@
             });
           });
         }
+        // ——— a janela "Já baixei e guardei" (22/12/2026, pedido do Adriano) ———
+        // Abre depois de baixar e quando a pessoa toca em voltar para sair. Fechar a aba o navegador não deixa segurar.
+        var janela = document.getElementById("janela"),
+          marca = document.getElementById("janelaOk"),
+          btRecebi = document.getElementById("recebi"),
+          motivo = "",
+          baixadasAqui = {},
+          segurando = false;
+        function falta() {
+          return !!d && !d.recebido && d.fotos.some(liberada) && !d.escolher;
+        }
+        function abrirJanela(m) {
+          if (!falta() || janela.classList.contains("aberta")) return;
+          motivo = m;
+          fechar();
+          document.getElementById("janelaTit").textContent = m === "sair" ? "Antes de sair" : "Suas fotos estão baixando";
+          document.getElementById("janelaTxt").textContent =
+            (m === "sair" ? "Você já baixou suas fotos? " : "Espere terminar e veja se elas abriram no seu aparelho. ") +
+            "Marque abaixo só quando estiverem guardadas." +
+            (d.outros ? "" : " Depois disso elas ficam mais " + d.depois + " dia" + (d.depois === 1 ? "" : "s") + " no site.");
+          document.getElementById("janelaSair").hidden = m !== "sair";
+          btRecebi.textContent = m === "sair" ? "Confirmar e sair" : "Confirmar";
+          marca.checked = false;
+          btRecebi.disabled = true;
+          janela.classList.add("aberta");
+          marca.focus();
+        }
+        function fecharJanela() {
+          janela.classList.remove("aberta");
+        }
+        function sair() {
+          fecharJanela();
+          history.back();
+          // aberta direto pelo WhatsApp não tem página anterior: avisa que já pode fechar
+          setTimeout(function () {
+            main.innerHTML =
+              '<div class="porta"><h1>Tudo certo 💛</h1><p>Você já pode fechar esta página. Para ver as fotos de novo, use o mesmo link.</p></div>';
+          }, 600);
+        }
+        // um passo a mais no histórico: o "voltar" do celular cai aqui antes de sair (só depois de um toque na página)
+        function segurar() {
+          if (segurando || !falta()) return;
+          segurando = true;
+          history.pushState({ z7: 1 }, "");
+        }
+        document.addEventListener("click", segurar);
+        window.addEventListener("popstate", function () {
+          if (!segurando) return;
+          segurando = false;
+          if (tela.classList.contains("aberta")) return fechar();
+          if (janela.classList.contains("aberta") || !falta()) return history.back();
+          abrirJanela("sair");
+        });
+        marca.onchange = function () {
+          btRecebi.disabled = !marca.checked;
+        };
+        document.getElementById("janelaVoltar").onclick = fecharJanela;
+        document.getElementById("janelaSair").onclick = function (ev) {
+          ev.stopPropagation();
+          sair();
+        };
+        btRecebi.onclick = function () {
+          btRecebi.disabled = true;
+          post({ acao: "recebi" })
+            .then(function (j) {
+              d = Object.assign(d, j);
+              evento("recebeu_fotos");
+              if (motivo === "sair") return sair();
+              fecharJanela();
+              desenhar();
+              var c1 = main.querySelector(".cartao");
+              if (c1) c1.scrollIntoView({ block: "center" });
+            })
+            .catch(function (e) {
+              btRecebi.disabled = false;
+              alert(e.message);
+            });
+        };
+        // baixou uma por uma: quando chegar na última, a janela também abre
+        document.getElementById("baixarUma").addEventListener("click", function () {
+          baixadasAqui[lista[atual].id] = 1;
+          if (
+            d.fotos.filter(liberada).every(function (f) {
+              return baixadasAqui[f.id];
+            })
+          )
+            setTimeout(function () {
+              abrirJanela("baixou");
+            }, 3000);
+        });
         // ——— uma foto aberta ———
         var tela = document.getElementById("tela"),
           grande = document.getElementById("grande");
