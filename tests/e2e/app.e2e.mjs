@@ -5921,6 +5921,9 @@ await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senh
     "a linha diz de onde é a foto (ensaio feito em…)"
   );
   if (process.env.FOTOS) await central.locator(".panel").screenshot({ path: process.env.FOTOS + "/central-enviar.png" });
+  const zapC = central.getByLabel("WhatsApp em uso");
+  ok((await zapC.inputValue()) === "21998817771" && (await zapC.locator("option").count()) >= 3, "Central: escolhe o WhatsApp (começa no do estúdio)");
+  await zapC.selectOption("2137430000");
   await central.locator(".chip", { hasText: "Lembrar" }).click();
   ok((await central.locator(".lc-item", { hasText: "Joana" }).count()) === 1, "Lembrar: quem ainda não baixou e as fotos saem em 2 dias");
   if (process.env.FOTOS) await central.locator(".panel").screenshot({ path: process.env.FOTOS + "/central-lembrar.png" });
@@ -5964,7 +5967,12 @@ await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senh
   if (process.env.FOTOS) await jan.locator(".panel").screenshot({ path: process.env.FOTOS + "/entrega-pronta.png" });
   const cs = (await store())["ensaios/ent1"].contatos || [];
   ok(cs.length === 1 && cs[0].tipo === "Mãe" && cs[0].tel === "21900000002", "a mãe ficou gravada no ensaio");
+  const zapJ = jan.getByLabel("WhatsApp em uso");
+  ok((await zapJ.inputValue()) === "2137430000", "a janela da entrega usa o mesmo WhatsApp escolhido na Central");
+  await zapJ.selectOption("21997597605");
+  ok((await central.getByLabel("WhatsApp em uso").inputValue()) === "21997597605", "trocou na janela: a Central muda junto");
   await jan.locator(".entrega-q", { hasText: "Mãe" }).getByRole("button", { name: "📲 Por WhatsApp" }).click();
+  await pg.getByText("Confira: mande pelo WhatsApp (21) 99759-7605").first().waitFor({ timeout: 3000 });
   await jan.locator(".entrega-q", { hasText: "Mãe" }).getByText(/Enviado/).waitFor();
   const msgMae = decodeURIComponent(await pg.evaluate(() => window.__aberto || ""));
   ok(

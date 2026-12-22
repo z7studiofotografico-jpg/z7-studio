@@ -26,7 +26,9 @@ export const FRENTES = {
   lf: { chave: "lfNumero", nome: "PR · Linha de Frente" },
   rep: { chave: "repNumero", nome: "PR · Repasse" },
   cobranca: { chave: "cobrancaNumero", nome: "Cobrança e Venda Antecipada" },
-  form: { chave: "formNumero", nome: "Formatura · Linha de Frente e Repasse" }
+  form: { chave: "formNumero", nome: "Formatura · Linha de Frente e Repasse" },
+  // (22/12/2026) entrega das fotos (Central de Entregas): começa no número do estúdio, o mesmo do site
+  entrega: { chave: "funilNumero", nome: "Entrega das fotos" }
 };
 
 // Só os dígitos, com DDD e sem o 55 (sem DDD, é do Rio: 21)
