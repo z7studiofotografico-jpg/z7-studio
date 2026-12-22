@@ -328,7 +328,15 @@ export async function abrirCentral(C, ctx) {
     const baixou = h.baixouTudoEm || h.recebidoEm;
     const falta = Math.round((new Date(h.expira + "T12:00") - new Date(hoje() + "T12:00")) / 864e5);
     const rel = relatorioEnxuto(h);
-    const selo = baixou ? (h.recebidoEm ? "RECEBEU" : "BAIXOU") : h.apagadaEm ? "SAIU SEM BAIXAR" : falta <= 3 ? "LEMBRAR" : "AGUARDANDO BAIXAR";
+    const selo = baixou
+      ? h.recebidoEm
+        ? "RECEBEU"
+        : "BAIXOU"
+      : h.apagadaEm
+        ? "SAIU SEM BAIXAR"
+        : falta <= 3
+          ? "LEMBRAR"
+          : "AGUARDANDO BAIXAR";
     return {
       id: "site:" + h.codigo,
       col,
