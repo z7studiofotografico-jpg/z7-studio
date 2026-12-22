@@ -5,6 +5,7 @@ import { el, sheet } from "./ui.js";
 import * as U from "./util.js";
 import { gruposEscolas } from "./escolas-pr.js";
 import { confirmar } from "./confirmar.js";
+import { ehRepasse } from "./contrato.js";
 
 // a partir de 1º de fevereiro: quais anos anteriores olhar (o ano passado e o retrasado)
 export function anosParaVirar(hoje = U.todayStr()) {
@@ -111,4 +112,18 @@ export async function virarColegio(C, g) {
     { merge: true }
   );
   return n;
+}
+
+// (22/12/2026) Venda Antecipada: quantos atrasados há em "Turmas deste ano" e em "Turmas anteriores". Na virada do ano,
+// as cobranças das turmas do ano que acabou passam para "Turmas anteriores" e não podem ficar escondidas
+export function pintarTurmas(caixa, insts, atrasados, seg) {
+  if (!caixa) return;
+  const anteriores = new Set(insts.filter(i => ehRepasse(i, U.todayStr())).map(i => i.id));
+  caixa.querySelectorAll("button").forEach(b => {
+    const n = atrasados.filter(f => anteriores.has(f.instId) === (b.dataset.seg === "rep")).length;
+    b.setAttribute("aria-selected", String(seg === b.dataset.seg));
+    const velho = b.querySelector(".n");
+    if (velho) velho.remove();
+    if (n) b.append(" ", el("span", "n", `⚠️ ${n} atrasado${n > 1 ? "s" : ""}`));
+  });
 }
