@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Prévia · Central de Entregas com pai e mãe</title>
+    <link rel="stylesheet" href="css/app.css" />
+    <style>
+      body { background: #e9e6e1; padding: 24px; margin: 0; }
+      .telas { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; width: 1120px; align-items: start; }
+      .tela { background: #fff; border-radius: 16px; padding: 22px; }
+      .tela h2 { margin: 0 0 4px; }
+      .n { color: #6b6670; margin: 0 0 14px; font-size: 14px; }
+      .p { display: grid; grid-template-columns: 70px 1fr 160px; gap: 10px; align-items: center; margin: 8px 0; }
+      .p b { font-size: 15px; }
+      .p input { width: 100%; box-sizing: border-box; padding: 10px; border: 1px solid #dedadb; border-radius: 8px; font: inherit; font-size: 15px; background: #f7f5f1; }
+      .q { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; border: 1px solid #dedadb; border-left: 5px solid #9b979e; border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+      .q.ok { border-left-color: #2c7a4b; } .q.ab { border-left-color: #c98a16; }
+      .q small { color: #6b6670; display: block; font-size: 13px; }
+      .b { border: 1px solid #dedadb; background: #fff; border-radius: 8px; padding: 9px 12px; font: inherit; font-size: 14px; }
+      .b.v { background: #b3202a; border-color: #b3202a; color: #fff; }
+      .cx { background: #fff7ea; border: 1px solid #f0ddb8; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin: 12px 0; }
+    </style>
+  </head>
+  <body>
+    <div class="telas">
+      <section class="tela">
+        <h2>1 · Antes de enviar</h2>
+        <p class="n">Aluno de exemplo · Kit PR. Mãe e pai já vêm do cadastro do aluno, e dá para corrigir aqui.</p>
+        <h3>Quem recebe as fotos</h3>
+        <div class="p"><b>Aluno</b><input value="João Exemplo" /><input value="21 90000-0001" /></div>
+        <div class="p"><b>Mãe</b><input value="Maria Exemplo" /><input value="21 90000-0002" /></div>
+        <div class="p"><b>Pai</b><input value="José Exemplo" /><input value="21 90000-0003" /></div>
+        <p class="n">Sem telefone, a pessoa fica de fora. O que mudar aqui fica gravado no aluno.</p>
+        <button class="b v">📤 Escolher as fotos e enviar</button>
+        <div class="cx">As fotos sobem uma vez só. Cada pessoa ganha o seu link, com a mesma senha, e baixa em alta resolução.</div>
+      </section>
+      <section class="tela">
+        <h2>2 · Depois de enviar</h2>
+        <p class="n">32 fotos em alta · senha 4821 · fica no site até 06/01/2027</p>
+        <h3>Quem recebeu e baixou</h3>
+        <div class="q ok"><div><b>Aluno · João</b><small>✅ Enviado 22/12 · abriu 3 vezes · baixou as 32 fotos em 22/12</small></div><button class="b">📲 Mandar de novo</button></div>
+        <div class="q ab"><div><b>Mãe · Maria</b><small>👀 Enviado 22/12 · abriu 1 vez · ainda não baixou</small></div><button class="b">📲 Lembrar</button></div>
+        <div class="q"><div><b>Pai · José</b><small>Ainda não enviado</small></div><button class="b v">📲 Mandar no WhatsApp</button></div>
+        <div class="cx">As fotos só começam a contar os 3 dias para sair do site quando todos os que receberam o link baixarem. Se alguém não baixar, elas ficam até o prazo normal de 15 dias.</div>
+        <p class="n">No 📄 Relatório da Central entram as colunas Aluno, Mãe e Pai, com quem baixou.</p>
+      </section>
+    </div>
+  </body>
+</html>

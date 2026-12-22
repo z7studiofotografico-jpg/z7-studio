@@ -8,18 +8,19 @@ import { mesmoColegio } from "./inst-janela.js";
 
 // [{ colNome, g }] dos colégios deste cartão (insts), do ano mais recente ao mais antigo
 export function gruposDoCartao(metas, insts) {
-  const chaves = insts.map(i => chaveColegio(i.nome || "")).filter(Boolean);
+  const chaves = (insts || []).map(i => chaveColegio(i.nome || "")).filter(Boolean);
   const out = [];
   metas.forEach(([colNome, meta]) =>
     gruposEscolas(meta || {}, {}, () => true).forEach(g => {
-      if (chaves.some(k => mesmoColegio(g.chave, k))) out.push({ colNome, g });
+      if (!insts || chaves.some(k => mesmoColegio(g.chave, k))) out.push({ colNome, g });
     })
   );
   return out.sort((a, b) => b.g.ano - a.g.ano || a.g.nome.localeCompare(b.g.nome, "pt-BR"));
 }
 
-export function abrirEscolherPrevias(C, insts, nomeCartao) {
-  sheet("📤 Enviar prévias para o site · " + nomeCartao, async (p, close) => {
+// insts = null: todos os colégios (➕ Cadastrar aluno → Fotos); escola = o que já vem escolhido
+export function abrirEscolherPrevias(C, insts, nomeCartao, escola = "") {
+  sheet("📤 Enviar prévias em lote" + (nomeCartao ? " · " + nomeCartao : ""), async (p, close) => {
     p.append(
       el(
         "p",
@@ -45,7 +46,7 @@ export function abrirEscolherPrevias(C, insts, nomeCartao) {
       insts
     );
     if (!lista.length) {
-      info.textContent = "Nenhum colégio deste cartão tem alunos importados ainda. Importe a planilha dos alunos primeiro.";
+      info.textContent = "Nenhum colégio tem alunos no PR ou na Formatura ainda. Cadastre os alunos ou importe a planilha primeiro.";
       p.append(U.mkBtn("Fechar", "", close));
       return;
     }
@@ -57,6 +58,8 @@ export function abrirEscolherPrevias(C, insts, nomeCartao) {
       o.value = String(i);
       sel.append(o);
     });
+    const ja = escola ? lista.findIndex(({ g }) => mesmoColegio(g.chave, chaveColegio(escola))) : -1;
+    if (ja >= 0) sel.value = String(ja);
     const f = el("div", "field");
     f.append(el("label", null, "Colégio e ano"), sel);
     const acoes = el("div", "panel-actions");

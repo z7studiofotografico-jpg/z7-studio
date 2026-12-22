@@ -109,7 +109,7 @@ async function gravar1(pasta, nome, blob) {
   await w.write(blob);
   await w.close();
 }
-// pasta do Google Drive no computador ou na rede às vezes "some" por um instante: tenta de novo antes de desistir
+// pasta na rede às vezes "some" por um instante: tenta de novo antes de desistir
 const espera = ms => new Promise(r => setTimeout(r, ms));
 async function gravar(pasta, nome, blob) {
   try {
@@ -475,7 +475,8 @@ export function abrirPreviasLote(C, o = {}) {
       );
       errosBox.append(de, cp);
     }
-    let cancelar = false;
+    let cancelar = false,
+      soltar = () => {};
     parar.onclick = () => (cancelar = true);
     irComum.onclick = () => ir.onclick(null, true);
     ir.onclick = async (_ev, comum) => {
@@ -587,7 +588,7 @@ export function abrirPreviasLote(C, o = {}) {
           conta.acima += Math.max(0, a.arquivos.length - (a.max || MAX_FOTOS));
         });
         let fichasOk = 0;
-        const fazer = async (a, i) => {
+        const fazerAluno = async (a, i) => {
           if (pasta.novaVez) pasta.novaVez(nomes[i]);
           // a ficha (o app acha o papel nas primeiras fotos) sai da prévia e vai para o Cadastro automático
           if (!livre && ficha.checked && !a.fichaOk && a.arquivos.length > 1)
@@ -712,11 +713,33 @@ export function abrirPreviasLote(C, o = {}) {
           // saiu, mas com foto faltando: a prévia fica salva e o aluno entra na lista para gerar de novo completo
           if (a.erros.length) throw Object.assign(new Error("foto faltando"), { parcial: true });
         };
+        const fazer = async (a, i) => {
+          try {
+            await fazerAluno(a, i);
+            if (pasta.fim) await pasta.fim(nomes[i], true);
+          } catch (e) {
+            // não deixa o aluno pela metade no site (com foto faltando por defeito do arquivo, fica)
+            if (pasta.fim) await pasta.fim(nomes[i], !!(e && e.parcial)).catch(x => console.warn("[Z7] limpar", x));
+            throw e;
+          }
+        };
         const somarGeradas = () => (conta.geradas = alunos.reduce((t, a) => t + (a.geradas || 0), 0));
-        // um aluno com problema (arquivo que sumiu, pasta do Drive ainda baixando) não para os outros
+        // o computador não dorme no meio (colégio grande demora) e fechar a janela pede confirmação
+        const acordado = navigator.wakeLock ? await navigator.wakeLock.request("screen").catch(() => null) : null;
+        const segurar = ev => ev.preventDefault();
+        window.addEventListener("beforeunload", segurar);
+        soltar = () => {
+          window.removeEventListener("beforeunload", segurar);
+          if (acordado) acordado.release().catch(() => {});
+        };
+        const inicio = Date.now();
+        // um aluno com problema (arquivo que sumiu, pasta da rede fora do ar) não para os outros
         for (const [i, a] of alunos.entries()) {
           if (cancelar) break;
-          info.textContent = `Aluno ${i + 1} de ${alunos.length}: ${a.nome} (${a.arquivos.length} fotos)…`;
+          const min = i > 2 ? Math.ceil((((Date.now() - inicio) / i) * (alunos.length - i)) / 60000) : 0;
+          info.textContent =
+            `Aluno ${i + 1} de ${alunos.length}: ${a.nome} (${a.arquivos.length} fotos)…` +
+            (min ? ` Falta${min > 1 ? "m" : ""} cerca de ${min} min.` : "");
           try {
             await fazer(a, i);
             feitos++;
@@ -776,6 +799,7 @@ export function abrirPreviasLote(C, o = {}) {
           console.warn("[Z7] prévias em lote", e);
         }
       } finally {
+        soltar();
         ir.disabled = false;
         parar.hidden = true;
       }

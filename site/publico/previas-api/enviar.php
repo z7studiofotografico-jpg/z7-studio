@@ -38,10 +38,14 @@ z7_indice_mudar($pasta, function ($j) use ($chaveAluno, $nome, $codigo, $escola,
   $dir = $pasta . '/' . $a['pasta'];
   if (!is_dir($dir)) mkdir($dir, 0755, true);
   $lista = $tipo === 'folha' ? 'folhas' : 'fotos';
-  $n = count($a[$lista]) + 1;
+  // o número seguinte ao maior (não a quantidade): depois de excluir uma foto, a nova não grava por cima de outra
+  $n = array_reduce($a[$lista], fn($m, $x) => max($m, (int) preg_replace('/\D/', '', $x)), 0) + 1;
+  // número pedido pelo app: a tentativa repetida grava por cima (não duplica)
+  $pedido = (int) ($_POST['n'] ?? 0);
+  if ($pedido > 0 && $pedido <= 999) $n = $pedido;
   $arquivo = ($tipo === 'folha' ? 'folha-' : 'foto-') . str_pad((string) $n, 2, '0', STR_PAD_LEFT) . '.jpg';
   if (!move_uploaded_file($f['tmp_name'], $dir . '/' . $arquivo)) return $j;
-  $a[$lista][] = $arquivo;
+  if (!in_array($arquivo, $a[$lista], true)) $a[$lista][] = $arquivo;
   $a['em'] = gmdate('c');
   $j['alunos'][$chaveAluno] = $a;
   $feito = substr($dir, strlen(dirname(__DIR__))) . '/' . $arquivo;

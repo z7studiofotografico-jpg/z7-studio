@@ -160,12 +160,17 @@ export function abrirCadastroAluno(C, o = {}) {
         h.append(el("span", "cad-n", "📸"), el("b", null, "Fotos"), el("small", null, "do colégio inteiro, no computador"));
         const q = el("div", "quick");
         q.append(
-          U.mkBtn("🤖 Cadastro automático", "btn-sm btn-primary", () =>
+          U.mkBtn("📤 Enviar prévias em lote", "btn-sm btn-primary", () =>
+            import("./previas-escolher.js")
+              .then(m => m.abrirEscolherPrevias(C, null, "", (insts.find(i => i.id === sCol.value) || {}).nome || ""))
+              .catch(e => C.handleErr(e))
+          ),
+          U.mkBtn("🤖 Cadastro automático", "btn-sm", () =>
             import("./fichas.js").then(m => m.abrirCadastroAutomatico(C)).catch(e => C.handleErr(e))
           )
         );
         const dica =
-          "No Cadastro automático fica todo o caminho das fotos, em ordem: 1 editar em lote, 2 separar pela ficha, 3 conferir as pastas, 4 fotos do evento. As prévias vão para o site pela janela do colégio (Instituições → colégio → aba Alunos → “📤 Enviar prévias para o site”).";
+          "Prévias em lote: escolha o colégio e a pasta com uma pasta por aluno; as fotos vão para o site, cada uma no seu aluno. Cadastro automático: o app lê as fichas e cadastra os alunos.";
         f.append(h, el("p", "hint", dica), q);
         p.append(f);
       }

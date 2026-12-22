@@ -151,3 +151,14 @@ O vendedor pediu os valores todos juntos: quando o preço chega aos poucos, a fa
 - **Para publicar**: 1) colar `firestore.rules` no Firebase (sem isso o link novo é recusado); 2) juntar a branch na `main`
   (o app vai no GitHub Pages e a página da prévia sobe pelo "Páginas do site").
 - **Depois**: as frases do WhatsApp (`repasse-mensagens.js`) ainda falam só do Kit PR/Paspatur; refazer com as 3 opções.
+
+## 22/12/2026 — prévias, nome do aluno e fim do Google Drive
+
+- "🔄 Trocar as fotos" saiu: agora é "🗑️ Excluir todas as fotos" (admin) e "🗑️ Excluir esta foto" (admin e equipe) dentro
+  da foto. "📤 Enviar fotos" soma às que ficaram. Saindo uma foto, a folha antiga sai junto e o app faz outra na hora.
+- Nome trocado no aluno muda no contato "Aluno", nos outros cadastros com o mesmo ID e no link (js/nome-aluno.js).
+- Aluno excluído: as fotos da prévia e o link saem do site (menos se outro cadastro usa o mesmo ID).
+- O app não fala mais com o Google Drive (nem a cópia da madrugada): as 89.432 prévias antigas já estavam no site.
+  `drivePrevias` continua em config/app só como o número da pasta principal da lista guardada no site.
+- "📤 Enviar prévias em lote" voltou para o ➕ Cadastrar aluno (Fotos): espera e tenta de novo quando o site falha e
+  recomeça de onde parou.

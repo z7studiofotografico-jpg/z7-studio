@@ -43,6 +43,7 @@ import { openPago, openEntrega, openNotas } from "./repasse-janelas.js";
 import { openDados } from "./repasse-form.js";
 import { passarAluno } from "./passar-pr.js";
 import { prazoParaMandar, linhaPrazo } from "./prazo-atendimento.js";
+import { nomeContato } from "./nome-aluno.js";
 import { abrirFotosDoAluno, abrirPreviaDoAluno } from "./fotos-aluno.js";
 
 // aviso dos telefones que com certeza estão errados (DDD que não existe, celular sem o 9...)
@@ -105,7 +106,11 @@ export function card(it) {
   if (cs.length > 1 && ns0) {
     quem.append(el("small", null, "Mandar para:"));
     cs.forEach(c => {
-      const b = el("button", "chip chip-sm", `${tipoTxt(c.tipo)}${c.nome ? " (" + U.first(title(c.nome)) + ")" : ""}`);
+      const b = el(
+        "button",
+        "chip chip-sm",
+        `${tipoTxt(c.tipo)}${nomeContato(it, c) ? " (" + U.first(title(nomeContato(it, c))) + ")" : ""}`
+      );
       b.type = "button";
       b.setAttribute("aria-pressed", String(c === escolhido));
       b.onclick = () => {
@@ -343,34 +348,13 @@ export function desenharProximo(box, it, escolhido, blocked, li) {
     );
   // ⏳ até quando vai o atendimento da família (o representante pode dar mais dias)
   if (it.etapa === "INTERESSADO" && it.prazoAtendimento) box.append(linhaPrazo(C, it, (patch, msg) => save(it, patch, msg)));
-  // fotos do aluno direto do Google Drive (quando a pasta das prévias está ligada em Ajustes)
+  // fotos do aluno (do site)
   // (15/12/2026) PR: as imagens saem sem preço (os 3 valores juntos vão no link da prévia)
-  if (C.P.drivePrevias)
-    row.append(
-      U.mkBtn("🖼️ Fotos do aluno", "", () =>
-        ehFormatura() ? abrirFotosDoAluno(C, it, precoTxt(it), cartaoTxt(it)) : abrirFotosDoAluno(C, it, "", "")
-      )
-    );
-  // a prévia fica sempre à mão (desde o 1º contato); com o Drive ligado, o "Fotos do aluno" já abre a prévia
-  // com as fotos dele, então o botão "Prévia" sai (13/11/2026: os dois faziam a mesma coisa)
-  if (!C.P.drivePrevias)
-    row.append(
-      U.mkBtn("🖼️ Prévia", "", async () =>
-        abrirPreviaDoAluno(C, it, {
-          tel: (contatoAtual(it) || {}).tel,
-          encarte: vendaDe(it) === "paspatur" ? await (await import("./encarte.js")).encarteDoColegio(it.escola) : undefined,
-          nome: title(it.nome),
-          escola: title(it.escola),
-          // (15/12/2026) PR: a imagem sai sem preço (os 3 valores juntos vão no link da prévia)
-          preco: ehFormatura() ? precoTxt(it) : "",
-          prazo: prazoParaMandar(it).prazo,
-          cartao: ehFormatura() ? cartaoTxt(it) : "",
-          toast: U.toast,
-          maxFotos: ehFormatura() ? 70 : 15,
-          kit: vendaDe(it) === "paspatur" ? "paspatur" : "pr"
-        })
-      )
-    );
+  row.append(
+    U.mkBtn("🖼️ Fotos do aluno", "", () =>
+      ehFormatura() ? abrirFotosDoAluno(C, it, precoTxt(it), cartaoTxt(it)) : abrirFotosDoAluno(C, it, "", "")
+    )
+  );
   if (it.etapa === "INTERESSADO")
     row.append(
       U.mkBtn("📷 Fotos para escolher", "", () =>

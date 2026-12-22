@@ -1,8 +1,8 @@
 <?php
-// Z7 Studio · a lista das pastas das prévias antigas (as que vieram do Google Drive), guardada no site pela cópia
-// da madrugada (scripts/espelhar-previas.mjs). O app acha as fotos de cada aluno por aqui, sem perguntar ao Google.
+// Z7 Studio · a lista das pastas das prévias antigas (as que vieram do Google Drive), guardada no site por uma
+// cópia feita até 22/12/2026 (hoje o app não usa mais o Google Drive). O app acha as fotos de cada aluno por aqui, sem perguntar ao Google.
 // GET ?id=<pasta> (equipe) → { pastas: { id: [ {id, name, mimeType} ] }, nomes: { id: nome } } (o pedaço com a pasta)
-// POST tirar=<id da foto>&pasta=<id da pasta> (equipe) → a foto sai da lista (o aluno não vê mais)
+// POST tirar=<id da foto>&pasta=<id da pasta> (equipe) → a foto sai da lista e do site
 require __DIR__ . '/comum.php';
 z7_cors();
 z7_exigir('equipe');
@@ -25,6 +25,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
   fwrite($fp, json_encode($j, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
   flock($fp, LOCK_UN);
   fclose($fp);
+  @unlink(dirname($dir) . '/' . $foto . '.jpg'); // e a foto sai do site (o original continua com o estúdio)
   z7_resposta(200, ['ok' => true]);
 }
 

@@ -571,6 +571,7 @@ export function formFormando(ctx, T, f, preset) {
               C.me
             )
           );
+          await (await import("./nome-aluno.js")).espalharNome(C, "formandos", f, body.nome);
           // ID trocado: os outros kits do mesmo aluno ficam com o mesmo ID
           if (adm && codigo !== (f.codigo || "")) {
             const outros = T.lista.filter(x => x.id !== f.id && U.chave(x.nome) === U.chave(f.nome) && (x.codigo || "") !== codigo);

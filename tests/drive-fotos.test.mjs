@@ -2,6 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { idDaPasta, lerPastaColegio, lerNomeAluno, acharAluno, criarDrive } from "../js/drive-fotos.js";
 
+// a lista das pastas guardada no site (null = pasta que não está lá)
+const siteFalso = (arvore, nomes = {}) => ({ listar: async id => arvore[id] || null, nome: id => nomes[id] || "" });
+
 test("link da pasta do Drive → id", () => {
   assert.equal(idDaPasta("https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrSt_uv-w?usp=sharing"), "1AbCdEfGhIjKlMnOpQrSt_uv-w");
   assert.equal(idDaPasta("https://drive.google.com/open?id=1AbCdEfGhIjKlMnOp"), "1AbCdEfGhIjKlMnOp");
@@ -16,7 +19,7 @@ test("pasta do colégio e nome do aluno", () => {
   assert.equal(acharAluno(itens, { nome: "TUPIARA CRISTINA DE OLIVEIRA" }).name, "CEYMS 20 - TUPIARA C. DE OLIVEIRA");
   assert.equal(acharAluno(itens, { nome: "Maria Souza" }), null);
 });
-test("busca as fotos do aluno no Drive (colégio pelo ano e nome, aluno pelo nome)", async () => {
+test("busca as fotos do aluno no site (colégio pelo ano e nome, aluno pelo nome)", async () => {
   const F = "application/vnd.google-apps.folder";
   const arvore = {
     raiz: [
@@ -32,11 +35,7 @@ test("busca as fotos do aluno no Drive (colégio pelo ano e nome, aluno pelo nom
       { id: "f2", name: "CEYMS 02 - DOMINGOS JOSE - foto 02.jpg", mimeType: "image/jpeg" }
     ]
   };
-  const buscar = async url => {
-    const pai = decodeURIComponent(url).match(/'([^']+)' in parents/)[1];
-    return { ok: true, json: async () => ({ files: arvore[pai] || [] }) };
-  };
-  const d = criarDrive("CHAVE", buscar);
+  const d = criarDrive(siteFalso(arvore));
   const r = await d.fotosDoAluno("raiz", { nome: "Domingos Jose", escola: "C.E YONNE MARIA SIQUEIRA DE ANDRADE", ano: 2022 });
   assert.deepEqual(
     r.folhas.map(f => f.id),
@@ -47,7 +46,7 @@ test("busca as fotos do aluno no Drive (colégio pelo ano e nome, aluno pelo nom
     ["f1", "f2"]
   );
   const nada = await d.fotosDoAluno("raiz", { nome: "Domingos Jose", escola: "CIEP 225", ano: 2022 });
-  assert.match(nada.erro, /ainda não estão no Drive/);
+  assert.match(nada.erro, /ainda não estão no site/);
 });
 test("link direto da pasta de um colégio e nome com letra a menos (YONE × YONNE)", async () => {
   const F = "application/vnd.google-apps.folder";
@@ -58,13 +57,7 @@ test("link direto da pasta de um colégio e nome com letra a menos (YONE × YONN
     ],
     p2: [{ id: "f1", name: "x.jpg", mimeType: "image/jpeg" }]
   };
-  const buscar = async url => {
-    const u = decodeURIComponent(url);
-    if (/\/files\/col\?/.test(u)) return { ok: true, json: async () => ({ name: "Prévias - 2022 - C.E. YONE MARIA SIQUEIRA" }) };
-    const pai = u.match(/'([^']+)' in parents/)[1];
-    return { ok: true, json: async () => ({ files: arvore[pai] || [] }) };
-  };
-  const r = await criarDrive("K", buscar).fotosDoAluno("col", {
+  const r = await criarDrive(siteFalso(arvore, { col: "Prévias - 2022 - C.E. YONE MARIA SIQUEIRA" })).fotosDoAluno("col", {
     nome: "DOMINGOS JOSE",
     escola: "C.E YONNE MARIA SIQUEIRA DE ANDRADE",
     ano: 2022
@@ -142,7 +135,7 @@ test("colégio com nome parecido na pasta do Drive", () => {
   assert.ok(_par("C.E SANTO ANTONIO", "SANTO ANTONIO DE PADUA") < 0.75);
 });
 
-test("trocar as fotos: a escolha feita à mão vale antes da busca pelo nome", async () => {
+test("aluno antigo com fotos escolhidas à mão: a escolha feita à mão vale antes da busca pelo nome", async () => {
   const P = "application/vnd.google-apps.folder";
   const arvore = {
     raiz: [{ id: "c1", name: "Prévias - 2026 - C.E. NUTA BARTLET", mimeType: P }],
@@ -158,58 +151,19 @@ test("trocar as fotos: a escolha feita à mão vale antes da busca pelo nome", a
       { id: "s2", name: "2.jpg", mimeType: "image/jpeg" }
     ]
   };
-  const buscar = async url => {
-    const pai = (decodeURIComponent(url).match(/'([\w-]+)' in parents/) || [])[1];
-    return { ok: true, json: async () => ({ files: arvore[pai] || [] }) };
-  };
-  const d = criarDrive("K", buscar);
+  const d = criarDrive(siteFalso(arvore));
   const it = { nome: "Ana Lima", escola: "C.E. Nuta Bartlet", ano: 2026, codigo: "26CNB-01" };
   const auto = await d.fotosDoAluno("raiz", it);
   assert.deepEqual([auto.folhas.map(f => f.id), auto.fotos.map(f => f.id)], [["f1"], ["a1"]]);
-  const lista = await d.alunosDaPasta("c1");
-  assert.deepEqual(
-    lista.map(a => [a.cod, a.nome, a.folhaId, a.pastaId]),
-    [
-      ["CNB 01", "ANA LIMA", "f1", "p1"],
-      ["CNB 02", "SUELLEN PEREIRA", "f2", "p2"]
-    ]
-  );
   const trocado = await d.fotosDoAluno("raiz", Object.assign({}, it, { fotosDrive: { colegioId: "c1", folhaId: "f2", pastaId: "p2" } }));
   assert.equal(trocado.escolhida, true);
   assert.deepEqual([trocado.folhas.map(f => f.id), trocado.fotos.map(f => f.id)], [["f2"], ["s1", "s2"]]);
 });
 
-test("foto: se o download direto falhar, baixa pela miniatura no tamanho original", async () => {
-  const { criarDrive, miniaturaGrande } = await import("../js/drive-fotos.js");
-  assert.equal(miniaturaGrande("https://lh3.googleusercontent.com/x/AB=s220", 1080), "https://lh3.googleusercontent.com/x/AB=s1080");
+test("foto: sempre do site, nunca do Google", async () => {
   const pedidos = [];
-  const buscar = async u => {
-    pedidos.push(u);
-    if (/z7studio\.com\.br\/previas/.test(u)) throw new TypeError("Failed to fetch"); // ainda não está no site
-    if (/alt=media/.test(u)) throw new TypeError("Failed to fetch");
-    if (/fields=thumbnailLink/.test(u))
-      return {
-        ok: true,
-        json: async () => ({
-          thumbnailLink: "https://lh3.googleusercontent.com/x/AB=s220",
-          imageMediaMetadata: { width: 1080, height: 535 }
-        })
-      };
-    return { ok: true, blob: async () => "FOTO" };
-  };
-  const D = criarDrive("chave", buscar);
-  assert.equal(await D.baixar("f1"), "FOTO");
-  assert.ok(pedidos.some(u => u === "https://lh3.googleusercontent.com/x/AB=s1080"));
-});
-
-test("foto: vem primeiro da cópia no site, sem pedir ao Drive", async () => {
-  const { criarDrive, SITE_PREVIAS } = await import("../js/drive-fotos.js");
-  const pedidos = [];
-  const buscar = async u => {
-    pedidos.push(u);
-    return { ok: true, headers: { get: () => "image/jpeg" }, blob: async () => "DO SITE" };
-  };
-  const D = criarDrive("chave", buscar);
+  const D = criarDrive(siteFalso({}), async u => (pedidos.push(u), { ok: true, blob: async () => "DO SITE" }));
   assert.equal(await D.baixar("abc123"), "DO SITE");
-  assert.deepEqual(pedidos, [SITE_PREVIAS + "/abc123.jpg"]);
+  assert.equal(await D.baixar("https://z7studio.com.br/previas/a/2026/X/foto-01.jpg"), "DO SITE");
+  assert.deepEqual(pedidos, ["https://z7studio.com.br/previas/abc123.jpg", "https://z7studio.com.br/previas/a/2026/X/foto-01.jpg"]);
 });

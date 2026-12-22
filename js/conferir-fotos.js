@@ -1,4 +1,4 @@
-// "🔎 Conferir fotos" (só admin): compara os alunos do app com as prévias no Google Drive, por colégio e ano.
+// "🔎 Conferir fotos" (só admin): compara os alunos do app com as prévias do site, por colégio e ano.
 // Quem está sem foto fica separado em: já comprou (normal: o gerador de prévias pula quem comprou),
 // sem telefone (fora das filas e do Dashboard) e falta gerar (precisa de prévia). Cada um que falta tem o "📤 Enviar foto".
 import { el, sheet, title } from "./ui.js";
@@ -10,7 +10,7 @@ import { listaDoSite, chaveAlunoSite, esquecerSite } from "./site-previas.js";
 
 // as mesmas regras do gerador de prévias
 export const COMPROU = ["PAGO", "ENTREGUE"];
-// separa os alunos de um colégio: { com, comprou, semTel, faltam } (itens = o que há na pasta do colégio no Drive;
+// separa os alunos de um colégio: { com, comprou, semTel, faltam } (itens = o que há na pasta antiga do colégio;
 // noSite = as chaves dos alunos com prévia gravada no site)
 export function separarFotos(alunos, itens, noSite = new Set()) {
   const r = { com: [], comprou: [], semTel: [], faltam: [] };
@@ -38,16 +38,9 @@ export function abrirConferirFotos(C, colNome = "repasse") {
           "p",
           "hint",
           "Compara os alunos do app com as prévias (as do site e as antigas). Sem foto e já comprou é normal (o gerador pula quem comprou). " +
-            "Quem falta gerar tem o botão 📤 Enviar foto: escolha as fotos do aluno no computador e o app grava a prévia na pasta do colégio."
+            "Quem falta gerar tem o botão 📤 Enviar foto: escolha as fotos do aluno no computador e o app grava a prévia no site."
         )
       );
-      if (!raiz) {
-        p.append(
-          el("p", "wait", "A pasta das prévias no Google Drive ainda não foi ligada ao app (Ajustes)."),
-          U.mkBtn("Fechar", "", close)
-        );
-        return;
-      }
       const info = el("p", "hint", "Carregando os colégios…");
       p.append(info);
       let grupos = [];
@@ -125,8 +118,8 @@ export function abrirConferirFotos(C, colNome = "repasse") {
           const D = abrirDrive(C);
           D.esquecer();
           esquecerSite();
-          let colegios = await D.pastasColegios(raiz);
-          if (!colegios.length) colegios = [{ id: raiz, name: await D.nomeDe(raiz) }];
+          let colegios = raiz ? await D.pastasColegios(raiz) : [];
+          if (raiz && !colegios.length) colegios = [{ id: raiz, name: await D.nomeDe(raiz) }];
           for (const [i, g] of gs.entries()) {
             if (cancelar) break;
             info.className = "hint";
@@ -138,7 +131,7 @@ export function abrirConferirFotos(C, colNome = "repasse") {
             const r = separarFotos(alunos, itens, new Set(Object.keys(site.alunos || {})));
             soma.alunos += alunos.length;
             ["com", "comprou", "semTel", "faltam"].forEach(k => (soma[k] += r[k].length));
-            blocos.push({ g, pasta, r, n: alunos.length });
+            blocos.push({ g, r, n: alunos.length });
             barra.value = i + 1;
           }
         } catch (e) {
@@ -187,7 +180,7 @@ export function abrirConferirFotos(C, colNome = "repasse") {
         blocos.sort((a, b) => b.r.faltam.length - a.r.faltam.length || a.g.nome.localeCompare(b.g.nome, "pt-BR"));
         blocos.forEach(b => lista.append(blocoColegio(b)));
       }
-      function blocoColegio({ g, pasta, r, n }) {
+      function blocoColegio({ g, r, n }) {
         const box = el("div", "notes conf-fotos");
         box.append(el("b", null, `${g.nome} · ${g.ano}`));
         box.append(
@@ -197,7 +190,6 @@ export function abrirConferirFotos(C, colNome = "repasse") {
             `${n} aluno${n === 1 ? "" : "s"} · ${r.com.length} com foto · sem foto: ${r.comprou.length} já compraram · ${r.semTel.length} sem telefone · ${r.faltam.length} falta${r.faltam.length === 1 ? "" : "m"} gerar`
           )
         );
-        if (!pasta) box.append(el("small", "wait", "Este colégio ainda não tem pasta de prévias no Drive (o primeiro envio cria)."));
         r.faltam.forEach(it => {
           const lin = el("div", "conf-aluno");
           const txt = el(

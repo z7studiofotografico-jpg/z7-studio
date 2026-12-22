@@ -150,6 +150,20 @@ async function atualizarMeta(C, colNome, menos) {
   const m = (await C.FS.getDoc(ref)).data() || {};
   await C.FS.setDoc(ref, Object.assign({}, m, metaMenos(m, menos)));
 }
+// (22/12/2026) aluno apagado: as fotos da prévia e o link saem do site também. Se outro cadastro usa o mesmo ID (o
+// mesmo aluno repetido, ou o PR e a Formatura), as fotos ficam, porque são dele também
+async function apagarFotosDoAluno(C, it) {
+  const { FS, db } = C;
+  const campo = it.codigo ? "codigo" : "nomeBusca";
+  if (it[campo])
+    for (const c of ["repasse", "formaturaAlunos"]) {
+      const s = await FS.getDocs(FS.query(FS.collection(db, c), FS.where(campo, "==", it[campo]), FS.limit(1)));
+      if (!s.empty) return;
+    }
+  const { fotosDoAlunoNoSite, apagarDoSite } = await import("./site-previas.js");
+  if (await fotosDoAlunoNoSite(C, it)) await apagarDoSite(C, it);
+  if (it.linkPrevia) await FS.deleteDoc(FS.doc(db, "previasSite", it.linkPrevia));
+}
 // apaga UM aluno (o 🗑️ do cartão) e já tira ele da lista de colégios; no PR, tira também os telefones do índice
 export async function apagarAluno(C, colNome, it) {
   const { FS, db } = C;
@@ -160,6 +174,7 @@ export async function apagarAluno(C, colNome, it) {
   }
   b.delete(FS.doc(db, colNome, it.id));
   await b.commit();
+  if (C.isAdmin) await apagarFotosDoAluno(C, it).catch(e => console.warn("[Z7] fotos do aluno apagado", e));
   await atualizarMeta(C, colNome, [{ escola: it.escola, ano: it.ano }]).catch(e => console.warn("[Z7] lista de colégios", e));
 }
 // apaga TODOS os alunos de um colégio e ano (importou o ano errado, turma duplicada…)

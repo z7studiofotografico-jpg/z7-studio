@@ -3600,6 +3600,82 @@ await cenario("Prévias do colégio inteiro direto no site (janela do colégio)"
   );
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
+await cenario("Prévias em lote pelo ➕ Cadastrar aluno: turma grande, com o site falhando no meio", async () => {
+  const Y = new Date().getFullYear(),
+    N = 60,
+    d = Object.assign({}, base, {
+      "config/repasse_meta": { escolas: { "C.E. TESTE": N }, anos: { [Y]: N }, escolasAno: { ["C.E. TESTE|" + Y]: N } }
+    });
+  for (let i = 1; i <= N; i++)
+    d["repasse/g" + i] = {
+      nome: "ALUNO " + i,
+      codigo: `26CET-${String(i).padStart(2, "0")}`,
+      escola: "C.E. TESTE",
+      ano: Y,
+      etapa: "NA FILA"
+    };
+  const { pg, erros, ctx } = await abrir(ADRIANO, d);
+  const site = {},
+    h = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+  let pedidos = 0,
+    quedas = 0;
+  await ctx.route(/z7studio\.com\.br\/previas-api\//, async rt => {
+    const q = rt.request();
+    const json = (b, status = 200) => rt.fulfill({ status, contentType: "application/json", headers: h, body: JSON.stringify(b) });
+    if (q.method() === "OPTIONS") return rt.fulfill({ status: 204, headers: h });
+    if (!/enviar\.php/.test(q.url())) return json({ alunos: site });
+    if (++pedidos % 50 === 0) return quedas++, json({ erro: "ocupado" }, 503);
+    const corpo = q.postDataBuffer().toString("latin1");
+    const campo = k => (corpo.match(new RegExp('name="' + k + '"\\r\\n\\r\\n([^\\r]*)')) || [])[1] || "";
+    const a = (site[campo("chave")] = site[campo("chave")] || { folhas: [], fotos: [] });
+    a[campo("tipo") === "folha" ? "folhas" : "fotos"].push(campo("n"));
+    return json({ url: "https://z7studio.com.br/x.jpg" });
+  });
+  await pg.evaluate(async n => {
+    const c = document.createElement("canvas");
+    c.width = 600;
+    c.height = 800;
+    c.getContext("2d").fillRect(0, 0, 600, 800);
+    const f = new File([await new Promise(r => c.toBlob(r, "image/jpeg"))], "f.jpg", { type: "image/jpeg" });
+    const pasta = (name, itens) => ({
+      kind: "directory",
+      name,
+      async *values() {
+        yield* itens;
+      }
+    });
+    const fotos = [1, 2, 3].map(k => ({ kind: "file", name: k + ".jpg", getFile: async () => f }));
+    window.showDirectoryPicker = async () =>
+      pasta(
+        "C.E. TESTE",
+        Array.from({ length: n }, (_, i) => pasta(`CET ${String(i + 1).padStart(2, "0")} - ALUNO ${i + 1}`, fotos))
+      );
+  }, N);
+  await ir(pg, "#home");
+  await pg.locator("#tileCadastrar").click();
+  const f = pg.locator(".sheet").filter({ hasText: "Cadastrar aluno" }).last();
+  const b = f.getByRole("button", { name: "📤 Enviar prévias em lote" });
+  await b.waitFor();
+  if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/cadastrar-lote.png" });
+  await b.click();
+  const esc = pg.locator(".sheet:visible").last();
+  await esc.getByLabel("Colégio e ano").waitFor();
+  if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/lote-colegio.png" });
+  await esc.getByRole("button", { name: "Continuar" }).click();
+  await pg.locator(".sheet:visible").last().getByRole("button", { name: "Escolher a pasta do colégio" }).click();
+  await pg.waitForFunction(() => /Faltam? cerca de/.test(document.body.textContent), null, { timeout: 60000 });
+  if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/lote-andando.png" });
+  await pg.waitForFunction(() => /Pronto!/.test(document.body.textContent), null, { timeout: 180000 });
+  const nomes = Object.keys(site);
+  ok(nomes.length === N && quedas > 0, `os ${N} alunos foram para o site, com ${quedas} falhas do site no meio`);
+  ok(
+    nomes.every(k => site[k].folhas.join() === "1" && new Set(site[k].fotos).size === site[k].fotos.length && site[k].fotos.length >= 2),
+    "sem foto repetida nem aluno pela metade"
+  );
+  ok(!(await pg.evaluate(() => localStorage.getItem("z7-previa-pela-metade"))), "nada ficou aberto");
+  const graves = erros.filter(x => !/503/.test(x));
+  ok(!graves.length, "sem erros" + (graves.length ? ": " + graves.join(" | ") : ""));
+});
 await cenario("Agendamento · Importação: prévias de qualquer pasta, sem mudar os nomes", async () => {
   const { pg, erros } = await abrir(ADRIANO, base);
   await pg.evaluate(async () => {
@@ -3974,120 +4050,127 @@ await cenario("Fotos do aluno pela lista guardada no site (sem chamar o Google D
   ok(!/Google Drive/.test(await pg.locator(".sheet:visible").last().textContent()), "a tela não fala mais em Google Drive");
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
-await cenario("Fotos do aluno direto do Google Drive", async () => {
-  const Y = new Date().getFullYear();
-  const F = "application/vnd.google-apps.folder";
-  const arvore = {
-    RAIZ123456789: [{ id: "col1", name: `Prévias - ${Y} - C.E. YONNE MARIA SIQUEIRA`, mimeType: F }],
-    col1: [
-      { id: "folha1", name: "CEYMS 02 - DOMINGOS JOSE.jpg", mimeType: "image/jpeg" },
-      { id: "pasta1", name: "CEYMS 02 - DOMINGOS JOSE", mimeType: F }
+await cenario("Excluir fotos do aluno (uma, todas) e mandar as certas, sem Google Drive", async () => {
+  const Y = new Date().getFullYear(),
+    ESC = "C.E. TESTE",
+    ch = "26CET-26";
+  const aluno = {
+    nome: "CLIENTE EXEMPLO",
+    nomeBusca: "CLIENTE EXEMPLO",
+    escola: ESC,
+    ano: Y,
+    codigo: ch,
+    codigoBusca: ch,
+    etapa: "SEPARADO",
+    resp: "Adriano Vinicius",
+    respEmail: ADRIANO,
+    separadoEm: dia(0),
+    separadoSeg: "lf",
+    followup: dia(0),
+    linkPrevia: "abcdefgh23",
+    contatos: [
+      { tipo: "Mãe", nome: "Mae Exemplo", tel: "21999990000" },
+      { tipo: "Formando", nome: "Nome Antigo", tel: "21999990001" }
     ],
-    pasta1: [1, 2, 3, 4].map(n => ({ id: "foto" + n, name: `CEYMS 02 - DOMINGOS JOSE - foto 0${n}.jpg`, mimeType: "image/jpeg" }))
+    telefones: ["21999990000", "21999990001"]
   };
+  const u = n => `https://z7studio.com.br/previas/a/${Y}/C-E-TESTE/${ch}-x/${n}`;
+  const site = { [ch]: { folhas: [u("folha-01.jpg")], fotos: [1, 2, 3].map(n => u(`foto-0${n}.jpg`)) } };
   const d = Object.assign({}, base, {
-    "config/app": Object.assign({}, base["config/app"] || {}, {
-      drivePrevias: "https://drive.google.com/drive/folders/RAIZ123456789?usp=sharing"
-    }),
-    "repasse/dj": {
-      nome: "DOMINGOS JOSE",
-      nomeBusca: "DOMINGOS JOSE",
-      escola: "C.E YONNE MARIA SIQUEIRA DE ANDRADE",
-      ano: Y,
-      codigoOrig: "02",
-      etapa: "SEPARADO",
-      resp: "Adriano Vinicius",
-      respEmail: ADRIANO,
-      separadoEm: dia(0),
-      separadoSeg: "lf",
-      followup: dia(0),
-      contatos: [{ tipo: "Mãe", nome: "Mãe", tel: "21999990000" }],
-      telefones: ["21999990000"]
-    }
+    "repasse/em": aluno,
+    "previasSite/abcdefgh23": { nome: "Cliente Exemplo", fotos: site[ch].fotos.slice(), vistos: 0, cliques: 0 }
   });
-  const { pg, erros, ctx } = await abrir(ADRIANO, d);
-  const urls = [];
-  // a cópia no site (z7studio.com.br/previas) ainda não tem estas fotos: o app cai no Drive
-  await ctx.route(/z7studio\.com\.br\/previas\//, rt => rt.fulfill({ status: 404, body: "" }));
-  await ctx.route(/googleapis\.com\/drive\/v3\/files/, rt => {
-    const u = decodeURIComponent(rt.request().url());
-    urls.push(u);
-    if (/alt=media/.test(u))
-      return rt.fulfill({
-        path: AQUI + "../../icons/icon-192.png",
-        contentType: "image/png",
-        headers: { "access-control-allow-origin": "*" }
-      });
-    const pai = (u.match(/'([^']+)' in parents/) || [])[1];
-    return rt.fulfill({
-      contentType: "application/json",
-      headers: { "access-control-allow-origin": "*" },
-      body: JSON.stringify({ files: arvore[pai] || [] })
-    });
+  const { pg, erros, ctx, store } = await abrir(ADRIANO, d, { compacta: true });
+  let google = 0;
+  const h = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+  await ctx.route(/googleapis\.com\/(upload\/)?drive|accounts\.google\.com\/gsi/, rt => (google++, rt.abort()));
+  await ctx.route(/z7studio\.com\.br\/previas\//, rt =>
+    rt.fulfill({ path: AQUI + "../../icons/icon-192.png", contentType: "image/png", headers: h })
+  );
+  await ctx.route(/z7studio\.com\.br\/previas-api\//, rt => {
+    const q = rt.request();
+    const json = b => rt.fulfill({ contentType: "application/json", headers: h, body: JSON.stringify(b) });
+    if (q.method() === "OPTIONS") return rt.fulfill({ status: 204, headers: h });
+    const corpo = q.method() === "POST" ? q.postDataBuffer().toString("latin1") : "";
+    const campo = k => (corpo.match(new RegExp('name="' + k + '"\\r\\n\\r\\n([^\\r]*)')) || [])[1] || "";
+    if (/enviar\.php/.test(q.url())) {
+      const a = (site[ch] = site[ch] || { folhas: [], fotos: [] }),
+        l = campo("tipo") === "folha" ? "folhas" : "fotos";
+      const url = u(`${campo("tipo")}-9${a[l].length}.jpg`);
+      a[l].push(url);
+      return json({ url });
+    }
+    if (campo("apagar")) delete site[ch];
+    else if (campo("tirar")) {
+      if (/^foto/.test(campo("tirar"))) site[ch].folhas = [];
+      site[ch].fotos = site[ch].fotos.filter(x => !x.endsWith(campo("tirar")));
+    }
+    return json({ escola: ESC, ano: String(Y), alunos: site });
   });
   await ir(pg, "#pr");
-  await pg.locator("article", { hasText: "DOMINGOS JOSE" }).first().getByRole("button", { name: "🖼️ Fotos do aluno" }).click();
-  await pg.waitForFunction(() => document.querySelectorAll(".fotos-grade .foto-item img").length === 4, null, { timeout: 8000 });
-  ok(
-    (await pg.locator(".sheet:visible").getByRole("button", { name: "📤 Enviar a folha numerada" }).count()) === 1,
-    "acha a folha e as 4 fotos do aluno no Drive"
-  );
-  await pg.locator(".fotos-grade .foto-item").nth(2).click();
-  await pg.locator(".fotos-grade .foto-item").nth(0).click();
-  const tags = await pg.$$eval(".fotos-grade .tag", ts => ts.map(t => t.textContent));
-  ok(tags[2] === "Quadro" && tags[0] === "Porta-retratos 1", "toque na ordem: quadro e porta-retratos");
-  await pg.getByRole("button", { name: "🖼️ Montar o quadro com estas fotos" }).click();
-  await pg.waitForFunction(() => document.querySelectorAll(".mock .thumb").length === 2, null, { timeout: 8000 });
-  ok(true, "abre a prévia do kit já com as fotos escolhidas");
-  ok(
-    urls.every(u => /key=/.test(u)),
-    "lê o Drive com a chave do app"
-  );
-  // janela do aluno → Prévia e fotos: miniaturas direto na aba e "Trocar as fotos"
-  arvore.col1.push(
-    { id: "folha9", name: "CEYMS 09 - OUTRO ALUNO.jpg", mimeType: "image/jpeg" },
-    { id: "pasta9", name: "CEYMS 09 - OUTRO ALUNO", mimeType: F }
-  );
-  arvore.pasta9 = [{ id: "foto91", name: "x.jpg", mimeType: "image/jpeg" }];
-  const j2 = await abrir(ADRIANO, d, { compacta: true });
-  await j2.ctx.route(/z7studio\.com\.br\/previas\//, rt => rt.fulfill({ status: 404, body: "" }));
-  await j2.ctx.route(/googleapis\.com\/drive\/v3\/files/, rt => {
-    const u = decodeURIComponent(rt.request().url());
-    if (/alt=media/.test(u))
-      return rt.fulfill({
-        path: AQUI + "../../icons/icon-192.png",
-        contentType: "image/png",
-        headers: { "access-control-allow-origin": "*" }
-      });
-    const pai = (u.match(/'([^']+)' in parents/) || [])[1];
-    return rt.fulfill({
-      contentType: "application/json",
-      headers: { "access-control-allow-origin": "*" },
-      body: JSON.stringify({ files: arvore[pai] || [] })
-    });
-  });
-  await ir(j2.pg, "#pr");
-  await j2.pg
-    .locator("#rList button.lc-linha", { hasText: /Domingos/i })
+  await calmo(pg);
+  await pg
+    .locator("#rList button.lc-linha", { hasText: /Cliente/i })
     .first()
     .click();
-  const jan = j2.pg.locator(".panel.janela-aluno");
+  const jan = pg.locator(".panel.janela-aluno");
+  ok(
+    /Aluno \(Cliente\)/.test(await jan.textContent()) && !/Nome Antigo/.test(await jan.textContent()),
+    "o contato do aluno usa o nome do cadastro"
+  );
   await jan.getByRole("tab", { name: "Prévia e fotos" }).click();
-  await j2.pg.waitForFunction(() => document.querySelectorAll(".ja-fotos .foto-item img").length === 5, null, { timeout: 8000 });
-  ok(true, "janela do aluno: a folha e as 4 fotos em miniatura na aba");
-  await jan.locator(".ja-fotos .foto-item").nth(1).click();
-  ok((await j2.pg.locator(".panel.foto-grande img").count()) === 1, "tocar na miniatura amplia a foto");
-  await j2.pg.locator(".panel.foto-grande").getByRole("button", { name: "Fechar" }).click();
-  await jan.getByRole("button", { name: "🔄 Trocar as fotos" }).click();
-  const tr = j2.pg.locator(".sheet").last();
-  await tr.getByText(/CEYMS 09 - OUTRO ALUNO/).click();
-  await tr.getByRole("button", { name: "Usar estas fotos" }).click();
-  await calmo(j2.pg);
-  const st2 = await j2.store();
-  ok(st2["repasse/dj"].fotosDrive && st2["repasse/dj"].fotosDrive.pastaId === "pasta9", "Trocar as fotos grava a escolha no aluno");
-  await j2.pg.waitForFunction(() => document.querySelectorAll(".ja-fotos .foto-item img").length === 2, null, { timeout: 8000 });
-  ok(/escolhidas à mão/.test(await jan.locator(".ja-fotos").textContent()), "a aba mostra as fotos trocadas (escolhidas à mão)");
-  ok(!j2.erros.length, "janela sem erros" + (j2.erros.length ? ": " + j2.erros.join(" | ") : ""));
+  const miniaturas = n => pg.waitForFunction(q => document.querySelectorAll(".ja-fotos .foto-item img").length === q, n, { timeout: 8000 });
+  await miniaturas(4);
+  ok((await jan.getByRole("button", { name: /Trocar as fotos/ }).count()) === 0, "não tem mais “Trocar as fotos”");
+  if (process.env.FOTOS) {
+    await jan.locator(".ja-fotos").scrollIntoViewIfNeeded();
+    await pg.screenshot({ path: process.env.FOTOS + "/fotos-excluir.png" });
+  }
+  // uma só, pela foto grande
+  await jan.locator(".ja-fotos .foto-item").nth(2).click();
+  await pg.locator(".panel.foto-grande").getByRole("button", { name: "🗑️ Excluir esta foto" }).click();
+  if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/fotos-excluir-uma.png" });
+  await pg.locator(".sheet").last().getByRole("button", { name: "Sim, excluir" }).click();
+  await miniaturas(2);
+  await calmo(pg);
+  let st = await store();
+  ok(
+    site[ch].fotos.map(x => x.slice(-6)).join() === "01.jpg,03.jpg" && !site[ch].folhas.length,
+    "exclui só a foto 2 (e a folha antiga, que a mostrava)"
+  );
+  ok((st["repasse/em"].fotosExcluidas || []).length === 1, "fica anotado no aluno quem excluiu");
+  ok(st["previasSite/abcdefgh23"].fotos.length === 2, "o link que a família já tem não mostra mais a foto");
+  // manda a certa: soma às que ficaram
+  await jan.getByRole("button", { name: "📤 Enviar fotos" }).click();
+  const enviar = async () => {
+    const [fc] = await Promise.all([pg.waitForEvent("filechooser"), pg.getByRole("button", { name: "Escolher as fotos" }).click()]);
+    await fc.setFiles([AQUI + "../../icons/icon-512.png"]);
+    await pg.getByRole("button", { name: "📤 Gravar no site" }).click();
+    await pg.waitForFunction(() => /gravada no site/.test(document.body.textContent), null, { timeout: 15000 });
+    await pg.locator(".sheet:visible").last().getByRole("button", { name: "Fechar" }).click();
+  };
+  await enviar();
+  await miniaturas(3);
+  ok(site[ch].fotos.length === 3, "a foto nova entra junto com as que ficaram");
+  // todas
+  await jan.getByRole("button", { name: "🗑️ Excluir todas as fotos" }).click();
+  await pg.locator(".sheet").last().getByRole("button", { name: "Sim, excluir todas" }).click();
+  await miniaturas(0);
+  await calmo(pg);
+  ok(!site[ch], "exclui todas de uma vez");
+  await jan.getByRole("button", { name: "📤 Enviar fotos" }).click();
+  await enviar();
+  await miniaturas(2);
+  ok(site[ch].fotos.length === 1 && site[ch].folhas.length === 1, "manda de novo do zero, com a folha");
+  // apagar o aluno: as fotos e o link saem do site junto
+  await jan.getByRole("tab", { name: "Resumo" }).click();
+  await jan.getByRole("button", { name: "Excluir aluno" }).click();
+  await pg.locator(".sheet").last().getByRole("button", { name: "Sim, excluir" }).click();
+  for (let i = 0; i < 40 && site[ch]; i++) await pg.waitForTimeout(100);
+  await calmo(pg);
+  st = await store();
+  ok(!st["repasse/em"] && !site[ch] && !st["previasSite/abcdefgh23"], "aluno excluído: some do app, e as fotos e o link saem do site");
+  ok(google === 0, "nenhuma chamada ao Google Drive");
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 await cenario("Conferir fotos e 📤 Enviar foto (admin grava a prévia no site)", async () => {
@@ -4167,6 +4250,12 @@ await cenario("Conferir fotos e 📤 Enviar foto (admin grava a prévia no site)
     const h = { "access-control-allow-origin": "*" };
     if (q.method() === "OPTIONS")
       return rt.fulfill({ status: 204, headers: Object.assign({ "access-control-allow-headers": "Authorization" }, h) });
+    if (/drive\.php/.test(q.url())) {
+      const id = new URL(q.url()).searchParams.get("id");
+      return arvore[id]
+        ? rt.fulfill({ contentType: "application/json", headers: h, body: JSON.stringify({ pastas: arvore, nomes: {} }) })
+        : rt.fulfill({ status: 404, headers: h, body: "{}" });
+    }
     if (/enviar\.php/.test(q.url())) {
       const corpo = q.postDataBuffer().toString("latin1");
       const campo = k => (corpo.match(new RegExp('name="' + k + '"\\r\\n\\r\\n([^\\r]*)')) || [])[1] || "";
@@ -4225,100 +4314,6 @@ await cenario("Conferir fotos e 📤 Enviar foto (admin grava a prévia no site)
   await pg.locator(".sheet:visible").getByRole("button", { name: "Conferir", exact: true }).click();
   await pg.waitForFunction(() => /2 com foto/.test(document.querySelector(".sheet .notes")?.textContent || ""), null, { timeout: 8000 });
   ok(/não comprou: 0 ✓/.test(await pg.locator(".sheet:visible").textContent()), "depois do envio, ninguém falta gerar");
-  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
-});
-await cenario("Equipe exclui uma foto do aluno (vai para a lixeira do Drive)", async () => {
-  const Y = new Date().getFullYear();
-  const F = "application/vnd.google-apps.folder";
-  const arvore = {
-    RAIZ123456789: [{ id: "col1", name: `Prévias - ${Y - 1} - C.E. YONNE MARIA SIQUEIRA`, mimeType: F }],
-    col1: [
-      { id: "folha1", name: "CEYMS 02 - DOMINGOS JOSE.jpg", mimeType: "image/jpeg" },
-      { id: "pasta1", name: "CEYMS 02 - DOMINGOS JOSE", mimeType: F }
-    ],
-    pasta1: [1, 2, 3].map(n => ({ id: "foto" + n, name: `CEYMS 02 - DOMINGOS JOSE - foto 0${n}.jpg`, mimeType: "image/jpeg" }))
-  };
-  const d = Object.assign({}, base, {
-    "config/app": Object.assign({}, base["config/app"] || {}, {
-      drivePrevias: "https://drive.google.com/drive/folders/RAIZ123456789?usp=sharing",
-      driveCliente: "123-teste.apps.googleusercontent.com"
-    }),
-    "repasse/dj": {
-      nome: "DOMINGOS JOSE",
-      nomeBusca: "DOMINGOS JOSE",
-      escola: "C.E YONNE MARIA SIQUEIRA DE ANDRADE",
-      ano: Y - 1,
-      codigoOrig: "02",
-      etapa: "SEPARADO",
-      resp: "Ana Vendedora",
-      respEmail: ANA,
-      separadoEm: dia(0),
-      separadoSeg: "rep",
-      followup: dia(0),
-      contatos: [{ tipo: "Mãe", nome: "Mãe", tel: "21999990000" }],
-      telefones: ["21999990000"]
-    }
-  });
-  const { pg, erros, ctx, store } = await abrir(ANA, migrar(d), { compacta: true });
-  await pg.evaluate(() => {
-    window.__escopos = [];
-    window.google = {
-      accounts: {
-        oauth2: {
-          hasGrantedAllScopes: () => true,
-          initTokenClient: o => ({
-            requestAccessToken: () => (
-              window.__escopos.push(o.scope), setTimeout(() => o.callback({ access_token: "TOK", expires_in: 3600 }), 0)
-            )
-          })
-        }
-      }
-    };
-  });
-  const lixo = [];
-  await ctx.route(/z7studio\.com\.br\/previas\//, rt => rt.fulfill({ status: 404, body: "" }));
-  await ctx.route(/googleapis\.com\/drive\/v3\/files/, rt => {
-    const q = rt.request();
-    const u = decodeURIComponent(q.url());
-    const h = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET,PATCH,POST", "access-control-allow-headers": "*" };
-    if (q.method() === "OPTIONS") return rt.fulfill({ status: 204, headers: h });
-    if (q.method() === "PATCH") {
-      const id = (u.match(/files\/([\w-]+)\?/) || [])[1];
-      if (JSON.parse(q.postData() || "{}").trashed) {
-        lixo.push(id);
-        Object.keys(arvore).forEach(k => (arvore[k] = arvore[k].filter(f => f.id !== id)));
-      }
-      return rt.fulfill({ contentType: "application/json", headers: h, body: JSON.stringify({ id }) });
-    }
-    if (/alt=media/.test(u)) return rt.fulfill({ path: AQUI + "../../icons/icon-192.png", contentType: "image/png", headers: h });
-    const pai = (u.match(/'([^']+)' in parents/) || [])[1];
-    return rt.fulfill({ contentType: "application/json", headers: h, body: JSON.stringify({ files: arvore[pai] || [] }) });
-  });
-  await ir(pg, "#pr");
-  await calmo(pg);
-  await pg
-    .locator("#rList button.lc-linha", { hasText: /Domingos/i })
-    .first()
-    .click();
-  const jan = pg.locator(".panel.janela-aluno");
-  await jan.getByRole("tab", { name: "Prévia e fotos" }).click();
-  const mostrar = jan.getByRole("button", { name: "📁 Mostrar as fotos" });
-  if (await mostrar.isVisible({ timeout: 1500 }).catch(() => false)) await mostrar.click();
-  await pg.waitForFunction(() => document.querySelectorAll(".ja-fotos .foto-item img").length === 4, null, { timeout: 8000 });
-  await jan.locator(".ja-fotos .foto-item").nth(3).click();
-  await pg.locator(".panel.foto-grande").getByRole("button", { name: "🗑️ Excluir esta foto" }).click();
-  await pg.locator(".sheet").last().getByRole("button", { name: "Sim, excluir" }).click();
-  await pg.waitForFunction(() => document.querySelectorAll(".ja-fotos .foto-item img").length === 3, null, { timeout: 8000 });
-  const st = await store();
-  ok(lixo.join() === "foto3", "a foto vai para a lixeira do Drive (só ela)");
-  ok(
-    (st["repasse/dj"].fotosExcluidas || []).length === 1 && st["repasse/dj"].fotosExcluidas[0].porEmail === ANA,
-    "fica anotado no aluno quem excluiu"
-  );
-  ok(
-    (await pg.evaluate(() => window.__escopos)).includes("https://www.googleapis.com/auth/drive"),
-    "pede a permissão de gravar só na hora de excluir"
-  );
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 await cenario("Aluguel de becas · alunos dos colégios (status, estoque e produtos)", async () => {

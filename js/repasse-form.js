@@ -84,6 +84,14 @@ export function openDados(it) {
       };
       tl.addEventListener("input", conferir);
       conferir();
+      // o contato "Aluno" usa sempre o nome do cadastro
+      const nomeDoAluno = () => {
+        nm.disabled = tp.value === "Formando";
+        if (nm.disabled) nm.value = nome.value;
+      };
+      tp.addEventListener("change", nomeDoAluno);
+      nome.addEventListener("input", nomeDoAluno);
+      nomeDoAluno();
       linhas.push({ tp, nm, tl });
     };
     (it.contatos && it.contatos.length ? it.contatos : [novo ? { tipo: "Mãe" } : {}]).forEach(addLinha);
@@ -226,7 +234,7 @@ export function openDados(it) {
         const d = tl.value.replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
         if (d.length >= 10 && d.length <= 11 && !vistos.has(d)) {
           vistos.add(d);
-          cs.push({ tipo: tp.value, nome: nm.value.trim(), tel: d });
+          cs.push({ tipo: tp.value, nome: tp.value === "Formando" ? nome.value.trim() : nm.value.trim(), tel: d });
         }
       });
       const patch = {
@@ -275,6 +283,12 @@ export function openDados(it) {
         indexarFones(FS, db, b, it.id, Object.assign({}, it, patch, { telefones: novosTels, contatos: [] }));
         b.commit().catch(e => console.warn("[Z7] índice de telefones", e));
       }
+      // o nome novo vai também para os outros cadastros da mesma pessoa e para o link da prévia
+      const antes = Object.assign({}, it);
+      import("./nome-aluno.js")
+        .then(m => m.espalharNome(C, colNome(), antes, patch.nome))
+        .then(n => n && U.toast(`Nome trocado também em mais ${n} cadastro${n > 1 ? "s" : ""} deste aluno ✅`))
+        .catch(e => console.warn("[Z7] nome do aluno", e));
       save(
         it,
         patch,

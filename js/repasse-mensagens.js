@@ -6,6 +6,7 @@ import { C, segDe, eu, ofertaTxt, entregaTxt, sextaTxt, parcTxt, ehFormatura, pr
 import { passoFormatura } from "./formatura-mensagens.js";
 import { ehRespCadastro } from "./repasse-dados.js";
 import { contatoPadrao } from "./repasse-estado.js";
+import { nomeContato } from "./nome-aluno.js";
 import { girar } from "./variar.js";
 
 // Quem já recebeu a 1ª mensagem (a apresentação). 20/11/2026: a mensagem seguia a etapa do aluno, então o pai,
@@ -45,7 +46,8 @@ export function passo(it, c) {
 function passoBase(it, c) {
   const F = U.first(title(it.nome));
   // "Responsável do aluno Fulano (cadastrado)" não é nome: a mensagem começa só com "Olá!"
-  const cn = c && c.nome && !ehRespCadastro(c.nome) ? U.first(title(c.nome)) : "";
+  const nc = nomeContato(it, c);
+  const cn = nc && !ehRespCadastro(nc) ? U.first(title(nc)) : "";
   const oi = cn ? `{Olá|Oi}, ${cn}!` : "{Olá|Oi}!";
   const souEu = `{Aqui é|Quem fala é|Sou} ${eu()}, do ${ESTUDIO.nome} {📸|📷}`;
   // Formatura: mensagens próprias (editáveis em Formaturas → ✏️ Mensagens)
