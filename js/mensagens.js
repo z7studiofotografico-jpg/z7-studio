@@ -22,7 +22,7 @@ const primeiro = nome =>
 // Cobrança de parcela: { nome, parcela: "3/10", item: "do Kit 04", valor: "R$ 85,00", venc: "05/10/2026", atrasada, pagar }
 // pagar = "\nChave Pix: ..." ou "\nO pagamento é pelo boleto." ou ""
 export function msgCobranca({ nome, parcela, item, valor, venc, atrasada, pagar = "" }) {
-  const oi = `Oi, ${primeiro(nome)}! Aqui é do ${ESTUDIO.nome} 📸`;
+  const oi = `Oi${primeiro(nome) ? ", " + primeiro(nome) : ""}! Aqui é do ${ESTUDIO.nome} 📸`;
   return atrasada
     ? `${oi} Passando para lembrar da parcela ${parcela} ${item}, de ${valor}, que venceu ${venc ? "dia " + venc : "este mês"}.${pagar}\nPode me mandar o comprovante por aqui? Se já pagou, é só desconsiderar 😊`
     : `${oi} Só lembrando que a parcela ${parcela} ${item}, de ${valor}, vence ${venc === "hoje" ? "hoje" : venc ? "dia " + venc : "em breve"}.${pagar}\nQualquer dúvida, estou por aqui 😊`;

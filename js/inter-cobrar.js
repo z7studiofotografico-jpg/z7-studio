@@ -204,8 +204,9 @@ function mostrar(C, alvo, tipo, codigo, j) {
       caixa.rows = pix ? 5 : 3;
       caixa.value = codigo;
       b.append(field(pix ? "Pix Copia e Cola" : "Linha digitável do boleto", caixa));
-      const texto =
-        `Oi, ${primeiro(alvo.nome)}! Aqui é do Z7 Studio 📸 Segue ${pix ? "o Pix" : "o boleto"} ${alvo.oque || ""} (${brl(alvo.valor)}${
+      // alvo.escolher (Venda Antecipada): para quem mandar, o aluno, a mãe ou o pai
+      const textoPara = p =>
+        `${p.oi} Aqui é do Z7 Studio 📸 Segue ${pix ? "o Pix" : "o boleto"} ${alvo.oque || ""}${p.de || ""} (${brl(alvo.valor)}${
           pix ? "" : ", vence " + U.fmtDate(j.venc)
         }).` +
         textoPagarInter(
@@ -216,8 +217,12 @@ function mostrar(C, alvo, tipo, codigo, j) {
       const act = el("div", "actions");
       act.append(
         U.mkBtn("💬 Mandar no WhatsApp", "btn-primary", () => {
-          abrirZap(alvo.tel, texto);
-          copiar(texto, "Mensagem copiada ✅");
+          const mandar = p => {
+            abrirZap(p.tel, textoPara(p));
+            copiar(textoPara(p), "Mensagem copiada ✅");
+          };
+          if (alvo.escolher) alvo.escolher(mandar);
+          else mandar({ tel: alvo.tel, oi: `Oi, ${primeiro(alvo.nome)}!` });
         }),
         U.mkBtn(pix ? "📋 Copiar o Pix" : "📋 Copiar a linha", "", () => copiar(codigo))
       );

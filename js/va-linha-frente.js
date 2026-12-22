@@ -7,9 +7,13 @@ import { codigoBusca } from "./aluno-id.js";
 
 // formando → aluno da Linha de Frente (o mesmo formato do "+ Aluno" da Formatura)
 export function docLinhaDeFrente(f, inst, ano, agora) {
-  const contatos = (f.contatos && f.contatos.length ? f.contatos : f.tel ? [{ tipo: "Formando", nome: f.nome, tel: f.tel }] : []).map(
-    c => ({ tipo: c.tipo, nome: c.nome || "", tel: c.tel })
-  );
+  // (22/12/2026) contato só com o nome, sem telefone, não vai
+  const comTel = (f.contatos || []).filter(c => c.tel);
+  const contatos = (comTel.length ? comTel : f.tel ? [{ tipo: "Formando", nome: f.nome, tel: f.tel }] : []).map(c => ({
+    tipo: c.tipo,
+    nome: c.nome || "",
+    tel: c.tel
+  }));
   return {
     nome: f.nome,
     nomeBusca: U.chave(f.nome),

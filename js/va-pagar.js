@@ -9,6 +9,7 @@ import { API_SITE } from "./site-previas.js";
 import { codigoNovo } from "./link-previa.js";
 import { noComputador, abrirWhatsAppWeb } from "./enviar-computador.js";
 import { el, sheet, title, field, sel, inpReais } from "./ui.js";
+import { quemCobrar, escolherQuem, deQuem, oi } from "./va-quem.js";
 import * as U from "./util.js";
 
 const primeiro = f => U.first(title(f.nome || ""));
@@ -205,6 +206,9 @@ async function gerarDoAluno(C, f, tipo) {
       venc: e.venc,
       nome: f.nome,
       tel: f.tel,
+      // a mãe, o pai ou o aluno: pergunta na hora de mandar
+      escolher: fazer =>
+        escolherQuem(quemCobrar(f, C.P), p => fazer({ tel: p.tel, oi: oi(p), de: p.q === "aluno" ? "" : " da formatura" + deQuem(f, p) })),
       valor: e.valor,
       ref,
       desc: q > 1 ? `Formatura - parcelas ${e.de} a ${e.ate} de ${total}` : `Formatura - parcela ${e.de}/${total}`,
@@ -245,16 +249,18 @@ function mostrarDoAluno(C, f, c, tipo) {
       caixa.rows = pix ? 5 : 3;
       caixa.value = codigo;
       b.append(field(pix ? "Pix Copia e Cola" : "Linha digitável do boleto", caixa));
-      const texto =
-        `Oi, ${primeiro(f)}! Aqui é do Z7 Studio 📸 Segue ${pix ? "o Pix" : "o boleto"} ${quaisParc({ q, de, ate })} ` +
+      const textoPara = p =>
+        `${oi(p)} Aqui é do Z7 Studio 📸 Segue ${pix ? "o Pix" : "o boleto"} ${quaisParc({ q, de, ate })}${p.q === "aluno" ? "" : " da formatura" + deQuem(f, p)} ` +
         `(${brl(valor)}, vence ${U.fmtDate(c.venc)}).` +
         textoPagarInter(c, { nome: f.nome, boleto: !pix, ref }) +
         "\n\nDepois é só nos enviar o comprovante, por favor 😊";
       const act = el("div", "actions");
       act.append(
         U.mkBtn("💬 Mandar no WhatsApp", "btn-primary", () => {
-          abrirZap(f.tel, texto);
-          copiar(texto, "Mensagem copiada ✅");
+          escolherQuem(quemCobrar(f, C.P), p => {
+            abrirZap(p.tel, textoPara(p));
+            copiar(textoPara(p), "Mensagem copiada ✅");
+          });
         }),
         U.mkBtn(pix ? "📋 Copiar o Pix" : "📋 Copiar a linha", "", () => copiar(codigo))
       );
@@ -306,9 +312,11 @@ export async function pagarCartao(C, f) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.url) throw new Error(j.erro || "Não consegui criar o link do cartão (" + r.status + ").");
   if (!f.linkParcela) await C.FS.updateDoc(C.FS.doc(C.db, "formandos", f.id), { linkParcela: codigo });
-  const texto =
-    `Oi, ${primeiro(f)}! Aqui é do Z7 Studio 📸 Para pagar a parcela ${p.n}/${p.total} (${brl(p.valor)}) no cartão, ` +
+  const textoPara = x =>
+    `${oi(x)} Aqui é do Z7 Studio 📸 Para pagar a parcela ${p.n}/${p.total}${x.q === "aluno" ? "" : " da formatura" + deQuem(f, x)} (${brl(p.valor)}) no cartão, ` +
     `é só abrir este link:\n${j.url}\nO pagamento é pela InfinitePay, seguro, e a confirmação chega para a gente na hora 😊`;
-  abrirZap(f.tel, texto);
-  copiar(texto, "Link do cartão na mensagem do WhatsApp (e copiado) ✅");
+  escolherQuem(quemCobrar(f, C.P), x => {
+    abrirZap(x.tel, textoPara(x));
+    copiar(textoPara(x), "Link do cartão na mensagem do WhatsApp (e copiado) ✅");
+  });
 }

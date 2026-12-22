@@ -315,7 +315,7 @@ const abrirTurma = (i, novo, extra) =>
 // editar um aluno direto do card: abre a turma dele já no formulário de editar
 const editarFormando = f => {
   const i = insts.find(x => x.id === f.instId);
-  if (i) abrirTurma(i, false, { editarCodigo: f.codigo });
+  if (i) abrirTurma(i, false, { editarCodigo: f.codigo, editarId: f.id });
   else U.toast("Abra a turma do colégio para editar este aluno.");
 };
 

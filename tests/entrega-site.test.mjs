@@ -210,3 +210,46 @@ test("pai e mãe: cada um com o seu link, a situação de cada um e quem lembrar
   );
   assert.equal(faltamBaixar({ cliente: "ANA", tel: "21900000001" })[0].tel, "21900000001");
 });
+
+import { contatosEditados } from "../js/entrega-pessoas.js";
+import { quemCobrar, statusCobranca, deQuem, oi } from "../js/va-quem.js";
+
+test("Venda Antecipada: quem cobrar (mãe, pai, aluno e outros), sem repetir número", () => {
+  const f = { nome: "JOANA EXEMPLO", tel: "21900000001", primeiroVenc: "2026-12-05", parcelas: 9, pagas: 0, pagamentos: [] };
+  assert.deepEqual(
+    quemCobrar(f, {}).map(p => [p.q, p.tel]),
+    [["aluno", "21900000001"]]
+  );
+  // passou o número do aluno para a mãe e pôs o do pai: o principal vira o da mãe
+  const e = contatosEditados(f, {
+    aluno: { nome: "Joana Exemplo", tel: "" },
+    mae: { nome: "Maria Exemplo", tel: "21900000001" },
+    pai: { nome: "", tel: "(21) 90000-0003" }
+  });
+  assert.equal(e.tel, "21900000001");
+  const g = Object.assign({}, f, e, {
+    lembretes: [
+      { parcela: 1, etapa: "d+3", em: "2026-12-08T12:00:00Z" },
+      { parcela: 1, etapa: "d+10", em: "2026-12-15T12:00:00Z", tel: "21900000001" }
+    ]
+  });
+  const q = quemCobrar(g, {});
+  assert.deepEqual(
+    q.map(p => p.rot),
+    ["Mãe", "Pai"]
+  );
+  assert.equal(statusCobranca(g, q[0]), "Última cobrança em 15/12 · 10 dias de atraso");
+  assert.equal(statusCobranca(g, q[1]), "Lembrete em 08/12, sem registro de quem recebeu");
+  assert.equal(oi(q[1]) + deQuem(g, q[1]), "Oi! de Joana");
+  // apagou no Editar: sai do cadastro; o responsável continua
+  const h = { contatos: [...e.contatos, { tipo: "Responsável", nome: "TIA", tel: "21900000007" }], telefones: ["21900000001"] };
+  const z = contatosEditados(h, { aluno: { nome: "J", tel: "" }, mae: { nome: "", tel: "" }, pai: { nome: "", tel: "" } });
+  assert.deepEqual([z.tel, z.contatos.length, z.telefones], ["21900000007", 1, ["21900000007"]]);
+});
+
+test("Central: trocou o telefone da mãe, que era o principal do cadastro: o principal acompanha", () => {
+  const doc = { tel: "21900000002", contatos: [{ tipo: "Mãe", nome: "M", tel: "21900000002" }] };
+  const a = pessoasDoAluno(doc, "J", doc.tel);
+  const p = patchContatos("formandos", doc, a, Object.assign({}, a, { mae: { nome: "M", tel: "21900000022" } }));
+  assert.equal(p.tel, "21900000022");
+});

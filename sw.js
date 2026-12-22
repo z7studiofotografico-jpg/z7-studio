@@ -81,6 +81,7 @@ const SHELL = [
   "./js/kits-ajustes.js",
   "./js/entrega-site.js",
   "./js/entrega-pessoas.js",
+  "./js/va-quem.js",
   "./js/entrega-regras.js",
   "./js/entrega-sync.js",
   "./js/entregas-central.js",

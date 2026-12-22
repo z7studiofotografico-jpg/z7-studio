@@ -1137,14 +1137,17 @@ th {
   cursor: pointer;
   font-weight: 600;
 }
-.entrega-site .entrega-pessoa {
+.cobrar-quem {
+  margin: 10px 0;
+}
+.entrega-pessoa {
   display: grid;
   grid-template-columns: 58px minmax(0, 1fr) minmax(0, 0.85fr);
   gap: 8px;
   align-items: center;
   margin: 6px 0;
 }
-.entrega-site .entrega-pessoa input {
+.entrega-pessoa input {
   width: 100%;
   min-width: 0;
   font: inherit;
@@ -1155,7 +1158,7 @@ th {
   background: var(--bg);
   color: var(--fg);
 }
-.entrega-site .entrega-q {
+.entrega-q {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1167,17 +1170,17 @@ th {
   padding: 10px 12px;
   margin: 6px 0;
 }
-.entrega-site .entrega-q > div {
+.entrega-q > div {
   flex: 1 1 180px;
 }
-.entrega-site .entrega-q small {
+.entrega-q small {
   display: block;
   color: var(--muted);
 }
-.entrega-site .entrega-q.ok {
+.entrega-q.ok {
   border-left-color: #2c7a4b;
 }
-.entrega-site .entrega-q.abriu {
+.entrega-q.abriu {
   border-left-color: #c98a16;
 }
 .entrega-nomes {

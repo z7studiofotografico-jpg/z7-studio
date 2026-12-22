@@ -4,6 +4,7 @@ import { comAlteracao } from "./alteracoes.js";
 import { lerReais, brl, dividir, pagamentosDe, pagasDe, recebido, proxVenc, ehKit01, ativo, FORMAS } from "./regras.js";
 import { kitsDe, plano, ehAdesao, anoDaTurma, vendaSugerida, proximoVenc, devolucao, DEVOLVE_DESISTENCIA } from "./contrato.js";
 import { el, title, field, inp, inpReais, sel, sheet, botoes, blocosDesde } from "./ui.js";
+import { PESSOAS, soTel, pessoasDoAluno, contatosEditados } from "./entrega-pessoas.js";
 import * as U from "./util.js";
 import { siglaDe, siglaUsada, reservarCodigo, comAno, avisoTel, codigoBusca } from "./aluno-id.js";
 import { lerCep, mostrarCep, buscarCep } from "./cep.js";
@@ -67,20 +68,44 @@ export function formFormando(ctx, T, f, preset) {
     const nome = inp(f ? title(f.nome) : pre ? title(pre.nome) : "", "nome do aluno");
     nome.required = true;
     nome.disabled = !!f && !adm;
-    const tel = inp(f ? f.tel : pre ? pre.tel : "", "WhatsApp do responsável", 30);
-    tel.inputMode = "tel";
-    const r1 = el("div", "row2");
-    r1.append(field("Nome", nome), field("WhatsApp", tel));
-    fp.append(r1);
+    // (22/12/2026) aluno, mãe e pai, cada um com o seu WhatsApp: a cobrança e a entrega das fotos usam os três
+    const cad = f || pre || {};
+    const ps0 = pessoasDoAluno(cad, cad.nome, cad.tel);
+    const resp = {};
+    PESSOAS.forEach(([q, rot]) => {
+      const nm = q === "aluno" ? nome : inp(title(ps0[q].nome || ""), "nome", 80);
+      const t = inp(ps0[q].tel || (q === "aluno" && !ps0.mae.tel && !ps0.pai.tel ? cad.tel || "" : ""), "sem telefone", 30);
+      t.inputMode = "tel";
+      nm.setAttribute("aria-label", q === "aluno" ? "Nome" : "Nome: " + rot);
+      t.setAttribute("aria-label", q === "aluno" ? "WhatsApp" : "WhatsApp: " + rot);
+      resp[q] = { nome: nm, tel: t };
+      const l = el("div", "entrega-pessoa");
+      l.append(el("b", "", rot), nm, t);
+      fp.append(l);
+    });
+    const tel = resp.aluno.tel;
+    fp.append(el("p", "hint", "Nome e WhatsApp de cada um. A cobrança e a entrega das fotos usam estes telefones."));
+    // o que gravar: { tel (principal), contatos }. Só o aluno, sem contatos: continua só o telefone, como antes
+    const lerTelefones = () => {
+      const n = {};
+      PESSOAS.forEach(([q]) => (n[q] = { nome: resp[q].nome.value.trim(), tel: resp[q].tel.value }));
+      const so1 = !(cad.contatos || []).length && !["mae", "pai"].some(q => n[q].nome || soTel(n[q].tel));
+      return so1 ? { tel: tel.value.trim() } : contatosEditados(cad, n);
+    };
     // telefone que com certeza está errado: avisa na hora (não impede salvar)
     const avTel = el("p", "wait");
     fp.append(avTel);
     const conferirTel = () => {
-      const a = tel.value.replace(/\D/g, "").length >= 4 ? avisoTel(tel.value) : "";
-      avTel.textContent = a ? "⚠️ Confira este número: " + a + ". Se o WhatsApp abrir dizendo que o número não existe, peça outro." : "";
+      const [, rot, a] =
+        PESSOAS.map(([q, r]) => [q, r, resp[q].tel.value.replace(/\D/g, "").length >= 4 ? avisoTel(resp[q].tel.value) : ""]).find(
+          x => x[2]
+        ) || [];
+      avTel.textContent = a
+        ? `⚠️ Confira este número (${rot.toLowerCase()}): ` + a + ". Se o WhatsApp abrir dizendo que o número não existe, peça outro."
+        : "";
       avTel.hidden = !a;
     };
-    tel.addEventListener("input", conferirTel);
+    PESSOAS.forEach(([q]) => resp[q].tel.addEventListener("input", conferirTel));
     conferirTel();
     // (03/12/2026) CPF e CEP de quem paga: vão no Pix e no boleto do Inter. Sem o CEP do aluno, o boleto usa o
     // CEP do colégio (poucos casos). O CEP preenche rua, bairro e cidade sozinho.
@@ -407,7 +432,13 @@ export function formFormando(ctx, T, f, preset) {
     // blocos numerados, no padrão do ➕ Cadastrar aluno
     blocosDesde(
       fp,
-      [[r1, "Aluno"], [r0, "Kit e venda"], [r3, "Pagamento"], [fObs, "Observação"], becaBloco && [becaBloco, "Beca"]].filter(Boolean)
+      [
+        [nome.parentElement, "Aluno, mãe e pai"],
+        [r0, "Kit e venda"],
+        [r3, "Pagamento"],
+        [fObs, "Observação"],
+        becaBloco && [becaBloco, "Beca"]
+      ].filter(Boolean)
     );
     const err = el("p", "err");
     err.hidden = true;
@@ -456,14 +487,15 @@ export function formFormando(ctx, T, f, preset) {
         const cpfNovo = soDigitos(cpfIn.value),
           endNovo = enderecoDoForm();
         if (f && !adm && !preset.venda) {
-          const novoTel = tel.value.trim(),
+          const tels = lerTelefones(),
+            novoTel = tels.tel,
             novaObs = obs.value.trim();
           await FS.updateDoc(
             FS.doc(db, "formandos", f.id),
             comAlteracao(
               f,
               {
-                tel: novoTel,
+                ...tels,
                 obs: novaObs,
                 cpf: cpfNovo,
                 endereco: endNovo,
@@ -476,6 +508,9 @@ export function formFormando(ctx, T, f, preset) {
           );
           const campos = [
             novoTel !== (f.tel || "") ? `WhatsApp: ${f.tel || "—"} → ${novoTel || "—"}` : "",
+            tels.contatos && JSON.stringify(tels.contatos) !== JSON.stringify(f.contatos || [])
+              ? "telefones do aluno, da mãe e do pai"
+              : "",
             novaObs !== (f.obs || "") ? "observação" : "",
             !!fezFoto.checked !== !!f.fotoColegio ? `fez foto no colégio: ${fezFoto.checked ? "sim" : "não"}` : "",
             !!naoFoi.checked !== !!f.naoFoiFormatura ? `não foi à formatura: ${naoFoi.checked ? "sim" : "não"}` : ""
@@ -530,7 +565,7 @@ export function formFormando(ctx, T, f, preset) {
           kit: k ? k.nome : kitTxt.value.trim(),
           venda: venda.value,
           nome: nome.value.trim(),
-          tel: tel.value.trim(),
+          ...lerTelefones(),
           cpf: cpfNovo,
           endereco: endNovo,
           serie: serie.value,

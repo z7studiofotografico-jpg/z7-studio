@@ -7,6 +7,7 @@ import { brl, pagasDe, nParcelas, valorParcela, esperadas, ehKit01, quitado, ven
 import { etapaHoje, filtroLembretes } from "./va-regua.js";
 import { linhaGenerica } from "./lista-compacta.js";
 import { el, title } from "./ui.js";
+import { quemCobrar, caixaCobrar } from "./va-quem.js";
 import * as U from "./util.js";
 
 let busca = "",
@@ -183,12 +184,11 @@ function cartao(f, venc, et, at, o) {
   const act = el("div", "actions");
   // (03/12/2026) as três formas de pagar, sempre nesta ordem, todas com baixa automática
   if (!quitado(f)) act.append(...botoesPagar(C, f));
-  if (f.tel && !quitado(f))
-    act.append(
-      U.mkBtn(et && !et.enviado ? "💬 Mandar lembrete" : "💬 Cobrar", at || (et && !et.enviado) ? "btn-primary" : "", () =>
-        cobrarWa(C, f, et)
-      )
-    );
+  const quem = quitado(f) ? [] : quemCobrar(f, C.P);
+  const forte = at || (et && !et.enviado),
+    rot = et && !et.enviado ? "💬 Mandar lembrete" : "💬 Cobrar";
+  if (quem.length > 1) e.append(caixaCobrar(f, quem, forte, "💬 Cobrar", p => cobrarWa(C, f, et, p)));
+  else if (quem.length) act.append(U.mkBtn(rot, forte ? "btn-primary" : "", () => cobrarWa(C, f, et)));
   // pagou por fora (dinheiro no estúdio, Pix na chave antiga): só o admin registra à mão
   if (C.isAdmin && !quitado(f))
     act.append(

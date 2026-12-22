@@ -44,7 +44,7 @@ import { ordemCodigo, avisoTel, telRelatorio, contatoRel } from "./aluno-id.js";
 import { abrirRelatorio } from "./relatorio.js";
 import { formFormando } from "./turma-formando.js";
 import { cobrancaAtual, textoPagarInter, aberta, dividirValor, refParcelas } from "./inter-regras.js";
-import { fmtTel, normTel, EMPRESA_PADRAO, FRENTES } from "./numeros.js";
+import { quemCobrar, caixaCobrar, escolherQuem, deQuem } from "./va-quem.js";
 import { montarSelecao } from "./selecao-massa.js";
 let C,
   FS,
@@ -53,61 +53,6 @@ let C,
 const hoje = () => U.todayStr();
 export const atrasado = f => atrasadoEm(f, hoje());
 
-// (08/12/2026) Números do próprio aluno para a cobrança: contatos, telefones e o principal, sem repetir. Marca os
-// que são da empresa (os de Ajustes) para não mandar cobrança pro número do estúdio sem querer.
-function numerosDoAluno(f) {
-  const empresa = new Set();
-  Object.values(FRENTES).forEach(fr => {
-    const v = (C.P && C.P[fr.chave]) || EMPRESA_PADRAO[fr.chave];
-    if (v) empresa.add(normTel(v));
-  });
-  const lista = [];
-  const add = (tel, label) => {
-    const d = normTel(tel);
-    if (d.length < 10) return;
-    const ja = lista.find(x => normTel(x.tel) === d);
-    if (ja) {
-      if (!ja.label && label) ja.label = label;
-      return;
-    }
-    lista.push({ tel, label: label || "", empresa: empresa.has(d) });
-  };
-  (f.contatos || []).forEach(c => add(c.tel, [c.tipo, c.nome && title(c.nome)].filter(Boolean).join(" ").trim()));
-  (f.telefones || []).forEach(t => add(t, ""));
-  add(f.tel, "principal");
-  return lista;
-}
-// Manda a mensagem no WhatsApp do aluno. Com um número só (do aluno), vai direto. Com mais de um — ou quando o único
-// salvo é da empresa — pergunta para qual número enviar, marcando em vermelho os da empresa.
-function enviarWaAluno(f, msg, apos) {
-  const nums = numerosDoAluno(f);
-  const mandar = tel => {
-    if (wa(tel, msg, U.toast) && apos) apos();
-  };
-  if (!nums.length) return mandar(f.tel);
-  if (nums.length === 1 && !nums[0].empresa) return mandar(nums[0].tel);
-  const proprios = nums.filter(n => !n.empresa);
-  sheet(
-    "Para qual número enviar?",
-    (fp, fechar) => {
-      if (!proprios.length) fp.append(el("p", "wait", "⚠️ Só há número da empresa salvo neste aluno. Confira antes de enviar."));
-      nums.forEach(n =>
-        fp.append(
-          U.mkBtn(
-            (n.empresa ? "⚠️ " : "") + fmtTel(n.tel) + (n.label ? " · " + n.label : "") + (n.empresa ? " (número do estúdio)" : ""),
-            n.empresa ? "btn-danger" : "btn-primary",
-            () => {
-              fechar();
-              mandar(n.tel);
-            }
-          )
-        )
-      );
-      fp.append(U.mkBtn("Cancelar", "", fechar));
-    },
-    { div: true }
-  );
-}
 export { quitado, ehKit01, vencDa };
 
 // guarda o contexto para as funções internas desta tela; toda função exportada recebe o ctx e chama usar(ctx),
@@ -218,12 +163,15 @@ export function retornoFormando(ctx, f) {
   );
 }
 // et = etapa da régua de cobrança (va-regua.js): o texto acompanha o momento, e o lembrete fica anotado no aluno
-export function cobrarWa(ctx, f, et) {
+// para = a pessoa (js/va-quem.js); sem ela, pergunta quando há mais de um número
+export function cobrarWa(ctx, f, et, para) {
   usar(ctx);
+  if (!para) return escolherQuem(quemCobrar(f, C.P), p => cobrarWa(ctx, f, et, p));
   const prox = pagasDe(f) + 1,
     venc = vencDa(f, prox),
     col = ehKit01(f);
-  const item = col ? "da adesão da formatura (Kit 01)" : `do ${f.kit || "kit da formatura"}`;
+  const de = deQuem(f, para);
+  const item = (col ? "da adesão da formatura (Kit 01)" : `do ${f.kit || "kit"}${de || !f.kit ? " da formatura" : ""}`) + de;
   const chave = C.P.pix || CHAVE_PIX;
   // (03/12/2026) com a cobrança do Inter gerada, vai o Pix Copia e Cola e a linha do boleto (com baixa automática)
   const ci = cobrancaAtual(f);
@@ -238,7 +186,7 @@ export function cobrarWa(ctx, f, et) {
   const valorMostrar = ci && Number(ci.valor) > 0 ? Number(ci.valor) : mj ? mj.total : valorParcela(f, prox);
   if (mj && mj.dias > 0 && !ci) pagar += `\n(O valor já inclui multa de 2% e juros de ${mj.dias} dia(s) de atraso.)`;
   const msg = msgCobranca({
-    nome: title(f.nome),
+    nome: title(para.nome || ""),
     parcela: `${prox}/${nParcelas(f)}`,
     item,
     valor: brl(valorMostrar),
@@ -246,14 +194,11 @@ export function cobrarWa(ctx, f, et) {
     atrasada: atrasado(f),
     pagar
   });
-  enviarWaAluno(f, msg, () => {
-    if (et && !et.enviado)
-      FS.updateDoc(FS.doc(db, "formandos", f.id), {
-        lembretes: [...(f.lembretes || []), { parcela: et.parcela, etapa: et.etapa, em: new Date().toISOString(), por: C.me || "" }].slice(
-          -30
-        )
-      }).catch(e => console.warn("[Z7] lembrete", e));
-  });
+  if (!wa(para.tel, msg, U.toast)) return;
+  // fica anotado quem foi cobrado e quando; o lembrete de hoje da régua conta como mandado
+  const l = { parcela: prox, etapa: et && !et.enviado ? et.etapa : "", em: new Date().toISOString(), por: C.me || "", tel: para.tel };
+  f.lembretes = [...(f.lembretes || []), l].slice(-60);
+  FS.updateDoc(FS.doc(db, "formandos", f.id), { lembretes: f.lembretes }).catch(e => console.warn("[Z7] lembrete", e));
 }
 // Mensagem para quem tem só o Kit 01: as fotos ficaram prontas, kits no preço depois das fotos (tabela da turma)
 // Kits no preço depois das fotos (tabela da turma), uma linha por kit
@@ -288,7 +233,7 @@ export function oferecerKit(ctx, inst, f) {
     lin = linhasKitsPos(C.P, inst);
   if (!lin.length) return U.toast(`Defina os preços ${rep ? "de repasse" : "depois das fotos"} em “📋 Kits e preços” (card Formaturas)`);
   const msg = msgOfertaKit({ nome: title(f.nome), escola: title(inst.nome), linhas: lin, repasse: rep, ano: anoDaTurma(inst) });
-  enviarWaAluno(f, msg);
+  escolherQuem(quemCobrar(f, C.P), p => wa(p.tel, msg, U.toast));
 }
 // opcoes.novo = abre já com o formulário de formando novo (botão "+ Formando" do card Formaturas)
 // o formulário do formando fica em turma-formando.js
@@ -365,9 +310,11 @@ export function openTurma(ctx, inst, kits, aoFechar, opcoes) {
             .sort(ordemCodigo); // na ordem do ID (como na separação das fotos); sem ID, por nome no fim
           desenhar(T);
           // (08/12/2026) veio do card com "✏️ Editar": abre o formulário do aluno já na primeira carga
-          if (T.opcoes.editarCodigo) {
-            const alvo = T.lista.find(f => f.codigo === T.opcoes.editarCodigo);
-            T.opcoes.editarCodigo = null;
+          // pelo próprio registro: serve para o aluno sem ID e para quem tem mais de um kit com o mesmo ID
+          if (T.opcoes.editarId || T.opcoes.editarCodigo) {
+            const { editarId, editarCodigo } = T.opcoes;
+            const alvo = T.lista.find(f => f.id === editarId) || T.lista.find(f => editarCodigo && f.codigo === editarCodigo);
+            T.opcoes.editarId = T.opcoes.editarCodigo = null;
             if (alvo) setTimeout(() => abrirFormando(T, alvo), 0);
           }
         },
@@ -692,7 +639,9 @@ function card(T, f, candSet) {
   linhasRetorno(f).forEach(x => e.append(x));
   const act = el("div", "actions");
   if (comprou && !q0) act.append(...botoesPagar(C, f));
-  if (comprou && !q0 && f.tel) act.append(U.mkBtn("💬 Cobrar", at ? "btn-primary" : "", () => cobrarWa(C, f)));
+  const quem = comprou && !q0 ? quemCobrar(f, C.P) : [];
+  if (quem.length > 1) e.append(caixaCobrar(f, quem, at, "💬 Cobrar", p => cobrarWa(C, f, null, p)));
+  else if (quem.length) act.append(U.mkBtn("💬 Cobrar", at ? "btn-primary" : "", () => cobrarWa(C, f)));
   if (C.isAdmin && comprou && !q0)
     act.append(
       U.mkBtn(

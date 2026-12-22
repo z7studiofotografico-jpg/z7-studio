@@ -7320,6 +7320,57 @@ await cenario("Venda Antecipada · Pix, Boleto e Cartão pelo Inter (03/12/2026)
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 
+await cenario("Venda Antecipada · cobrar o aluno, a mãe e o pai (22/12/2026)", async () => {
+  const f = Object.assign({}, base["formandos/f1"], { nome: "JOANA EXEMPLO", tel: "21900000001", kit: "Kit 02", valor: 369, parcelas: 9 });
+  const { pg, erros, store } = await abrir(ADRIANO, migrar(Object.assign({}, base, { "formandos/f1": f })));
+  await ir(pg, "#formaturas");
+  await calmo(pg);
+  await pg.locator("#viewFormaturas .seg", { hasText: "Venda Antecipada" }).click();
+  await calmo(pg);
+  await pg.locator("#fmChips button", { hasText: "Cobranças" }).click();
+  await calmo(pg);
+  const todas = pg.locator("#fmCorpo").getByRole("button", { name: /Todas do mês/ });
+  if (await todas.count()) await todas.click();
+  await calmo(pg);
+  const item = pg.locator("#fmCorpo .lc-item", { hasText: "Joana" });
+  const abre = async () => {
+    if (!(await item.locator(".lc-cartao").count())) await item.locator(".lc-linha").click();
+    await calmo(pg);
+  };
+  await abre();
+  await item.getByRole("button", { name: "✏️ Editar" }).click();
+  const fe = pg.locator(".sheet:visible").last();
+  await fe.getByLabel("WhatsApp: Mãe").waitFor();
+  ok((await fe.getByLabel("WhatsApp", { exact: true }).inputValue()) === "21900000001", "o telefone de antes fica na linha do aluno");
+  await fe.getByLabel("Nome: Mãe").fill("Maria Exemplo");
+  await fe.getByLabel("WhatsApp: Mãe").fill("21 90000-0002");
+  if (process.env.FOTOS) await fe.locator(".panel, form").first().screenshot({ path: process.env.FOTOS + "/va-editar.png" });
+  await fe.locator("button[type=submit]").click();
+  await calmo(pg);
+  let d = (await store())["formandos/f1"];
+  ok(d.tel === "21900000001" && d.contatos.some(c => c.tipo === "Mãe" && c.tel === "21900000002"), "grava a mãe e mantém o principal");
+  await pg.evaluate(() => document.querySelectorAll(".sheet:not([id])").forEach(x => x.remove()));
+  await abre();
+  const mae = item.locator(".cobrar-quem .entrega-q", { hasText: "Mãe" });
+  await mae.getByRole("button", { name: /Cobrar/ }).click();
+  await calmo(pg);
+  const msg = decodeURIComponent(await pg.evaluate(() => String(window.__aberto || "")));
+  ok(
+    /wa\.me\/5521900000002/.test(msg) && /Oi, Maria!/.test(msg) && /do Kit 02 da formatura de Joana/.test(msg),
+    "a cobrança vai para a mãe: " + msg.slice(0, 160)
+  );
+  d = (await store())["formandos/f1"];
+  ok((d.lembretes || []).slice(-1)[0].tel === "21900000002", "fica anotado que a mãe foi cobrada");
+  await abre();
+  ok(/Última cobrança em/.test(await mae.textContent()), "o cartão mostra a data da última cobrança da mãe");
+  ok(
+    /Sem cobrança nesta parcela/.test(await item.locator(".cobrar-quem .entrega-q", { hasText: "Aluno" }).textContent()),
+    "o aluno continua sem cobrança"
+  );
+  if (process.env.FOTOS) await item.screenshot({ path: process.env.FOTOS + "/va-cobrar.png" });
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
+
 await cenario("Venda Antecipada · parcelas atrasadas juntas no boleto do Inter (03/12/2026)", async () => {
   // 10 x R$ 41 a partir de ~6 meses atrás, pagou 2: 4 atrasadas
   const regras = await import("../../js/regras.js");

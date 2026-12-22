@@ -51,14 +51,35 @@ export function patchContatos(col, doc, antes, novas) {
     if (c) Object.assign(c, n);
     else contatos.push(Object.assign({ tipo }, n));
     mudou = true;
+    // o telefone principal do cadastro era o dessa pessoa: acompanha a troca
+    if (q !== "aluno" && !patch.tel && soTel(a.tel) && doc && soTel(doc.tel) === soTel(a.tel)) patch.tel = n.tel;
   });
   if (mudou) {
     patch.contatos = contatos;
-    if (col === "repasse" || col === "formaturaAlunos") patch.telefones = [...new Set(contatos.map(c => soTel(c.tel)).filter(Boolean))];
+    if (doc.telefones || col === "repasse" || col === "formaturaAlunos")
+      patch.telefones = [...new Set(contatos.map(c => soTel(c.tel)).filter(Boolean))];
   }
   if (!Object.keys(patch).length) return null;
   if (col !== "ensaios") patch.atualizadoEm = new Date().toISOString();
   return patch;
+}
+// o ✏️ Editar aluno: aqui o que está na tela é o cadastro (apagou o telefone, apaga de verdade).
+// tel = o principal (o do aluno; sem ele, o da mãe ou o do pai), usado na busca e nas listas
+export function contatosEditados(doc, novas) {
+  const contatos = ((doc && doc.contatos) || []).map(c => Object.assign({}, c));
+  PESSOAS.forEach(([q, , tipo]) => {
+    const n = { nome: String(novas[q].nome || "").trim(), tel: soTel(novas[q].tel) };
+    const i = contatos.findIndex(c => c.tipo === tipo && soTel(c.tel));
+    const j = i >= 0 ? i : contatos.findIndex(c => c.tipo === tipo);
+    const vazio = !n.tel && (q === "aluno" || !n.nome);
+    if (j >= 0 && vazio) contatos.splice(j, 1);
+    else if (j >= 0) Object.assign(contatos[j], n);
+    else if (!vazio) contatos.push(Object.assign({ tipo }, n));
+  });
+  const tel = soTel(novas.aluno.tel) || soTel(novas.mae.tel) || soTel(novas.pai.tel) || soTel((contatos.find(c => soTel(c.tel)) || {}).tel);
+  const r = { tel, contatos };
+  if (doc && doc.telefones) r.telefones = [...new Set(contatos.map(c => soTel(c.tel)).filter(Boolean))];
+  return r;
 }
 export async function gravarContatos(C, FS, db, col, doc, antes, novas) {
   const patch = patchContatos(col, doc, antes, novas);
