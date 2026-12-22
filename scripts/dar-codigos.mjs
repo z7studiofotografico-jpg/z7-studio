@@ -21,7 +21,14 @@ const [ensaios, leads, alunos, instituicoes, ids] = await Promise.all([
 const escolas = [...new Set(alunos.filter(a => !a.codigo && a.escola).map(a => a.escola))];
 const repasse = [];
 for (let i = 0; i < escolas.length; i += 30)
-  repasse.push(...(await ler(db.collection("repasse").where("escola", "in", escolas.slice(i, i + 30)).select(...campos))));
+  repasse.push(
+    ...(await ler(
+      db
+        .collection("repasse")
+        .where("escola", "in", escolas.slice(i, i + 30))
+        .select(...campos)
+    ))
+  );
 const { ops, conta, grupos } = planejarCodigos({ ensaios, leads, alunos, repasse, instituicoes, ids });
 const novos = ops.filter(o => o.col === "formaturaAlunos").map(o => o.dados.codigo);
 const usados = new Set(alunos.map(a => a.codigo).filter(Boolean));
