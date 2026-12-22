@@ -167,7 +167,9 @@ function mostrarVA(v) {
   v.append(nUse);
   pintarSeletor(nUse, C, "cobranca");
   const sub = el("div", "chips");
+  sub.id = "fmTurmas";
   sub.setAttribute("role", "tablist");
+  escolheuTurmas = false;
   [
     ["lf", "Turmas deste ano"],
     ["rep", "Turmas anteriores"]
@@ -176,7 +178,9 @@ function mostrarVA(v) {
     b.type = "button";
     b.setAttribute("role", "tab");
     b.setAttribute("aria-selected", String(seg === kk));
+    b.dataset.seg = kk;
     b.onclick = () => {
+      escolheuTurmas = true;
       seg = kk;
       try {
         localStorage.setItem("z7fmseg", kk);
@@ -245,6 +249,8 @@ function mostrarVA(v) {
       C.carteira("instituicoes", FS.where("etapa", "==", "FECHADO"), FS.limit(500)),
       s => {
         insts = mapa(s).filter(i => i.etapa === "FECHADO");
+        // (22/12/2026) janeiro: sem nenhuma turma do ano novo, abre nas anteriores (as parcelas delas continuam)
+        if (!escolheuTurmas && seg === "lf" && insts.length && !minhasInsts().length) seg = "rep";
         // turma com fotos prontas: lê só os formandos dessas turmas, para o aviso de quem pode receber a oferta
         carregarOfertas();
         render();
@@ -338,7 +344,21 @@ let seg = (() => {
     return "lf";
   }
 })();
+let escolheuTurmas = false; // a pessoa tocou em "Turmas deste ano" ou "Turmas anteriores" nesta visita
 const noSeg = i => (seg === "rep") === ehRepasse(i, U.todayStr());
+// (22/12/2026) quantos atrasados há em cada grupo de turmas: na virada do ano, as cobranças das turmas do ano que
+// acabou passam para "Turmas anteriores" e não podem ficar escondidas
+function pintarTurmas() {
+  const anteriores = new Set(insts.filter(i => ehRepasse(i, U.todayStr())).map(i => i.id));
+  const atr = cobr.filter(f => ativo(f) && (C.isAdmin || f.respEmail === C.email) && atrasado(f));
+  document.querySelectorAll("#fmTurmas button").forEach(b => {
+    const n = atr.filter(f => anteriores.has(f.instId) === (b.dataset.seg === "rep")).length;
+    b.setAttribute("aria-selected", String(seg === b.dataset.seg));
+    const velho = b.querySelector(".n");
+    if (velho) velho.remove();
+    if (n) b.append(" ", el("span", "n", `⚠️ ${n} atrasado${n > 1 ? "s" : ""}`));
+  });
+}
 // "+ Aluno" direto no card: escolhe a turma e já abre o cadastro
 function novoFormando() {
   const lista = (C.isAdmin ? insts : insts.filter(i => C.ehMeu(i)))
@@ -387,6 +407,7 @@ function render() {
     chips = $("fmChips"),
     corpo = $("fmCorpo");
   if (!k) return;
+  pintarTurmas();
   const fs = meusForms(),
     cf = meusForms(cobr);
   const col = fs.filter(ehKit01),

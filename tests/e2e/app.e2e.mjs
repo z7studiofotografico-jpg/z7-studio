@@ -429,6 +429,7 @@ async function abrir(email, dados, opc = {}) {
     )
   );
   abertos.push(ctx);
+  if (opc.agora) await ctx.clock.setFixedTime(new Date(opc.agora));
   const pg = await ctx.newPage();
   const erros = [];
   pg.on("pageerror", e => erros.push(e.message));
@@ -614,6 +615,31 @@ async function escolherColegio(fa, colegio) {
   throw new Error(`colégio "${colegio}" não está na lista: ${ops}`);
 }
 const visiveis = pg => pg.$$eval(".tile[data-mod]", ts => ts.filter(t => !t.hidden).map(t => t.dataset.mod));
+
+await cenario("Virada do ano: as parcelas das turmas de 2026 continuam à vista em janeiro (22/12/2026)", async () => {
+  const d = Object.assign({}, base);
+  const inst = Object.assign({}, base["instituicoes/i1"], { fechadoEm: "2026-03-10", criadoEm: "2026-03-01" });
+  delete inst.formatura;
+  for (const k of Object.keys(d)) if (/^(formandos|instituicoes)\//.test(k)) delete d[k];
+  Object.assign(d, {
+    "instituicoes/i1": inst,
+    "formandos/f1": Object.assign({}, base["formandos/f1"], { ano: 2026, proxVenc: "2026-12-05", primeiroVenc: "2026-08-05" })
+  });
+  {
+    const { pg, erros } = await abrir(ADRIANO, d, { agora: "2027-01-04T10:00:00" });
+    await ir(pg, "#formaturas");
+    await calmo(pg);
+    const t = pg.locator("#fmTurmas button", { hasText: "Turmas anteriores" });
+    ok(/1 atrasado/.test(await t.textContent()), "Turmas anteriores mostra quantos estão atrasados");
+    ok((await t.getAttribute("aria-selected")) === "true", "sem turma do ano novo, abre nas anteriores");
+    ok(/Lucas/i.test(await pg.textContent("#fmCorpo")), "o aluno de 2026 com parcela aparece");
+    if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/virada-turmas.png" });
+    await pg.locator("#fmTurmas button", { hasText: "Turmas deste ano" }).click();
+    await calmo(pg);
+    ok(/1 atrasado/.test(await t.textContent()), "escolhendo Turmas deste ano, o aviso continua nas anteriores");
+    ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+  }
+});
 
 await cenario("Adriano (admin), com os dados já atualizados no servidor", async () => {
   const { pg, erros, store } = await abrir(ADRIANO, migrar(base));
