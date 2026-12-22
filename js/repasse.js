@@ -12,7 +12,6 @@ import { renderProvavel, quandoRetorno, quandoPagar } from "./repasse-agenda.js"
 import { norm, situacaoTxt } from "./repasse-dados.js";
 import { linhaCompacta } from "./lista-compacta.js";
 import { abrirJanela } from "./janela-aluno.js";
-import { openImport } from "./repasse-import.js";
 import { botaoRelatorio, contar } from "./relatorio.js";
 import { codigoBusca, pareceCodigo, codigosDaBusca, ordemCodigo, telRelatorio, numeroDaBusca, temNumero } from "./aluno-id.js";
 import { painelPedidos } from "./pedidos.js";
@@ -80,11 +79,10 @@ const linha = it =>
     selo: x => (!ehFormatura() && vendaDe(x) !== "pr" ? `${ICONE_KIT[vendaDe(x)]} ${NOME_VENDA[vendaDe(x)]}` : ""),
     selecao: selMass && selMass.paraLinha()
   });
-import { sheet, field, actions } from "./repasse-janelas.js";
 import {
   refreshStats,
+  numerosPR,
   refreshLote,
-  separarLote,
   loadMeta,
   pintarEscolas,
   escolaEscolhida,
@@ -163,26 +161,6 @@ function abrirEscolaPedida() {
   buscar();
 }
 
-function importarAqui() {
-  openImport(
-    C,
-    {
-      sheet,
-      field,
-      actions,
-      get meta() {
-        return meta;
-      }
-    },
-    () => (loadMeta(), refreshStats())
-  );
-}
-// Formaturas: "Importar planilha" no topo da página grava na lista da formatura (formaturaAlunos)
-export async function importarFormatura() {
-  if (tipoPR !== "formatura") mudarTipoPR("formatura");
-  await loadMeta();
-  importarAqui();
-}
 // Formaturas: ao trocar de aba ou sair do card, para de ouvir a lista
 export function parar() {
   if (unsubList) {
@@ -224,7 +202,7 @@ function mount() {
   hb.append(botaoRelatorio(relatorioPR, () => C.me));
   // 📋 lista de alunos de um colégio, com as colunas que a pessoa escolher (em ordem de ID)
   hb.append(
-    U.mkBtn("📋 Alunos por colégio", "btn-sm", async () => {
+    U.mkBtn("📋 Imprimir lista do colégio", "btn-sm", async () => {
       try {
         const [m, cadastro] = await Promise.all([import("./relatorio-alunos.js"), nomesDoCadastro()]);
         m.abrirRelatorioAlunos({
@@ -240,18 +218,6 @@ function mount() {
       }
     })
   );
-  // backup: a lista da aba aberta numa planilha
-  hb.append(
-    U.mkBtn("⬇️ Planilha", "btn-sm", () =>
-      import("./cadastro-aluno.js")
-        .then(m => m.baixarPlanilha(ehFormatura() ? "formatura" : "pr", naTela(), m.CAMPOS_PR))
-        .catch(e => C.handleErr(e))
-    )
-  );
-  const imp = U.mkBtn("Importar planilha", "", () => importarAqui());
-  imp.id = "rImport";
-  imp.hidden = !C.isAdmin;
-  hb.append(imp);
   head.append(hb);
   v.append(head);
   import("./whatsapp-conexao.js").then(m => m.montar(C, hb, v)).catch(e => console.warn("[Z7] WhatsApp (gravar conversas)", e));
@@ -276,32 +242,29 @@ function mount() {
   g.id = "rGuide";
   g.innerHTML = `<summary>Como funciona o PR</summary><ol>
     <li><b>Linha de Frente</b> são os ensaios deste ano; <b>Repasse</b> são os dos anos anteriores. Em 1º de janeiro tudo vira sozinho: a Linha de Frente do ano que acabou passa para o Repasse.</li>
-    <li><b>Os alunos chegam separados</b>: o Adriano separa da fila para cada pessoa (no quadro abaixo, em <b>Separar alunos</b>). Nunca vem o mesmo aluno duas vezes. Vá com calma nas mensagens novas para o WhatsApp não bloquear o número.</li>
+    <li><b>Os alunos chegam separados</b>: o Adriano separa da fila para cada pessoa (no quadro abaixo, em <b>Passar alunos do colégio</b>). Nunca vem o mesmo aluno duas vezes. Vá com calma nas mensagens novas para o WhatsApp não bloquear o número.</li>
     <li>Cada cartão mostra <b>para quem mandar</b> (mãe, pai ou aluno) e a mensagem pronta. O 1º contato só pede permissão para mandar a prévia.</li>
     <li>Respondeu que quer ver? Toque em <b>Quer ver a prévia</b>, depois em <b>🖼️ Prévia</b>: arraste a foto do aluno e o app monta o kit pronto para enviar.</li>
     <li><b>Pagou?</b> Toque em <b>Pagou</b>. O cartão pede para <b>confirmar o endereço</b> (ou agendar a retirada no estúdio) e vai para <b>Entregar</b>, separado por cidade e bairro para montar a rota.</li>
-    <li>Use o <b>WhatsApp mostrado no quadro do lote (📱)</b>: a equipe usa os próprios números de trabalho; o seletor troca por outro já liberado (ex.: o cliente bloqueou). O aviso de contatos por dia muda em ⚙️ Ajustes.</li></ol>`;
+    <li>Use o <b>WhatsApp mostrado no topo (📱)</b>: a equipe usa os próprios números de trabalho; o seletor troca por outro já liberado (ex.: o cliente bloqueou). O aviso de contatos por dia muda em ⚙️ Ajustes.</li></ol>`;
   v.append(g);
 
-  const st = el("section", "stats");
-  st.innerHTML = `<div class="stat today"><b id="rsHoje">–</b><small>Negociando</small></div>
-    <div class="stat"><b id="rsFila">–</b><small>Na fila</small></div>
-    <div class="stat"><b id="rsInt">–</b><small>Provável venda</small></div>
+  const st = el("section", "stats stats-pr");
+  // (22/12/2026, pedido do Adriano) saíram Negociando e Provável venda (os números já estão nas abas); "Na fila" virou
+  // "Alunos para trabalhar no sistema"; e o WhatsApp em uso, que ficava grande em cima do colégio, veio para cá
+  st.innerHTML = `<div class="stat stat-whats"><span class="lnum" id="rLoteNum" hidden></span><small>📱 WhatsApp em uso</small></div>
+    <div class="stat"><b id="rsFila">–</b><small>Alunos para trabalhar no sistema</small></div>
     <div class="stat won"><b id="rsMes">–</b><small>Vendido no mês</small></div>`;
   v.append(st);
 
   const lote = el("div", "lote");
   lote.id = "rLote";
-  lote.innerHTML = `<div><b>Seu lote de hoje</b><span id="rLoteTxt">…</span><small class="lnum" id="rLoteNum" hidden></small><p class="wait" id="rLoteAviso" hidden></p></div>
-    <div class="lote-esc"><div class="quick"><select id="rLoteEscola" aria-label="Escola do lote"><option value="">Turmas mais recentes primeiro</option></select>
-    <button class="btn btn-primary btn-sm" id="rLoteBtn" type="button">Separar contatos</button></div>
-    <input id="rLoteBusca" type="search" placeholder="🔎 Procurar colégio (ex.: yonne)" aria-label="Procurar colégio na lista">
+  lote.innerHTML = `<div><b>Seu lote de hoje</b><span id="rLoteTxt">…</span><p class="wait" id="rLoteAviso" hidden></p></div>
+    <div class="lote-esc"><div class="quick"><select id="rLoteEscola" aria-label="Escola do lote"><option value="">Escolha o colégio…</option></select></div>
     <div class="quick" id="rFerColegio" hidden>
-      <button class="btn btn-sm" id="rPassarCol" type="button">📤 Passar o colégio para a equipe</button>
+      <button class="btn btn-sm" id="rPassarCol" type="button">📤 Passar alunos<span class="so-pc">&nbsp;do colégio</span></button>
       <button class="btn btn-sm" id="rPrecos" type="button">💰 Tabela de preço</button>
-      <button class="btn btn-sm" id="rVerAlunos" type="button">👥 Ver / excluir alunos</button>
-      <button class="btn btn-sm btn-danger" id="rExcluirCol" type="button">🗑️ Excluir colégio inteiro</button>
-      <button class="btn btn-sm" id="rAcertar" type="button">🔄 Acertar a lista</button>
+      <button class="btn btn-sm btn-danger" id="rExcluirCol" type="button">🗑️ Excluir colégio<span class="so-pc">&nbsp;inteiro</span></button>
       <button class="btn btn-sm" id="rConv" type="button">💬 Conversas e dúvidas</button>
     </div></div>`;
   v.append(lote);
@@ -326,15 +289,29 @@ function mount() {
   v.append(busca);
 
   const selBar = Object.assign(el("div", "sel-bar"), { hidden: true });
-  selMass = montarSelecao(C, { col: colNome, box: selBar, protegido: it => it.etapa === "PAGO" || it.etapa === "ENTREGUE" || !!it.pagoEm });
-  if (C.isAdmin) hb.append(selMass.botao(() => renderList()));
+  selMass = montarSelecao(C, {
+    col: colNome,
+    box: selBar,
+    apagar: it =>
+      import("./juntar-colegio.js").then(m => m.apagarAluno(C, colNome(), it)).then(() => mudarItems(items.filter(x => x.id !== it.id))), // a Buscar não fica escutando o banco
+    protegido: it => it.etapa === "PAGO" || it.etapa === "ENTREGUE" || !!it.pagoEm
+  });
+  if (C.isAdmin)
+    hb.append(
+      // (22/12/2026) com um colégio escolhido no quadro, abre todos os alunos dele para marcar (era o "Ver / excluir alunos")
+      selMass.botao(() => {
+        const v = $("rLoteEscola").value;
+        if (!selMass.ativo || !v || $("rEscola").value === v) return renderList();
+        openTab("buscar");
+        $("rEscola").value = v;
+        buscar();
+      })
+    );
   const list = el("section", "grid lc-lista");
   list.id = "rList";
   list.setAttribute("aria-live", "polite");
   v.append(selBar, list);
 
-  $("rLoteBtn").onclick = separarLote;
-  $("rLoteBusca").oninput = () => pintarEscolas();
   let tq;
   $("rQ").addEventListener("input", () => {
     clearTimeout(tq);
@@ -371,20 +348,7 @@ function mount() {
         .then(m => m.passarGrupo(C, { de, colNome: colNome(), formatura: ehFormatura(), aoTerminar: depoisDaLista }))
         .catch(e => C.handleErr(e));
   };
-  // ver os alunos desse colégio (na Busca) para excluir um por um no 🗑️ do cartão
-  $("rVerAlunos").onclick = () => {
-    const v = $("rLoteEscola").value;
-    if (!grupoDoLote()) return;
-    openTab("buscar");
-    $("rEscola").value = v;
-    buscar();
-  };
   $("rConv").onclick = () => import("./conversas-analise.js").then(m => m.abrirAnalise(C)).catch(e => C.handleErr(e));
-  // a lista com números errados ou colégio sem ninguém: conta de novo, colégio por colégio
-  $("rAcertar").onclick = () =>
-    import("./juntar-colegio.js")
-      .then(m => m.acertarLista(C, { colNome: colNome(), aoTerminar: depoisDaLista }))
-      .catch(e => C.handleErr(e));
   // (20/11/2026) a tabela de preço dos colégios (o "Juntar com outro colégio" saiu: não há mais importação)
   $("rPrecos").onclick = () => {
     const g = gruposPR.find(x => x.valor === $("rLoteEscola").value);
@@ -402,10 +366,8 @@ function mount() {
   };
   // números do topo levam para a lista deles
   const irPara = (id, fn) => clicavel($(id).closest(".stat"), fn, "Ver a lista");
-  irPara("rsHoje", () => openTab("negociando"));
-  irPara("rsInt", () => openTab("interessados"));
   irPara("rsMes", () => import("./vendas-mes.js").then(m => m.abrirVendasMes(vendasMes, linha)).catch(e => C.handleErr(e)));
-  // a fila: quem são, separados por colégio (com "Passar o colégio inteiro")
+  // os que ainda não receberam mensagem: quem são, por colégio (com "Passar o colégio inteiro")
   irPara("rsFila", () => import("./fila-colegios.js").then(m => m.abrirFilaPorColegio(depoisDaLista)).catch(e => C.handleErr(e)));
   try {
     if (!localStorage.getItem("z7rguide")) g.open = true;
@@ -590,7 +552,7 @@ async function buscar() {
         cods = pareceCodigo(txt)
           ? codigosDaBusca(
               txt,
-              Array.from({ length: 12 }, (_, i) => ANO() - i)
+              Array.from({ length: 13 }, (_, i) => ANO() + 1 - i)
             )
           : [];
       mudarItems(
@@ -624,7 +586,7 @@ async function buscar() {
         "in",
         codigosDaBusca(
           txt,
-          Array.from({ length: 12 }, (_, i) => ANO() - i)
+          Array.from({ length: 13 }, (_, i) => ANO() + 1 - i)
         )
       ),
       FS.limit(30)
@@ -784,7 +746,7 @@ const NOMES_ABA = Object.assign(Object.fromEntries(FASES.map(([k, n]) => [k, n])
 // (Formaturas usa o mesmo relatório nas abas Linha de Frente e Repasse)
 export function relatorioPR() {
   const txt = id => ($(id) ? $(id).textContent : "–");
-  const dataBR = d => (d ? U.fmtDate(d) + "/" + String(d).slice(0, 4) : "");
+  const dataBR = d => (d ? U.fmtDiaMes(d) + "/" + String(d).slice(0, 4) : "");
   const esc = $("rEscola") ? $("rEscola").value : "";
   // escola escolhida na busca: lista na ordem do ID (para a separação das fotos)
   const lista = naTela().sort(
@@ -803,9 +765,9 @@ export function relatorioPR() {
       {
         titulo: "Números",
         kpis: [
-          ["Negociando", txt("rsHoje")],
-          ["Na fila", txt("rsFila")],
-          ["Provável venda", txt("rsInt")],
+          ["Negociando", numerosPR.negociando],
+          ["Alunos para trabalhar no sistema", numerosPR.fila],
+          ["Provável venda", numerosPR.provavel],
           ["Vendido no mês", txt("rsMes")]
         ]
       },

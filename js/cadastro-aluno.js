@@ -8,18 +8,7 @@ import * as U from "./util.js";
 import { lerReais } from "./regras.js";
 import { codigoBusca } from "./aluno-id.js";
 import { BECAS, TAMANHOS, FAIXAS, CAPELOS, COM_MENOS_LONGA, ligarTamanhoUnico } from "./becas-estoque.js";
-import {
-  COLUNAS_CONTATOS,
-  TEL_ALUNO,
-  COLUNAS_ENDERECO,
-  prefixoId,
-  idDoAluno,
-  faltaParaSalvar,
-  conferirRepetido,
-  NOMES_MODULO,
-  moduloPR,
-  siglaDoColegio
-} from "./cadastro-regras.js";
+import { prefixoId, idDoAluno, faltaParaSalvar, conferirRepetido, NOMES_MODULO, moduloPR, siglaDoColegio } from "./cadastro-regras.js";
 
 const ANO = () => new Date().getFullYear();
 // quais módulos a pessoa pode cadastrar
@@ -160,12 +149,17 @@ export function abrirCadastroAluno(C, o = {}) {
         h.append(el("span", "cad-n", "📸"), el("b", null, "Fotos"), el("small", null, "do colégio inteiro, no computador"));
         const q = el("div", "quick");
         q.append(
-          U.mkBtn("🤖 Cadastro automático", "btn-sm btn-primary", () =>
+          U.mkBtn("📤 Enviar prévias em lote", "btn-sm btn-primary", () =>
+            import("./previas-escolher.js")
+              .then(m => m.abrirEscolherPrevias(C, null, "", (insts.find(i => i.id === sCol.value) || {}).nome || ""))
+              .catch(e => C.handleErr(e))
+          ),
+          U.mkBtn("🤖 Cadastro automático", "btn-sm", () =>
             import("./fichas.js").then(m => m.abrirCadastroAutomatico(C)).catch(e => C.handleErr(e))
           )
         );
         const dica =
-          "No Cadastro automático fica todo o caminho das fotos, em ordem: 1 editar em lote, 2 separar pela ficha, 3 conferir as pastas, 4 fotos do evento. As prévias vão para o site pela janela do colégio (Instituições → colégio → aba Alunos → “📤 Enviar prévias para o site”).";
+          "Prévias em lote: escolha o colégio e a pasta com uma pasta por aluno; as fotos vão para o site, cada uma no seu aluno. Cadastro automático: o app lê as fichas e cadastra os alunos.";
         f.append(h, el("p", "hint", dica), q);
         p.append(f);
       }
@@ -340,7 +334,7 @@ export function abrirCadastroAluno(C, o = {}) {
       // Linha de Frente ou Repasse (PR, Paspatur e Formatura)
       const frente = sel(
         [
-          ["lf", "Linha de Frente (ano atual)"],
+          ["lf", "Linha de Frente (este ano em diante)"],
           ["rep", "Repasse (anos anteriores)"]
         ],
         Number(o.ano || ANO()) < ANO() ? "rep" : "lf"
@@ -349,7 +343,7 @@ export function abrirCadastroAluno(C, o = {}) {
       const fFrente = field("Entra na lista", frente);
       frente.addEventListener("change", () => {
         if (frente.value === "rep" && Number(ano.value) >= ANO()) ano.value = String(ANO() - 1);
-        if (frente.value === "lf") ano.value = String(ANO());
+        if (frente.value === "lf" && !(Number(ano.value) >= ANO())) ano.value = String(ANO());
         pintar();
         conferir();
       });
@@ -787,43 +781,7 @@ async function guardarNumero(C, ano, inst, codigo) {
   }
 }
 
-// ⬇️ Baixar planilha (backup no Drive): a lista que está na tela, com todos os campos
-export const CAMPOS_ALUGUEL = [
-  ["codigo", "ID"],
-  ["nome", "Aluno"],
-  TEL_ALUNO,
-  ["instNome", "Colégio"],
-  ["ano", "Ano"],
-  ["serie", "Série"],
-  ...COLUNAS_CONTATOS,
-  ...COLUNAS_ENDERECO,
-  ["becaTipo", "Beca"],
-  ["tamanho", "Tamanho"],
-  ["faixa", "Faixa"],
-  ["capelo", "Capelo"],
-  ["valor", "Valor"],
-  ["status", "Situação"],
-  ["retirada", "Retirada"],
-  ["devolucao", "Devolução"],
-  ["obs", "Observação"]
-];
-export const CAMPOS_PR = [
-  ["codigo", "ID"],
-  ["nome", "Aluno"],
-  TEL_ALUNO,
-  ["escola", "Colégio"],
-  ["ano", "Ano"],
-  ["turma", "Turma"],
-  ...COLUNAS_CONTATOS,
-  ...COLUNAS_ENDERECO,
-  ["vendaComo", "Kit"],
-  ["etapa", "Etapa"],
-  ["resp", "Responsável na equipe"],
-  ["valor", "Valor"],
-  ["formaPag", "Forma de pagamento"],
-  ["pagoEm", "Pago em"],
-  ["obs", "Observação"]
-];
+// Planilha do 📋 Imprimir lista do colégio e das fichas lidas
 export async function baixarPlanilha(nome, lista, campos) {
   const { carregarLib } = await import("./ui.js");
   const { linhasPlanilha } = await import("./cadastro-regras.js");

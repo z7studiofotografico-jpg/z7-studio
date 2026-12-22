@@ -17,9 +17,9 @@ const DO_ADRIANO = /JOAO PAULO II|CIEP 156/;
 const NOME_CERTO = { "E.E. Zenóbio da Costa": "C.E. Zenóbio da Costa", "Waldemar Raythe": "C.E. Waldemar Raythe" };
 // v11: aluno do PR importado sem nenhum telefone sai dos Incompletos (etapa "SEM TELEFONE": fora das filas e do Dashboard)
 // v10: WhatsApp da empresa corrigido (combinado com o Adriano em 27/10/2026)
-// - (21) 97105-9512 é de um representante (vai no cadastro dele em Equipe): sai da Linha de Frente da empresa
+// - o número de final 9512 é de um representante (vai no cadastro dele em Equipe): sai da Linha de Frente da empresa
 // - o Repasse é (21) 3743-0000 (estava (21) 3774-0000)
-const NUMERO_DE_REPRESENTANTE = "21971059512";
+const FINAL_DO_REPRESENTANTE = "9512";
 const CORRIGE_NUMERO = { 2137740000: "2137430000" };
 
 // cols = { instituicoes, formandos, repasse, agenda, ensaios, leads }: listas de { id, ...dados }
@@ -173,13 +173,13 @@ export function planejar(cols, emailDe) {
     const patch = {};
     for (const k of ["funilNumero", "lfNumero", "repNumero", "cobrancaNumero"]) {
       const d = normTel(cfg[k]);
-      if (d === NUMERO_DE_REPRESENTANTE) patch[k] = "";
+      if (d.endsWith(FINAL_DO_REPRESENTANTE)) patch[k] = "";
       else if (CORRIGE_NUMERO[d]) patch[k] = fmtTel(CORRIGE_NUMERO[d]);
       else if (!d && EMPRESA_PADRAO[k]) patch[k] = fmtTel(EMPRESA_PADRAO[k]);
     }
     if (Object.keys(patch).length) muda("WhatsApp da empresa", "config", "app", patch);
   }
-  // v10: ID das vendas de ensaio já fechadas (26EST-00001), na ordem do fechamento, seguindo os contadores
+  // v10: ID das vendas de ensaio já fechadas (001-EST-26), na ordem do fechamento, seguindo os contadores
   const contadores = {};
   (cols.ids || []).forEach(x => (contadores[x.id] = Number(x.ultimo) || 0));
   const comId = cols.leads || [];

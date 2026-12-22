@@ -37,7 +37,7 @@ export function abrirRelatorio(conteudo, quem) {
       "rel-sub",
       [
         conteudo.subtitulo,
-        `Gerado em ${U.fmtDate(U.ds(agora))}/${agora.getFullYear()} às ${U.hhmm(agora.toISOString())}`,
+        `Gerado em ${U.fmtDiaMes(U.ds(agora))}/${agora.getFullYear()} às ${U.hhmm(agora.toISOString())}`,
         quem ? "por " + quem : ""
       ]
         .filter(Boolean)

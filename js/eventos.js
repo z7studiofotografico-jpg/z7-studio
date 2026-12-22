@@ -439,7 +439,7 @@ export function linhaEvento(it, kind) {
   const t =
     ev.status === "recusado"
       ? `${K.ico} ${nomeEvento(kind, it.nome)}: ${STATUS_TXT.recusado} o dia ${U.fmtDate(ev.data)}${ev.motivoRecusa ? " (" + ev.motivoRecusa + ")" : ""}${ev.sugestao ? " · sugeriu " + U.fmtDate(ev.sugestao) : ""}`
-      : `${K.ico} ${nomeEvento(kind, it.nome)}${ev.turmas ? " (" + ev.turmas + ")" : ""}: ${U.fmtDate(ev.data)}/${ev.data.slice(0, 4)}${ev.hora ? " às " + ev.hora : ""}${ev.onde ? " · " + ev.onde : ""}${ev.local ? " (" + ev.local + ")" : ""} · ${STATUS_TXT[ev.status] || STATUS_TXT.pendente}` +
+      : `${K.ico} ${nomeEvento(kind, it.nome)}${ev.turmas ? " (" + ev.turmas + ")" : ""}: ${U.fmtDiaMes(ev.data)}/${ev.data.slice(0, 4)}${ev.hora ? " às " + ev.hora : ""}${ev.onde ? " · " + ev.onde : ""}${ev.local ? " (" + ev.local + ")" : ""} · ${STATUS_TXT[ev.status] || STATUS_TXT.pendente}` +
         (ehFormaturaKind(kind) && ev.alunosConfirmados
           ? ` · 👥 ${ev.alunosConfirmados} alunos confirmados`
           : ehFormaturaKind(kind) && ev.alunos
@@ -501,7 +501,7 @@ export function openEvento(it, kind, dia) {
             el(
               "p",
               null,
-              `${KINDS[k].ico} ${nomeEvento(k, it.nome)}: ${U.fmtDate(x.data)}/${x.data.slice(0, 4)}${x.hora ? " às " + x.hora : ""} · ✅ confirmado`
+              `${KINDS[k].ico} ${nomeEvento(k, it.nome)}: ${U.fmtDiaMes(x.data)}/${x.data.slice(0, 4)}${x.hora ? " às " + x.hora : ""} · ✅ confirmado`
             )
           );
       });

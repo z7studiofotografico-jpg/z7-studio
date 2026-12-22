@@ -200,3 +200,22 @@ export function botaoNovaInstituicao(C) {
     })
   );
 }
+
+// (22/12/2026) o ano escolhido esconde os outros: um botão mostra quem já está cadastrado no ano que vem e quem ainda
+// está com a beca de um ano que acabou (em janeiro, as devoluções de dezembro)
+export function botoesOutrosAnos(alunos, anoAberto, abrir) {
+  const cont = {};
+  alunos.forEach(a => {
+    const ano = String(a.ano || "");
+    if (!anoAberto || !ano || ano === anoAberto) return;
+    const depois = ano > anoAberto;
+    if (depois || a.status === "Retirou a beca") (cont[ano] = cont[ano] || { depois, n: 0 }).n++;
+  });
+  return Object.keys(cont)
+    .sort()
+    .map(ano => {
+      const { depois, n } = cont[ano];
+      const txt = depois ? `📅 ${n} aluno${n === 1 ? "" : "s"} de ${ano}` : `⚠️ ${n} com a beca de ${ano}`;
+      return U.mkBtn(txt, "btn-sm", () => abrir(ano));
+    });
+}

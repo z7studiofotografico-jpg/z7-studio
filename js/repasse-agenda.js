@@ -18,7 +18,7 @@ export function renderProvavel(list, arr, linha, ordem, o = {}) {
     const q = quando(it);
     if (!q) return o.sem || "⚠️ Sem data de retorno: toque no aluno e marque o dia e a hora";
     const d = q.slice(0, 10);
-    const dia = `${U.fmtDate(d)}/${d.slice(0, 4)}`;
+    const dia = `${U.fmtDiaMes(d)}/${d.slice(0, 4)}`;
     return d < hoje ? `🔴 Atrasados · ${dia}` : d === hoje ? `📅 Hoje · ${dia}` : `📅 ${dia}`;
   };
   let last = null;

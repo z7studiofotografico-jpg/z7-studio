@@ -102,7 +102,14 @@ export const segNome = s0 => (s0 === "lf" ? "Linha de Frente" + (ehFormatura() ?
 // Quem só tem a Linha de Frente só pode ler ensaios do ano atual (as regras do Firebase também exigem isso),
 // então as buscas da Linha de Frente sempre filtram pelo ano.
 export const segsPermitidas = () => (ehFormatura() ? (C.pode("formaturas") ? ["lf", "rep"] : []) : ["lf", "rep"].filter(k => C.pode(k)));
-export const baseLF = () => (ehFormatura() ? [FS.where("seg", "==", "lf")] : [FS.where("ano", "==", ANO())]);
+// (22/12/2026) a turma do ano que vem já é cadastrada neste ano: entra na Linha de Frente junto com a do ano. Quem só
+// tem a Linha de Frente continua no ano atual (as regras do Firebase leem um ano só na consulta).
+export const anosLF = () => (C.isAdmin || C.pode("rep") ? [ANO() + 1, ANO()] : [ANO()]);
+export const baseLF = () => {
+  if (ehFormatura()) return [FS.where("seg", "==", "lf")];
+  const a = anosLF();
+  return [a.length > 1 ? FS.where("ano", "in", a) : FS.where("ano", "==", a[0])];
+};
 // filtro da frente aberta (Formatura): Linha de Frente ou Repasse
 export const baseSeg = () => (ehFormatura() ? [FS.where("seg", "==", seg)] : []);
 // A equipe trabalha só a própria carteira (o admin vê tudo): filtro das abas e dos números

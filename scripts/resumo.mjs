@@ -40,4 +40,4 @@ if (atual && semHora(atual) === semHora(rc)) {
   process.exit(0);
 }
 await db.collection("resumos").doc("dashboard").set(rc);
-console.log(`Resumo gravado: ${Object.keys(r.meses).length} meses, a receber R$ ${r.aReceber}.`);
+console.log(`Resumo gravado: ${Object.keys(r.meses).length} meses.`);

@@ -35,10 +35,16 @@ if (!nomes.length) process.exit(0);
 const msgs = [],
   contas = [],
   contatos = [];
+let historico = 0,
+  semHistorico = 0; // a pessoa não aceitou compartilhar o histórico
 for (const n of nomes)
   for (const l of arquivos[n]) {
     try {
-      const r = lerAviso(JSON.parse(l));
+      const aviso = JSON.parse(l);
+      const r = lerAviso(aviso);
+      const hist = (aviso.entry || []).flatMap(e => e.changes || []).filter(c => c.field === "history");
+      if (hist.length) historico += r.msgs.length;
+      if (hist.some(c => ((c.value || {}).history || []).some(h => h.errors))) semHistorico++;
       msgs.push(...r.msgs);
       contas.push(...r.contas);
       contatos.push(...r.contatos);
@@ -46,7 +52,9 @@ for (const n of nomes)
       console.warn("aviso ilegível em", n);
     }
   }
-console.log(`${msgs.length} mensagem(ns), ${contas.length} evento(s) da conta.`);
+console.log(
+  `${msgs.length} mensagem(ns), ${contas.length} evento(s) da conta. Do histórico antigo: ${historico}${semHistorico ? " (não aceitou compartilhar)" : ""}.`
+);
 
 // aluno pelo telefone (11 dígitos, como o app guarda em "telefones")
 const cacheAluno = new Map();
@@ -160,6 +168,13 @@ contas.forEach(c => {
   e.evento = c.evento;
   e.eventoEm = c.em;
   if (c.email) Object.assign(e, { email: c.email, nome: c.nome || "" });
+  if (c.pedidos) {
+    e.pedidos = c.pedidos;
+    for (const [t, p] of Object.entries(c.pedidos))
+      console.log(
+        `Pedido à Meta (${t === "history" ? "histórico" : "contatos"}): ${p.ok ? "aceito" : "RECUSADO, erro " + (p.erro || p.http)} em ${p.vezes} tentativa(s).`
+      );
+  }
   e.conectado = !["ACCOUNT_OFFBOARDED", "PARTNER_REMOVED", "ACCOUNT_DELETED"].includes(c.evento);
 });
 if (Object.keys(estado).length) {
@@ -175,7 +190,11 @@ if (Object.keys(estado).length) {
     });
   }
   await ref.set({ numeros, atualizadoEm: FieldValue.serverTimestamp() }, { merge: true });
-  console.log("Estado do WhatsApp:", JSON.stringify(numeros));
+  // (22/12/2026) o registro do GitHub é público: só o final do número, sem nome nem e-mail
+  for (const [n, e] of Object.entries(numeros))
+    console.log(
+      `Estado do WhatsApp: final ${n.slice(-4)} · ${e.conectado === false ? "desconectado" : "ligado"} · última enviada ${e.ultimaEnviada || "-"}`
+    );
 }
 
 // apaga só as horas que já fecharam (a hora atual ainda pode receber mensagens; as repetidas não entram de novo)

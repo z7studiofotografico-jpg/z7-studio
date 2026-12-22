@@ -257,7 +257,7 @@ export function blocoBecasEvento(C, it, kind, ev, campo, fechar) {
       alInfo.className = "eb-alunos vazio";
       alInfo.append(
         el("b", null, `Nenhum aluno deste colégio no Aluguel de becas em ${ano}`),
-        el("small", null, "Coloque as quantidades abaixo, ou importe a planilha (Agenda → 📥 Importação) para preencher sozinho.")
+        el("small", null, "Coloque as quantidades abaixo, ou cadastre os alunos em ➕ Cadastrar aluno para preencher sozinho.")
       );
     } else {
       alInfo.className = "eb-alunos";

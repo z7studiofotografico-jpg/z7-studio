@@ -48,7 +48,7 @@ for (const d of fila.docs) {
           : "";
   if (motivo) {
     await d.ref.update({ status: "descartado", motivo, descartadoEm: new Date().toISOString() });
-    console.log(`Descartado (${motivo}): ${e.instNome || d.id}`);
+    console.log(`Descartado (${motivo}): ${d.id}`);
   } else enviar.push(d);
 }
 if (!enviar.length) process.exit(0);
@@ -65,7 +65,7 @@ for (const d of enviar) {
       const cad = await db.collection("usuarios").doc(em).get();
       if (!em || !cad.exists || cad.data().ativo === false) {
         await d.ref.update({ status: "descartado", motivo: "pessoa fora da equipe", descartadoEm: new Date().toISOString() });
-        console.log(`Convite descartado: ${em}`);
+        console.log("Convite descartado.");
         continue;
       }
       const link = await getAuth().generatePasswordResetLink(em);
@@ -86,7 +86,7 @@ for (const d of enviar) {
     await d.ref.update({ status: "enviado", enviadoEm: new Date().toISOString() });
     ok++;
   } catch (err) {
-    console.warn(`Falha ao enviar para ${(e.para || []).join(", ")}: ${err.message}`);
+    console.warn(`Falha ao enviar: ${err.code || "erro no envio"}`);
     const tent = (e.tentativas || 0) + 1;
     await d.ref.update({ tentativas: tent, erro: String(err.message).slice(0, 300), status: tent >= 5 ? "erro" : "pendente" });
   }

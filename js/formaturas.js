@@ -6,6 +6,7 @@
 //  - Turmas: colégios fechados, com acesso à lista de formandos
 // Quem não é administrador vê só as turmas dos colégios que fechou.
 import { openTurma, atrasado, oferecerKit, abrirPrevia } from "./turma.js";
+import { pintarTurmas } from "./formatura-virada.js";
 import { kitsPadrao, candidatosPosFoto, ehRepasse, anoDaTurma } from "./contrato.js";
 import {
   ativo,
@@ -17,6 +18,7 @@ import {
   nParcelas,
   quitado,
   vencDa,
+  numeroDa,
   valorParcela,
   ehKit01,
   fimDoMes
@@ -53,7 +55,6 @@ let C,
   erroFn = () => {};
 const $ = id => document.getElementById(id);
 const moeda = brl;
-
 export function init(ctx) {
   C = ctx;
   FS = ctx.FS;
@@ -106,12 +107,6 @@ export function show() {
     hb.append(
       U.mkBtn("🔎 Conferir fotos", "btn-sm", () =>
         import("./conferir-fotos.js").then(m => m.abrirConferirFotos(C, "formaturaAlunos")).catch(e => C.handleErr(e))
-      ),
-      // na Venda Antecipada: a planilha do colégio com as parcelas (18/11/2026); nas outras abas, a da Linha de Frente
-      U.mkBtn("Importar planilha", "btn-sm", () =>
-        parte === "va"
-          ? import("./va-importar.js").then(m => m.abrirImportarVA(C, () => carregarTudo(true))).catch(e => C.handleErr(e))
-          : import("./repasse.js").then(m => (m.init(C), m.importarFormatura())).catch(e => C.handleErr(e))
       ),
       U.mkBtn("✏️ Mensagens", "btn-sm", () =>
         import("./formatura-mensagens.js").then(m => m.editarMensagensFormatura(C)).catch(e => C.handleErr(e))
@@ -169,10 +164,11 @@ const ajuda = f =>
 // Venda Antecipada: os contratos (kits e parcelas), com o painel de cobrança
 function mostrarVA(v) {
   // qual WhatsApp usar nas cobranças: o da empresa (admin) ou os da própria pessoa (equipe)
-  const nUse = el("p", "lnum");
-  v.append(nUse);
-  pintarSeletor(nUse, C, "cobranca");
+  const zap = el("div", "kpi kpi-whats"); // (22/12/2026) num quadro pequeno, junto dos números (como no PR)
+  zap.append(el("small", null, "📱 WhatsApp em uso"), el("span", "lnum"));
+  pintarSeletor(zap.lastChild, C, "cobranca", true);
   const sub = el("div", "chips");
+  sub.id = "fmTurmas";
   sub.setAttribute("role", "tablist");
   [
     ["lf", "Turmas deste ano"],
@@ -181,13 +177,13 @@ function mostrarVA(v) {
     const b = el("button", "chip", t);
     b.type = "button";
     b.setAttribute("role", "tab");
-    b.setAttribute("aria-selected", String(seg === kk));
+    b.dataset.seg = kk;
     b.onclick = () => {
+      escolheuTurmas = true;
       seg = kk;
       try {
         localStorage.setItem("z7fmseg", kk);
       } catch (_) {}
-      sub.querySelectorAll("button").forEach(x => x.setAttribute("aria-selected", String(x === b)));
       render();
     };
     sub.append(b);
@@ -195,7 +191,7 @@ function mostrarVA(v) {
   v.append(sub);
   const k = el("div", "kpis");
   k.id = "fmKpis";
-  v.append(k);
+  v.append(k), k.append(zap);
   const chips = el("div", "chips");
   chips.id = "fmChips";
   v.append(chips);
@@ -251,6 +247,7 @@ function mostrarVA(v) {
       C.carteira("instituicoes", FS.where("etapa", "==", "FECHADO"), FS.limit(500)),
       s => {
         insts = mapa(s).filter(i => i.etapa === "FECHADO");
+        if (!escolheuTurmas && seg === "lf" && insts.length && !minhasInsts().length) seg = "rep"; // janeiro: ainda sem turma nova
         // turma com fotos prontas: lê só os formandos dessas turmas, para o aviso de quem pode receber a oferta
         carregarOfertas();
         render();
@@ -315,7 +312,7 @@ const abrirTurma = (i, novo, extra) =>
 // editar um aluno direto do card: abre a turma dele já no formulário de editar
 const editarFormando = f => {
   const i = insts.find(x => x.id === f.instId);
-  if (i) abrirTurma(i, false, { editarCodigo: f.codigo });
+  if (i) abrirTurma(i, false, { editarCodigo: f.codigo, editarId: f.id });
   else U.toast("Abra a turma do colégio para editar este aluno.");
 };
 
@@ -344,8 +341,9 @@ let seg = (() => {
     return "lf";
   }
 })();
+let escolheuTurmas = false; // a pessoa tocou em "Turmas deste ano" ou "Turmas anteriores" nesta visita
 const noSeg = i => (seg === "rep") === ehRepasse(i, U.todayStr());
-// "+ Aluno" direto no card: escolhe a turma e já abre o cadastro (sem precisar importar planilha)
+// "+ Aluno" direto no card: escolhe a turma e já abre o cadastro
 function novoFormando() {
   const lista = (C.isAdmin ? insts : insts.filter(i => C.ehMeu(i)))
     .slice()
@@ -393,6 +391,8 @@ function render() {
     chips = $("fmChips"),
     corpo = $("fmCorpo");
   if (!k) return;
+  const atrasados = cobr.filter(f => ativo(f) && (C.isAdmin || f.respEmail === C.email) && atrasado(f));
+  pintarTurmas($("fmTurmas"), insts, atrasados, seg);
   const fs = meusForms(),
     cf = meusForms(cobr);
   const col = fs.filter(ehKit01),
@@ -400,7 +400,7 @@ function render() {
   const atr = cf.filter(atrasado),
     aVencer = cf.filter(f => !atrasado(f));
   const doMes = somar(cf.map(f => valorParcela(f, pagasDe(f) + 1)));
-  k.innerHTML = "";
+  k.replaceChildren(k.firstChild); // o 1º é o WhatsApp em uso
   const kp = [
     ["Parcelas atrasadas", String(atr.length)],
     ["Vencem até o fim do mês", String(aVencer.length)],
@@ -467,10 +467,10 @@ function cobrancas(fs) {
     .map(f => ({ f, venc: vencDa(f, pagasDe(f) + 1) }))
     .sort((a, b) => a.venc.localeCompare(b.venc) || (a.f.nome || "").localeCompare(b.f.nome || ""));
 }
+const oVA = () => ({ C, forms, insts, abrirTurma, editar: editarFormando, ajuda });
 function renderCobrancas(corpo, cob) {
-  renderCobrancasVA(corpo, cob, { C, soHoje, mudarHoje: v => ((soHoje = v), render()), insts, abrirTurma, editar: editarFormando, ajuda });
+  renderCobrancasVA(corpo, cob, Object.assign(oVA(), { soHoje, mudarHoje: v => ((soHoje = v), render()) }));
 }
-
 function resumoInst(i, lst) {
   return {
     n: lst.length,
@@ -502,7 +502,7 @@ function renderContrato(corpo, tipo) {
   const fs = meusForms().filter(
     f => ids.has(f.instId) && ativo(f) && (!emdia || !atrasado(f)) && (todos || (adesao ? ehKit01(f) : !ehKit01(f)))
   );
-  renderAlunosVA(corpo, fs, { C, insts, abrirTurma, editar: editarFormando, ajuda }, tipo);
+  renderAlunosVA(corpo, fs, oVA(), tipo);
 }
 function renderTurmas(corpo) {
   const lst = minhasInsts();
@@ -837,7 +837,7 @@ async function relatorioFormaturas() {
             title(f.instNome),
             contatoRel(f.tel, f.email),
             f.kit || (ehKit01(f) ? "Kit 01" : "Kit"),
-            `${pagasDe(f) + 1}/${nParcelas(f)}`,
+            `${numeroDa(f, pagasDe(f) + 1)}/${nParcelas(f)}`,
             moeda(valorParcela(f, pagasDe(f) + 1)),
             U.fmtDate(venc)
           ])

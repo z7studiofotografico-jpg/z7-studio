@@ -240,8 +240,7 @@ function render(corpo, st, inst, ano, ref) {
       })
     );
   corpo.append(ha);
-  if (!st.alunos.length)
-    corpo.append(el("p", "hint", "Nenhum aluno deste colégio no ano. Importe a planilha (com a coluna PACOTE) ou use “+ Aluno”."));
+  if (!st.alunos.length) corpo.append(el("p", "hint", "Nenhum aluno deste colégio no ano. Use “+ Aluno”."));
   else {
     const pago = R.pagoPorAluno(st.pags);
     if (pode) {

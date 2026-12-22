@@ -4,9 +4,7 @@
 import { el, title, emPartes, clicavel } from "./ui.js";
 import { linhaEvento, KINDS_FORMATURA } from "./eventos.js";
 import * as U from "./util.js";
-import { openImport } from "./instituicoes-import.js";
 import { botaoRelatorio, contar } from "./relatorio.js";
-import { botaoPlanilha, CAMPOS_INST } from "./planilha-backup.js";
 import { contatoRel } from "./aluno-id.js";
 import { TIPOS, CARTOES, ETAPAS, ABERTAS, SEGMENTOS, cartaoDoTipo, norm, status, pendFotos } from "./instituicoes-dados.js";
 import { C, FS, tipo, items, mudarTipo, mudarItems, iniciar, lockInfo, mensagem, save, claim } from "./instituicoes-estado.js";
@@ -48,7 +46,6 @@ export function show(t) {
   head.append(el("h2", null, T.ico + " " + T.nome));
   const hb = el("div", "quick");
   hb.append(U.mkBtn("+ Nova instituição", "btn-primary", () => openForm(null)));
-  if (C.isAdmin) hb.append(U.mkBtn("Importar planilha", "", () => openImport(C, T.tipos, T.nome, items)));
   // as prévias do colégio inteiro direto no site (escolhe o colégio e o ano)
   if (C.isAdmin)
     hb.append(
@@ -57,14 +54,6 @@ export function show(t) {
       )
     );
   hb.append(botaoRelatorio(relatorioInst, () => C.me));
-  hb.append(
-    botaoPlanilha(
-      "colegios-" + tipo,
-      () => items.filter(i => !ocultoParaMim(C, i)),
-      CAMPOS_INST,
-      e => C.handleErr(e)
-    )
-  );
   // (23/11/2026) admin: colégios cadastrados mais de uma vez → junta num só
   if (C.isAdmin)
     hb.append(
@@ -287,7 +276,7 @@ function renderList() {
     e.style.gridColumn = "1/-1";
     e.append(
       el("strong", null, items.length ? "Nada aqui" : "Nenhuma instituição cadastrada"),
-      el("span", null, items.length ? "Troque o filtro acima." : "Toque em “+ Nova instituição” ou importe a planilha.")
+      el("span", null, items.length ? "Troque o filtro acima." : "Toque em “+ Nova instituição”.")
     );
     list.append(e);
     return;
@@ -300,13 +289,7 @@ function passoTxt(it, s) {
   if (it.etapa === "FECHADO") return "Fechado" + (it.fechadoEm ? " em " + U.fmtDate(it.fechadoEm) : "");
   if (!it.followup) return "Sem data de retorno";
   return (
-    (s === "late"
-      ? "Atrasado desde " + U.fmtDate(it.followup)
-      : s === "today"
-        ? "Retorno hoje"
-        : "Retorno em " +
-          U.fmtDate(it.followup) +
-          (it.followup.slice(0, 4) !== U.todayStr().slice(0, 4) ? "/" + it.followup.slice(0, 4) : "")) +
+    (s === "late" ? "Atrasado desde " + U.fmtDate(it.followup) : s === "today" ? "Retorno hoje" : "Retorno em " + U.fmtDate(it.followup)) +
     (it.proximoPasso ? " · " + it.proximoPasso : "")
   );
 }
@@ -388,7 +371,7 @@ function card(it) {
   const ult = (it.visitas || [])[0];
   if (ult) {
     const linhas = [
-      `${U.fmtDate(ult.data)}${ult.data && ult.data.slice(0, 4) !== U.todayStr().slice(0, 4) ? "/" + ult.data.slice(0, 4) : ""} · ${ult.por ? U.first(ult.por) : "planilha"}${ult.falouCom ? " falou com " + ult.falouCom : ""}${ult.resultado ? " · " + ult.resultado : ""}`
+      `${U.fmtDiaMes(ult.data)}${ult.data && ult.data.slice(0, 4) !== U.todayStr().slice(0, 4) ? "/" + ult.data.slice(0, 4) : ""} · ${ult.por ? U.first(ult.por) : "planilha"}${ult.falouCom ? " falou com " + ult.falouCom : ""}${ult.resultado ? " · " + ult.resultado : ""}`
     ];
     if (ult.apresentou && ult.apresentou.length)
       linhas.push("Apresentou: " + ult.apresentou.map(p => `${p.nome} ${U.money(p.preco)}`).join(", "));
@@ -567,7 +550,7 @@ function relatorioInst() {
               title(i.nome),
               ...tipoTxt(i),
               C.nomeDe(i) ? U.first(C.nomeDe(i)) : "",
-              i.fechadoEm ? U.fmtDate(i.fechadoEm) + "/" + i.fechadoEm.slice(0, 4) : "",
+              i.fechadoEm ? U.fmtDiaMes(i.fechadoEm) + "/" + i.fechadoEm.slice(0, 4) : "",
               dataEv(i, "diaFotos"),
               dataEv(i, "formatura"),
               alunos(i),

@@ -13,6 +13,7 @@ export const chaveSite = (s, max = 60) =>
     .slice(0, max) || "SEM-NOME";
 export const chaveAlunoSite = it => (it.codigo ? chaveSite(it.codigo, 30) : chaveSite(it.nome, 40));
 
+const ESPERAS = [1000, 4000, 12000, 30000];
 async function chamar(C, caminho, o = {}) {
   const t = C.token ? await C.token() : "";
   const r = await fetch(API_SITE + caminho, Object.assign({}, o, { headers: { Authorization: "Bearer " + t } }));
@@ -20,12 +21,13 @@ async function chamar(C, caminho, o = {}) {
   try {
     j = await r.json();
   } catch (_) {}
-  if (!r.ok) throw new Error(j.erro || "O site respondeu " + r.status + ". Tente de novo.");
+  if (!r.ok) throw Object.assign(new Error(j.erro || "O site respondeu " + r.status + ". Tente de novo."), { status: r.status });
   return j;
 }
 
 // grava uma foto (tipo "folha" = a folha com todas as fotos; "foto" = foto separada) e devolve o endereço
-export async function enviarParaSite(C, it, blob, tipo) {
+// n (opcional): o número da foto; mandar de novo o mesmo número grava por cima (a tentativa repetida não duplica)
+export async function enviarParaSite(C, it, blob, tipo, n = 0) {
   const f = new FormData();
   f.append("ano", String(it.ano || ""));
   f.append("escola", String(it.escola || ""));
@@ -33,8 +35,17 @@ export async function enviarParaSite(C, it, blob, tipo) {
   f.append("codigo", String(it.codigo || ""));
   f.append("chave", chaveAlunoSite(it));
   f.append("tipo", tipo);
+  if (n) f.append("n", String(n));
   f.append("arquivo", blob, (tipo === "folha" ? "folha" : "foto") + ".jpg");
-  return (await chamar(C, "/enviar.php", { method: "POST", body: f })).url;
+  // internet que oscila ou o site ocupado (envio de um colégio inteiro): espera e tenta de novo
+  for (let t = 0; ; t++)
+    try {
+      return (await chamar(C, "/enviar.php", { method: "POST", body: f })).url;
+    } catch (e) {
+      const passa = !e.status || e.status === 429 || e.status >= 500;
+      if (!n || !passa || t >= ESPERAS.length) throw e;
+      await new Promise(r => setTimeout(r, ESPERAS[t]));
+    }
 }
 const title0 = s => String(s || "").trim();
 
@@ -76,7 +87,18 @@ export async function baixarDoSite(url) {
   if (!r.ok) throw new Error("Não consegui baixar a foto do site (" + r.status + ").");
   return r.blob();
 }
-// apaga a prévia do aluno no site (para enviar de novo)
+// exclui uma foto (ou uma folha) da prévia do aluno. Saindo uma foto, a folha antiga sai junto (ela ainda mostraria a
+// foto excluída); o app faz a folha de novo com as que ficaram na hora de enviar
+export async function tirarFotoDoSite(C, it, url) {
+  const f = new FormData();
+  f.append("tirar", String(url).split("/").pop());
+  f.append("ano", String(it.ano || ""));
+  f.append("escola", String(it.escola || ""));
+  f.append("aluno", chaveAlunoSite(it));
+  await chamar(C, "/lista.php", { method: "POST", body: f });
+  esquecerSite();
+}
+// apaga a prévia inteira do aluno no site
 export async function apagarDoSite(C, it) {
   const f = new FormData();
   f.append("apagar", "1");

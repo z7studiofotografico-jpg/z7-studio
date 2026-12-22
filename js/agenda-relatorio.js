@@ -23,7 +23,7 @@ export function linhaRelatorio(it) {
   if (it.t === "e")
     return [
       `Ensaio: ${title(x.cliente)}`,
-      [x.hora && x.hora + "–" + fimDe(x), x.tipo, marco() ? (x.sinalPago ? "sinal pago" : "sem sinal") : ""]
+      [x.codigo, x.hora && x.hora + "–" + fimDe(x), x.tipo, marco() ? (x.sinalPago ? "sinal pago" : "sem sinal") : ""]
     ];
   if (it.t === "p") {
     const oculto = x.particular && !marco();

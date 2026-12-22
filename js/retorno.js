@@ -6,7 +6,7 @@
 import { el, field, sheet, botoes } from "./ui.js";
 import * as U from "./util.js";
 
-const dataBR = d => (d ? `${U.fmtDate(d)}/${d.slice(0, 4)}` : "");
+const dataBR = d => (d ? `${U.fmtDiaMes(d)}/${d.slice(0, 4)}` : "");
 // (24/11/2026) 📅 Data de retorno da provável venda: dia, hora e com quem falar (o WhatsApp da conversa).
 // retorno = { data, hora, com, tel, motivo, … } e retornoAvisar = "AAAA-MM-DDTHH:MM" (horário de Brasília): o robô
 // (scripts/retornos.mjs, de 15 em 15 minutos) avisa o representante e o admin no celular e apaga o retornoAvisar

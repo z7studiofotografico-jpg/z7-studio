@@ -268,7 +268,7 @@ function visitas(box, it, o) {
   if (!vs.length) return box.append(el("div", "empty", "Nenhuma visita registrada ainda."));
   const ano = U.todayStr().slice(0, 4);
   vs.forEach(v => {
-    const quando = v.data ? U.fmtDate(v.data) + (v.data.slice(0, 4) !== ano ? "/" + v.data.slice(0, 4) : "") : "";
+    const quando = v.data ? U.fmtDiaMes(v.data) + (v.data.slice(0, 4) !== ano ? "/" + v.data.slice(0, 4) : "") : "";
     const cab = [quando, v.por ? U.first(v.por) : "planilha", v.falouCom ? "falou com " + v.falouCom : "", v.resultado || ""]
       .filter(Boolean)
       .join(" · ");

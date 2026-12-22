@@ -6,7 +6,8 @@
 import { faseDe, nomeFase } from "./pr-fases.js";
 import { el, title, sheet } from "./ui.js";
 import * as U from "./util.js";
-import { miniaturasDoAluno, driveLiberado, abrirPreviaDoAluno } from "./fotos-aluno.js";
+import { nomeContato } from "./nome-aluno.js";
+import { miniaturasDoAluno, abrirPreviaDoAluno } from "./fotos-aluno.js";
 import { linhaVisitas } from "./link-previa.js";
 import { linhasRetorno } from "./retorno.js";
 import { situacaoTxt, enderecoTxt, historicoPlanilha, prazoEntrega } from "./repasse-dados.js";
@@ -23,8 +24,7 @@ import {
   colNome,
   save,
   segDe,
-  segNome,
-  precos
+  segNome
 } from "./repasse-estado.js";
 import { chaveVenda } from "./venda-como.js";
 import { card, desenharProximo } from "./repasse-cartao.js";
@@ -163,7 +163,7 @@ function previa(box, it) {
     })
   );
   box.append(g);
-  // as fotos do aluno no Drive, em miniatura (tocar amplia), com "🔄 Trocar as fotos"
+  // as fotos do aluno em miniatura (tocar amplia e exclui uma; o botão vermelho exclui todas)
   const fotos = el("div", "ja-fotos");
   box.append(el("h3", null, "Fotos do aluno"));
   if (it.linkPrevia) box.append(linhaVisitas(C, it)); // quantas vezes a família abriu o link da prévia
@@ -174,12 +174,7 @@ function previa(box, it) {
     tel: (contatoAtual(it) || {}).tel,
     salvar: (patch, msg) => save(it, patch, msg)
   };
-  if (!precos(it).drivePrevias || driveLiberado(C)) miniaturasDoAluno(C, it, fotos, o);
-  else
-    fotos.append(
-      el("p", "hint", "Entre com a sua conta Google para ver as fotos aqui (vale por 1 hora)."),
-      U.mkBtn("📁 Mostrar as fotos", "btn-primary", () => miniaturasDoAluno(C, it, fotos, o))
-    );
+  miniaturasDoAluno(C, it, fotos, o);
 }
 
 // Conversa: mensagem pronta, resposta do cliente e ajuda do Claude
@@ -192,7 +187,11 @@ function conversa(box, it) {
   if (cs.length > 1) {
     quem.append(el("small", null, "Mandar para:"));
     cs.forEach(c => {
-      const b = el("button", "chip chip-sm", `${tipoTxt(c.tipo)}${c.nome ? " (" + U.first(title(c.nome)) + ")" : ""}`);
+      const b = el(
+        "button",
+        "chip chip-sm",
+        `${tipoTxt(c.tipo)}${nomeContato(it, c) ? " (" + U.first(title(nomeContato(it, c))) + ")" : ""}`
+      );
       b.type = "button";
       b.setAttribute("aria-pressed", String(c === escolhido));
       b.onclick = () => {

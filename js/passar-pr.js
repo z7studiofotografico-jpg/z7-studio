@@ -23,14 +23,15 @@ const separarPara = (p, ano) => ({
   followup: null,
   atualizadoEm: new Date().toISOString()
 });
-function escolherPessoa(C, p, mods) {
+function escolherPessoa(C, p, mods, comigo) {
   const ps = pessoasPR(C, mods);
+  if (comigo) ps.push({ email: C.email || "", nome: C.me, eu: true });
   if (!ps.length) {
     p.append(el("p", "wait", "Ninguém da equipe tem este módulo. Libere em Equipe primeiro."));
     return null;
   }
   const s = sel(
-    ps.map(x => [x.email, x.nome]),
+    ps.map(x => [x.email, x.eu ? `Eu (${U.first(x.nome)})` : x.nome]),
     ps[0].email
   );
   p.append(field("Para quem", s));
@@ -139,9 +140,15 @@ export function passarAluno(C, it, salvar) {
 // (09/11/2026). Na fila: já separado para a pessoa. Em andamento (interessado, prévia, sem resposta…): troca o
 // responsável. Pago, entregue, caído, não quer, incompleto e histórico ficam como estão (a venda e a comissão de quem vendeu não mudam).
 export function passarGrupo(C, { de, colNome, formatura, aoTerminar }) {
-  sheet("📤 Passar o colégio para a equipe", async (p, close) => {
+  sheet("📤 Passar alunos do colégio", async (p, close) => {
     p.append(el("p", "hint", de.rotulo));
-    const pessoa = escolherPessoa(C, p, formatura ? ["formaturas"] : ["rep", "lf"]);
+    const pessoa = escolherPessoa(C, p, formatura ? ["formaturas"] : ["rep", "lf"], true);
+    // (22/12/2026) só uma parte da fila, para a equipe ou para mim: era o botão "Separar alunos"
+    const qtd = el("input");
+    qtd.type = "number";
+    qtd.min = "1";
+    qtd.placeholder = "todos";
+    p.append(field("Quantos alunos (vazio = todos)", qtd));
     const info = el("p", "hint", "Contando os alunos…");
     p.append(info, botoes(close, "Passar"));
     const ok = p.querySelector("button[type=submit]");
@@ -161,10 +168,17 @@ export function passarGrupo(C, { de, colNome, formatura, aoTerminar }) {
     const fila = docs.filter(d => !d.data().historico && d.data().etapa === "NA FILA");
     const andando = docs.filter(d => !d.data().historico && ["SEPARADO", "CONTATADO", "INTERESSADO"].includes(d.data().etapa));
     const fora = docs.length - fila.length - andando.length;
-    info.textContent =
-      `${fila.length} na fila (vão para "A trabalhar" da pessoa) e ${andando.length} em andamento (troca o responsável).` +
-      (fora ? ` ${fora} pagos, entregues, caídos ou incompletos ficam como estão.` : "");
-    ok.disabled = !(fila.length + andando.length) || !pessoa;
+    const parte = () => Math.max(0, parseInt(qtd.value, 10) || 0);
+    const contar = () => {
+      const n = parte();
+      info.textContent = n
+        ? `${Math.min(n, fila.length)} dos ${fila.length} alunos da fila vão para "A trabalhar" da pessoa. Quem já está em andamento fica como está.`
+        : `${fila.length} na fila (vão para "A trabalhar" da pessoa) e ${andando.length} em andamento (troca o responsável).` +
+          (fora ? ` ${fora} pagos, entregues, caídos ou incompletos ficam como estão.` : "");
+      ok.disabled = !(n ? fila.length : fila.length + andando.length) || !pessoa;
+    };
+    qtd.oninput = contar;
+    contar();
     p.addEventListener("submit", async ev => {
       ev.preventDefault();
       const quem = pessoa && pessoa();
@@ -173,8 +187,12 @@ export function passarGrupo(C, { de, colNome, formatura, aoTerminar }) {
       try {
         const agora = new Date().toISOString();
         const tudo = [
-          ...fila.map(d => [d, separarPara(quem, de.ano)]),
-          ...andando.map(d => [d, { resp: quem.nome, respEmail: quem.email, atualizadoEm: agora }])
+          ...(parte() ? fila.slice(0, parte()) : fila).map(d => [
+            d,
+            // para mim: já entram para hoje
+            Object.assign(separarPara(quem, de.ano), quem.eu ? { followup: U.todayStr() } : {})
+          ]),
+          ...(parte() ? [] : andando).map(d => [d, { resp: quem.nome, respEmail: quem.email, atualizadoEm: agora }])
         ];
         if (formatura) tudo.forEach(([, patch]) => delete patch.separadoSeg); // a Formatura não usa o ano para a frente
         for (let i = 0; i < tudo.length; i += 400) {

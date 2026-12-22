@@ -10,11 +10,14 @@ export function addDays(n) {
   d.setDate(d.getDate() + n);
   return ds(d);
 }
-export function fmtDate(s) {
+export function fmtDiaMes(s) {
   if (!s) return "";
   const [, m, d] = s.split("-");
   return d + "/" + m;
 }
+// (22/12/2026) dia/mês; se a data for de outro ano, mostra o ano também ("05/03/2027"): parcela adiantada, retorno e
+// evento do ano que vem não ficam parecendo deste ano
+export const fmtDate = s => (s ? fmtDiaMes(s) + (s.slice(0, 4) !== todayStr().slice(0, 4) ? "/" + s.slice(0, 4) : "") : "");
 export function hhmm(iso) {
   const d = new Date(iso);
   return pad(d.getHours()) + ":" + pad(d.getMinutes());

@@ -15,6 +15,8 @@ export const FASES = [
   ["interessados", "Provável venda", "O cliente disse SIM: kit, valor, forma e dia do pagamento"]
 ];
 export const CHAVES_FASE = FASES.map(f => f[0]);
+// ainda não receberam mensagem: na fila (sem responsável) ou já passados para alguém
+export const PARA_TRABALHAR = ["NA FILA", "SEPARADO"];
 export const DIAS_SEM_RESPOSTA = 3;
 export const OBJECOES = [
   "Sem dinheiro agora",

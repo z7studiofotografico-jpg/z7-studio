@@ -4,8 +4,8 @@
 // (o que tem aquele link da prévia) como Pago, com a forma, as parcelas e o comprovante. Ninguém precisa digitar.
 import * as U from "./util.js";
 import { API_SITE } from "./site-previas.js";
-import { pagamentosDe, quitado, valorParcela, proxVenc } from "./regras.js";
-import { aberta, patchPagoInter } from "./inter-regras.js";
+import { pagamentosDe, pagasDe, quitado, valorParcela } from "./regras.js";
+import { patchPagoInter, parcelasDoCartao, registrarParcelas, numerosRef } from "./inter-regras.js";
 
 const LISTAS = ["repasse", "paspatur"];
 const COMPROU = ["PAGO", "ENTREGUE"];
@@ -57,21 +57,25 @@ export const patchBecasSite = (it, p, hoje = U.todayStr()) =>
     data: hoje
   });
 
-// (03/12/2026) parcela da formatura paga no cartão pelo link da parcela (💳 Cartão): registra a próxima parcela.
+// "a parcela 3" ou "as parcelas 3 a 5" (texto dos avisos; número do carnê)
+export const parcelasPagas = (antes, patch) => {
+  const de = pagasDe(antes) + 1;
+  return `${patch.pagas > de ? "as parcelas" : "a parcela"} ${numerosRef(Object.assign({}, antes, patch), de, patch.pagas)}`;
+};
+// (03/12/2026) parcela da formatura paga no cartão pelo link da parcela (💳 Cartão): registra as parcelas do link, em ordem.
 // Devolve null se esse pagamento já foi registrado (o app e o robô podem ver o mesmo) ou se o aluno está quitado.
 export function patchParcela(f, p, hoje = U.todayStr()) {
   const transacao = String(p.transaction_nsu || "");
-  const lst = pagamentosDe(f).slice();
-  if (quitado(f) || (transacao && lst.some(x => x.transacao === transacao))) return null;
-  const n = lst.length + 1;
-  const valor = Math.round(Number(p.valor) || 0) / 100 || valorParcela(f, n);
-  lst.push({ data: hoje, valor, por: "InfinitePay (automático)", forma: p.forma === "pix" ? "Pix" : "Cartão", transacao });
-  const ci = f.cobInter;
-  return Object.assign(
-    { pagamentos: lst, pagas: lst.length, proxVenc: proxVenc(Object.assign({}, f, { pagamentos: lst })), ultimoPag: hoje },
-    // a cobrança do Inter desta parcela é cancelada pelo robô (não paga duas vezes)
-    ci && ci.n === n && aberta(ci.situacao) ? { "cobInter.cancelar": true } : {}
-  );
+  if (quitado(f) || (transacao && pagamentosDe(f).some(x => x.transacao === transacao))) return null;
+  const valor = Math.round(Number(p.valor) || 0) / 100 || valorParcela(f, pagasDe(f) + 1);
+  // (22/12/2026) o link pode ser de várias parcelas de uma vez ou de um mês fora da ordem (linkParcelaRef)
+  const ref = f.linkParcelaRef || {},
+    q = parcelasDoCartao(f, valor, ref),
+    vs = Array.isArray(ref.vs) && ref.vs.length === q ? ref.vs : [];
+  const o = { q, valor, pago: { data: hoje, por: "InfinitePay (automático)", forma: p.forma === "pix" ? "Pix" : "Cartão", transacao } };
+  const r = registrarParcelas(f, Object.assign({ vs }, o));
+  // o mesmo link pago de novo: o mês dele já está pago, então vale para a próxima
+  return (r.ja ? registrarParcelas(f, o) : r).patch;
 }
 export function patchSinal(p, hoje = U.todayStr(), lead = {}) {
   const sinal = {
@@ -139,7 +143,7 @@ export async function registrarPagamentos(C) {
         const patch = patchParcela(Object.assign({ id: a.id }, a.it), p);
         if (patch) {
           await C.FS.updateDoc(C.FS.doc(C.db, "formandos", a.id), Object.assign(patch, { atualizadoEm: new Date().toISOString() }));
-          U.toast(`💳 ${U.first(a.it.nome || "")} pagou a parcela ${patch.pagas} no ${p.forma === "pix" ? "Pix" : "cartão"} ✅`);
+          U.toast(`💳 ${U.first(a.it.nome || "")} pagou ${parcelasPagas(a.it, patch)} no ${p.forma === "pix" ? "Pix" : "cartão"} ✅`);
           n++;
         }
       } else if (a.col === "leads") {

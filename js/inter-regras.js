@@ -7,7 +7,12 @@
 //   n = número da parcela · linha = linha digitável do boleto · pix = Pix Copia e Cola · situacao = a do Inter
 // e na coleção "interCobrancas/{seuNumero}" = { col, id, n, codigo, situacao, baixado } (para achar o aluno na baixa).
 import {
+  pagamentosDe,
   pagasDe,
+  proxVenc,
+  vencsDe,
+  vencsPagando,
+  numeroDa,
   nParcelas,
   quitado,
   ativo,
@@ -55,30 +60,71 @@ export function cobrancaAtual(f) {
 // da mais antiga. Devolve { atras, ops: [{ q, de, ate, valor, meses }] }; atras = quantas já venceram e não foram pagas.
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const mesAno = iso => (iso ? `${MESES[Number(iso.slice(5, 7)) - 1]}/${iso.slice(0, 4)}` : "");
+// os números do carnê das parcelas nas posições de..ate; seguidos = um depois do outro
+const numerosDe = (f, de, ate) => Array.from({ length: (ate || de) - de + 1 }, (_, i) => numeroDa(f, de + i));
+const seguidos = l => l.every((n, i) => !i || n === l[i - 1] + 1);
+const emLista = l => (l.length > 1 ? l.slice(0, -1).join(", ") + " e " + l[l.length - 1] : String(l[0]));
+// "5", "5 a 7" ou "5, 6 e 9"
+export function numerosRef(f, de, ate) {
+  const l = numerosDe(f, de, ate);
+  return l.length > 1 && seguidos(l) ? `${l[0]} a ${l[l.length - 1]}` : emLista(l);
+}
 export function mesesRef(f, de, ate) {
   const a = vencDa(f, de),
     b = vencDa(f, ate || de);
   if (!a) return "";
   if (!b || b.slice(0, 7) === a.slice(0, 7)) return mesAno(a);
+  if (!seguidos(numerosDe(f, de, ate))) return emLista(Array.from({ length: ate - de + 1 }, (_, i) => mesAno(vencDa(f, de + i))));
   return a.slice(0, 4) === b.slice(0, 4) ? `${MESES[Number(a.slice(5, 7)) - 1]} a ${mesAno(b)}` : `${mesAno(a)} a ${mesAno(b)}`;
 }
 // "Parcela 3 de 10 · ago/2026" ou "Parcelas 3 a 6 de 10 · ago a nov/2026" (vai na página de pagamento, em destaque)
 export function refParcelas(f, de, ate) {
-  const t = nParcelas(f),
-    m = mesesRef(f, de, ate);
-  return (ate && ate > de ? `Parcelas ${de} a ${ate} de ${t}` : `Parcela ${de} de ${t}`) + (m ? ` · ${m}` : "");
+  const m = mesesRef(f, de, ate);
+  return `Parcela${ate > de ? "s" : ""} ${numerosRef(f, de, ate)} de ${nParcelas(f)}` + (m ? ` · ${m}` : "");
 }
+// ops = as próximas, em ordem (1, 2, 3… de uma vez); soltas = um mês só, fora da ordem (22/12/2026). Em cada opção:
+// f = o aluno com a ordem daquele pagamento, vs = os vencimentos pagos (a baixa automática acha as parcelas por eles)
 export function opcoesParcelas(f, hoje) {
   const n = pagasDe(f) + 1,
     total = nParcelas(f),
     atras = Math.max(0, Math.min(total - n + 1, esperadas(f, hoje) - pagasDe(f)));
+  const opcao = (g, q, valor) => ({
+    q,
+    de: n,
+    ate: n + q - 1,
+    valor,
+    nums: numerosRef(g, n, n + q - 1),
+    meses: mesesRef(g, n, n + q - 1),
+    f: g,
+    vs: vencsDe(g).slice(n - 1, n - 1 + q)
+  });
   const ops = [];
   let soma = 0;
   for (let q = 1; q <= Math.min(total - n + 1, 36); q++) {
     soma = Math.round((soma + valorParcela(f, n + q - 1)) * 100) / 100;
-    ops.push({ q, de: n, ate: n + q - 1, valor: soma, meses: mesesRef(f, n, n + q - 1) });
+    ops.push(opcao(f, q, soma));
   }
-  return { atras, ops };
+  const soltas = vencsDe(f)
+    .slice(n)
+    .map(v => Object.assign(opcao(Object.assign({}, f, { vencs: vencsPagando(f, [v]) }), 1, valorParcela(f, n)), { fora: true }));
+  return { atras, ops, soltas };
+}
+// (22/12/2026) quantas parcelas o cartão pagou de uma vez. "ref" = o que foi pedido no último link ({ q, valor });
+// o cliente pode parcelar no cartão e pagar os juros, então o valor recebido pode vir até 35% maior. Sem o ref, ou se
+// foi pago um link antigo, procura quantas parcelas da tabela somam o valor.
+export function parcelasDoCartao(f, valor, ref) {
+  const n = pagasDe(f) + 1,
+    max = Math.max(1, Math.min(nParcelas(f) - n + 1, 36)),
+    v = Number(valor) || 0;
+  const pedidas = Math.min(Number(ref && ref.q) || 0, max),
+    pedido = Number(ref && ref.valor) || 0;
+  if (pedidas && Math.abs(pedido - v) < 0.01) return pedidas;
+  let soma = 0;
+  for (let q = 1; q <= max; q++) {
+    soma += valorParcela(f, n + q - 1);
+    if (Math.abs(soma - v) < 0.01) return q;
+  }
+  return pedidas && pedido > 0 && v > pedido && v <= pedido * 1.35 ? pedidas : 1;
 }
 // quanto fica em cada parcela quando paga q de uma vez: o valor certo de cada uma; se pagou outro valor (negociação),
 // divide igual e a última fica com os centavos que sobrarem
@@ -90,6 +136,63 @@ export function dividirValor(f, n, q, valor) {
   const cent = Math.round(Number(valor) * 100),
     cada = Math.floor(cent / q);
   return certos.map((_, i) => (i === q - 1 ? cent - cada * (q - 1) : cada) / 100);
+}
+
+// (22/12/2026) registra o pagamento de uma ou mais parcelas: a única conta das três baixas (à mão, Inter e cartão).
+// o = { vs: vencimentos pagos (fora da ordem ou não), q: quantas em ordem (sem o vs), valor, pago: { data, por, … } }
+// Devolve { n, q, nums, patch } ou { ja: true } se essas parcelas já estavam pagas.
+export function registrarParcelas(f, o) {
+  const p = pagasDe(f),
+    n = p + 1,
+    antes = vencsDe(f);
+  if (quitado(f)) return { ja: true };
+  let g = f,
+    q = Math.max(1, Math.min(Number(o.q) || 1, nParcelas(f) - p));
+  const vs = Array.isArray(o.vs) ? o.vs : [];
+  // vencimento que não existe mais (mudaram o 1º vencimento): vale a ordem
+  if (vs.length && vs.every(v => antes.includes(v))) {
+    const ordem = vencsPagando(f, vs);
+    if (!ordem) return { ja: true };
+    q = vs.length;
+    if (ordem.join() !== antes.join()) g = Object.assign({}, f, { vencs: ordem });
+  }
+  const valores = dividirValor(f, n, q, o.valor),
+    lst = [...pagamentosDe(f), ...valores.map(valor => Object.assign({ valor }, o.pago))],
+    novo = Object.assign({}, g, { pagamentos: lst });
+  const patch = { pagamentos: lst, pagas: lst.length, proxVenc: proxVenc(novo), ultimoPag: o.pago.data };
+  // a cobrança do Inter desta parcela sai do ar (não paga duas vezes); a de outra parcela continua valendo
+  const c = f.cobInter,
+    pagos = vencsDe(g).slice(p, p + q);
+  if (c && c.n >= n && aberta(c.situacao)) {
+    const dela = antes.slice(c.n - 1, c.n - 1 + (Number(c.q) || 1));
+    if (dela.length ? dela.some(v => pagos.includes(v)) : c.n < n + q) patch["cobInter.cancelar"] = true;
+  }
+  if (g !== f) Object.assign(patch, { vencs: g.vencs }, f.vencsAntes ? {} : { vencsAntes: antes }, mudarOrdem(f, g));
+  return { n, q, nums: numerosRef(g, n, n + q - 1), patch };
+}
+// a ordem mudou: a cobrança do Inter em aberto e os lembretes já mandados acompanham a parcela deles
+export function mudarOrdem(f, g) {
+  const antes = vencsDe(f),
+    depois = vencsDe(g),
+    nova = n => (antes[n - 1] ? depois.indexOf(antes[n - 1]) + 1 || n : n),
+    c = f.cobInter;
+  return Object.assign(
+    c && c.n && nova(c.n) !== c.n ? { "cobInter.n": nova(c.n) } : {},
+    (f.lembretes || []).length ? { lembretes: f.lembretes.map(l => Object.assign({}, l, { parcela: nova(l.parcela) })) } : {}
+  );
+}
+// os vencimentos que uma cobrança feita na hora cobre. As de antes de 22/12/2026 só têm a posição (n, q): vale a ordem
+// que o aluno tinha quando elas foram feitas (vencsAntes)
+export function vencsDaCobranca(f, c) {
+  if (Array.isArray(c.vs) && c.vs.length) return c.vs;
+  const n = Number(c.n) || 0;
+  return n > 0 ? (f.vencsAntes || vencsDe(f)).slice(n - 1, n - 1 + (Number(c.q) || 1)) : [];
+}
+// alguma parcela desta cobrança já está paga?
+export function cobrancaJaPaga(f, c) {
+  const pagos = vencsDe(f).slice(0, pagasDe(f)),
+    vs = vencsDaCobranca(f, c);
+  return quitado(f) || (vs.length ? vs.some(v => pagos.includes(v)) : pagasDe(f) >= Number(c.n));
 }
 
 // a parcela que o robô deve gerar agora (ou null): a próxima não paga, quando vence em até JANELA_DIAS dias
@@ -109,6 +212,7 @@ export function parcelaParaEmitir(f, hoje) {
   const mj = atrasada ? multaJuros(principal, venc, hoje) : null;
   return {
     n,
+    num: numeroDa(f, n),
     venc: atrasada ? somaDias(hoje, 3) : venc,
     vencOriginal: venc,
     valor: mj ? mj.total : principal,
@@ -166,7 +270,7 @@ export function corpoCobranca(f, inst, p, seuNumero) {
         .match(/^[A-Z]{2}$/) || ["RJ"])[0],
       cep: soDigitos(e.cep)
     },
-    mensagem: { linha1: limpa(`Z7 Studio - formatura - parcela ${p.n}/${nParcelas(f)}`, 78) },
+    mensagem: { linha1: limpa(`Z7 Studio - formatura - parcela ${p.num || p.n}/${nParcelas(f)}`, 78) },
     // multa de 2% uma vez e juros de 1% ao mês depois do vencimento (regra jurídica); o banco cobra sozinho
     multa: { codigo: "PERCENTUAL", taxa: MULTA_PCT },
     mora: { codigo: "TAXAMENSAL", taxa: JUROS_MES_PCT },

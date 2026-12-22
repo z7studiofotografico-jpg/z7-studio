@@ -48,6 +48,7 @@ import { criarInicio } from "./inicio.js";
 import { telaCriarSenha } from "./criar-senha.js";
 import { painelNumeros } from "./numeros-tela.js";
 import { painelAtividades } from "./atividades.js";
+import { contarTempo } from "./tempo-uso.js";
 import { ligarWhatsCerto } from "./numeros-celular.js";
 import { ligarOlho } from "./olho-valores.js";
 import { ligarBuscaSelect } from "./busca-select.js";
@@ -406,6 +407,7 @@ let usersLoaded = false,
   painelNum = null;
 // (o botão do topo com o nome do admin; liga quando entra alguém)
 const painelAtiv = painelAtividades(ctx, $("btnMe"));
+contarTempo(ctx); // equipe: tempo de trabalho no app (o admin vê em "Atividades da equipe")
 async function route() {
   if (!user || !usersLoaded) return;
   fecharRelatorio(); // trocou de tela: o relatório da tela anterior sai

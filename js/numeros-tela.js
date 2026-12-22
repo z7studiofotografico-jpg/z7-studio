@@ -221,7 +221,8 @@ function lerEscolha(C, frente) {
 // O número em uso nesta frente (o pré-definido, ou o que a pessoa escolheu no seletor)
 export const whatsAtivo = (C, frente) => escolhido(opcoesWhats(C, frente), lerEscolha(C, frente));
 // "📱 Use o WhatsApp [ (21) 99881-7771 ▾ ]": vem no pré-definido; a troca vale até trocar de novo (neste aparelho)
-export function seletorWhats(C, frente) {
+// curto: só o número (a tela já tem o nome do campo)
+export function seletorWhats(C, frente, curto = false) {
   const box = el("span", "whats");
   const ops = opcoesWhats(C, frente);
   if (!ops.length) {
@@ -231,7 +232,7 @@ export function seletorWhats(C, frente) {
       : "⚠️ Você ainda não tem WhatsApp de trabalho liberado. Peça em ⚙️ Ajustes → Meus WhatsApp de trabalho.";
     return box;
   }
-  box.append(el("span", null, "📱 Use o WhatsApp "));
+  if (!curto) box.append(el("span", null, "📱 Use o WhatsApp "));
   if (ops.length === 1) {
     box.append(el("b", null, fmtTel(ops[0])));
     return box;
@@ -239,7 +240,7 @@ export function seletorWhats(C, frente) {
   const s = el("select");
   s.setAttribute("aria-label", "WhatsApp em uso");
   ops.forEach((n, i) => {
-    const o = el("option", null, fmtTel(n) + (i === 0 ? " (pré-definido)" : ""));
+    const o = el("option", null, fmtTel(n) + (i === 0 && !curto ? " (pré-definido)" : ""));
     o.value = n;
     s.append(o);
   });
@@ -255,12 +256,12 @@ export function seletorWhats(C, frente) {
   return box;
 }
 // Põe o seletor numa caixa da tela; só refaz quando as opções mudam (não fecha a lista no meio da escolha)
-export function pintarSeletor(box, C, frente) {
+export function pintarSeletor(box, C, frente, curto = false) {
   if (!box) return;
   box.dataset.frente = frente; // o "Abrir no WhatsApp" desta tela usa o número escolhido aqui
   const chave = [C.email, C.isAdmin, frente, ...opcoesWhats(C, frente)].join("|");
   if (box.dataset.chave === chave) return;
   box.dataset.chave = chave;
-  box.replaceChildren(seletorWhats(C, frente));
+  box.replaceChildren(seletorWhats(C, frente, curto));
   box.hidden = false;
 }

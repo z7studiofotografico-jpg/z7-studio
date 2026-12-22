@@ -61,7 +61,8 @@ export function lerAviso(corpo) {
       numero: tel11(z.tel),
       em: z.em || new Date().toISOString(),
       email: z.email || "",
-      nome: z.nome || ""
+      nome: z.nome || "",
+      pedidos: z.pedidos || null // a resposta da Meta ao pedido dos contatos e do histórico
     });
   }
   for (const e of (corpo && corpo.entry) || []) {

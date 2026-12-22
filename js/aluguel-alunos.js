@@ -10,6 +10,7 @@ import { problemaCadastro } from "./aluguel-troca.js";
 import { botoesContratoColegio } from "./contrato-imprimir.js";
 import { ordemCodigo } from "./aluno-id.js";
 import { kpisValores, limparCacheValores, etiquetaRecep, TIPOS_FILTRO, tipoDoAluno, botaoNovaInstituicao } from "./aluguel-resumo.js";
+import { botoesOutrosAnos } from "./aluguel-resumo.js";
 import { cartaoDoTipo } from "./instituicoes-dados.js";
 import { bloco, el, title, field, inp, inpReais, sel, sheet, botoes, wa, clicavel } from "./ui.js";
 import * as U from "./util.js";
@@ -61,7 +62,7 @@ let abrirEst = null; // abre o Estoque (vem do Aluguel de becas)
 let selMass = null; // excluir em massa (protege quem tem beca fora/reservada ou já retirou)
 const protegidoAluguel = a =>
   a.status === "Retirou a beca" || (a.produtos || []).some(p => p.estado === "reservado" || p.estado === "baixado");
-const fmtDia = d => (d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "");
+const fmtDia = d => U.fmtDate(d);
 export const faltaNoDia = a => faltaDoAlunoNoDia(C.P.estoque || {}, avulsosLista, lista, a);
 const avisoSemEstoque = (dia, falta, a, para) => import("./aluguel-lote.js").then(m => m.avisoSemEstoque(dia, falta, abrirEst, a, para, C));
 // Agenda → Aluguel de becas: abre os alunos já filtrados no colégio e ano
@@ -89,15 +90,9 @@ export function mostrarAlunos(ctx, v, o) {
     ),
     botaoNovaInstituicao(C),
     U.mkBtn("📦 Estoque", "btn-sm", () => o.abrirEstoque()),
-    U.mkBtn("Importar planilha", "btn-sm", () =>
-      import("./aluguel-importar.js").then(m => m.importarAlugueis(C, insts)).catch(e => C.handleErr(e))
-    ),
     botaoRelatorio(
       () => relatorioAluguel(C, lista, filtro, insts),
       () => C.me
-    ),
-    U.mkBtn("⬇️ Planilha", "btn-sm", () =>
-      import("./cadastro-aluno.js").then(m => m.baixarPlanilha("aluguel-becas", lista, m.CAMPOS_ALUGUEL)).catch(e => C.handleErr(e))
     )
   );
   head.append(hb);
@@ -131,7 +126,12 @@ export function mostrarAlunos(ctx, v, o) {
   corpo.id = "alLista";
   corpo.append(el("div", "empty", "Carregando…"));
   const selBar = Object.assign(el("div", "sel-bar"), { hidden: true });
-  selMass = montarSelecao(C, { col: "alugueis", box: selBar, protegido: protegidoAluguel });
+  selMass = montarSelecao(C, {
+    col: "alugueis",
+    box: selBar,
+    protegido: protegidoAluguel,
+    apagar: a => import("./aluguel-lote.js").then(m => m.apagarAluguel(C, a))
+  });
   v.append(k, filtros, resumo, chips, q, ...(C.isAdmin ? [selMass.botao(render), selBar] : [selBar]), corpo);
   o.unsubs.push(
     FS.onSnapshot(
@@ -251,6 +251,7 @@ function render() {
     render();
   };
   f.append(field("Ano", sAno), field("Instituição", sTipo), field("Colégio", sInst));
+  f.append(...botoesOutrosAnos(vis, filtro.ano, ano => ((filtro.ano = ano), render())));
   // resumo do colégio: quantos alugaram, situação na instituição
   const r = $("alResumo");
   if (filtro.inst) {
@@ -287,7 +288,6 @@ function render() {
         return m.botaoTrazerDoPR(C, i0, Number(filtro.ano || ANO()), doCol, r);
       })
       .catch(e => console.warn("[Z7] trazer do PR", e));
-    // admin: excluir os alunos desse colégio e ano (importou errado, turma duplicada…)
     // o colégio inteiro de uma vez: medimos todo mundo no colégio, então passa todos para a próxima etapa
     r.append(
       " ",
@@ -299,13 +299,6 @@ function render() {
         import("./aluguel-lote.js").then(m => m.avancarColegio(C, doCol, mudarStatus, true)).catch(e => C.handleErr(e))
       )
     );
-    if (C.isAdmin)
-      r.append(
-        " ",
-        U.mkBtn("🗑️ Excluir alunos deste colégio", "btn-danger btn-sm", () =>
-          import("./aluguel-lote.js").then(m => m.excluirDoColegio(C, doCol, filtro.ano))
-        )
-      );
   } else r.hidden = true;
   // status
   const chips = $("alChips");
@@ -351,7 +344,7 @@ function render() {
   if (selMass) selMass.barra(arr.slice(0, 400), render);
   if (!arr.length) {
     const e = el("div", "empty");
-    e.append(el("strong", null, "Nenhum aluno aqui"), el("span", null, "Toque em “+ Aluno” ou importe a planilha do colégio."));
+    e.append(el("strong", null, "Nenhum aluno aqui"), el("span", null, "Toque em “+ Aluno” para cadastrar."));
     corpo.append(e);
     return;
   }

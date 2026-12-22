@@ -124,7 +124,7 @@ const ondeEsta = r =>
         : r.etapa === "INCOMPLETO"
           ? "está nos incompletos"
           : "está na fila do repasse";
-const dia = d => (d ? String(d).slice(8, 10) + "/" + String(d).slice(5, 7) : "");
+const dia = d => U.fmtDate(String(d || "").slice(0, 10));
 
 // ---------- ID do aluno do PR (26CEPNCP-01) ----------
 // A sigla: a que o colégio já usa nos alunos do ano; senão a do cadastro do colégio (Instituições);
@@ -206,7 +206,7 @@ export async function procurarRepetido(C, d) {
     FS.query(
       col,
       FS.where("nomeBusca", "==", U.chave(d.nome)),
-      ...(soLF ? [FS.where("ano", "==", ANO())] : []),
+      ...(soLF ? [FS.where("ano", "==", Number(d.ano) || ANO())] : []),
       ...(C.isAdmin ? [] : [FS.where("respEmail", "==", C.email || "")]),
       FS.limit(20)
     )

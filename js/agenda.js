@@ -18,6 +18,7 @@ import * as U from "./util.js";
 import { botaoRelatorio } from "./relatorio.js";
 import { initForm, openEnsaio, openComp } from "./agenda-form.js";
 import { TIPOS_ENSAIO, diaTxt } from "./agenda-tempo.js";
+import { darCodigoAgenda, ensaioSemCodigo } from "./ensaio-id.js";
 import {
   C,
   FS,
@@ -85,18 +86,18 @@ export function show() {
       () => C.me
     )
   );
-  // (17/11/2026: o "📥 Importação" das prévias de qualquer pasta foi para o Aluguel de becas, ao lado de Importar planilha)
+  // (17/11/2026: o "🖼️ Folha de fotos da turma (antiga Importação)" das prévias de qualquer pasta foi para o Aluguel de becas)
   // 🖨️ Fichas de identificação e autorização para imprimir (18/11/2026), no lugar e na cor da antiga Importação
   hb.append(
     U.mkBtn("🖨️ Fichas", "btn-azul btn-sm", () => import("./fichas-impressao.js").then(m => m.escolherFichas()).catch(e => C.handleErr(e)))
   );
-  // 📥 Importação também aqui, ao lado das Fichas, em roxo (18/11/2026); continua no Aluguel de becas
+  // 🖼️ Folha de fotos da turma (antiga Importação) também aqui, ao lado das Fichas, em roxo (18/11/2026); continua no Aluguel de becas
   // (a Agenda é desenhada antes de o app saber quem é admin: o botão aparece sempre e confere ao tocar)
   hb.append(
-    U.mkBtn("📥 Importação", "btn-roxo btn-sm", () =>
+    U.mkBtn("🖼️ Folha de fotos da turma", "btn-roxo btn-sm", () =>
       C.isAdmin || C.aprovador
         ? import("./previas-lote.js").then(m => m.abrirPreviasLote(C, { livre: true })).catch(e => C.handleErr(e))
-        : U.toast("A Importação é só do Adriano e da Luciana.")
+        : U.toast("A Folha de fotos é só do Adriano e da Luciana.")
     )
   );
   head.append(hb);
@@ -580,11 +581,31 @@ function ouvirDatas(hoje, erro) {
           });
           mudar({ antigos: todos.filter(x => x.data < hoje && x.status !== "remarcar") });
           render();
+          garantirCodigos(todos);
         },
         e => erro(e, "ensaios")
       )
     );
   unsubs.push(...datas);
+}
+// Ensaio sem ID (marcado sem internet): ganha assim que o admin abre a Agenda, na ordem da data
+const tentados = new Set();
+let dandoCodigos = false;
+async function garantirCodigos(todos) {
+  if (dandoCodigos || !C.isAdmin || C.verComo) return;
+  const falta = todos
+    .filter(x => ensaioSemCodigo(x) && !tentados.has(x.id))
+    .sort((a, b) => (a.data + (a.hora || "")).localeCompare(b.data + (b.hora || "")));
+  if (!falta.length) return;
+  dandoCodigos = true;
+  try {
+    for (const x of falta) {
+      tentados.add(x.id);
+      await darCodigoAgenda(FS, db, x.id, todos);
+    }
+  } finally {
+    dandoCodigos = false;
+  }
 }
 export const carregadoDesde = () => (carregarDesde && carregarDesde < U.addDays(-DIAS_AGENDA) ? carregarDesde : U.addDays(-DIAS_AGENDA));
 

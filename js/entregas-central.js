@@ -3,7 +3,7 @@
 // Venda Antecipada) e quem não comprou kit (fotos avulsas). Cada aluno mostra DE ONDE são as fotos, O QUE comprou e
 // COMO pagou, para ter certeza do que está enviando. Abas:
 //   Para enviar  → vendido e pago, ainda sem fotos no site (ensaios dos últimos 3 meses)
-//   No site      → o link já foi; ainda não baixou (com os dias que faltam)
+//   Aguardando baixar → o link já foi; ainda não baixou (com os dias que faltam)
 //   ⏰ Lembrar    → sai do site em até 3 dias e não baixou
 //   Entregues    → baixou ou disse "Recebi" (e as que saíram sem baixar)
 //   🛒 Avulsas    → não comprou kit: as fotos com marca d'água, ele escolhe e paga cada uma (sem preço até você pôr)
@@ -25,6 +25,7 @@ import {
   tamanho,
   linkFotos
 } from "./entrega-site.js";
+import { PESSOAS, situacao, statusPessoa, faltamBaixar, temPessoas, rotulo } from "./entrega-pessoas.js";
 import { regrasDe, textoRegras, tipoPorKit } from "./entrega-regras.js";
 import { kitDe, NOME_KIT } from "./kits.js";
 import { quitado, pagasDe, nParcelas } from "./regras.js";
@@ -54,11 +55,14 @@ export function itemEnsaio(x, P) {
     codigo: x.codigo || "",
     colegio: "",
     selo: "ENSAIO",
-    sub: `📸 ${x.tipo || "Ensaio no estúdio"} · feito em ${dataBR(x.data)}`,
+    sub: `📸 ${x.tipo || "Ensaio"}${x.local === "externo" ? " (externo)" : ""} · feito em ${dataBR(x.data)}`,
     passo: `${etapa} · ${textoRegras(regrasDe(P, "ensaio"))}`,
     deQue: "do ensaio",
     origem: [
-      ["De onde são", `${x.tipo || "Ensaio no estúdio"}, feito em ${dataBR(x.data)}${x.hora ? " às " + x.hora : ""}`],
+      [
+        "De onde são",
+        `${x.codigo ? "ID " + x.codigo + ", " : ""}${x.tipo || "Ensaio"}${x.local === "externo" ? " externo" : ""}, feito em ${dataBR(x.data)}${x.hora ? " às " + x.hora : ""}`
+      ],
       ["Quais fotos", "as fotos tratadas desse ensaio, em alta (as que ficaram prontas na edição)"],
       ["Etapa da edição", etapa],
       ["Sinal", x.sinalPago ? `pago${x.sinalValor ? " (" + U.money(x.sinalValor) + ")" : ""}` : "não registrado"],
@@ -327,7 +331,15 @@ export async function abrirCentral(C, ctx) {
     const baixou = h.baixouTudoEm || h.recebidoEm;
     const falta = Math.round((new Date(h.expira + "T12:00") - new Date(hoje() + "T12:00")) / 864e5);
     const rel = relatorioEnxuto(h);
-    const selo = baixou ? (h.recebidoEm ? "RECEBEU" : "BAIXOU") : h.apagadaEm ? "SAIU SEM BAIXAR" : falta <= 3 ? "LEMBRAR" : "NO SITE";
+    const selo = baixou
+      ? h.recebidoEm
+        ? "RECEBEU"
+        : "BAIXOU"
+      : h.apagadaEm
+        ? "SAIU SEM BAIXAR"
+        : falta <= 3
+          ? "LEMBRAR"
+          : "AGUARDANDO BAIXAR";
     return {
       id: "site:" + h.codigo,
       col,
@@ -368,6 +380,17 @@ export async function abrirCentral(C, ctx) {
       ),
       el("div", "entrega-linha", resumoRelatorio(i.rel) || "Ainda não escolheu nem baixou")
     );
+    PESSOAS.forEach(([q]) => {
+      const p = temPessoas(h.pessoas) && h.pessoas[q];
+      if (p)
+        info.append(
+          el(
+            "div",
+            "entrega-linha",
+            `${rotulo(q, i.col === "ensaios")}${p.nome ? " (" + U.first(title(p.nome)) + ")" : ""}: ${statusPessoa(p)}`
+          )
+        );
+    });
     e.append(info);
     const act = el("div", "actions");
     if (!h.apagadaEm)
@@ -378,6 +401,12 @@ export async function abrirCentral(C, ctx) {
             nome: h.cliente,
             tel: h.tel,
             deQue: h.tipo,
+            col: i.col,
+            lerDoc: async () => {
+              if (!i.col || !i.docId) return null;
+              const s = await FS.getDoc(FS.doc(db, i.col, i.docId));
+              return s.exists() ? Object.assign({ id: s.id || i.docId }, s.data()) : null;
+            },
             tipo: "ensaio",
             entrega: {
               codigo: h.codigo,
@@ -393,9 +422,16 @@ export async function abrirCentral(C, ctx) {
         )
       );
     if (!h.apagadaEm && !(h.baixouTudoEm || h.recebidoEm))
-      act.append(
-        U.mkBtn("📲 Lembrar no WhatsApp", "btn-verde", () =>
-          wa(h.tel, msgLembrete({ nome: h.cliente, codigo: h.codigo, expira: h.expira }), U.toast)
+      faltamBaixar(h).forEach(p =>
+        act.append(
+          U.mkBtn(
+            temPessoas(h.pessoas) ? `📲 Lembrar ${rotulo(p.q, i.col === "ensaios").toLowerCase()}` : "📲 Lembrar no WhatsApp",
+            "btn-verde",
+            () => {
+              const m = msgLembrete({ nome: p.nome, codigo: h.codigo, expira: h.expira, q: p.q, aluno: h.cliente });
+              if (wa(p.tel, m, U.toast) && temPessoas(h.pessoas)) api(C, { acao: "enviado", codigo: h.codigo, q: p.q }).catch(() => {});
+            }
+          )
         )
       );
     act.append(U.mkBtn("📄 Relatório", "btn-azul", () => abrirRelatorio(h.cliente, i.rel)));
@@ -424,6 +460,8 @@ export async function abrirCentral(C, ctx) {
           deQue: i.deQue,
           tipo: i.tipo,
           origem: i.origem,
+          col,
+          doc: i.doc,
           entrega: i.doc.entregaSite,
           antes: i.doc.entregaSiteAntes,
           gravar: gravarEm(col, id),
@@ -559,7 +597,7 @@ export async function abrirCentral(C, ctx) {
     const ab = separarSite(site, hoje());
     const abas = [
       ["enviar", "Para enviar", enviar.length],
-      ["site", "No site", ab.site.length],
+      ["site", "Aguardando baixar", ab.site.length],
       ["avulsas", "🛒 Avulsas", avulsas ? avulsas.length : "…"],
       ["entregues", "Entregues", ab.entregues.length],
       ["lembrar", "⏰ Lembrar", ab.lembrar.length],
@@ -708,7 +746,7 @@ export async function abrirCentral(C, ctx) {
     [
       ["Enviadas", r.enviadas],
       ["Baixaram", r.baixaram],
-      ["No site", r.pendentes],
+      ["Aguardando baixar", r.pendentes],
       ["Saíram sem baixar", r.perdidas],
       ["Fotos extras", r.fotosExtras],
       ["Extras vendidas", reais(r.valorExtras)]
@@ -721,9 +759,10 @@ export async function abrirCentral(C, ctx) {
     if (r.valorExtras) corpo.append(el("p", "hint", `Pix ${reais(r.pix)} · cartão ${reais(r.cartao)}`));
     const t = el("table", "central-tabela");
     const cab = el("tr");
-    ["Enviada", "Cliente", "Origem", "Fotos", "Escolheu", "Comprou", "Baixou", "Situação"].forEach(x => cab.append(el("th", "", x)));
+    const COLS = ["Enviada", "Cliente", "Origem", "Fotos", "Escolheu", "Comprou", "Baixou", ...PESSOAS.map(p => p[1]), "Situação"];
+    COLS.forEach(x => cab.append(el("th", "", x)));
     t.append(cab);
-    const linhas = [["Enviada", "Cliente", "Origem", "Fotos", "Escolheu", "Comprou", "Baixou", "Situação"].join("\t")];
+    const linhas = [COLS.join("\t")];
     r.lista.forEach(h => {
       const col = String(h.ref || "").split("/")[0];
       const comp = (h.compras || []).reduce((a, c) => [a[0] + (c.fotos || []).length, a[1] + (c.valor || 0) / 100], [0, 0]);
@@ -733,7 +772,7 @@ export async function abrirCentral(C, ctx) {
           ? "Baixou"
           : h.apagadaEm
             ? "Saiu sem baixar"
-            : "No site até " + dataBR(h.expira);
+            : "Aguardando baixar, até " + dataBR(h.expira);
       const cel = [
         dataBR(h.criada).slice(0, 5),
         title(h.cliente || ""),
@@ -742,6 +781,10 @@ export async function abrirCentral(C, ctx) {
         String((h.escolhidas || []).length || "—"),
         comp[0] ? `${comp[0]} (${reais(comp[1])})` : "—",
         String((h.baixadas || []).length),
+        // entrega de antes do pai e mãe: só o cliente recebeu
+        ...PESSOAS.map(([q]) =>
+          temPessoas(h.pessoas) ? situacao(h.pessoas[q]) : q === "aluno" ? situacao(Object.assign({ enviadoEm: h.criada }, h)) : "—"
+        ),
         sit
       ];
       const tr = el("tr");
@@ -758,7 +801,7 @@ export async function abrirCentral(C, ctx) {
         const w = window.open("", "_blank");
         if (!w) return U.toast("Libere as janelas do navegador para imprimir");
         w.document.write(
-          `<html><head><meta charset="utf-8"><title>Relatório de entregas</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%;font-size:12px}td,th{border:1px solid #ccc;padding:4px 6px;text-align:left}</style></head><body><h2>Relatório de entregas · ${PER[periodo][0]}</h2><p>Enviadas ${r.enviadas} · Baixaram ${r.baixaram} · No site ${r.pendentes} · Saíram sem baixar ${r.perdidas} · Fotos extras ${r.fotosExtras} (${reais(r.valorExtras)})</p>${t.outerHTML}</body></html>`
+          `<html><head><meta charset="utf-8"><title>Relatório de entregas</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%;font-size:12px}td,th{border:1px solid #ccc;padding:4px 6px;text-align:left}</style></head><body><h2>Relatório de entregas · ${PER[periodo][0]}</h2><p>Enviadas ${r.enviadas} · Baixaram ${r.baixaram} · Aguardando baixar ${r.pendentes} · Saíram sem baixar ${r.perdidas} · Fotos extras ${r.fotosExtras} (${reais(r.valorExtras)})</p>${t.outerHTML}</body></html>`
         );
         w.document.close();
         w.print();

@@ -24,7 +24,7 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Acertar
         working-directory: scripts
-        run: node acertar-ids.mjs
+        run: node dar-codigos.mjs
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          SIMULAR: ${{ inputs.simular }}
+          SIMULAR: "true"

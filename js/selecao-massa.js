@@ -58,11 +58,26 @@ export async function excluirEmMassa(C, col, itens, o = {}) {
   );
   if (!ok) return false;
   const { FS, db } = C;
-  for (let i = 0; i < vai.length; i += 400) {
-    const b = FS.writeBatch(db);
-    vai.slice(i, i + 400).forEach(x => b.delete(FS.doc(db, col, x.id)));
-    await b.commit();
-  }
+  // (22/12/2026) PR e Formatura: apaga como o 🗑️ do cartão, com as fotos da prévia, o link e os telefones do índice
+  if (o.apagar) {
+    let n = 0;
+    try {
+      for (const x of vai) {
+        await o.apagar(x);
+        n++;
+        if (n < vai.length) U.toast(`Excluindo… ${n} de ${vai.length}`);
+      }
+    } catch (e) {
+      console.warn("[Z7] exclusão em lote", e);
+      U.toast(`Parou em ${n} de ${vai.length}. Confira a internet e exclua os que faltam.`);
+      return n > 0;
+    }
+  } else
+    for (let i = 0; i < vai.length; i += 400) {
+      const b = FS.writeBatch(db);
+      vai.slice(i, i + 400).forEach(x => b.delete(FS.doc(db, col, x.id)));
+      await b.commit();
+    }
   U.toast(
     `${vai.length} excluído${vai.length === 1 ? "" : "s"}` +
       (presos.length ? ` · ${presos.length} protegido${presos.length === 1 ? "" : "s"} ficaram` : "")
@@ -72,7 +87,7 @@ export async function excluirEmMassa(C, col, itens, o = {}) {
 
 // Gerenciador do modo seleção de uma lista. Guarda o estado e entrega as peças prontas, para a tela usar pouquíssimas
 // linhas: botao() liga/desliga; paraLinha() vira o o.selecao da linhaGenerica; barra() desenha a barra no fim do desenho.
-// C = contexto; o = { col, box, protegido }. redesenhar = função que redesenha a lista da tela.
+// C = contexto; o = { col, box, protegido, apagar(item) }. redesenhar = função que redesenha a lista da tela.
 export function montarSelecao(C, o) {
   const sel = new Set();
   let modo = false,
@@ -82,7 +97,7 @@ export function montarSelecao(C, o) {
       return modo;
     },
     botao(redesenhar) {
-      return U.mkBtn("☑️ Selecionar p/ excluir", "", () => {
+      return U.mkBtn("🗑️ Excluir alunos em lote", "", () => {
         modo = !modo;
         sel.clear();
         redesenhar();
@@ -124,7 +139,7 @@ export function montarSelecao(C, o) {
           const marcados = [...sel].map(id => porId.get(id)).filter(Boolean);
           const col = typeof o.col === "function" ? o.col() : o.col;
           try {
-            if (await excluirEmMassa(C, col, marcados, { protegido: o.protegido })) {
+            if (await excluirEmMassa(C, col, marcados, { protegido: o.protegido, apagar: o.apagar })) {
               modo = false;
               sel.clear();
               redesenhar();

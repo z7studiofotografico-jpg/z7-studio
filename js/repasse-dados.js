@@ -1,10 +1,8 @@
-// PR: dados puros (sem tela): normalização, identificador do documento, leitura das linhas da planilha
+// PR: dados puros (sem tela): normalização, identificador do documento
 // e o que falta para um aluno entrar na fila. Testado em tests/repasse-dados.test.mjs.
 import { faseDe, atrasadoFase } from "./pr-fases.js";
 import * as U from "./util.js";
 import { title } from "./ui.js";
-import { codigoBusca, comAno, fmtCodigo } from "./aluno-id.js";
-import { nomeDoColegio, siglaDoColegio } from "./colegio-nome.js";
 
 export const norm = U.chave,
   slug = U.slug;
@@ -23,149 +21,9 @@ export function faltando(d) {
   return f;
 }
 
-export const MAPA = {
-  ESCOLAFAC: "escola",
-  ESCOLA: "escola",
-  CURSO: "curso",
-  TURMA: "turma",
-  STATUS: "status",
-  VENDEDOR: "vendedor",
-  ID: "codigo",
-  FORMANDO: "nome",
-  DATA: "data",
-  CELULAR1: "c1",
-  CEL1: "c1",
-  // planilhas antigas: TELEFONE 1 = aluno, TELEFONE 2 = mãe, TELEFONE 3 = pai, TELEFONE 4 = outro
-  TELEFONE1: "c1",
-  TEL1: "c1",
-  TELEFONE2: "c2",
-  TEL2: "c2",
-  TELEFONE3: "c3",
-  TEL3: "c3",
-  FOTOZOOM: "fotozoom",
-  MOTIVO: "motivo",
-  MOTIVOS: "motivo",
-  CEL2MAE: "c2",
-  CELMAE: "c2",
-  CELULARMAE: "c2",
-  TELMAE: "c2",
-  TELEFONEMAE: "c2",
-  CELPAI: "c3",
-  CELULARPAI: "c3",
-  TELPAI: "c3",
-  TELEFONEPAI: "c3",
-  RESPONSAVEL: "respNome",
-  REPONSAVEL: "respNome",
-  CELULAR2MAE: "c2",
-  CEL3PAI: "c3",
-  CELULAR3PAI: "c3",
-  TELEFONE4: "c4",
-  TEL4: "c4",
-  EMAIL: "email",
-  PAGAMENTO: "pagamento",
-  FOTOS: "fotos",
-  RUA: "rua",
-  ENDERECO: "rua",
-  N: "numero",
-  NO: "numero",
-  NUMERO: "numero",
-  COMPLEMENTO: "complemento",
-  BAIRRO: "bairro",
-  CIDADE: "cidade",
-  OBS: "obs",
-  OBSERVACAO: "obs",
-  OBSERVACOES: "obs"
-};
-export const hkey = h =>
-  String(h || "")
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "");
-
-export function parseTel(v, tipo) {
-  if (v == null || v === "") return null;
-  const raw = String(v);
-  let d = raw
-    .replace(/\D/g, "")
-    .replace(/^55(?=\d{10,11}$)/, "")
-    .replace(/^0(?=\d{10,11}$)/, "");
-  if (d.length < 10 || d.length > 11) return null;
-  const nm = (raw.match(/\(([^)]+)\)/) || [])[1] || raw.replace(/[\d()+\-./]/g, "").trim();
-  return { tipo, nome: nm && /\p{L}/u.test(nm) ? nm.trim() : "", tel: d };
-}
-export function parseData(v, X) {
-  if (!v) return "";
-  if (v instanceof Date && !isNaN(v)) return U.ds(v);
-  if (typeof v === "number") {
-    const p = X.SSF.parse_date_code(v);
-    return p ? `${p.y}-${U.pad(p.m)}-${U.pad(p.d)}` : "";
-  }
-  const m = String(v).match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
-  if (m) {
-    const y = m[3].length === 2 ? "20" + m[3] : m[3];
-    return `${y}-${U.pad(m[2])}-${U.pad(m[1])}`;
-  }
-  return "";
-}
 // Nome usado quando a planilha não traz o nome da mãe nem do pai (o contato existe, só não tem nome):
-// "Responsável do aluno Tamara Correa (cadastrado)"
-export const respCadastro = nome => `Responsável do aluno ${title(String(nome || "").trim())} (cadastrado)`;
+// "Responsável do aluno Fulana de Tal (cadastrado)"
 export const ehRespCadastro = n => /^Responsável do aluno .*\(cadastrado\)$/.test(String(n || ""));
-// anoFixo: o ano das fotos escolhido na importação (nas planilhas antigas a DATA é a da venda, não a do ensaio)
-// insts: o cadastro de Instituições ([{ nome, sigla }]); o colégio ganha o nome do cadastro e a sigla certa
-export function linhaParaDoc(r, X, anoFixo, insts) {
-  const dataEnsaio = parseData(r.data, X);
-  const ano = Number(anoFixo) || (dataEnsaio ? Number(dataEnsaio.slice(0, 4)) : null);
-  const contatos = [parseTel(r.c2, "Mãe"), parseTel(r.c3, "Pai"), parseTel(r.c1, "Formando"), parseTel(r.c4, "Telefone")].filter(Boolean);
-  const vistos = new Set();
-  const cs = contatos
-    .filter(c => !vistos.has(c.tel) && vistos.add(c.tel))
-    .map(c => ((c.tipo === "Mãe" || c.tipo === "Pai") && !c.nome ? Object.assign({}, c, { nome: respCadastro(r.nome) }) : c));
-  const s = v => (v == null ? "" : String(v).trim());
-  // linha com as colunas deslocadas (STATUS na coluna CURSO e o vendedor em STATUS): põe cada uma no lugar
-  const ehStatus = v => /VENDID|CA[IÍ]D|CANCEL|BRINDE|^-$/i.test(s(v));
-  if (!ehStatus(r.status) && ehStatus(r.curso) && s(r.curso) !== "-") r = Object.assign({}, r, { status: r.curso, curso: "" });
-  // o ano no fim do nome do colégio ("C. E PRESIDENTE DUTRA 2021") não faz parte do nome
-  r = Object.assign({}, r, { escola: s(r.escola).replace(/\s+20\d\d$/, ""), curso: s(r.curso) === "-" ? "" : r.curso });
-  // nome do colégio como veio (identifica a linha ao importar de novo) e o nome certo, do cadastro (09/11/2026)
-  const escolaOrig = s(r.escola);
-  const escola = nomeDoColegio(escolaOrig, insts);
-  // ID: o número da planilha com a sigla certa do colégio (21CIEP384-01, 26CENBJ-02). Vale para "2", "CNB-02",
-  // "EMCM 73"…: o número fica, a sigla é sempre a do colégio (a da planilha às vezes vinha sem o E de C.E./E.M.)
-  const cod = s(r.codigo);
-  const sig = siglaDoColegio(escolaOrig, insts);
-  const num = (cod.match(/^(?:\d{2})?[A-Za-z][A-Za-z0-9]*\s*-?\s*(\d{1,4})$/) || cod.match(/^(\d{1,4})$/) || [])[1];
-  const codigo = num && sig ? fmtCodigo(ano, sig, Number(num)) : cod ? comAno(cod, ano) : "";
-  const vazio = v => !s(v) || /^[-–.]+$/.test(s(v));
-  // (o código do FotoZoom não entra: a venda pelo FotoZoom é outro caminho)
-  const obs = [vazio(r.obs) ? "" : s(r.obs), vazio(r.motivo) ? "" : "Motivo: " + s(r.motivo)].filter(Boolean).join(" · ");
-  return {
-    nome: s(r.nome),
-    nomeBusca: norm(r.nome),
-    escola,
-    ...(escola !== escolaOrig ? { escolaOrig } : {}),
-    curso: s(r.curso),
-    turma: s(r.turma),
-    statusOrig: s(r.status),
-    vendedor: s(r.vendedor),
-    // ID da planilha: guarda como veio (identifica a linha ao importar de novo) e no formato com o ano (26CEPNCP-01)
-    codigoOrig: s(r.codigo),
-    codigo,
-    codigoBusca: codigo ? codigoBusca(codigo) : "",
-    dataEnsaio,
-    ano,
-    contatos: cs,
-    // sem telefone de mãe ou pai: o responsável fica como "do cadastro" (não trava a fila)
-    responsavel: cs.some(c => c.tipo !== "Formando" && c.nome) ? "" : s(r.respNome) ? title(s(r.respNome)) : respCadastro(r.nome),
-    telefones: cs.map(c => c.tel),
-    email: s(r.email).toLowerCase(),
-    pagamentoOrig: s(r.pagamento),
-    fotosOrig: s(r.fotos),
-    endereco: { rua: s(r.rua), numero: s(r.numero), complemento: s(r.complemento), bairro: s(r.bairro), cidade: s(r.cidade) },
-    obs
-  };
-}
 export function docId(d, i) {
   return [
     String(9999 - (d.ano || 0)).padStart(4, "0"),
@@ -195,12 +53,12 @@ export function historicoPlanilha(it) {
 export const nomeEtapaPR = e => (e === "INTERESSADO" ? "PROVÁVEL VENDA" : e || "");
 export function situacaoTxt(it, s) {
   const ABERTAS = ["SEPARADO", "CONTATADO", "INTERESSADO"];
-  const dia = d => (d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "");
+  const dia = d => U.fmtDate(String(d || "").slice(0, 10));
   const r = it.retorno;
   // (28/11/2026) etapas da equipe (pr-fases.js): o próximo passo de cada uma
   const f = faseDe(it);
   if (f === "retorno" && r && r.data && r.hora)
-    return `${s === "late" ? "⚠️ " : ""}📅 ${dia(it.followup || r.data)}/${(it.followup || r.data).slice(0, 4)} às ${r.hora} – entrar em contato com ${r.com || "o cliente"}${r.motivo ? " · " + r.motivo : ""}`;
+    return `${s === "late" ? "⚠️ " : ""}📅 ${U.fmtDiaMes(it.followup || r.data)}/${(it.followup || r.data).slice(0, 4)} às ${r.hora} – entrar em contato com ${r.com || "o cliente"}${r.motivo ? " · " + r.motivo : ""}`;
   if (f === "retorno")
     return it.followup ? `${s === "late" ? "⚠️ Passou da data: " : "📅 Retorno "}${dia(it.followup)}` : "⚠️ Sem data: marque o retorno";
   if (f === "interessados")
@@ -256,7 +114,7 @@ export function prazoEntrega(it, hoje) {
   const fimMs = d(it.pagoEm) + PRAZO_DIAS * 864e5;
   const fim = new Date(fimMs).toISOString().slice(0, 10);
   const falta = Math.round((fimMs - d(hoje)) / 864e5);
-  const dm = fim.slice(8, 10) + "/" + fim.slice(5, 7);
+  const dm = U.fmtDate(fim);
   const cor = falta <= 0 ? "vermelho" : falta <= 3 ? "amarelo" : "verde";
   const texto =
     falta < 0

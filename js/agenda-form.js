@@ -6,6 +6,7 @@ import { nomeEvento } from "./instituicoes.js";
 import * as U from "./util.js";
 import { TIPOS_ENSAIO, diaTxt, min, fimDe, conflitosEm, resumoDiaEm, tipoDoLead } from "./agenda-tempo.js";
 import { excluir } from "./confirmar.js";
+import { darCodigoAgenda, tipoIdEnsaio } from "./ensaio-id.js";
 let C, FS, db, colE, estado;
 // estado() → { ensaios, items, comps } da agenda aberta (para avisar de horário que bate)
 export function initForm(ctx, estadoAtual) {
@@ -41,7 +42,7 @@ async function carregarLeads() {
 }
 export function openEnsaio(x, pre) {
   pre = pre || {};
-  sheet(x ? "Editar ensaio" : "Marcar ensaio no estúdio", (p, close) => {
+  sheet(x ? "Editar ensaio" + (x.codigo ? " · " + x.codigo : "") : "Marcar ensaio", (p, close) => {
     const nome = el("input");
     nome.required = true;
     nome.maxLength = 120;
@@ -56,7 +57,7 @@ export function openEnsaio(x, pre) {
     tel.placeholder = "(21) 9…";
     tel.value = x ? x.tel || "" : pre.tel || "";
     let leadId = x ? x.leadId || "" : pre.leadId || "";
-    let codigo = x ? x.codigo || "" : pre.codigo || ""; // ID do ensaio fechado no Funil (26EST-00001)
+    let codigo = x ? x.codigo || "" : pre.codigo || ""; // ID do ensaio (001-EST-26); sem ID, ganha ao salvar
     const r1 = el("div", "row2");
     r1.append(field("Cliente", nome), field("WhatsApp", tel));
     p.append(r1, dl);
@@ -87,6 +88,7 @@ export function openEnsaio(x, pre) {
       if (!tel.value && l.telefone) tel.value = l.telefone;
       const t = tipoDoLead(l.servico);
       if (t && !tipo.value) tipo.value = t;
+      if (tipoIdEnsaio(l.servico) === "EXT") local.value = "externo";
     });
     const tipo = el("select");
     {
@@ -101,6 +103,16 @@ export function openEnsaio(x, pre) {
     });
     tipo.required = true;
     tipo.value = x ? x.tipo || "" : pre.tipo || tipoDoLead(pre.servico) || "";
+    const local = el("select");
+    [
+      ["estudio", "No estúdio"],
+      ["externo", "Externo (fora do estúdio)"]
+    ].forEach(([v, t]) => {
+      const o = el("option", null, t);
+      o.value = v;
+      local.append(o);
+    });
+    local.value = (x ? x.local === "externo" : tipoIdEnsaio(pre.servico) === "EXT") ? "externo" : "estudio";
     const dur = el("select");
     DURACOES.forEach(([m, t]) => {
       const o = el("option", null, t);
@@ -109,8 +121,8 @@ export function openEnsaio(x, pre) {
     });
     dur.value = String(x ? x.duracao || 60 : 60);
     const r2 = el("div", "row2");
-    r2.append(field("Tipo de ensaio", tipo), field("Duração", dur));
-    p.append(r2);
+    r2.append(field("Tipo de ensaio", tipo), field("Onde vai ser", local));
+    p.append(r2, field("Duração", dur));
     const data = el("input");
     data.type = "date";
     data.required = true; // (11/11/2026: aceita data que já passou, para lançar depois)
@@ -254,6 +266,7 @@ export function openEnsaio(x, pre) {
         cliente: nome.value.trim(),
         tel: tel.value.trim(),
         tipo: tipo.value,
+        local: local.value,
         duracao: Number(dur.value),
         data: data.value,
         hora: hora.value,
@@ -261,7 +274,7 @@ export function openEnsaio(x, pre) {
         status,
         conflito: motivos.join(" · "),
         leadId,
-        codigo,
+        codigo: codigo || (x && x.codigo) || "",
         sinalPago: sinC.checked,
         sinalValor: lerReais(sinV.value),
         valor: lerReais(tot.value),
@@ -269,16 +282,20 @@ export function openEnsaio(x, pre) {
       };
       if (mudouDia) body.lembrado = false;
       try {
+        let id = x && x.id;
         if (x) await FS.updateDoc(FS.doc(db, "ensaios", x.id), body);
         else
-          await FS.addDoc(
-            colE,
-            Object.assign(body, { marcadoPor: C.me || "", marcadoEmail: C.email || "", criadoEm: new Date().toISOString() })
-          );
+          id = (
+            await FS.addDoc(
+              colE,
+              Object.assign(body, { marcadoPor: C.me || "", marcadoEmail: C.email || "", criadoEm: new Date().toISOString() })
+            )
+          ).id;
+        const cod = await darCodigoAgenda(FS, db, id, estado().ensaios);
         U.toast(
           status === "analisar"
             ? "Marcado. A Luciana vai analisar, porque o dia já tem: " + motivos.join(", ")
-            : `Ensaio marcado: ${diaTxt(data.value)} às ${hora.value} ✅`
+            : `Ensaio marcado: ${diaTxt(data.value)} às ${hora.value} ✅${cod ? " · ID " + cod : ""}`
         );
         close();
       } catch (e) {

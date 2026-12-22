@@ -7,27 +7,14 @@ import { el, sheet, title } from "./ui.js";
 import * as U from "./util.js";
 import { prep, marca } from "./mockup.js";
 import { reduzir, desenharFolha } from "./previa.js";
-import { pastaDoColegio, nomeArquivoAluno, ehPastaAno, lerNomeAluno } from "./drive-fotos.js";
+import { nomeArquivoAluno, lerNomeAluno } from "./drive-fotos.js";
 import { esquecerListas } from "./fotos-aluno.js";
-import { enviarParaSite, fotosDoAlunoNoSite, apagarDoSite, esquecerSite } from "./site-previas.js";
+import { enviarParaSite, listaDoSite, fotosDoAlunoNoSite, apagarDoSite, tirarFotoDoSite, esquecerSite } from "./site-previas.js";
 
 const MAX_FOTOS = 250,
   POR_PAGINA = 30,
   FOTO = /\.(jpe?g|png|webp)$/i;
 const jpg = cv => new Promise(res => cv.toBlob(res, "image/jpeg", 0.72));
-
-// a pasta do colégio no Drive (a mesma que o "🖼️ Fotos do aluno" lê); se não existir, cria
-// "Prévias - ANO - COLÉGIO" dentro da pasta do ano ("Prévias 2026"), se houver, ou na pasta das prévias
-export async function pastaParaGravar(D, raiz, it) {
-  let colegios = await D.pastasColegios(raiz);
-  if (!colegios.length) colegios = [{ id: raiz, name: await D.nomeDe(raiz) }];
-  const achada = pastaDoColegio(colegios, it);
-  if (achada) return { pasta: achada, criada: false };
-  const doRaiz = (await D.listar(raiz)).filter(f => f.mimeType === "application/vnd.google-apps.folder");
-  const doAno = doRaiz.find(f => ehPastaAno(f.name) && (!it.ano || new RegExp("\\b" + it.ano + "\\b").test(f.name)));
-  const nome = ["Prévias", it.ano, String(it.escola || "Colégio").trim()].filter(Boolean).join(" - ");
-  return { pasta: await D.criarPasta(doAno ? doAno.id : raiz, nome.replace(/[\\/]+/g, " ")), criada: true };
-}
 
 // o: { aoGravar() quando a prévia está no site (ex.: marcar na lista), verFotos() para o botão "Ver as fotos" }
 export function enviarFotoAluno(C, it, o = {}) {
@@ -41,7 +28,7 @@ export function enviarFotoAluno(C, it, o = {}) {
         "p",
         "hint",
         `Escolha as fotos de ${title(it.nome || "")} no computador (pode marcar várias de uma vez ou escolher a pasta do aluno). ` +
-          "O app faz a prévia com marca d'água, igual à do gerador de prévias, e grava no site do Z7. As fotos originais não mudam."
+          "O app põe a marca d'água e grava no site. Se o aluno já tem fotos, as novas se somam às que estão lá."
       ),
       el("p", "hint", `${it.escola}${it.ano ? " · " + it.ano : ""}${it.codigo ? " · " + it.codigo : ""}`)
     );
@@ -109,20 +96,21 @@ export function enviarFotoAluno(C, it, o = {}) {
       bGravar.hidden = false;
     }
 
-    let comecou = false;
+    let comecou = false,
+      somando = false,
+      novas = [];
     async function gravar() {
-      comecou = false;
+      comecou = somando = false;
+      novas = [];
       bGravar.disabled = bFotos.disabled = bPasta.disabled = true;
       try {
         info.textContent = "Conferindo o site…";
         esquecerSite();
-        // não grava duas vezes: se a prévia já está no site, só avisa
-        if (await fotosDoAlunoNoSite(C, it)) {
-          info.textContent = `${title(it.nome || "")} já tem prévia no site. Nada foi gravado.`;
-          esquecerListas();
-          if (o.aoGravar) o.aoGravar();
-          return;
-        }
+        // (22/12/2026) já tem fotos no site: as novas se somam (excluiu uma errada e mandou a certa). A folha antiga
+        // sai, porque não mostraria as novas; o app faz a folha com todas na hora de enviar
+        await listaDoSite(C, it.ano, it.escola); // sem resposta do site, para aqui (não mexe no que já está lá)
+        const antes = await fotosDoAlunoNoSite(C, it);
+        somando = !!antes;
         await prep();
         const nome = nomeArquivoAluno(it);
         const cod = lerNomeAluno(nome).cod;
@@ -131,7 +119,7 @@ export function enviarFotoAluno(C, it, o = {}) {
           escola: [cod, it.escola, it.ano].filter(Boolean).join(" · "),
           fotos
         };
-        const paginas = Math.ceil(fotos.length / POR_PAGINA);
+        const paginas = somando ? 0 : Math.ceil(fotos.length / POR_PAGINA);
         const total = fotos.length + paginas;
         let feitos = 0;
         barra.hidden = false;
@@ -150,16 +138,17 @@ export function enviarFotoAluno(C, it, o = {}) {
           const x = c.getContext("2d");
           x.drawImage(f, 0, 0);
           marca(x, 0, 0, c.width, c.height);
-          await enviarParaSite(C, it, await jpg(c), "foto");
+          novas.push(await enviarParaSite(C, it, await jpg(c), "foto", somando ? 0 : k + 1));
           passo("foto " + (k + 1));
         }
         // 2) a folha com todas as fotos (a que vai pelo WhatsApp)
         for (let pg = 0; pg < paginas; pg++) {
           const cv = document.createElement("canvas");
           desenharFolha(cv, st, pg);
-          await enviarParaSite(C, it, await jpg(cv), "folha");
+          await enviarParaSite(C, it, await jpg(cv), "folha", pg + 1);
           passo("folha");
         }
+        if (somando) for (const f of antes.folhas) await tirarFotoDoSite(C, it, f.id);
         esquecerSite();
         esquecerListas();
         barra.hidden = true;
@@ -183,7 +172,9 @@ export function enviarFotoAluno(C, it, o = {}) {
         barra.hidden = true;
         console.warn("[Z7] enviar foto", e);
         // não deixa prévia pela metade no site (senão o aluno pareceria ter foto): apaga o que já foi
-        if (comecou) await apagarDoSite(C, it).catch(() => {});
+        // (somando às que já estavam: tira só as novas)
+        if (somando) for (const u of novas) await tirarFotoDoSite(C, it, u).catch(() => {});
+        else if (comecou) await apagarDoSite(C, it).catch(() => {});
         esquecerListas();
         info.className = "wait";
         info.textContent = (e && e.message) || "Não consegui gravar no site agora. Verifique a internet e tente de novo.";

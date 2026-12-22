@@ -150,6 +150,20 @@ async function atualizarMeta(C, colNome, menos) {
   const m = (await C.FS.getDoc(ref)).data() || {};
   await C.FS.setDoc(ref, Object.assign({}, m, metaMenos(m, menos)));
 }
+// (22/12/2026) aluno apagado: as fotos da prévia e o link saem do site também. Se outro cadastro usa o mesmo ID (o
+// mesmo aluno repetido, ou o PR e a Formatura), as fotos ficam, porque são dele também
+async function apagarFotosDoAluno(C, it) {
+  const { FS, db } = C;
+  const campo = it.codigo ? "codigo" : "nomeBusca";
+  if (it[campo])
+    for (const c of ["repasse", "formaturaAlunos"]) {
+      const s = await FS.getDocs(FS.query(FS.collection(db, c), FS.where(campo, "==", it[campo]), FS.limit(1)));
+      if (!s.empty) return;
+    }
+  const { fotosDoAlunoNoSite, apagarDoSite } = await import("./site-previas.js");
+  if (await fotosDoAlunoNoSite(C, it)) await apagarDoSite(C, it);
+  if (it.linkPrevia) await FS.deleteDoc(FS.doc(db, "previasSite", it.linkPrevia));
+}
 // apaga UM aluno (o 🗑️ do cartão) e já tira ele da lista de colégios; no PR, tira também os telefones do índice
 export async function apagarAluno(C, colNome, it) {
   const { FS, db } = C;
@@ -160,6 +174,7 @@ export async function apagarAluno(C, colNome, it) {
   }
   b.delete(FS.doc(db, colNome, it.id));
   await b.commit();
+  if (C.isAdmin) await apagarFotosDoAluno(C, it).catch(e => console.warn("[Z7] fotos do aluno apagado", e));
   await atualizarMeta(C, colNome, [{ escola: it.escola, ano: it.ano }]).catch(e => console.warn("[Z7] lista de colégios", e));
 }
 // apaga TODOS os alunos de um colégio e ano (importou o ano errado, turma duplicada…)
@@ -209,43 +224,6 @@ export async function excluirColegio(C, { de, colNome, aoTerminar }) {
   if (aoTerminar) aoTerminar();
   return true;
 }
-// confere cada colégio e ano da lista contando os alunos de verdade (tira os que não têm mais ninguém)
-export async function acertarLista(C, { colNome, aoTerminar }) {
-  const { FS, db } = C;
-  const ref = FS.doc(db, "config", META_DE[colNome]);
-  const m = (await FS.getDoc(ref)).data() || {};
-  const col = FS.collection(db, colNome);
-  const escolasAno = {};
-  let mudou = 0;
-  // (26/11/2026) também acha os colégios que ainda não estavam na lista (alunos incluídos sem a planilha)
-  const todos = await FS.getDocs(col);
-  const achados = new Set();
-  todos.forEach(d => {
-    const x = d.data();
-    if (x.escola && x.ano) achados.add(x.escola + "|" + x.ano);
-  });
-  for (const k of new Set([...Object.keys(m.escolasAno || {}), ...achados])) {
-    const i = k.lastIndexOf("|");
-    const escola = k.slice(0, i),
-      ano = Number(k.slice(i + 1));
-    const n = (await FS.getCountFromServer(FS.query(col, FS.where("escola", "==", escola), FS.where("ano", "==", ano)))).data().count;
-    if (n !== Number(m.escolasAno[k])) mudou++;
-    if (n) escolasAno[k] = n;
-  }
-  const escolas = {},
-    anos = {};
-  Object.entries(escolasAno).forEach(([k, n]) => {
-    const i = k.lastIndexOf("|");
-    escolas[k.slice(0, i)] = (escolas[k.slice(0, i)] || 0) + n;
-    anos[k.slice(i + 1)] = (anos[k.slice(i + 1)] || 0) + n;
-  });
-  await FS.setDoc(ref, Object.assign({}, m, { escolas, anos, escolasAno }));
-  U.toast(
-    mudou ? `Lista acertada: ${mudou} colégio${mudou > 1 ? "s" : ""} corrigido${mudou > 1 ? "s" : ""} ✅` : "A lista já estava certa ✅"
-  );
-  if (aoTerminar) aoTerminar();
-}
-
 // Renomear um colégio (escola+ano) para o nome certo, movendo os alunos e acertando a lista. Reaproveita o mesmo
 // caminho do "juntar": se o nome certo já existir naquele ano, os alunos se somam a ele; senão, só troca o nome.
 // Usado pela padronização em lote (Painel do colégio). Devolve a quantidade de alunos movidos.

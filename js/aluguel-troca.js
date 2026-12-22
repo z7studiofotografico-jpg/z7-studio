@@ -1,6 +1,7 @@
 // Aluguel de becas · troca de tamanho quando acaba o estoque (24/11/2026). O estoque é o limite: o aluno não
 // reserva um tamanho que não tem livre no dia. Em vez de só travar, o sistema sugere o tamanho mais perto que tem
 // livre na mesma beca (primeiro o maior, que serve; depois o menor) e troca com um toque, anotando no histórico.
+import * as U from "./util.js";
 import { TAMANHOS, semTamanho } from "./becas-estoque.js";
 
 const ORDEM = TAMANHOS.map(([t]) => t);
@@ -31,6 +32,6 @@ export function problemaCadastro(a, faltaNoDia) {
   if (!a.becaTipo || (!a.tamanho && !semTamanho(a.becaTipo))) return "⚠️ Falta o tipo e o tamanho da beca: toque em Editar";
   if (!(a.pacote || []).length && !Number(a.valor)) return "⚠️ Sem kit: coloque o kit ou marque Não vai participar";
   const { dia, falta } = faltaNoDia(a);
-  if (falta.length) return `⚠️ Sem ${falta.join(", ")} livre no dia ${dia.slice(8, 10)}/${dia.slice(5, 7)}: Avançar sugere outro tamanho`;
+  if (falta.length) return `⚠️ Sem ${falta.join(", ")} livre no dia ${U.fmtDate(dia)}: Avançar sugere outro tamanho`;
   return "";
 }

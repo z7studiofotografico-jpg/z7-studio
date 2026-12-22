@@ -115,6 +115,31 @@ export const emAberto = f => reais(centavos(f.valor) - centavos(recebido(f)));
 // boletos de novembro e dezembro do Cora e ficou devendo julho a outubro): vencs[0] = 1ª paga, e assim por diante
 export const vencDa = (f, n) =>
   Array.isArray(f.vencs) && f.vencs[n - 1] ? f.vencs[n - 1] : f.primeiroVenc ? somaMeses(f.primeiroVenc, n - 1) : "";
+// (22/12/2026) os vencimentos de todas as parcelas, na ordem em que a família paga
+export const vencsDe = f => (f.primeiroVenc ? Array.from({ length: nParcelas(f) }, (_, i) => vencDa(f, i + 1)) : []);
+// o número da parcela no carnê (pelo mês): quem pagou junho antes de março deve a parcela de março, não "a próxima"
+export function numeroDa(f, n) {
+  if (!Array.isArray(f.vencs) || !f.primeiroVenc) return n;
+  const v = vencDa(f, n);
+  return vencsDe(f).filter(x => x < v).length + 1;
+}
+// a nova ordem quando a família paga estes meses antes dos outros: as já pagas, estas e o resto por data. null se
+// algum deles não está em aberto
+export function vencsPagando(f, meses) {
+  const p = pagasDe(f),
+    todos = vencsDe(f),
+    livres = todos.slice(p);
+  if (!meses.length || new Set(meses).size !== meses.length || !meses.every(v => livres.includes(v))) return null;
+  return [...todos.slice(0, p), ...meses.slice().sort(), ...livres.filter(v => !meses.includes(v)).sort()];
+}
+// mudou o 1º vencimento ou o número de parcelas de quem pagou fora de ordem: as pagas continuam sendo as mesmas do carnê
+export function vencsAoMudar(f, primeiroVenc, parcelas) {
+  if (!Array.isArray(f.vencs) || !primeiroVenc) return null;
+  const pagas = Array.from({ length: pagasDe(f) }, (_, i) => numeroDa(f, i + 1));
+  if (pagas.some(n => n > parcelas)) return null;
+  const nums = [...pagas, ...Array.from({ length: parcelas }, (_, i) => i + 1).filter(n => !pagas.includes(n))];
+  return nums.map(n => somaMeses(primeiroVenc, n - 1));
+}
 // Quantas parcelas já venceram (vencimento ANTES de hoje; no dia do vencimento ainda não está atrasada)
 export function esperadas(f, hoje) {
   if (!f.primeiroVenc) return 0;

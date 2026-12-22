@@ -3,7 +3,6 @@
 import { buscarDoServidor } from "./funil-busca.js";
 import { avisoErro, emPartes, norm, clicavel, emBlocos } from "./ui.js";
 import { linhaGenerica } from "./lista-compacta.js";
-import { botaoPlanilha, CAMPOS_LEADS } from "./planilha-backup.js";
 import { campoReais, centavos, reais } from "./regras.js";
 import { nextStep } from "./funil-mensagens.js";
 import * as U from "./util.js";
@@ -677,16 +676,7 @@ function ligar() {
     at.textContent = "🔄 Atualizar";
     at.title = "Busca os leads novos agora (sozinho, o Funil busca às 8h, 12h e 16h)";
     at.onclick = () => (buscarLeads ? buscarLeads(true) : null);
-    $("btnNew").before(
-      at,
-      b,
-      botaoPlanilha(
-        "funil",
-        () => leads,
-        CAMPOS_LEADS,
-        e => C.handleErr(e)
-      )
-    );
+    $("btnNew").before(at, b);
   }
   $("btnCancel").onclick = closeForm;
   $("sheet").addEventListener("click", e => {
@@ -765,7 +755,7 @@ function ligar() {
         idSalvo = (await addDoc(collection(db, "leads"), body)).id;
       }
       closeForm();
-      // venda fechada de ensaio ganha o ID (26EST-00001); sem internet, o app dá o ID depois
+      // venda fechada de ensaio ganha o ID (001-EST-26); sem internet, o app dá o ID depois
       const cod =
         etapa === "FECHADO" && precisaCodigo(Object.assign({}, antes, body)) ? await darCodigoEnsaio(C.FS, db, idSalvo, leads) : "";
       toast(etapa === "FECHADO" ? "Venda registrada 🎉" + (cod ? " · ID " + cod : "") : "Lead salvo");
@@ -788,7 +778,7 @@ function relatorioFunil() {
   const fechados = leads.filter(l => l.etapa === "FECHADO" && (l.fechadoEm || "").slice(0, 7) === ym);
   const conferidos = fechados.filter(l => l.conferido !== false);
   const soma = lst => money(reais(lst.reduce((a, l) => a + centavos(l.valor), 0)));
-  const dataBR = d => (d ? U.fmtDate(d) + "/" + d.slice(0, 4) : "");
+  const dataBR = d => (d ? U.fmtDiaMes(d) + "/" + d.slice(0, 4) : "");
   return {
     titulo: "Funil de vendas",
     subtitulo: C.isAdmin ? "Todos os leads" : "Leads livres e os seus",

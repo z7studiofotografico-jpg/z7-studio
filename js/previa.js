@@ -7,7 +7,7 @@ import { noComputador, abrirWhatsAppWeb } from "./enviar-computador.js";
 import { cover, marca, prep, logoAtual } from "./mockup.js";
 import { msgPrevia } from "./mensagens.js";
 
-const POR_PAGINA = 30,
+export const POR_PAGINA = 30,
   COLS = 5,
   LADO = 640, // fotos reduzidas para no máximo 640 px (pouca memória, mesmo com 70 fotos)
   MAX_FOTOS = 90; // acima disso o celular pode ficar sem memória
@@ -129,7 +129,7 @@ export function desenharFolha(cv, st, pagina) {
     ctx.textBaseline = "middle";
     ctx.fillText(n, x + 26, y + 27);
   });
-  marca(ctx, 0, 150, W, H - 150 - 70, !!st.marcaForte);
+  if (!st.semMarca) marca(ctx, 0, 150, W, H - 150 - 70, !!st.marcaForte);
   // nome embaixo de cada foto (folha de uma turma), por cima da marca para ficar legível
   if (st.legendas)
     fotos.forEach((f, i) => {
