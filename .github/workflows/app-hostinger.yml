@@ -40,6 +40,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           for u in teste=https://z7studio.com.br/app-teste/ atual=https://app.z7studio.com.br/; do
-            google-chrome --headless=new --no-sandbox --user-data-dir=/tmp/${u%%=*} --window-size=500,900 --virtual-time-budget=15000 --enable-logging=stderr --screenshot=${u%%=*}.png "${u#*=}" 2>&1 | grep CONSOLE | sed "s/^/${u%%=*}: /" || true
+            google-chrome --headless=new --no-sandbox --user-data-dir=/tmp/${u%%=*} --window-size=500,900 --timeout=12000 --enable-logging=stderr --screenshot=${u%%=*}.png "${u#*=}" 2>&1 | grep -E 'CONSOLE|ERROR:net|ERR_' | sed "s/^/${u%%=*}: /" || true
             echo "FOTO ${u%%=*} $(base64 -w0 ${u%%=*}.png)"
           done
