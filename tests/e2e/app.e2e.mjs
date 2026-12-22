@@ -7321,7 +7321,7 @@ await cenario("Venda Antecipada · Pix, Boleto e Cartão pelo Inter (03/12/2026)
 });
 
 await cenario("Venda Antecipada · cobrar o aluno, a mãe e o pai (22/12/2026)", async () => {
-  const f = Object.assign({}, base["formandos/f1"], { nome: "JOANA EXEMPLO", tel: "21900000001", kit: "Kit 02", valor: 369, parcelas: 9 });
+  const f = Object.assign({}, base["formandos/f1"], { nome: "JOANA EXEMPLO", codigo: "26ALF-07", tel: "21900000001", kit: "Kit 02", valor: 369, parcelas: 9 });
   const { pg, erros, store } = await abrir(ADRIANO, migrar(Object.assign({}, base, { "formandos/f1": f })));
   await ir(pg, "#formaturas");
   await calmo(pg);
@@ -7367,7 +7367,12 @@ await cenario("Venda Antecipada · cobrar o aluno, a mãe e o pai (22/12/2026)",
     /Sem cobrança nesta parcela/.test(await item.locator(".cobrar-quem .entrega-q", { hasText: "Aluno" }).textContent()),
     "o aluno continua sem cobrança"
   );
-  if (process.env.FOTOS) await item.screenshot({ path: process.env.FOTOS + "/va-cobrar.png" });
+  ok(/26ALF-07/.test(await item.locator(".lc-linha").textContent()), "o ID do aluno aparece em cima do nome");
+  ok(/Faltam 8 parcelas de 9/.test(await item.locator(".faltam-parcelas").textContent()), "o cartão diz quantas parcelas faltam");
+  if (process.env.FOTOS) {
+    await pg.addStyleTag({ content: "#toast{display:none!important}" });
+    await item.screenshot({ path: process.env.FOTOS + "/va-cobrar.png" });
+  }
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 

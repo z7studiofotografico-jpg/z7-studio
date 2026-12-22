@@ -4,7 +4,7 @@ import { el, title, sheet } from "./ui.js";
 import * as U from "./util.js";
 import { fmtTel, normTel, EMPRESA_PADRAO, FRENTES } from "./numeros.js";
 import { pessoasDoAluno, soTel } from "./entrega-pessoas.js";
-import { pagasDe, vencDa } from "./regras.js";
+import { pagasDe, nParcelas, vencDa, emAberto, esperadas, brl } from "./regras.js";
 
 const dia = d =>
   String(d || "")
@@ -52,6 +52,17 @@ export function statusCobranca(f, p) {
   return antigo ? `Lembrete em ${dia(antigo.em)}, sem registro de quem recebeu` : "Sem cobrança nesta parcela";
 }
 const aviso = p => (p.empresa ? "⚠️ Este é um número do estúdio. Confira o cadastro." : "");
+
+// quantas parcelas faltam, logo acima dos botões de pagamento (22/12/2026, pedido do Adriano)
+export function textoFaltam(f, hoje) {
+  const n = nParcelas(f) - pagasDe(f),
+    atrasadas = Math.max(0, esperadas(f, hoje) - pagasDe(f));
+  return (
+    `${n > 1 ? `Faltam ${n} parcelas` : "Falta 1 parcela"} de ${nParcelas(f)} · ${brl(emAberto(f))}` +
+    (atrasadas ? ` · ${atrasadas} atrasada${atrasadas > 1 ? "s" : ""}` : "")
+  );
+}
+export const linhaFaltam = (f, hoje) => el("div", "faltam-parcelas", textoFaltam(f, hoje));
 
 // a lista "Quem cobrar" do cartão; cobrar(p) abre o WhatsApp
 export function caixaCobrar(f, quem, forte, rotBotao, cobrar) {

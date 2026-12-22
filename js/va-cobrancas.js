@@ -7,7 +7,7 @@ import { brl, pagasDe, nParcelas, valorParcela, esperadas, ehKit01, quitado, ven
 import { etapaHoje, filtroLembretes } from "./va-regua.js";
 import { linhaGenerica } from "./lista-compacta.js";
 import { el, title } from "./ui.js";
-import { quemCobrar, caixaCobrar } from "./va-quem.js";
+import { quemCobrar, caixaCobrar, linhaFaltam } from "./va-quem.js";
 import * as U from "./util.js";
 
 let busca = "",
@@ -138,7 +138,7 @@ function linha(f, venc, hoje, o) {
   return linhaGenerica({
     id: "cob-" + f.id,
     cor: at ? "vermelho" : q0 ? "azul" : "cinza",
-    idAluno: f.codigo,
+    idAluno: f.codigo || "SEM ID",
     titulo: title(f.nome),
     sub: [title(f.instNome), f.sala || f.serie, kit].filter(Boolean).join(" · "),
     passo: q0
@@ -204,6 +204,7 @@ function cartao(f, venc, et, at, o) {
   // (08/12/2026) editar o aluno direto do card (kit, turma, telefone, valor, parcelas, situação…)
   if (o.editar) act.append(U.mkBtn("✏️ Editar", "", () => o.editar(f)));
   if (inst) act.append(U.mkBtn("Ver turma", "", () => o.abrirTurma(inst)));
+  if (!quitado(f)) e.append(linhaFaltam(f, U.todayStr()));
   e.append(act);
   return e;
 }

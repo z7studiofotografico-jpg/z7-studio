@@ -44,7 +44,7 @@ import { ordemCodigo, avisoTel, telRelatorio, contatoRel } from "./aluno-id.js";
 import { abrirRelatorio } from "./relatorio.js";
 import { formFormando } from "./turma-formando.js";
 import { cobrancaAtual, textoPagarInter, aberta, dividirValor, refParcelas } from "./inter-regras.js";
-import { quemCobrar, caixaCobrar, escolherQuem, deQuem } from "./va-quem.js";
+import { quemCobrar, caixaCobrar, linhaFaltam, escolherQuem, deQuem } from "./va-quem.js";
 import { montarSelecao } from "./selecao-massa.js";
 let C,
   FS,
@@ -677,6 +677,7 @@ function card(T, f, candSet) {
       )
     );
   act.append(U.mkBtn("Editar", "", () => abrirFormando(T, f)));
+  if (comprou && !q0) e.append(linhaFaltam(f, hoje()));
   e.append(act);
   return e;
 }

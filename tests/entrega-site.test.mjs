@@ -253,3 +253,17 @@ test("Central: trocou o telefone da mãe, que era o principal do cadastro: o pri
   const p = patchContatos("formandos", doc, a, Object.assign({}, a, { mae: { nome: "M", tel: "21900000022" } }));
   assert.equal(p.tel, "21900000022");
 });
+
+import { textoFaltam } from "../js/va-quem.js";
+test("Venda Antecipada: quantas parcelas faltam", () => {
+  const f = {
+    valor: 90,
+    parcelas: 9,
+    primeiroVenc: "2026-11-05",
+    status: "ativo",
+    pagamentos: [{ data: "2026-11-05", valor: 10 }],
+    pagas: 1
+  };
+  assert.match(textoFaltam(f, "2026-12-22"), /^Faltam 8 parcelas de 9 · R\$\s80,00 · 1 atrasada$/);
+  assert.match(textoFaltam(Object.assign({}, f, { parcelas: 2, valor: 20 }), "2026-11-20"), /^Falta 1 parcela de 2 · R\$\s10,00$/);
+});

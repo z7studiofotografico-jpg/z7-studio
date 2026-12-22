@@ -1137,6 +1137,11 @@ th {
   cursor: pointer;
   font-weight: 600;
 }
+.faltam-parcelas {
+  font-weight: 700;
+  font-size: 1.05rem;
+  margin: 10px 0 2px;
+}
 .cobrar-quem {
   margin: 10px 0;
 }
