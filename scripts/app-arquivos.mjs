@@ -31,6 +31,7 @@ export function mudancas(antes, agora) {
   };
 }
 
+// no-transform: pede à rede da Hostinger para não recomprimir as imagens (ícones e amostras)
 export function htaccess(pasta) {
   return `# Gerado por scripts/app-arquivos.mjs (não editar aqui)
 DirectoryIndex index.html
@@ -50,9 +51,9 @@ AddDefaultCharset utf-8
 </FilesMatch>
 <IfModule mod_headers.c>
   Header set Access-Control-Allow-Origin "*"
-  Header set Cache-Control "no-cache"
+  Header set Cache-Control "no-cache, no-transform"
   <FilesMatch "\\.(onnx|mp4)$">
-    Header set Cache-Control "public, max-age=2592000"
+    Header set Cache-Control "public, max-age=2592000, no-transform"
   </FilesMatch>
 ${pasta === "app-teste" ? '  Header set X-Robots-Tag "noindex, nofollow"\n' : ""}</IfModule>
 `;

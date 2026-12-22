@@ -37,9 +37,11 @@ jobs:
       - name: Conferir se a cópia é igual e se abre
         run: node scripts/conferir-app.mjs https://z7studio.com.br/app-teste/
       - name: Foto da tela
+        if: ${{ !cancelled() }}
         run: |
           google-chrome --headless=new --no-sandbox --window-size=420,900 --virtual-time-budget=15000 --screenshot=tela.png https://z7studio.com.br/app-teste/
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
           name: tela-teste
           path: tela.png
