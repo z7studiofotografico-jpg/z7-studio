@@ -5,6 +5,11 @@ on:
     # a cada 10 minutos: a parcela paga no Inter vira paga no app mesmo com o app fechado
     - cron: "*/10 * * * *"
   workflow_dispatch:
+    inputs:
+      motivo:
+        description: "O site preenche com 'pagamento' quando o dinheiro acabou de chegar. Rodando à mão, deixe vazio."
+        required: false
+        default: ""
 
 concurrency:
   group: inter-cobrancas
@@ -27,7 +32,9 @@ jobs:
         run: node inter-cobrancas.mjs
         env:
           # rodado à mão (botão "Run workflow"), faz a varredura completa na hora
-          VARRER: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+          VARRER: ${{ github.event_name == 'workflow_dispatch' && inputs.motivo != 'pagamento' && '1' || '' }}
+          # chamado pelo site porque um pagamento chegou: só dá a baixa (gasta poucas leituras do banco)
+          SO_BAIXA: ${{ inputs.motivo == 'pagamento' && '1' || '' }}
           INTER_AMBIENTE: prod
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           APP_URL: ${{ vars.APP_URL }}

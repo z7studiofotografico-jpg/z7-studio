@@ -47,6 +47,8 @@ const db = getFirestore();
 const cfgRef = db.collection("config").doc("inter");
 const cfg = (await cfgRef.get()).data() || {};
 const LIGADO = cfg.ligado === true;
+// (22/12/2026) o site chamou porque um pagamento chegou: só a baixa, sem varrer os formandos
+const SO_BAIXA = process.env.SO_BAIXA === "1";
 console.log(`Inter ${ambiente} · ${LIGADO ? "LIGADO (gera, cancela e dá baixa)" : "DESLIGADO (só simulação)"}`);
 
 const api = await conectar();
@@ -194,7 +196,9 @@ async function cancelarIrmas() {
       if (!pagasAgora.has(ref) && c.col === s.col && c.id === s.id && c.col !== "formandos" && Number(c.n || 0) === Number(s.n || 0))
         alvo.push(c);
   // e as de parcelas que já estão pagas no app (pagas antes, por qualquer meio)
+  const deAgora = new Set(resumo.baixas.map(b => String(b.id)));
   for (const [ref, c] of doSite) {
+    if (SO_BAIXA && !deAgora.has(String(c.id))) continue; // as outras ficam para a rodada normal
     if (pagasAgora.has(ref) || c.col !== "formandos" || !(Number(c.n) > 0) || alvo.includes(c)) continue;
     const d = await db.collection("formandos").doc(String(c.id)).get();
     if (d.exists && cobrancaJaPaga(Object.assign({ id: d.id }, d.data()), c)) alvo.push(c);
@@ -236,11 +240,14 @@ for (const r of recebidas) {
 try {
   const apiPix = await conectar("cob.write cob.read");
   const fim = new Date().toISOString().replace(/\.\d+Z$/, "Z");
-  const inicio = new Date(Date.now() - 3 * 864e5).toISOString().replace(/\.\d+Z$/, "Z");
+  // (22/12/2026) o Inter busca pela data em que o Pix foi CRIADO: começa no mais antigo em aberto (o Pix com dia
+  // escolhido vale até 60 dias, e com 3 dias fixos o pagamento dele nunca era achado)
+  const criados = [...doSite.values()].filter(c => c.tipo === "pix" && Number(c.t) > 0).map(c => Number(c.t) * 1000);
+  const inicio = new Date(Math.min(Date.now() - 3 * 864e5, ...criados.map(t => t - 36e5))).toISOString().replace(/\.\d+Z$/, "Z");
   const pix = await apiPix.listarPix({ inicio, fim });
   for (const p of pix) {
     const txid = String(p.txid || "");
-    if (!txid.startsWith("z7")) continue;
+    if (!doSite.has(txid)) continue; // não é do app, ou já teve baixa
     const pago = (p.pix && p.pix[0]) || {};
     try {
       await baixa(txid, "Pix", Number(pago.valor || (p.valor && p.valor.original)) || 0, String(pago.horario || hoje).slice(0, 10));
@@ -280,7 +287,7 @@ for (const d of paraCancelar.docs) {
 
 // ---------- 3. GERA: parcelas que vencem em até JANELA_DIAS dias (ou já venceram) e pedidos "Gerar agora" ----------
 // para não gastar leitura do banco à toa, a varredura completa roda 1 vez por hora; os pedidos, sempre
-const varrer = new Date().getUTCMinutes() < 10 || process.env.VARRER === "1";
+const varrer = !SO_BAIXA && (new Date().getUTCMinutes() < 10 || process.env.VARRER === "1");
 const candidatos = new Map();
 const pedidos = await db.collection("formandos").where("cobInter.pedido", "==", true).get();
 pedidos.docs.forEach(d => candidatos.set(d.id, d));

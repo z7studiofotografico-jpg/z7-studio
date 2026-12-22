@@ -154,6 +154,9 @@ export async function conectar(escopos = ESCOPOS) {
         corpo: { status: "REMOVIDA_PELO_USUARIO_RECEBEDOR" },
         headers: auth
       }),
+    // (22/12/2026) o endereço que o Inter chama quando uma cobrança é paga (caminho: o da Cobrança ou o do Pix)
+    verAviso: caminho => pedir(ag, "GET", caminho, { headers: auth }),
+    ligarAviso: (caminho, webhookUrl) => pedir(ag, "PUT", caminho, { corpo: { webhookUrl }, headers: auth }),
     pdf: cod => pedir(ag, "GET", `${base}/${encodeURIComponent(cod)}/pdf`, { headers: auth }),
     cancelar: (cod, motivo = "pedido cancelado pelo cliente") =>
       pedir(ag, "POST", `${base}/${encodeURIComponent(cod)}/cancelar`, { corpo: { motivoCancelamento: motivo }, headers: auth })

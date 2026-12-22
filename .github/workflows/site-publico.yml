@@ -32,6 +32,7 @@ jobs:
           FTP_PASS: ${{ secrets.FTP_PASS }}
           INFINITEPAY_KEY: ${{ secrets.INFINITEPAY_KEY }}
           WA_APP_SECRET: ${{ secrets.WA_APP_SECRET }}
+          ROBO_TOKEN: ${{ secrets.ROBO_TOKEN }}
           INTER_CLIENT_ID: ${{ secrets.INTER_CLIENT_ID }}
           INTER_CLIENT_SECRET: ${{ secrets.INTER_CLIENT_SECRET }}
           INTER_CERT: ${{ secrets.INTER_CERT }}
