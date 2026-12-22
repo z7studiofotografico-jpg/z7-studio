@@ -1482,6 +1482,7 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
     s = await store();
     const rita = Object.values(s).find(x => x.cliente === "Rita Lima");
     ok(rita && rita.valor === 280.5 && rita.marcadoEmail === ADRIANO, "ensaio marcado com valor 280,50 e e-mail de quem marcou");
+    ok(/^\d{3}-EST-\d\d$/.test(rita.codigo || ""), "ensaio no estúdio ganha o ID → " + rita.codigo);
     await pg.getByRole("button", { name: "+ Compromisso" }).click();
     await calmo(pg);
     sh = pg.locator(".sheet").last();
@@ -2710,6 +2711,34 @@ await cenario("WhatsApp de trabalho (empresa x equipe, troca com autorização)"
   }
 });
 
+await cenario("ID do ensaio na Agenda: estúdio e externo (22/12/2026)", async () => {
+  const d = migrar(base);
+  Object.keys(d).forEach(k => k.startsWith("ensaios/") && delete d[k]);
+  d["ensaios/v1"] = { cliente: "Ensaio Sem Numero", tipo: "Retrato", data: dia(2), hora: "09:00", duracao: 60, status: "confirmado" };
+  const { pg, store, erros } = await abrir(ADRIANO, d);
+  await ir(pg, "#agenda");
+  await calmo(pg);
+  const aa = dia(2).slice(2, 4);
+  ok((await store())["ensaios/v1"].codigo === "001-EST-" + aa, "ensaio antigo sem ID ganha ao abrir a Agenda");
+  await pg.getByRole("button", { name: "+ Marcar ensaio" }).click();
+  await calmo(pg);
+  const sh = pg.locator(".sheet").last();
+  await sh.getByLabel("Cliente").fill("Clara Externa");
+  await sh.getByLabel("Tipo de ensaio").selectOption("Retrato");
+  await sh.getByLabel("Onde vai ser").selectOption("externo");
+  await sh.getByLabel("Dia").fill(dia(3));
+  await sh.getByLabel("Dia").dispatchEvent("change");
+  await sh.getByLabel("Horário").fill("10:00");
+  await foto(pg, "ensaio-codigo-form");
+  await sh.locator("button[type=submit]").click();
+  await calmo(pg);
+  const c = Object.values(await store()).find(x => x.cliente === "Clara Externa");
+  ok(c && c.local === "externo" && c.codigo === "001-EXT-" + dia(3).slice(2, 4), "ensaio externo ganha o ID → " + (c && c.codigo));
+  ok(/001-EST-/.test(await pg.textContent("#viewAgenda")) && /001-EXT-/.test(await pg.textContent("#viewAgenda")), "os IDs aparecem na Agenda");
+  await foto(pg, "ensaio-codigo-agenda");
+  ok(erros.length === 0, "sem erros no console" + (erros.length ? ": " + erros.slice(0, 3).join(" | ") : ""));
+});
+
 await cenario("ID do ensaio fechado e WhatsApp certo no celular", async () => {
   const aa = String(new Date().getFullYear()).slice(-2);
   {
@@ -2722,14 +2751,14 @@ await cenario("ID do ensaio fechado e WhatsApp certo no celular", async () => {
     await calmo(pg);
     const s = await store();
     ok(
-      s["leads/l1"].codigoEnsaio === aa + "EST-00001" && s["ids/ensaio_" + aa + "EST"].ultimo === 1,
-      "venda de ensaio no estúdio ganha o ID " + aa + "EST-00001 → " + s["leads/l1"].codigoEnsaio
+      s["leads/l1"].codigoEnsaio === "001-EST-" + aa && s["ids/ensaio_" + aa + "EST"].ultimo === 1,
+      "venda de ensaio no estúdio ganha o ID 001-EST-" + aa + " → " + s["leads/l1"].codigoEnsaio
     );
     ok(!s["leads/l3"].codigoEnsaio && !s["leads/l9"].codigoEnsaio, "venda sem tipo de ensaio (estúdio, externo, corporativo) não ganha ID");
-    await pg.fill("#q", aa + "est-00001");
+    await pg.fill("#q", "001-est-" + aa);
     await calmo(pg);
     ok(
-      /Erica Souza/.test(await pg.textContent("#list")) && /🆔 \d\dEST-00001/.test(await pg.textContent("#list")),
+      /Erica Souza/.test(await pg.textContent("#list")) && /🆔 001-EST-\d\d/.test(await pg.textContent("#list")),
       "busca pelo ID acha o ensaio"
     );
     ok(erros.length === 0, "sem erros no console" + (erros.length ? ": " + erros.slice(0, 3).join(" | ") : ""));

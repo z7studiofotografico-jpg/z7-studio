@@ -38,7 +38,13 @@ export function linhaEnsaio(x) {
     el(
       "span",
       null,
-      [x.codigo ? "🆔 " + x.codigo : "", x.tipo, marco() ? (x.sinalPago ? "💰 sinal pago" : "⚠️ sem sinal") : "", x.obs]
+      [
+        x.codigo ? "🆔 " + x.codigo : "",
+        x.tipo,
+        x.local === "externo" ? "externo" : "",
+        marco() ? (x.sinalPago ? "💰 sinal pago" : "⚠️ sem sinal") : "",
+        x.obs
+      ]
         .filter(Boolean)
         .join(" · ")
     )
@@ -46,7 +52,7 @@ export function linhaEnsaio(x) {
   if (x.status === "analisar")
     t.append(el("span", "wait", "⏳ A Luciana vai analisar: " + (x.conflito || "o dia já tem outro compromisso")));
   if (!marco()) {
-    r.append(t, el("span", "tag", "Estúdio"));
+    r.append(t, el("span", "tag", x.local === "externo" ? "Externo" : "Estúdio"));
     return r;
   }
   const act = el("div", "agact");
@@ -71,7 +77,7 @@ export function cardAnalisar(x) {
     el(
       "div",
       "fu today",
-      `${diaTxt(x.data)}/${x.data.slice(0, 4)} · ${x.hora ? x.hora + "–" + fimDe(x) : "sem horário"} · ${x.tipo || "Ensaio"}`
+      `${x.codigo ? "🆔 " + x.codigo + " · " : ""}${diaTxt(x.data)}/${x.data.slice(0, 4)} · ${x.hora ? x.hora + "–" + fimDe(x) : "sem horário"} · ${x.tipo || "Ensaio"}`
     )
   );
   const dia = resumoDia(x.data, x.id);

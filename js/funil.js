@@ -755,7 +755,7 @@ function ligar() {
         idSalvo = (await addDoc(collection(db, "leads"), body)).id;
       }
       closeForm();
-      // venda fechada de ensaio ganha o ID (26EST-00001); sem internet, o app dá o ID depois
+      // venda fechada de ensaio ganha o ID (001-EST-26); sem internet, o app dá o ID depois
       const cod =
         etapa === "FECHADO" && precisaCodigo(Object.assign({}, antes, body)) ? await darCodigoEnsaio(C.FS, db, idSalvo, leads) : "";
       toast(etapa === "FECHADO" ? "Venda registrada 🎉" + (cod ? " · ID " + cod : "") : "Lead salvo");

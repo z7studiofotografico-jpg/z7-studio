@@ -512,10 +512,10 @@ test("ID do ensaio: quem só tem o Funil dá o ID à venda fechada; depois a equ
   const db = como(SO_FUNIL);
   await assertSucceeds(getDoc(doc(db, "ids", "ensaio_26EST")));
   await assertSucceeds(setDoc(doc(db, "ids", "ensaio_26EST"), { ultimo: 1 }));
-  await assertSucceeds(updateDoc(doc(db, "leads", "e1"), { codigoEnsaio: "26EST-00001" }));
-  await assertFails(updateDoc(doc(db, "leads", "e1"), { codigoEnsaio: "26EST-00009" }));
+  await assertSucceeds(updateDoc(doc(db, "leads", "e1"), { codigoEnsaio: "001-EST-26" }));
+  await assertFails(updateDoc(doc(db, "leads", "e1"), { codigoEnsaio: "009-EST-26" }));
   await assertFails(setDoc(doc(db, "ids", "ensaio_26EST"), { ultimo: 1 }));
-  await assertSucceeds(updateDoc(doc(como(ADRIANO), "leads", "e1"), { codigoEnsaio: "26EST-00002" }));
+  await assertSucceeds(updateDoc(doc(como(ADRIANO), "leads", "e1"), { codigoEnsaio: "002-EST-26" }));
 });
 test("consultas da equipe 1: Funil (leads livres e os seus)", async () => {
   const db = como(ANA);

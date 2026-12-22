@@ -18,6 +18,7 @@ import * as U from "./util.js";
 import { botaoRelatorio } from "./relatorio.js";
 import { initForm, openEnsaio, openComp } from "./agenda-form.js";
 import { TIPOS_ENSAIO, diaTxt } from "./agenda-tempo.js";
+import { darCodigoAgenda, ensaioSemCodigo } from "./ensaio-id.js";
 import {
   C,
   FS,
@@ -580,11 +581,31 @@ function ouvirDatas(hoje, erro) {
           });
           mudar({ antigos: todos.filter(x => x.data < hoje && x.status !== "remarcar") });
           render();
+          garantirCodigos(todos);
         },
         e => erro(e, "ensaios")
       )
     );
   unsubs.push(...datas);
+}
+// Ensaio sem ID (marcado sem internet): ganha assim que o admin abre a Agenda, na ordem da data
+const tentados = new Set();
+let dandoCodigos = false;
+async function garantirCodigos(todos) {
+  if (dandoCodigos || !C.isAdmin || C.verComo) return;
+  const falta = todos
+    .filter(x => ensaioSemCodigo(x) && !tentados.has(x.id))
+    .sort((a, b) => (a.data + (a.hora || "")).localeCompare(b.data + (b.hora || "")));
+  if (!falta.length) return;
+  dandoCodigos = true;
+  try {
+    for (const x of falta) {
+      tentados.add(x.id);
+      await darCodigoAgenda(FS, db, x.id, todos);
+    }
+  } finally {
+    dandoCodigos = false;
+  }
 }
 export const carregadoDesde = () => (carregarDesde && carregarDesde < U.addDays(-DIAS_AGENDA) ? carregarDesde : U.addDays(-DIAS_AGENDA));
 

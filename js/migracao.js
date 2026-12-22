@@ -179,7 +179,7 @@ export function planejar(cols, emailDe) {
     }
     if (Object.keys(patch).length) muda("WhatsApp da empresa", "config", "app", patch);
   }
-  // v10: ID das vendas de ensaio já fechadas (26EST-00001), na ordem do fechamento, seguindo os contadores
+  // v10: ID das vendas de ensaio já fechadas (001-EST-26), na ordem do fechamento, seguindo os contadores
   const contadores = {};
   (cols.ids || []).forEach(x => (contadores[x.id] = Number(x.ultimo) || 0));
   const comId = cols.leads || [];

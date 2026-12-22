@@ -1,0 +1,30 @@
+name: Dar código a quem falta
+
+# Roda só quando alguém manda (Actions → Dar código a quem falta → Run workflow).
+# Deixe "simular" marcado para ver antes o que vai mudar.
+on:
+  workflow_dispatch:
+    inputs:
+      simular:
+        description: "Só mostrar o que mudaria (não grava)"
+        type: boolean
+        default: true
+
+jobs:
+  codigos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Instalar
+        working-directory: scripts
+        run: npm install --no-audit --no-fund
+      - name: Dar os códigos
+        working-directory: scripts
+        run: node dar-codigos.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          SIMULAR: ${{ inputs.simular }}

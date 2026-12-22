@@ -55,11 +55,14 @@ export function itemEnsaio(x, P) {
     codigo: x.codigo || "",
     colegio: "",
     selo: "ENSAIO",
-    sub: `📸 ${x.tipo || "Ensaio no estúdio"} · feito em ${dataBR(x.data)}`,
+    sub: `📸 ${x.tipo || "Ensaio"}${x.local === "externo" ? " (externo)" : ""} · feito em ${dataBR(x.data)}`,
     passo: `${etapa} · ${textoRegras(regrasDe(P, "ensaio"))}`,
     deQue: "do ensaio",
     origem: [
-      ["De onde são", `${x.tipo || "Ensaio no estúdio"}, feito em ${dataBR(x.data)}${x.hora ? " às " + x.hora : ""}`],
+      [
+        "De onde são",
+        `${x.codigo ? "ID " + x.codigo + ", " : ""}${x.tipo || "Ensaio"}${x.local === "externo" ? " externo" : ""}, feito em ${dataBR(x.data)}${x.hora ? " às " + x.hora : ""}`
+      ],
       ["Quais fotos", "as fotos tratadas desse ensaio, em alta (as que ficaram prontas na edição)"],
       ["Etapa da edição", etapa],
       ["Sinal", x.sinalPago ? `pago${x.sinalValor ? " (" + U.money(x.sinalValor) + ")" : ""}` : "não registrado"],

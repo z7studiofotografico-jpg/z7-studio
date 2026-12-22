@@ -36,6 +36,7 @@ export function cardEntrega(x) {
   top.append(el("h3", "name", `📷 ${title(x.cliente)}`), el("span", "stage", entregue ? "AVALIAÇÃO" : et.toUpperCase()));
   e.append(top);
   e.append(el("div", "meta"));
+  if (x.codigo) e.lastChild.append(el("span", "tag", "🆔 " + x.codigo));
   e.lastChild.append(el("span", "tag svc", x.tipo || "Ensaio"), el("span", "tag", "Ensaio em " + U.fmtDate(x.data)));
   if (!entregue) {
     e.append(

@@ -214,7 +214,7 @@ test("v10: WhatsApp da empresa corrigido e ID das vendas de ensaio já fechadas"
           respEmail: "",
           etapa: "FECHADO",
           servico: "Corporativo",
-          codigoEnsaio: "26COP-00001",
+          codigoEnsaio: "001-COP-26",
           fechadoEm: "2026-03-01"
         }
       ]
@@ -224,7 +224,7 @@ test("v10: WhatsApp da empresa corrigido e ID das vendas de ensaio já fechadas"
   const cfg = ops.find(o => o.col === "config");
   assert.deepEqual(cfg.dados, { lfNumero: "", repNumero: "(21) 3743-0000", funilNumero: "(21) 99881-7771" });
   const cod = Object.fromEntries(ops.filter(o => o.col === "leads").map(o => [o.id, o.dados.codigoEnsaio]));
-  assert.deepEqual(cod, { a: "26EST-00004", b: "26EST-00005", c: "25COP-00001" });
+  assert.deepEqual(cod, { a: "004-EST-26", b: "005-EST-26", c: "001-COP-25" });
   assert.deepEqual(
     ops.filter(o => o.col === "ids").map(o => [o.id, o.dados.ultimo]),
     [
