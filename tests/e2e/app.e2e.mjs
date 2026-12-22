@@ -4302,7 +4302,21 @@ await cenario("Sem botões repetidos: passar parte da fila, para a equipe ou par
   const valor = await pg.locator("#rLoteEscola option").evaluateAll(os => (os.find(o => /teste/i.test(o.textContent)) || {}).value || "");
   const passar = async (quem, n) => {
     await pg.selectOption("#rLoteEscola", valor);
-    if (process.env.FOTOS && quem !== PEDRO) await pg.locator("#rLote").screenshot({ path: process.env.FOTOS + "/lote.png" });
+    if (quem !== PEDRO)
+      for (const w of [360, 420, 1280]) {
+        await pg.setViewportSize({ width: w, height: 900 });
+        const m = await pg.evaluate(() => {
+          const r = s => [...document.querySelectorAll(s)].map(e => e.getBoundingClientRect());
+          const bts = r("#rFerColegio .btn");
+          const campos = r("#rLote .lnum select, #rLoteEscola, #rFerColegio");
+          const igual = v => Math.max(...v) - Math.min(...v) < 1.5;
+          const cabe = [...document.querySelectorAll("#rFerColegio .btn")].every(b => b.scrollWidth <= b.clientWidth + 1);
+          return { bts: bts.length, tam: igual(bts.map(b => b.width)) && igual(bts.map(b => b.height)), cabe, borda: igual(campos.map(c => c.left)) && igual(campos.map(c => c.right)), campos: campos.map(c => [c.left, c.right]) };
+        });
+        ok(m.bts === 4 && m.tam && m.cabe && m.borda, "lote alinhado em " + w + " px " + JSON.stringify(m));
+        if (process.env.FOTOS) await pg.locator("#rLote").screenshot({ path: process.env.FOTOS + "/lote-" + w + ".png" });
+        if (w === 1280) await pg.setViewportSize({ width: 420, height: 900 });
+      }
     await pg.locator("#rPassarCol").click();
     const sh = pg.locator(".sheet:visible").last();
     await sh.locator("select").selectOption(quem);

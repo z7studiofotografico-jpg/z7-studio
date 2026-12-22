@@ -252,9 +252,9 @@ function mount() {
   lote.innerHTML = `<div><b>Seu lote de hoje</b><span id="rLoteTxt">…</span><small class="lnum" id="rLoteNum" hidden></small><p class="wait" id="rLoteAviso" hidden></p></div>
     <div class="lote-esc"><div class="quick"><select id="rLoteEscola" aria-label="Escola do lote"><option value="">Escolha o colégio…</option></select></div>
     <div class="quick" id="rFerColegio" hidden>
-      <button class="btn btn-sm" id="rPassarCol" type="button">📤 Passar alunos do colégio</button>
+      <button class="btn btn-sm" id="rPassarCol" type="button">📤 Passar alunos<span class="so-pc">&nbsp;do colégio</span></button>
       <button class="btn btn-sm" id="rPrecos" type="button">💰 Tabela de preço</button>
-      <button class="btn btn-sm btn-danger" id="rExcluirCol" type="button">🗑️ Excluir colégio inteiro</button>
+      <button class="btn btn-sm btn-danger" id="rExcluirCol" type="button">🗑️ Excluir colégio<span class="so-pc">&nbsp;inteiro</span></button>
       <button class="btn btn-sm" id="rConv" type="button">💬 Conversas e dúvidas</button>
     </div></div>`;
   v.append(lote);
