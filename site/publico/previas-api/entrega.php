@@ -13,9 +13,14 @@
 // POST acao=historico codigo                       → o relatório, mesmo depois de apagada
 // POST acao=lista                                  → o que mudou desde a última vez que o app olhou + quem lembrar hoje
 // POST acao=visto   codigo, versao                 → o app já guardou essa versão do relatório
+// POST acao=precos  precos (JSON tamanho => centavos) → os preços da loja de fotos impressas
+// POST acao=impressos                              → os pedidos da loja pagos e ainda não entregues
+// POST acao=impressoFoto nsu, foto                 → a foto em alta de um pedido
+// POST acao=impressoEntregue nsu                   → entregue: sai da lista e a cópia da foto é apagada
 // POST acao=todas   [dias]                         → todas as entregas dos últimos dias (Central de Entregas)
 require __DIR__ . '/comum.php';
 require __DIR__ . '/entrega-comum.php';
+require __DIR__ . '/loja-comum.php';
 z7_cors();
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') z7_resposta(405, ['erro' => 'Use POST.']);
 z7_exigir('admin');
@@ -90,6 +95,35 @@ if ($acao === 'historico') {
   $h = $hist($codigo);
   if (!$h) z7_resposta(404, ['erro' => 'Não achei o registro dessa entrega.']);
   z7_resposta(200, $h);
+}
+
+if ($acao === 'precos') {
+  $p = json_decode((string) ($_POST['precos'] ?? ''), true);
+  if (!is_array($p)) z7_resposta(400, ['erro' => 'Preços inválidos.']);
+  z7_resposta(200, ['precos' => (object) zl_guardar_precos($p)]);
+}
+if ($acao === 'impressos') {
+  zl_limpar();
+  z7_resposta(200, ['pedidos' => array_values(array_filter(zl_todos(), fn($p) => !empty($p['pagoEm']) && empty($p['entregueEm'])))]);
+}
+if ($acao === 'impressoFoto' || $acao === 'impressoEntregue') {
+  $p = zl_ler((string) ($_POST['nsu'] ?? ''));
+  if (!$p || empty($p['pagoEm'])) z7_resposta(404, ['erro' => 'Não achei esse pedido da loja.']);
+  if ($acao === 'impressoEntregue') {
+    zl_mudar($p['nsu'], fn($j) => ['entregueEm' => $j['entregueEm'] ?? date('c')] + $j);
+    zl_apagar_fotos($p);
+    z7_resposta(200, ['ok' => true]);
+  }
+  foreach ($p['itens'] as $i) {
+    $f = zl_pasta() . "/{$p['nsu']}_{$i['foto']}.{$i['ext']}";
+    if ($i['foto'] !== (string) ($_POST['foto'] ?? '') || !is_file($f)) continue;
+    header('Content-Type: ' . ($i['ext'] === 'png' ? 'image/png' : 'image/jpeg'));
+    header('Content-Length: ' . filesize($f));
+    header('Cache-Control: no-store');
+    readfile($f);
+    exit;
+  }
+  z7_resposta(404, ['erro' => 'A foto deste pedido não está mais no site.']);
 }
 
 $e = ze_ler($codigo);

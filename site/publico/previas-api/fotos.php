@@ -3,6 +3,7 @@
 // POST c, s (senha de 4 números)                  → as fotos, as regras e o que ele já escolheu/comprou/baixou
 // POST acao=escolher c, p (passe), ids             → guarda as fotos grátis (as primeiras, até o limite)
 // POST acao=comprar  c, p, ids, forma (pix|cartao) → o link de pagamento das fotos a mais (InfinitePay)
+// POST acao=imprimir c, p, itens (JSON), forma     → o link de pagamento das fotos impressas (loja, só ensaio)
 // POST acao=recebi   c, p                          → "Recebi minhas fotos" (o prazo vira os dias depois de baixar)
 // GET  c, p, f (id), v (t|v|o)[, dl=1]             → a foto (t = miniatura, v = para ver, o = em alta: só as liberadas)
 // GET  c, p, zip=1                                 → as fotos liberadas em alta num ZIP (sem compactar: sai na hora)
@@ -10,6 +11,7 @@
 // Senha errada 8 vezes em 15 minutos: espera 15 minutos (ninguém acha a senha tentando).
 require_once __DIR__ . '/comum.php';
 require_once __DIR__ . '/entrega-comum.php';
+require_once __DIR__ . '/loja-comum.php';
 header('X-Robots-Tag: noindex, nofollow');
 
 $c = (string) ($_REQUEST['c'] ?? '');
@@ -22,14 +24,19 @@ $ids_post = function () use (&$e) {
   $ids = array_values(array_unique(array_filter(explode(',', preg_replace('/[^a-f0-9,]/', '', (string) ($_POST['ids'] ?? ''))))));
   return array_values(array_filter($ids, fn($id) => isset($todas[$id])));
 };
+// para onde o pagamento volta e quem recebe o aviso dele
+$volta = 'https://z7studio.com.br/fotos/?c=' . $c . ($q === 'mae' || $q === 'pai' ? '&q=' . $q : '') . '&pago=1';
+$aviso = 'https://z7studio.com.br/previas-api/fotos-pago.php?c=' . $c;
 // o que a página precisa saber
-$estado = function ($e) use ($q) {
+$estado = function ($e) use ($q, $dir) {
   $p = $q === '' ? $e : $e['pessoas'][$q] ?? $e;
   $nome = trim((string) ($e['cliente'] ?? '')); // o nome completo cadastrado, para o estúdio saber de quem é a entrega
   $lib = ze_liberadas($e);
   $bonito = fn($n) => mb_convert_case(mb_strtolower($n), MB_CASE_TITLE);
   $outro = $q === 'mae' || $q === 'pai';
+  $loja = zl_aberta($e);
   return [
+    'loja' => $loja ? zl_precos() : null, // tamanho => centavos; null = sem loja (formatura, ou nenhum preço colocado)
     'nome' => $bonito($outro ? trim((string) ($p['nome'] ?? '')) : $nome),
     'de' => $outro ? $bonito($nome) : '', // a mãe e o pai veem de quem são as fotos
     'outros' => count(ze_esperados($e)) > 1,
@@ -44,7 +51,7 @@ $estado = function ($e) use ($q) {
     'baixadas' => array_keys($p['baixadas'] ?? []),
     'recebido' => !empty($p['recebidoEm']),
     'avaliacao' => (string) ($e['avaliacao'] ?? ''),
-    'fotos' => array_map(fn($f) => ['id' => $f['id'], 'nome' => $f['nome'], 'bytes' => $f['bytes']], $e['fotos'] ?? []),
+    'fotos' => array_map(fn($f) => ['id' => $f['id'], 'nome' => $f['nome'], 'bytes' => $f['bytes']] + ($loja ? ['m' => zl_medida($dir, $f)] : []), $e['fotos'] ?? []),
     'bytes' => ze_bytes($e, $lib),
   ];
 };
@@ -100,28 +107,38 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $forma = ($_POST['forma'] ?? '') === 'cartao' ? 'cartao' : 'pix';
     $valor = count($ids) * (int) $e['preco'];
     $nsu = $c . '-f' . ($forma === 'pix' ? 'px' : '') . base_convert((string) time(), 10, 36);
-    $desc = mb_substr(count($ids) . ' foto' . (count($ids) > 1 ? 's' : '') . ' a mais · ' . ($e['cliente'] ?? ''), 0, 120);
-    $base = [
-      'handle' => Z7_INFINITE_TAG,
-      'order_nsu' => $nsu,
-      'redirect_url' => 'https://z7studio.com.br/fotos/?c=' . $c . ($q === 'mae' || $q === 'pai' ? '&q=' . $q : '') . '&pago=1',
-      'webhook_url' => 'https://z7studio.com.br/previas-api/fotos-pago.php?c=' . $c,
-      'items' => [['quantity' => 1, 'price' => $valor, 'description' => $desc]],
-    ];
-    $r = null;
-    if (defined('Z7_INFINITE_KEY')) {
-      $op = ['require_delivery_address' => false, 'single_payment' => true, 'valid_until' => date('Y-m-d\\T23:59:59-03:00', time() + 86400)];
-      if ($forma === 'pix') $op['payment_methods_enabled'] = ['pix'];
-      [$st, $r] = z7_json_post(Z7_API_INFINITE . '/links', $base + ['options' => $op], true);
-      if ($st >= 300 || empty($r['url'])) $r = null;
-    }
-    if (!$r) [$st, $r] = z7_json_post(Z7_API_INFINITE . '/links', $base);
-    if (empty($r['url'])) z7_resposta(502, ['erro' => 'Não consegui abrir o pagamento agora. Tente de novo em instantes ou chame a gente no WhatsApp.']);
+    $desc = count($ids) . ' foto' . (count($ids) > 1 ? 's' : '') . ' a mais · ' . ($e['cliente'] ?? '');
+    $url = z7_link_infinite($nsu, $valor, $desc, $forma, $volta, $aviso);
+    if ($url === '') z7_resposta(502, ['erro' => 'Não consegui abrir o pagamento agora. Tente de novo em instantes ou chame a gente no WhatsApp.']);
     ze_mudar($c, function ($j) use ($nsu, $ids, $valor, $forma) {
       $j['pedidos'][] = ['nsu' => $nsu, 'ids' => $ids, 'valor' => $valor, 'forma' => $forma, 'criado' => date('c')];
       return $j;
     });
-    z7_resposta(200, ['url' => $r['url']]);
+    z7_resposta(200, ['url' => $url]);
+  }
+
+  // loja de fotos impressas: confere tudo de novo aqui (foto, tamanho, nitidez e preço) e abre o pagamento
+  if ($acao === 'imprimir') {
+    require_once __DIR__ . '/pagamento-comum.php';
+    if (!zl_aberta($e)) z7_resposta(409, ['erro' => 'A impressão não está disponível agora. Fale com o estúdio pelo WhatsApp.']);
+    if (ze_falta_escolher($e)) z7_resposta(409, ['erro' => 'Escolha primeiro as fotos que já estão incluídas.']);
+    if (count(array_filter(zl_todos($c), fn($p) => empty($p['pagoEm']))) >= 20)
+      z7_resposta(429, ['erro' => 'Há muitos pedidos sem pagamento. Fale com o estúdio pelo WhatsApp.']);
+    $itens = zl_conferir($e, json_decode((string) ($_POST['itens'] ?? ''), true));
+    if (is_string($itens)) z7_resposta(409, ['erro' => $itens]);
+    $forma = ($_POST['forma'] ?? '') === 'cartao' ? 'cartao' : 'pix';
+    $nsu = $c . '-i' . ($forma === 'pix' ? 'px' : '') . base_convert((string) time(), 10, 36) . bin2hex(random_bytes(2));
+    $p = zl_criar($e, $q, $itens, $forma, $nsu);
+    if (!$p) z7_resposta(500, ['erro' => 'O site não conseguiu guardar o pedido. Tente de novo em instantes.']);
+    $n = array_sum(array_column($itens, 'qtd'));
+    $desc = $n . ' foto' . ($n > 1 ? 's impressas' : ' impressa') . ' · ' . ($e['cliente'] ?? '');
+    $url = z7_link_infinite($nsu, $p['valor'], $desc, $forma, $volta, $aviso);
+    if ($url === '') {
+      zl_apagar_fotos($p);
+      @unlink(zl_pasta() . "/$nsu.json");
+      z7_resposta(502, ['erro' => 'Não consegui abrir o pagamento agora. Tente de novo em instantes ou chame a gente no WhatsApp.']);
+    }
+    z7_resposta(200, ['url' => $url]);
   }
 
   if ($acao === 'recebi') {

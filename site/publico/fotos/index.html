@@ -626,7 +626,9 @@
           lista = [],
           atual = 0,
           sel = [],
-          modo = "";
+          modo = "",
+          loja = null, // 🖨️ a loja de fotos impressas (loja.js): só no ensaio, e só com preço colocado no app
+          naLoja = false;
         window.dataLayer = window.dataLayer || [];
         function gtag() {
           window.dataLayer.push(arguments);
@@ -746,6 +748,42 @@
           });
           ins[0].focus();
         }
+        // a loja só é baixada por quem pode usar; se falhar, a página de fotos continua normal
+        function prepararLoja() {
+          if (!d.loja || loja) return Promise.resolve();
+          var css = document.createElement("link");
+          css.rel = "stylesheet";
+          css.href = "loja.css?v=1";
+          document.head.appendChild(css);
+          return import("./loja.js?v=1")
+            .then(function (m) {
+              loja = m.criarLoja({
+                c: c,
+                main: main,
+                d: function () {
+                  return d;
+                },
+                post: post,
+                url: url,
+                reais: reais,
+                evento: evento,
+                zap: function (t) {
+                  return "https://wa.me/" + ZAP + "?text=" + encodeURIComponent(t);
+                },
+                entrou: function () {
+                  naLoja = true;
+                },
+                voltar: function () {
+                  naLoja = false;
+                  desenhar();
+                  window.scrollTo(0, 0);
+                }
+              });
+            })
+            .catch(function () {
+              loja = null;
+            });
+        }
         function entrar(senha) {
           var m = document.getElementById("msg");
           if (m) m.textContent = "Abrindo…";
@@ -755,7 +793,7 @@
               guardar("z7fotos:" + c, senha);
               d = j;
               evento("entrou_nas_fotos", { fotos: j.fotos.length });
-              desenhar();
+              return prepararLoja().then(desenhar);
             })
             .catch(function (e) {
               if (e.st === 404) return sem(e.message);
@@ -801,10 +839,33 @@
                 it.appendChild(t);
               }
             }
+            if (loja && !comCoracao && liberada(f)) it.appendChild(acoes(f));
             it.dataset.id = f.id;
             g.appendChild(it);
           });
           return g;
+        }
+        // "Baixar | Imprimir" embaixo da foto (só com a loja aberta)
+        function acoes(f) {
+          var l = document.createElement("div"),
+            a = document.createElement("a"),
+            b = document.createElement("button");
+          l.className = "item-acoes";
+          a.textContent = "Baixar";
+          a.href = url(f, "o", true);
+          a.setAttribute("download", f.nome);
+          a.onclick = function () {
+            baixou(f.id);
+          };
+          b.type = "button";
+          b.textContent = "Imprimir";
+          b.onclick = function () {
+            evento("abriu_impressao");
+            loja.montar(f);
+          };
+          l.appendChild(a);
+          l.appendChild(b);
+          return l;
         }
         function marcar(id) {
           var k = sel.indexOf(id);
@@ -863,6 +924,7 @@
         function desenhar() {
           sel = [];
           var aviso = lembrar("z7pago:" + c);
+          if (aviso === "2" && loja) loja.limpar();
           // "Maria da Silva - Ensaio Estúdio - Enfermagem": o primeiro nome na saudação, o resto ao lado das fotos
           var partes = String(d.nome || "").split(/\s+-\s+/),
             detalhe = partes.slice(1).join(" · ");
@@ -879,6 +941,9 @@
             (d.de ? " de " + esc(d.de) : "") +
             "</p></div></section>" +
             (aviso === "1" ? '<div class="faixa ok">✅ Pagamento recebido! Suas fotos novas já estão liberadas.</div>' : "") +
+            (aviso === "2"
+              ? '<div class="faixa ok">✅ Pagamento recebido! Sua foto entrou na impressão. Avisamos no WhatsApp quando ficar pronta para retirar.</div>'
+              : "") +
             (aviso === "0"
               ? '<div class="faixa">Ainda não recebemos a confirmação do pagamento. Se você pagou, ela chega em instantes.</div>'
               : "") +
@@ -945,6 +1010,16 @@
               return !liberada(f);
             });
           var h = topo + maisZ7();
+          if (loja && lib.length)
+            h += loja.quantas()
+              ? '<div class="lj-sacola"><span>Sacola: ' +
+                loja.quantas() +
+                (loja.quantas() === 1 ? " foto, " : " fotos, ") +
+                reais(loja.total()) +
+                '</span><button class="btn btn-verde" id="verSacola" type="button">Ver o pedido</button></div>'
+              : '<p class="dica">Toque em <b>Imprimir</b> para ter a foto grande na sua parede, a partir de ' +
+                reais(loja.menor()) +
+                ".</p>";
           if (lib.length) {
             h +=
               '<div class="baixar-todas"><a class="btn btn-todas" id="todas" href="' +
@@ -1007,6 +1082,8 @@
             });
             atualizarSel();
           }
+          var vs = document.getElementById("verSacola");
+          if (vs) vs.onclick = loja.pedido;
           var t = document.getElementById("todas");
           if (t)
             t.onclick = function () {
@@ -1080,7 +1157,7 @@
           return !!d && !d.recebido && d.fotos.some(liberada) && !d.escolher;
         }
         function abrirJanela(m) {
-          if (!falta() || janela.classList.contains("aberta")) return;
+          if (naLoja || !falta() || janela.classList.contains("aberta")) return;
           motivo = m;
           fechar();
           document.getElementById("janelaTit").textContent = m === "sair" ? "Antes de sair" : "Suas fotos estão baixando";
@@ -1109,7 +1186,7 @@
         }
         // um passo a mais no histórico: o "voltar" do celular cai aqui antes de sair (só depois de um toque na página)
         function segurar() {
-          if (segurando || !falta()) return;
+          if (segurando || !(naLoja || falta())) return;
           segurando = true;
           history.pushState({ z7: 1 }, "");
         }
@@ -1118,6 +1195,10 @@
           if (!segurando) return;
           segurando = false;
           if (tela.classList.contains("aberta")) return fechar();
+          if (naLoja) {
+            naLoja = false;
+            return desenhar();
+          }
           if (janela.classList.contains("aberta") || !falta()) return history.back();
           abrirJanela("sair");
         });
@@ -1148,7 +1229,10 @@
         };
         // baixou uma por uma: quando chegar na última, a janela também abre
         document.getElementById("baixarUma").addEventListener("click", function () {
-          baixadasAqui[lista[atual].id] = 1;
+          baixou(lista[atual].id);
+        });
+        function baixou(id) {
+          baixadasAqui[id] = 1;
           if (
             d.fotos.filter(liberada).every(function (f) {
               return baixadasAqui[f.id];
@@ -1157,7 +1241,7 @@
             setTimeout(function () {
               abrirJanela("baixou");
             }, 3000);
-        });
+        }
         // ——— uma foto aberta ———
         var tela = document.getElementById("tela"),
           grande = document.getElementById("grande");
@@ -1228,8 +1312,8 @@
               return r.json();
             })
             .then(function (j) {
-              guardar("z7pago:" + c, j.pago ? "1" : "0");
-              if (j.pago) evento("pagou_fotos");
+              guardar("z7pago:" + c, j.pago ? (j.impressao ? "2" : "1") : "0");
+              if (j.pago) evento(j.impressao ? "pagou_impressao" : "pagou_fotos");
             })
             .catch(function () {})
             .then(function () {

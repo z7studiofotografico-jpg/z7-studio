@@ -7,7 +7,7 @@ require_once __DIR__ . '/comum.php';
 if (is_file(__DIR__ . '/segredo.php')) require_once __DIR__ . '/segredo.php'; // Z7_INFINITE_KEY (opcional)
 
 const Z7_INFINITE_TAG = 'z7studiofotografico';
-const Z7_API_INFINITE = 'https://api.checkout.infinitepay.io';
+defined('Z7_API_INFINITE') || define('Z7_API_INFINITE', 'https://api.checkout.infinitepay.io'); // o teste usa uma de mentira
 const Z7_CHAVE_PUBLICA = 'AIzaSyAoUcT2xsFR0BMBr7jKAzXPlgjogx2VSHU'; // a mesma da página da prévia (pública)
 
 function z7_json_post($url, $dados, $comChave = false) {
@@ -56,4 +56,24 @@ function z7_pasta_pagamentos() {
   if (!is_dir($p)) mkdir($p, 0755, true);
   if (!is_file($p . '/.htaccess')) file_put_contents($p . '/.htaccess', "Require all denied\n");
   return $p;
+}
+
+// o link de pagamento da página das fotos (fotos a mais e fotos impressas). $valor em centavos. '' = não abriu
+function z7_link_infinite($nsu, $valor, $desc, $forma, $volta, $aviso) {
+  $base = [
+    'handle' => Z7_INFINITE_TAG,
+    'order_nsu' => $nsu,
+    'redirect_url' => $volta,
+    'webhook_url' => $aviso,
+    'items' => [['quantity' => 1, 'price' => $valor, 'description' => mb_substr($desc, 0, 120)]],
+  ];
+  $r = null;
+  if (defined('Z7_INFINITE_KEY')) {
+    $op = ['require_delivery_address' => false, 'single_payment' => true, 'valid_until' => date('Y-m-d\\T23:59:59-03:00', time() + 86400)];
+    if ($forma === 'pix') $op['payment_methods_enabled'] = ['pix'];
+    [$st, $r] = z7_json_post(Z7_API_INFINITE . '/links', $base + ['options' => $op], true);
+    if ($st >= 300 || empty($r['url'])) $r = null;
+  }
+  if (!$r) [$st, $r] = z7_json_post(Z7_API_INFINITE . '/links', $base);
+  return (string) ($r['url'] ?? '');
 }
