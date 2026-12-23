@@ -4920,6 +4920,14 @@ button.cad-op {
   grid-template-columns: 1fr 2fr;
   gap: 8px;
 }
+.fa3-botoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fa3-botoes .btn {
+  flex: 1;
+}
 .fa3-minis {
   display: flex;
   flex-wrap: wrap;

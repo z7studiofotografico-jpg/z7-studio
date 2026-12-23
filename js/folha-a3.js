@@ -6,6 +6,7 @@ import { TAMANHOS, encaixar, folhaKit } from "./impressoes-medidas.js";
 import { desenhar, nitidez, jpgNoTamanho, recorte } from "./folha-desenho.js";
 import { lerColegios } from "./leitura-unica.js";
 import { alunoDaFoto, alunosDaTurma } from "./diploma-abrir.js";
+import { fotosDaPasta, temComoLer } from "./fotos-no-pc.js";
 
 const PECAS_KIT = ["a4", "f1", "f2", "f57", "f34"];
 
@@ -85,7 +86,9 @@ export function abrirFolha(C, opcoes = {}) {
     folhas = [],
     atual = 0,
     marcada = "",
-    gerando = false;
+    gerando = false,
+    trouxe = "", // de quem são as fotos que vieram sozinhas da pasta
+    fichaFora = null;
   const fotos = [], // { arq, img (pequena), larg, alt }
     qtds = Object.assign({}, opcoes.qtds),
     pecas = {}; // peça → { foto, zoom, dx, dy }
@@ -107,6 +110,8 @@ export function abrirFolha(C, opcoes = {}) {
       else {
         quem = deQuem(C, (a, tentar) => {
           aluno = a;
+          soltar(); // as fotos do aluno de antes saem
+          if (a && a.codigo) trazer();
           if (tentar) fotos.some(f => (quem.pelaFoto(f.arq.name), aluno));
           pintar();
         });
@@ -120,11 +125,24 @@ export function abrirFolha(C, opcoes = {}) {
       arq.hidden = true;
       arq.setAttribute("aria-label", "Fotos do aluno");
       const minis = el("div", "fa3-minis");
-      const bFotos = U.mkBtn("Escolher as fotos", "btn-primary", () => arq.click());
-      lado.append(bFotos, arq, minis);
-      arq.addEventListener("change", async () => {
+      const bPasta = U.mkBtn("Trazer as fotos do aluno", "btn-primary", () => trazer(true)),
+        bFotos = U.mkBtn("Escolher as fotos", "", () => arq.click()),
+        dizPasta = el("p", "hint"),
+        bFicha = U.mkBtn("Usar também a foto da ficha", "", async () => {
+          const f = fichaFora;
+          fichaFora = null;
+          await colocar([f]);
+        });
+      dizPasta.setAttribute("role", "status");
+      const linhaFotos = el("div", "fa3-botoes");
+      linhaFotos.append(bPasta, bFotos);
+      lado.append(linhaFotos, arq, dizPasta, minis, bFicha);
+      arq.addEventListener("change", () => {
         const l = [...arq.files];
         arq.value = "";
+        colocar(l);
+      });
+      async function colocar(l, vale = () => true) {
         for (const f of l) {
           try {
             const g = await createImageBitmap(f);
@@ -134,15 +152,71 @@ export function abrirFolha(C, opcoes = {}) {
               resizeHeight: Math.round(g.height * q),
               resizeQuality: "high"
             });
-            fotos.push({ arq: f, img, larg: g.width, alt: g.height });
+            const nova = { arq: f, img, larg: g.width, alt: g.height };
             g.close();
+            if (!vale()) return;
+            fotos.push(nova);
             if (quem && !aluno) quem.pelaFoto(f.name);
           } catch (_) {
             U.toast(`Não consegui abrir a foto ${f.name}.`);
           }
           pintar();
         }
-      });
+      }
+      // todas as fotos da pasta do aluno, menos a da ficha. clicou = pode abrir a janela de escolher a pasta
+      let vezPasta = 0;
+      // trocou de aluno: nunca duas pessoas na mesma folha
+      function soltar() {
+        vezPasta++;
+        dizPasta.textContent = "";
+        if (!trouxe) return;
+        fotos.length = 0;
+        Object.keys(pecas).forEach(k => delete pecas[k]);
+        fichaFora = null;
+        trouxe = marcada = "";
+      }
+      async function trazer(clicou) {
+        if (!temComoLer() || !aluno || !aluno.nome) return;
+        const de = aluno,
+          eu = ++vezPasta,
+          vale = () => eu === vezPasta && aluno === de;
+        dizPasta.textContent = "Procurando a pasta do aluno...";
+        try {
+          let nova = null;
+          if (clicou && bPasta.dataset.escolher)
+            nova = await window.showDirectoryPicker({ id: "z7-impressao", mode: "read" }).catch(() => null);
+          if (clicou && bPasta.dataset.escolher && !nova) return (dizPasta.textContent = bPasta.dataset.dica || "");
+          const r = await fotosDaPasta(de, { pedir: true, nova });
+          if (!vale()) return;
+          delete bPasta.dataset.escolher;
+          bPasta.textContent = "Trazer as fotos do aluno";
+          if (r.falta) {
+            const dica = {
+              raiz: "Só na primeira vez: escolha a pasta onde ficam os colégios. O app guarda e depois traz as fotos sozinho.",
+              permissao: "Toque em Trazer as fotos do aluno e deixe o navegador ver a pasta.",
+              pasta: "Não achei a pasta deste aluno. Escolha a pasta dele ou outra pasta de colégios."
+            }[r.falta];
+            if (r.falta !== "permissao") {
+              bPasta.dataset.escolher = "1";
+              bPasta.dataset.dica = dica;
+              bPasta.textContent = r.falta === "raiz" ? "Escolher a pasta dos colégios" : "Escolher outra pasta";
+            }
+            dizPasta.textContent = dica;
+            return;
+          }
+          trouxe = r.pasta;
+          fichaFora = r.ficha;
+          dizPasta.textContent = "Trazendo as fotos...";
+          await colocar(r.fotos, vale);
+          if (!vale()) return;
+          const n = r.fotos.length;
+          dizPasta.textContent = `${n} foto${n === 1 ? "" : "s"} da pasta ${r.pasta}.${r.ficha ? " A da ficha ficou de fora." : ""}`;
+          pintar();
+        } catch (e) {
+          console.warn("[Z7] pasta do aluno", e);
+          if (vale()) dizPasta.textContent = "Não consegui ler a pasta. Use Escolher as fotos.";
+        }
+      }
       // 3. o que vai na folha
       const escolha = el("div");
       const segs = (rot, lst, qual, fn) => {
@@ -308,7 +382,10 @@ export function abrirFolha(C, opcoes = {}) {
           })
         );
         bFotos.textContent = fotos.length ? "Colocar mais fotos" : "Escolher as fotos";
-        bFotos.classList.toggle("btn-primary", !fotos.length);
+        // cliente de fora não tem pasta de aluno; no celular não dá para ler a pasta do computador
+        bPasta.hidden = !temComoLer() || !aluno || !aluno.codigo || /-IMP-/.test(aluno.codigo) || !!trouxe;
+        bFotos.classList.toggle("btn-primary", !fotos.length && bPasta.hidden);
+        bFicha.hidden = !fichaFora;
         cv.hidden = !f;
         ajuste.hidden = !marcada || !daPeca(marcada);
         topo.replaceChildren();
@@ -467,6 +544,7 @@ export function abrirFolha(C, opcoes = {}) {
       }
       controles();
       montar();
+      if (aluno && !bPasta.hidden) trazer();
     },
     { div: true, wide: true, fixa: true }
   );

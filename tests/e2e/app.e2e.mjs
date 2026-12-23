@@ -4047,6 +4047,76 @@ await cenario("Impressões: a fila vem do que foi vendido, cliente de fora, folh
   }
   ok(!erros.length, "sem erros: " + erros.join(" | "));
 });
+await cenario("Impressões: as fotos do aluno vêm sozinhas da pasta, menos a da ficha (23/12/2026)", async () => {
+  const Y = new Date().getFullYear(),
+    A = String(Y).slice(-2),
+    dia = new Date().toISOString().slice(0, 10);
+  const al = (n, nome) => ({ escola: "COLEGIO ALFA", ano: Y, codigo: `${A}ALFA-${n}`, nome, etapa: "PAGO", pagoEm: dia, valor: 270, vendaComo: "paspatur", historico: [], respEmail: "" });
+  const { pg, erros } = await abrir(ADRIANO, migrar(Object.assign({}, base, { "repasse/fp1": al("01", "ALUNO DE EXEMPLO"), "repasse/fp2": al("02", "ALUNA DE EXEMPLO"), "config/repasse_meta": { escolasAno: { [`COLEGIO ALFA|${Y}`]: 2 } } })));
+  await pg.setViewportSize({ width: 1280, height: 900 });
+  const fs = await import("node:fs");
+  const pasta = process.env.AMOSTRAS;
+  const reais = pasta ? fs.readdirSync(pasta).filter(f => /jpg$/.test(f)).map(f => fs.readFileSync(pasta + "/" + f).toString("base64")) : [];
+  // pastas de verdade do navegador (OPFS), no jeito das pastas do computador dele
+  await pg.evaluate(
+    async ([A, reais]) => {
+      const raiz = await (await navigator.storage.getDirectory()).getDirectoryHandle("01 - ANO", { create: true });
+      const col = await raiz.getDirectoryHandle("2026-11-10 - COLEGIO ALFA", { create: true });
+      const cor = async c => {
+        const v = new OffscreenCanvas(1600, 2400),
+          g = v.getContext("2d");
+        g.fillStyle = c;
+        g.fillRect(0, 0, 1600, 2400);
+        return v.convertToBlob({ type: "image/jpeg" });
+      };
+      const real = async b => (await fetch("data:image/jpeg;base64," + b)).blob();
+      const por = async (d, nome, b) => {
+        const w = await (await d.getFileHandle(nome, { create: true })).createWritable();
+        await w.write(b);
+        await w.close();
+      };
+      for (const [n, nome, k] of [["01", "ALUNO EXEMPLO", 5], ["02", "ALUNA EXEMPLO", 3]]) {
+        const p = `${A} -ALFA- ${n} - ${nome}`,
+          d = await col.getDirectoryHandle(p, { create: true });
+        for (let i = 1; i <= k; i++) await por(d, `${p} (${i}).JPG`, i > 1 && reais.length ? await real(reais[i % reais.length]) : await cor(i === 1 ? "#eee" : "#3b6e" + i + "5"));
+        await por(d, `${p} - CERTIFICADO.jpg`, await cor("#fff"));
+      }
+      window.__escolheu = 0;
+      window.showDirectoryPicker = async () => (window.__escolheu++, raiz);
+    },
+    [A, reais]
+  );
+  await ir(pg, "#impressoes");
+  const da = n => pg.locator("#impLista .imp-linha", { hasText: `${A}ALFA-${n}` });
+  await da("01").getByRole("button", { name: "Montar a folha" }).click();
+  const jan = pg.locator(".fa3");
+  await jan.getByRole("button", { name: "Escolher a pasta dos colégios" }).click();
+  await jan.getByText("4 fotos da pasta").waitFor();
+  ok((await jan.locator(".fa3-mini").count()) === 4 && /A da ficha ficou de fora/.test(await jan.innerText()), "vieram todas as fotos, menos a da ficha e a arte pronta");
+  ok(await jan.getByRole("button", { name: "Baixar em alta" }).isEnabled(), "a folha já está pronta para baixar");
+  if (process.env.FOTOS) await jan.screenshot({ path: process.env.FOTOS + "/imp-pasta.png" });
+  await jan.getByRole("button", { name: "Usar também a foto da ficha" }).click();
+  await jan.locator(".fa3-mini").nth(4).waitFor();
+  await jan.getByRole("button", { name: "Fechar" }).click();
+  // o segundo aluno: sozinho, sem escolher pasta de novo
+  await da("02").getByRole("button", { name: "Montar a folha" }).click();
+  await jan.getByText("2 fotos da pasta").waitFor();
+  ok((await pg.evaluate(() => window.__escolheu)) === 1, "a pasta dos colégios é escolhida uma vez só");
+  await jan.getByRole("button", { name: "Fechar" }).click();
+  // pelo card: escolhendo o aluno; trocar de aluno troca as fotos
+  await pg.locator(".imp-card").first().getByRole("button", { name: "Montar a folha" }).click();
+  await jan.locator("select").first().locator('option[value="i1"]').waitFor({ state: "attached" });
+  await jan.locator("select").first().selectOption("i1");
+  const sA = jan.locator("select").nth(2);
+  await sA.locator("option", { hasText: `${A}ALFA-01` }).waitFor({ state: "attached" });
+  const val = n => sA.locator("option", { hasText: `${A}ALFA-${n}` }).getAttribute("value");
+  await sA.selectOption(await val("01"));
+  await jan.getByText("4 fotos da pasta").waitFor();
+  await sA.selectOption(await val("02"));
+  await jan.getByText("2 fotos da pasta").waitFor();
+  ok((await jan.locator(".fa3-mini").count()) === 2, "trocou de aluno: ficam só as fotos dele");
+  ok(!erros.length, "sem erros: " + erros.join(" | "));
+});
 await cenario("Impressões: diploma e calendário ajustáveis (23/12/2026)", async () => {
   const Y = new Date().getFullYear();
   const al = (n, nome) => ({ escola: "COLEGIO ALFA", ano: Y, codigo: `26ALFA-${n}`, nome, etapa: "SEPARADO", historico: [], respEmail: "" });

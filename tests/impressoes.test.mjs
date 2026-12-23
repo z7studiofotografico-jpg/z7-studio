@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { TAMANHOS, encaixar, cabeNaFolha, folhaKit } from "../js/impressoes-medidas.js";
 import { itensDaVenda, daVenda, montarFila, codigoDeFora, antigas } from "../js/impressoes-regras.js";
+import { codigoDaPasta, ehDoAluno, fotosBoas, fichaPeloNome } from "../js/fotos-no-pc.js";
 import { recorte, nitidez } from "../js/folha-desenho.js";
 
 const cruza = (a, b) => a.x < b.x + b.w - 0.02 && b.x < a.x + a.w - 0.02 && a.y < b.y + b.h - 0.02 && b.y < a.y + a.h - 0.02;
@@ -77,4 +78,36 @@ test("fila: quem foi passado para a frente, depois o prazo; impresso e entregue"
   assert.equal(codigoDeFora(g, 2026), "002-IMP-26");
   assert.equal(codigoDeFora(g, 2027), "001-IMP-27");
   assert.deepEqual(antigas({ a: { entregue: "2026-01-01" }, b: { entregue: "2026-12-01" }, c: {} }, "2026-12-23"), ["a"]);
+});
+test("porta-retrato e quadro: com a borda branca da folha 13 (23/12/2026)", () => {
+  for (const n of [8, 2]) {
+    const [f] = encaixar({ porta10x15: n });
+    assert.equal(f.vagas.length, n);
+    assert.equal(f.vagas[0].x, 25.34, "tira branca à esquerda");
+    assert.ok(f.vagas.every(v => v.w === 98.66 && v.h === 148 && v.x + v.w <= 420 && v.y >= 0.5 && v.y + v.h <= 296.5));
+    assert.ok(f.nome, "o nome tem lugar");
+  }
+  const cheia = encaixar({ porta10x15: 8 })[0];
+  assert.ok(cheia.nome.deLado && cheia.nome.x < 25, "folha cheia: nome de lado na tira branca");
+  const q = encaixar({ "39x29": 1 })[0].vagas[0];
+  assert.ok(q.x >= 3 && q.y >= 3 && q.x + q.w <= 417 && q.y + q.h <= 294, "quadro com borda nos quatro lados");
+});
+
+test("a pasta do aluno: pelo código e pelo nome, sem a ficha nem a arte pronta", () => {
+  assert.deepEqual(codigoDaPasta("26 -CEX- 10 - MARIA EXEMPLO"), { aa: 26, sigla: "CEX", n: 10 });
+  assert.equal(codigoDaPasta("2026-11-10 - C.E EXEMPLO"), null);
+  assert.equal(codigoDaPasta("2026 - Aluguel - E .M. EXEMPLO"), null);
+  const maria = { codigo: "26CEX-10", nome: "Maria de Exemplo" };
+  assert.ok(ehDoAluno("26 -CEX- 10 - MARIA EXEMPLO", maria));
+  assert.ok(!ehDoAluno("26 -CEX- 10 - JOANA EXEMPLO", maria), "mesmo número com outro nome não vale");
+  assert.ok(!ehDoAluno("26 -CEX- 01 - MARIA EXEMPLO", maria));
+  assert.ok(!ehDoAluno("25 -CEX- 10 - MARIA EXEMPLO", maria), "outro ano");
+  const h = l => l.map(name => ({ name }));
+  const nomes = l => l.map(x => x.name).join("|");
+  const o = h(["A (10).JPG", "A (1).JPG", "A (2).JPG", "A - CERTIFICADO.jpg", "A (4).png", "Thumbs.db"]);
+  assert.equal(nomes(fotosBoas(o)), "A (1).JPG|A (2).JPG|A (10).JPG");
+  const e = { name: "A (2).jpg" };
+  assert.ok(fotosBoas(o, [e]).includes(e), "a editada vale no lugar da original");
+  assert.equal(fotosBoas(o, [e]).length, 3);
+  assert.equal(fichaPeloNome(["A (2).JPG", "A (1).JPG", "A (11).JPG"]), "A (1).JPG");
 });
