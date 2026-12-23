@@ -126,3 +126,10 @@ export function lerRegrasEntrega(box) {
   });
   return out;
 }
+
+// (23/12/2026) a etapa do ensaio na Agenda: com as fotos no site ele já está "Pronto" (só falta o cliente baixar);
+// quando o cliente baixa tudo, a sincronização grava "Entregue" e o ensaio sai da lista
+export function etapaDoEnsaio(x) {
+  const e = (x && x.entrega && x.entrega.etapa) || "Ensaio feito";
+  return x && x.entregaSite && e !== "Entregue" ? "Pronto" : e;
+}

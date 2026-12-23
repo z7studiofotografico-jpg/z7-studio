@@ -61,7 +61,8 @@ const recentes = (await db.collection("ensaios").where("data", ">=", somaDias(ho
   .map(d => d.data())
   .filter(e => e.kind !== "pessoal" && e.data < hoje && e.status !== "faltou" && e.status !== "remarcar");
 const entAtrasadas = recentes.filter(
-  e => !(e.entrega && e.entrega.etapa === "Entregue") && somaDias(e.data, Number(cfg.prazo) || 15) < hoje
+  // (com as fotos no site, a espera é do cliente: não conta como atraso)
+  e => !(e.entrega && e.entrega.etapa === "Entregue") && !e.entregaSite && somaDias(e.data, Number(cfg.prazo) || 15) < hoje
 ).length;
 const avaliacoes = cfg.linkAvaliacao
   ? recentes.filter(e => e.entrega && e.entrega.etapa === "Entregue" && !e.avaliacaoPedida && e.entrega.em <= somaDias(hoje, -3)).length

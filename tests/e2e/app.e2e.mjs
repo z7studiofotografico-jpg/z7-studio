@@ -6092,9 +6092,8 @@ await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senh
       /escolhe as suas 30 fotos/.test(msg),
     "a mensagem leva o link e a senha para o número do cliente"
   );
-  await pg.locator(".sheet:visible").last().getByRole("button", { name: "Sim" }).click();
   await calmo(pg);
-  ok(((await store())["ensaios/ent1"].entrega || {}).etapa === "Entregue", "depois de mandar, marca o ensaio como entregue");
+  ok(((await store())["ensaios/ent1"].entrega || {}).etapa === "Pronto", "depois de mandar, fica Pronto (Entregue só quando o cliente baixar)");
   // o e-mail: vem do cadastro do ensaio e abre pronto, com o link e a senha
   await jan.locator(".entrega-q", { hasText: "Cliente" }).getByRole("button", { name: /e-mail/ }).click();
   const mail = decodeURIComponent(await pg.evaluate(() => window.__aberto || ""));
@@ -6105,6 +6104,54 @@ await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senh
   await calmo(pg);
   ok((await jan.locator(".entrega-q", { hasText: "Mãe" }).getByRole("button", { name: "✉️ Colocar o e-mail" }).count()) === 1, "sem e-mail: botão para colocar");
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
+
+await cenario("Agenda ligada à Central de Entregas: baixou tudo, vira Entregue e sai da lista (23/12/2026)", async () => {
+  const en = (nome, cod, o) =>
+    Object.assign({ cliente: nome, codigo: cod, tel: "21900000001", data: dia(-5), hora: "10:00", tipo: "Formatura individual", status: "confirmado" }, o);
+  const { pg, erros, store } = await abrir(
+    ADRIANO,
+    migrar(
+      Object.assign({}, base, {
+        "ensaios/lg1": en("BAIXOU EXEMPLO", "901-EST-26", { entregaSite: { codigo: "aaaa", expira: dia(10), relatorio: {} } }),
+        "ensaios/lg2": en("ESPERA EXEMPLO", "902-EST-26", { entregaSite: { codigo: "bbbb", expira: dia(10), relatorio: { baixadas: ["A.jpg"] } } }),
+        "ensaios/lg3": en("NOVO EXEMPLO", "903-EST-26", {})
+      })
+    )
+  );
+  await pg.context().route(/previas-api\/entrega\.php/, rt =>
+    rt.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({
+        entregas: [],
+        lembrar: [],
+        mudou: [{ codigo: "aaaa", ref: "ensaios/lg1", versao: 2, expira: dia(3), baixadas: [{ nome: "A.jpg" }], baixouTudoEm: dia(0) + "T10:00:00-03:00" }]
+      })
+    })
+  );
+  await ir(pg, "#agenda");
+  const card = n => pg.locator("article.card", { hasText: n });
+  await card("Espera Exemplo").first().waitFor({ timeout: 8000 });
+  await card("Baixou Exemplo").first().waitFor({ state: "detached", timeout: 8000 });
+  const e = (await store())["ensaios/lg1"].entrega || {};
+  ok(e.etapa === "Entregue" && e.por === "site", "o cliente baixou tudo: vira Entregue sozinho e sai da Agenda");
+  const esp = await card("Espera Exemplo").first().textContent();
+  ok(/PRONTO/i.test(esp) && /Fotos no site: baixou 1, falta o resto/.test(esp), "com as fotos no site: Pronto, dizendo o que falta baixar");
+  ok(!/para entregar/.test(esp), "com as fotos no site, o prazo do estúdio não aparece mais");
+  ok((await card("Espera Exemplo").first().getByRole("button", { name: /Voltar/ }).count()) === 0, "com as fotos no site, não volta a etapa à mão");
+  if (process.env.FOTO) {
+    await pg.setViewportSize({ width: 1180, height: 900 });
+    await card("Espera Exemplo").first().scrollIntoViewIfNeeded();
+    await pg.waitForTimeout(400);
+    await pg.screenshot({ path: process.env.FOTO + "-agenda.png" });
+  }
+  await card("Novo Exemplo").first().getByRole("button", { name: "📤 Enviar pela Central" }).click();
+  const central = pg.locator(".sheet:visible").filter({ hasText: "Central de Entregas" }).last();
+  await central.locator(".lc-item", { hasText: "Novo Exemplo" }).waitFor({ timeout: 8000 });
+  ok((await central.locator(".lc-item").count()) === 1, "o botão abre a Central já naquele cliente");
+  ok(!erros.length, "sem erros no console: " + erros.join(" | "));
 });
 
 await cenario("Central · Avulsas: os caídos do PR e da Formatura aparecem, com o motivo (23/12/2026)", async () => {
