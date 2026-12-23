@@ -6248,21 +6248,42 @@ await cenario("Entrega pelo site: os cards do PR não têm mais o botão (fica t
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 
-await cenario("Cadastro automático (16/12/2026): Editar em lote no Photoshop e Conferir as pastas dos alunos", async () => {
+await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir as pastas dos alunos", async () => {
   const { pg, erros } = await abrir(ADRIANO, migrar(base));
   await pg.locator("#tileCadastrar").click();
   await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "🤖 Cadastro automático" }).click();
   const ca = pg.locator(".sheet").filter({ hasText: "🤖 Cadastro automático" }).last();
-  await ca.getByRole("button", { name: "1️⃣ Editar em lote (Photoshop)" }).waitFor();
+  await ca.getByRole("button", { name: "1️⃣ Editar no Lightroom" }).waitFor();
   ok((await ca.getByRole("button", { name: "3️⃣ Conferir as pastas dos alunos" }).count()) === 1, "tem o Conferir as pastas");
   if (process.env.FOTOS) await ca.locator(".panel").screenshot({ path: process.env.FOTOS + "/cadastro-auto.png" });
-  await ca.getByRole("button", { name: "1️⃣ Editar em lote (Photoshop)" }).click();
-  const ed = pg.locator(".sheet:visible").filter({ hasText: "Editar em lote no Photoshop" }).last();
-  const baixou = pg.waitForEvent("download", { timeout: 6000 });
-  await ed.getByRole("button", { name: "⬇ Baixar o programa para o Photoshop" }).click();
-  const dl = await baixou;
-  ok(dl.suggestedFilename() === "Z7 - Editar em lote.jsx", "baixa o programa para o Photoshop");
-  if (process.env.FOTOS) await ed.locator(".panel").screenshot({ path: process.env.FOTOS + "/editar-lote.png" });
+  await ca.getByRole("button", { name: "1️⃣ Editar no Lightroom" }).click();
+  // a pasta do robô de mentira (o Lightroom não abre aqui): o app mostra se ele está ligado e lista as pastas
+  await pg.evaluate(async () => {
+    const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("Z7 Robo", { create: true });
+    const por = async (n, t) => {
+      const w = await (await d.getFileHandle(n, { create: true })).createWritable();
+      await w.write(t);
+      await w.close();
+    };
+    const h = "2026-12-23 14:00:00 ";
+    await por("registro.txt", h + "Robo ligado\n");
+    await por("vivo.txt", "1.3");
+    window.showDirectoryPicker = async () => d;
+    const t = setInterval(async () => {
+      const p = await d.getFileHandle("pedido.txt").catch(() => null);
+      if (!p) return;
+      clearInterval(t);
+      await por("app-pastas.tsv", "949\tE:\\Fotos\\Colegio Exemplo\\FORMATURA\\\n");
+      await d.removeEntry("pedido.txt");
+      await por("registro.txt", h + "Robo ligado\n" + h + "FIM PASTAS: 1 pastas\n");
+    }, 200);
+  });
+  const ed = pg.locator(".sheet:visible").filter({ hasText: "1️⃣ Editar no Lightroom" }).last();
+  await ed.getByRole("button", { name: "Escolher a pasta" }).click();
+  await ed.getByText("Lightroom ligado neste computador").waitFor();
+  await ed.locator("option", { hasText: "Colegio Exemplo › FORMATURA · 949 fotos" }).waitFor({ state: "attached" });
+  ok(await ed.getByRole("button", { name: "▶ Editar todas" }).isDisabled(), "sem escolher a pasta, não edita");
+  if (process.env.FOTOS) await ed.locator(".panel").screenshot({ path: process.env.FOTOS + "/editar-lightroom.png" });
   await ed.getByRole("button", { name: "Fechar" }).click();
   await ca.getByRole("button", { name: "3️⃣ Conferir as pastas dos alunos" }).click();
   const cp = pg.locator(".sheet:visible").filter({ hasText: "Conferir as pastas dos alunos" }).last();

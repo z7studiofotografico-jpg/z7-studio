@@ -342,9 +342,9 @@ export function abrirCadastroAutomatico(C, colNome = "") {
       const bEvento = U.mkBtn("4️⃣ Reconhecer fotos do evento", "btn-sm", () =>
         import("./reconhecimento-rosto.js").then(m => m.abrirReconhecimento(C)).catch(e => C.handleErr(e))
       );
-      // 🎨 (16/12/2026) editar as fotos no Photoshop ANTES de separar (nenhuma foto é editada duas vezes)
-      const bEditar = U.mkBtn("1️⃣ Editar em lote (Photoshop)", "btn-sm", () =>
-        import("./editar-lote.js").then(m => m.abrirEditarLote()).catch(e => C.handleErr(e))
+      // 1️⃣ (23/12/2026) editar as fotos no Lightroom ANTES de separar (nenhuma foto é editada duas vezes)
+      const bEditar = U.mkBtn("1️⃣ Editar no Lightroom", "btn-sm", () =>
+        import("./editar-lightroom.js").then(m => m.abrirEditarLightroom()).catch(e => C.handleErr(e))
       );
       // 🔎 (16/12/2026) conferir à mão as pastas dos alunos: repetidas e fotos de outro aluno (sem créditos do Claude)
       const bConferir = U.mkBtn("3️⃣ Conferir as pastas dos alunos", "btn-sm", () =>

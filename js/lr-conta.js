@@ -1,0 +1,285 @@
+// 🧮 (23/12/2026) A conta do robô do Lightroom: cor, corte e pessoas retas. Só números, sem tela (dá para testar).
+// O jeito foi aprovado pelo Adriano em 23/12/2026 com a formatura de 949 fotos:
+//   - rosto sem estourar, pele sem borracha, menos laranja, menos nitidez e contraste;
+//   - pessoa reta e no centro, sem cortar capelo, mãos, pés nem quem está na ponta;
+//   - turma inteira, capelo no ar e palco: só nivela pelo fundo e guarda todo mundo.
+const GRAU = 57.29578;
+const lim = (v, a, b) => Math.min(b, Math.max(a, v));
+const meio = l => {
+  const s = [...l].sort((a, b) => a - b);
+  const n = s.length;
+  return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : 0;
+};
+
+// ---------- cor ----------
+// rostos: [{h, L, p95, croma}] do maior para o menor; exp e hl: como a foto está no Lightroom.
+// aprendido: a média do que a pessoa muda depois do robô (ver aprender()).
+export function ajusteCor(rostos, exp, hl, aprendido = {}) {
+  const g = rostos.length ? rostos.filter(f => f.h > 0.68 * rostos[0].h) : [];
+  let e = exp;
+  let luz = 0.08;
+  let k = 1 / 6;
+  let am = -3;
+  if (g.length) {
+    // grupo de 3 ou mais: o segundo rosto mais claro manda, para um rosto só não escurecer todos
+    const o = q => g.map(f => f[q]).sort((a, b) => b - a)[g.length > 2 ? 1 : 0];
+    luz = lim(Math.min(0.25 - (o("L") - 68) / 70, 0.25 - (o("p95") - 85) / 55), 0.02, 0.14);
+    e = exp + lim((58 - (meio(g.map(f => f.L)) - 70 * (0.25 - luz))) / 38, 0, 0.3);
+    k = lim((meio(g.map(f => f.croma)) - 25) / 12, 0, 1);
+    am = -8 * k;
+  }
+  const r = {
+    Exposure2012: e,
+    Highlights2012: hl,
+    RostoLuz: luz,
+    RostoTextura: 0,
+    Contrast2012: 0,
+    Clarity2012: 0,
+    Texture: 0,
+    Dehaze: 0,
+    Sharpness: 20,
+    LuminanceSmoothing: 5,
+    Vibrance: 4,
+    IncrementalTemperature: -6 - 6 * k,
+    SaturationAdjustmentOrange: -5 - 7 * k,
+    SaturationAdjustmentYellow: am
+  };
+  for (const [c, v] of Object.entries(aprendido)) if (c in r) r[c] += v;
+  r.RostoLuz = lim(r.RostoLuz, 0, 0.3);
+  for (const c of Object.keys(r)) r[c] = /Exposure|RostoLuz/.test(c) ? Math.round(r[c] * 1000) / 1000 : Math.round(r[c]) + 0;
+  return r;
+}
+
+// Campos que ele pode aprender, com o menor passo que conta como mudança e o máximo que ele muda sozinho.
+export const APRENDE = {
+  Exposure2012: [0.03, 0.6],
+  Highlights2012: [2, 40],
+  Contrast2012: [2, 25],
+  Clarity2012: [2, 20],
+  Texture: [2, 20],
+  Vibrance: [2, 20],
+  IncrementalTemperature: [1, 20],
+  SaturationAdjustmentOrange: [1, 20],
+  Sharpness: [2, 40]
+};
+// pares: [{feito, agora}] (campo → valor). Só entra o que mudou em pelo menos 3 fotos, sempre para o mesmo lado.
+export function aprender(pares, antes = {}) {
+  const novo = { ...antes };
+  const mudou = [];
+  const corrigidas = pares.filter(p =>
+    Object.entries(APRENDE).some(([c, [passo]]) => c in p.feito && c in p.agora && Math.abs(p.agora[c] - p.feito[c]) >= passo)
+  );
+  if (corrigidas.length < 3) return { fotos: corrigidas.length, novo, mudou };
+  for (const [c, [passo, max]] of Object.entries(APRENDE)) {
+    const d = corrigidas.filter(p => c in p.feito && c in p.agora).map(p => p.agora[c] - p.feito[c]);
+    const m = meio(d);
+    const mesmoLado = d.filter(x => Math.sign(x) === Math.sign(m) && Math.abs(x) >= passo).length;
+    if (Math.abs(m) < passo || mesmoLado < 3) continue;
+    novo[c] = Math.round(lim((antes[c] || 0) + m, -max, max) * 1000) / 1000;
+    mudou.push(c);
+  }
+  return { fotos: corrigidas.length, novo, mudou };
+}
+
+// ---------- corte e alinhamento ----------
+// endireitar a câmera inclinada: a mesma conta do painel Transformar do Lightroom
+function perspectiva(p, W, H) {
+  const m = Math.max(W, H);
+  const ir = (x, y, q) => {
+    const X = (x - W / 2) / m;
+    const Y = (y - H / 2) / m;
+    const z = 1 + q * Y;
+    return [(X / z) * m + W / 2, (Y / z) * m + H / 2];
+  };
+  return { ir: (x, y) => ir(x, y, p), volta: (x, y) => ir(x, y, -p) };
+}
+
+function moldura(W, H, ang, p) {
+  const r = -ang / GRAU;
+  const c = Math.cos(r);
+  const s = Math.sin(r);
+  const { volta } = perspectiva(p, W, H);
+  const rot = (x, y) => [(x - W / 2) * c - (y - H / 2) * s + W / 2, (x - W / 2) * s + (y - H / 2) * c + H / 2];
+  const des = (x, y) => [(x - W / 2) * c + (y - H / 2) * s + W / 2, -(x - W / 2) * s + (y - H / 2) * c + H / 2];
+  const dentro = (x, y, f) => x >= -f && x <= W + f && y >= -f && y <= H + f;
+  const ponto = (x, y) => {
+    const q = des(x, y);
+    if (!dentro(q[0], q[1], 0.01)) return false;
+    if (!p) return true;
+    const u = volta(q[0], q[1]);
+    return dentro(u[0], u[1], 0.5);
+  };
+  const cabe = (l, t, w, h) => ponto(l, t) && ponto(l + w, t) && ponto(l, t + h) && ponto(l + w, t + h);
+  const un = (x, y) => {
+    const q = des(x, y);
+    return [q[0] / W, q[1] / H];
+  };
+  const cantos = (l, t, w, h) => [un(l, t), un(l + w, t), un(l + w, t + h), un(l, t + h)];
+  return { rot, cabe, cantos };
+}
+const passos = (max, n) => Array.from({ length: n }, (_, i) => (max * i) / (n - 1));
+
+export function soNivel(fundo, W, H) {
+  if (!fundo || fundo.certeza < 0.5) return { motivo: "sem rosto" };
+  let k = fundo.certeza >= 0.7 && fundo.apoio > 2 ? fundo.abre : 0;
+  k = lim(k * (Math.abs(k) > 5.5 ? 0.6 : 0.9), -5, 5);
+  const p = Math.abs(k) > 0.6 ? ((-k / GRAU) * Math.max(W, H)) / W : 0;
+  const g = lim(fundo.giro, -5, 5);
+  const ang = Math.abs(g) < 0.25 ? 0 : g;
+  const m = moldura(W, H, ang, p);
+  for (let e = 1; e > 0.75; e -= 0.005) {
+    const w = W * e;
+    const h = H * e;
+    let melhor = null;
+    for (const l of passos(W - w, 21))
+      for (const t of passos(H - h, 21)) {
+        if (!m.cabe(l, t, w, h)) continue;
+        const n = Math.abs(l + w / 2 - W / 2) / W + (W > H ? -t / H : Math.abs(t + h / 2 - H / 2) / H);
+        if (!melhor || n < melhor[0]) melhor = [n, l, t];
+      }
+    if (melhor) return { ang, p, fonte: "fundo", escala: e, cantos: m.cantos(melhor[1], melhor[2], w, h) };
+  }
+  return { motivo: "nao coube" };
+}
+
+// rostos: [{h,cx,cy,olho}], corpos: [[{x,y,v}×33]] em pixels da foto como está; parede e fundo: de lr-linhas.js
+export function corte({ W, H, rostos, corpos = [], parede, fundo }, parte = 1) {
+  let p = 0;
+  if (parede && Math.abs(parede.abre) > 0.6) p = ((-lim(parede.abre, -7, 7) / GRAU) * parte * Math.max(W, H)) / W;
+  const { ir } = perspectiva(p, W, H);
+  const F = rostos.map(f => {
+    const [cx, cy] = ir(f.cx, f.cy);
+    return { ...f, cx, cy, h: ir(f.cx, f.cy + f.h / 2)[1] - ir(f.cx, f.cy - f.h / 2)[1] };
+  });
+  if (!F.length) return soNivel(fundo, W, H);
+  const C = corpos.map(b => b.map(q => ({ v: q.v, x: ir(q.x, q.y)[0], y: ir(q.x, q.y)[1] })));
+  // quem importa: rosto grande e perto do centro; os outros só se forem do mesmo tamanho
+  const peso = f => f.h * (1 - 0.5 * Math.abs(f.cx / W - 0.5));
+  const pr = F.reduce((a, b) => (peso(b) > peso(a) ? b : a));
+  const S = F.filter(f => f.h > 0.68 * pr.h);
+  const donos = S.map(f => {
+    const d = C.map(b => [Math.hypot(b[0].x - f.cx, b[0].y - f.cy), b]).sort((a, b) => a[0] - b[0])[0];
+    return d && d[0] < f.h * 0.7 ? d[1] : null;
+  });
+  let ang = parede ? parede.giro : null;
+  if (ang === null) {
+    ang = 0;
+    const b = S.length === 1 && donos[0];
+    if (b && Math.min(b[11].v, b[12].v, b[23].v, b[24].v) > 0.5) {
+      const dx = (b[11].x + b[12].x) / 2 - (b[23].x + b[24].x) / 2;
+      const dy = (b[23].y + b[24].y) / 2 - (b[11].y + b[12].y) / 2;
+      const t = (Math.atan2(dx, dy) * GRAU + S[0].olho) / 2;
+      if (Math.abs(t) < 8) ang = t * 0.5; // sentado ou de lado o corpo engana: corrige só a metade
+    }
+  }
+  if (Math.abs(ang) < 0.25) ang = 0;
+  ang = lim(ang, -6, 6);
+  const m = moldura(W, H, ang, p);
+  const hm = meio(S.map(f => f.h));
+  let x0 = W;
+  let x1 = 0;
+  let y0 = H;
+  let yq = 0;
+  let pe = 0;
+  const lado = (a, b) => {
+    x0 = Math.min(x0, a);
+    x1 = Math.max(x1, b);
+  };
+  const xs = S.map((f, i) => {
+    const [cx, cy] = m.rot(f.cx, f.cy);
+    lado(cx - 1.15 * f.h, cx + 1.15 * f.h);
+    y0 = Math.min(y0, cy - 1.5 * f.h); // capelo
+    yq = Math.max(yq, cy + 2.2 * f.h);
+    const b = donos[i];
+    if (b) {
+      for (const k of [11, 12, 13, 14, 15, 16, 19, 20]) {
+        if (b[k].v <= 0.6) continue;
+        const [x, y] = m.rot(b[k].x, b[k].y);
+        lado(x - 0.3 * f.h, x + 0.3 * f.h);
+        yq = Math.max(yq, y + 0.35 * f.h);
+      }
+      // pé que aparece na foto não pode ser cortado
+      for (const k of [29, 30, 31, 32]) if (b[k].v > 0.6 && b[k].y < H * 0.985) pe = Math.max(pe, m.rot(b[k].x, b[k].y)[1] + 0.5 * f.h);
+    }
+    return cx;
+  });
+  // foto deitada: ninguém do tamanho dos principais pode sumir, mesmo de costas ou abraçado
+  if (W > H)
+    for (const b of C) {
+      if (Math.min(b[11].v, b[12].v) <= 0.5 || Math.hypot(b[11].x - b[12].x, b[11].y - b[12].y) <= 0.8 * hm) continue;
+      for (const k of [0, 11, 12, 13, 14]) {
+        if (b[k].v <= 0.4) continue;
+        const [x] = m.rot(b[k].x, b[k].y);
+        lado(x - 0.5 * hm, x + 0.5 * hm);
+      }
+    }
+  const alvo = (Math.min(...xs) + Math.max(...xs)) / 2;
+  x0 = Math.max(0, x0);
+  x1 = Math.min(W, x1);
+  yq = Math.min(H, yq);
+  pe = Math.min(H, pe);
+  const minimo = (W > H ? (F.length >= 6 ? 0.94 : 0.88) : 0.74) - (p ? 0.06 : 0);
+  let melhor = null;
+  for (let i = 0; 1 - i / 100 > minimo - 0.001; i++) {
+    const e = 1 - i / 100;
+    const w = W * e;
+    const h = H * e;
+    for (const l of i ? passos(W - w, 41) : [0])
+      for (const t of i ? passos(H - h, 25) : [0]) {
+        let n = (2.2 * Math.abs(l + w / 2 - alvo)) / W + 0.8 * (1 - e); // centro no rosto, sem perder foto à toa
+        n += (6 * (Math.max(0, l - x0) + Math.max(0, x1 - l - w))) / W; // não cortar braços
+        n += (9 * Math.max(0, t - y0) + 5 * Math.max(0, yq - t - h) + 12 * Math.max(0, pe - t - h)) / H; // capelo, mãos, pés
+        if (y0 > 0) n += (0.5 * Math.abs(y0 - t - 0.45 * hm)) / H; // respiro acima da cabeça
+        if ((!melhor || n < melhor.n) && m.cabe(l, t, w, h)) melhor = { n, l, t, w, h };
+      }
+  }
+  if (!melhor) return soNivel(fundo, W, H);
+  const { l, t, w, h } = melhor;
+  // endireitar tudo cortaria pé ou alguém da ponta: endireita só uma parte
+  if (p && parte > 0.3 && (pe - t - h > 0.5 || Math.max(l - x0, x1 - l - w) > 0.02 * W))
+    return corte({ W, H, rostos, corpos, parede, fundo }, parte - 0.25);
+  return { ang, p, fonte: parede ? "parede" : "corpo", escala: w / W, cantos: m.cantos(l, t, w, h) };
+}
+
+// O Lightroom guarda corte e perspectiva no arquivo ANTES do giro da foto (orientation); a lente acima de 31 mm diminui o efeito.
+export function geometria(d, orientacao, focal) {
+  if (!d || d.motivo) return null;
+  const [a, b, c, e] = d.cantos;
+  const v = (100 * d.p) / (focal ? Math.min(1, 30.9 / focal) : 1);
+  let p = a;
+  let q = c;
+  let pv = -v;
+  let ph = 0;
+  if (orientacao === "DA") {
+    p = [1 - e[1], e[0]];
+    q = [1 - b[1], b[0]];
+    pv = 0;
+    ph = v;
+  } else if (orientacao === "BC") {
+    p = [b[1], 1 - b[0]];
+    q = [e[1], 1 - e[0]];
+    pv = 0;
+    ph = -v;
+  } else if (orientacao !== "AB") return null;
+  const z = x => Math.round(lim(x, 0, 1) * 1e6) / 1e6;
+  return {
+    CropConstrainToWarp: 0,
+    PerspectiveVertical: Math.round(pv) + 0,
+    PerspectiveHorizontal: Math.round(ph) + 0,
+    HasCrop: true,
+    CropLeft: z(p[0]),
+    CropTop: z(p[1]),
+    CropRight: z(q[0]),
+    CropBottom: z(q[1]),
+    CropAngle: Math.round(d.ang * 1e4) / 1e4
+  };
+}
+
+export const linhaPedido = (uuid, ...ajustes) =>
+  [
+    uuid,
+    ...ajustes
+      .filter(Boolean)
+      .flatMap(o => Object.entries(o))
+      .map(([c, v]) => `${c}=${v}`)
+  ].join("\t");

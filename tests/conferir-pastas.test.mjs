@@ -1,8 +1,7 @@
-// Conferir as pastas (16/12/2026), editar em lote e o reconhecimento do evento: as contas puras
+// Conferir as pastas (16/12/2026) e o reconhecimento do evento: as contas puras
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { acharRepetidas, rostoDoAluno, acharEstranhas } from "../js/conferir-pastas.js";
-import { scriptLote } from "../js/editar-lote.js";
 import { rostosDaFrente, chaveCopia } from "../js/reconhecimento-rosto.js";
 
 const v = (...n) => {
@@ -62,17 +61,4 @@ test("evento: rosto pequeno no fundo não ganha a foto; a mesma foto não copia 
   ]);
   assert.equal(r.length, 2);
   assert.equal(chaveCopia({ name: "IMG_1.JPG", size: 123 }), "IMG_1.JPG|123");
-});
-
-test("editar em lote: o programa do Photoshop roda a ação escolhida e salva na EDITADA", () => {
-  const s = scriptLote({ conjunto: "Z7", acao: 'Padrão "Z7"', pasta: "EDITADA" });
-  assert.match(s, /#target photoshop/);
-  assert.match(s, /app\.doAction\(ACAO, CONJUNTO\)/);
-  assert.match(s, /var CONJUNTO = "Z7", ACAO = "Padrão \\"Z7\\"", SAIDA = "EDITADA"/);
-  assert.match(s, /if \(destino\.exists\) \{ puladas\+\+; continue; \}/);
-  // Padrão Z7 embutido no próprio programa (não depende de uma Ação gravada à mão)
-  assert.match(s, /function tratar/);
-  assert.match(s, /adjustLevels/);
-  assert.match(s, /vibrance/);
-  assert.match(s, /applyUnSharpMask/);
 });

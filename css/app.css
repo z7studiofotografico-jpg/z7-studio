@@ -4372,3 +4372,134 @@ button.cad-op {
   border: 0;
   border-radius: 10px;
 }
+
+/* 1️⃣ Editar no Lightroom (23/12/2026) */
+.lr-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  gap: 24px;
+  align-items: start;
+}
+.lr-lig {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--r);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-weight: 600;
+}
+.lr-lig i {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  border-radius: 50%;
+  background: currentColor;
+}
+.lr-lig.on {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+.lr-op {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  gap: 2px 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.lr-op input {
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+}
+.lr-op span {
+  grid-column: 2;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.lr-bts {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+.lr-bts .btn,
+.lr-par .btn {
+  flex: 1;
+  justify-content: center;
+  text-align: center;
+  white-space: nowrap;
+}
+.lr-lado > .hint {
+  margin: 6px 0 8px;
+}
+.lr-lado > h3 {
+  margin-top: 0;
+}
+.lr-quantas {
+  font-variant-numeric: tabular-nums;
+}
+.lr-barra {
+  height: 12px;
+  margin: 8px 0 6px;
+  border-radius: 9px;
+  background: var(--chip);
+  overflow: hidden;
+}
+.lr-barra i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--ok);
+  transition: width 0.4s;
+}
+.lr-pares {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 12px;
+}
+.lr-par {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 9px;
+}
+.lr-fs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  align-items: center;
+  flex: 1;
+}
+.lr-fs img {
+  width: 100%;
+  display: block;
+  border-radius: 6px;
+}
+.lr-par small {
+  margin: 6px 0 7px;
+}
+.lr-par .btn {
+  width: 100%;
+  flex: none;
+}
+.lr-ensinar {
+  margin-top: 16px;
+  padding: 13px 14px;
+  border-radius: var(--r);
+  background: var(--warn-soft);
+}
+.lr-ensinar p {
+  margin: 5px 0 11px;
+  font-size: 0.9rem;
+}
+.lr-ensinar p:last-child {
+  margin: 10px 0 0;
+}
+.lr-ensinar p:empty {
+  display: none;
+}

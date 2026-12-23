@@ -1,0 +1,126 @@
+// O robô do Lightroom (23/12/2026): as contas de cor, corte, alinhamento e o que ele aprende
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ajusteCor, corte, soNivel, geometria, linhaPedido, aprender } from "../js/lr-conta.js";
+import { tracos, lerParede } from "../js/lr-linhas.js";
+import { respostas, tabela, pastasDoLightroom } from "../js/lr-robo.js";
+import { separarFotos, espalhadas, contaDaFoto } from "../js/editar-lightroom.js";
+
+const rosto = o => ({ h: 200, cx: 400, cy: 400, olho: 0, ...o });
+
+test("cor: rosto claro demais recebe menos luz; o normal recebe mais", () => {
+  const claro = ajusteCor([{ h: 100, L: 80, p95: 96, croma: 20 }], 0.5, -20);
+  const normal = ajusteCor([{ h: 100, L: 66, p95: 82, croma: 20 }], 0.5, -20);
+  assert.ok(claro.RostoLuz < normal.RostoLuz);
+  assert.equal(normal.RostoLuz, 0.14);
+  assert.equal(claro.Highlights2012, -20);
+});
+
+test("cor: pele laranja perde mais laranja; sem rosto usa o meio-termo", () => {
+  const laranja = ajusteCor([{ h: 100, L: 66, p95: 82, croma: 40 }], 0, 0);
+  const calma = ajusteCor([{ h: 100, L: 66, p95: 82, croma: 20 }], 0, 0);
+  assert.equal(laranja.SaturationAdjustmentOrange, -12);
+  assert.equal(calma.SaturationAdjustmentOrange, -5);
+  assert.equal(ajusteCor([], 0.75, -9).RostoLuz, 0.08);
+});
+
+test("corte: pessoa fora do centro vem para o centro, sem sair da foto", () => {
+  const d = corte({ W: 800, H: 1200, rostos: [rosto({ cx: 330 })], parede: null, fundo: null });
+  const xs = d.cantos.map(c => c[0]);
+  const meio = ((Math.min(...xs) + Math.max(...xs)) / 2) * 800;
+  assert.ok(Math.abs(meio - 330) < 40, "centro em " + meio);
+  d.cantos.flat().forEach(v => assert.ok(v >= -0.001 && v <= 1.001));
+});
+
+test("corte: câmera inclinada e aberta é endireitada e o corte cabe na foto", () => {
+  const d = corte({ W: 1200, H: 800, rostos: [rosto({ h: 90, cx: 600, cy: 300 })], parede: { giro: 1, abre: 4 }, fundo: null });
+  assert.equal(d.ang, 1);
+  assert.ok(d.p < 0);
+  d.cantos.flat().forEach(v => assert.ok(v >= -0.001 && v <= 1.001));
+});
+
+test("turma inteira, sem rosto grande: só nivela; sem linha segura, não mexe", () => {
+  const d = corte({ W: 1200, H: 800, rostos: [], parede: null, fundo: { giro: 2, abre: 0, certeza: 0.8, apoio: 4 } });
+  assert.equal(d.fonte, "fundo");
+  assert.ok(d.escala > 0.9);
+  assert.equal(soNivel(null, 1200, 800).motivo, "sem rosto");
+  assert.equal(geometria({ motivo: "sem rosto" }, "AB", 30), null);
+});
+
+test("geometria: foto em pé troca os lados e a lente longa pede mais ajuste", () => {
+  const d = {
+    ang: 1,
+    p: -0.05,
+    cantos: [
+      [0.1, 0.2],
+      [0.9, 0.2],
+      [0.9, 0.8],
+      [0.1, 0.8]
+    ]
+  };
+  const deitada = geometria(d, "AB", 24);
+  assert.deepEqual([deitada.PerspectiveVertical, deitada.PerspectiveHorizontal, deitada.CropLeft, deitada.CropBottom], [5, 0, 0.1, 0.8]);
+  const pe = geometria(d, "DA", 61.8);
+  assert.deepEqual([pe.PerspectiveVertical, pe.PerspectiveHorizontal], [0, -10]);
+  assert.ok(pe.CropLeft < pe.CropRight && pe.CropTop < pe.CropBottom);
+});
+
+test("linhas: acha a inclinação da parede desenhada", () => {
+  const [W, H] = [600, 400];
+  const g = new Uint8Array(W * H).fill(60);
+  const t = Math.tan((2 * Math.PI) / 180); // topo tombado 2° para a direita
+  for (let y = 0; y < H; y++)
+    for (let k = 40; k < W; k += 60) for (let e = 0; e < 5; e++) g[y * W + Math.min(W - 1, Math.round(k + e - (y - H / 2) * t))] = 200;
+  const r = lerParede(tracos(g, W, H, 10), W, H);
+  assert.ok(Math.abs(r.giro - 2) < 0.2, "giro " + r.giro);
+  assert.ok(Math.abs(r.abre) < 0.5, "abre " + r.abre);
+});
+
+test("aprender: só com 3 fotos corrigidas para o mesmo lado, e com limite", () => {
+  const par = (a, b) => ({ feito: { Exposure2012: a, Vibrance: 4 }, agora: { Exposure2012: b, Vibrance: 4 } });
+  assert.deepEqual(aprender([par(0, 0.2), par(0, 0.2)]).mudou, []);
+  const r = aprender([par(0, 0.2), par(0.1, 0.3), par(0.5, 0.8), par(0, 0)]);
+  assert.deepEqual(r.mudou, ["Exposure2012"]);
+  assert.equal(r.novo.Exposure2012, 0.2);
+  assert.deepEqual(aprender([par(0, 0.2), par(0, -0.2), par(0, 0.01), par(0, -0.3)]).mudou, []);
+  assert.equal(aprender([par(0, 2), par(0, 2), par(0, 2)]).novo.Exposure2012, 0.6);
+  assert.ok(ajusteCor([], 0, 0, r.novo).Exposure2012 === 0.2);
+});
+
+test("conversa com o robô: espera todas as respostas e conta o erro", () => {
+  const h = "2026-12-23 14:31:19 ";
+  assert.equal(respostas(`${h}INICIO LISTAR\n${h}FIM LISTAR: 3\n`, 2), null);
+  assert.deepEqual(respostas(`${h}FIM LISTAR: 3\n${h}FIM AJUSTAR: 2\n`, 2), ["LISTAR: 3", "AJUSTAR: 2"]);
+  assert.throws(() => respostas(`${h}ERRO ESTILO: C:\\x\\Robo.lua:12: estilo nao achado\n`, 1), /^Error: estilo nao achado$/);
+  assert.deepEqual(tabela("a\tb\n1\t2\n"), [{ a: "1", b: "2" }]);
+});
+
+test("pastas: soma as de dentro e esconde a EDITADA", () => {
+  const l = pastasDoLightroom(
+    "0\tE:\\F\\Colegio\\\n5\tE:\\F\\Colegio\\FORMATURA\\\n2\tE:\\F\\Colegio\\FORMATURA\\Turma A\\\n9\tE:\\F\\Colegio\\FORMATURA\\EDITADA\\\n"
+  );
+  assert.deepEqual(
+    l.map(x => [x.nome, x.total]),
+    [
+      ["FORMATURA › Turma A", 2],
+      ["Colegio › FORMATURA", 7]
+    ]
+  );
+});
+
+test("fotos: não edita duas vezes, nem cópia, nem sem original; pedido só com o que foi marcado", () => {
+  const f = (uuid, o) => ({ uuid, existe: "sim", copia: "false", ...o });
+  const r = separarFotos([f("a"), f("b"), f("c", { copia: "true" }), f("d", { existe: "nao" })], { b: {} });
+  assert.deepEqual([r.novas.map(x => x.uuid), r.prontas.map(x => x.uuid), r.semOriginal], [["a"], ["b"], 1]);
+  assert.equal(espalhadas([...Array(100).keys()], 12).length, 12);
+  const visto = { W: 800, H: 1200, rostos: [], corpos: [], parede: null, fundo: null, pele: [] };
+  const pele = contaDaFoto({ Exposure2012: "0.5", Temperature: "nil" }, visto, { reto: true, rosto: false, pele: true }, {});
+  assert.deepEqual(Object.keys(pele).sort(), [
+    "IncrementalTemperature",
+    "SaturationAdjustmentOrange",
+    "SaturationAdjustmentYellow",
+    "Vibrance"
+  ]);
+  assert.ok(!("IncrementalTemperature" in contaDaFoto({ Temperature: "5200" }, visto, { pele: true }, {})));
+  assert.equal(linhaPedido("a", null, { HasCrop: true, CropLeft: 0.1 }), "a\tHasCrop=true\tCropLeft=0.1");
+});
