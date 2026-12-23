@@ -1,5 +1,5 @@
 // 🛍️ Produtos vendidos junto com o aluguel (separado de aluguel-alunos.js pelo limite de linhas)
-import { el, title, sheet, botoes } from "./ui.js";
+import { el, title, comId, sheet, botoes } from "./ui.js";
 import * as U from "./util.js";
 import { brl } from "./regras.js";
 import { DO_ALUGUEL } from "./catalogo.js";
@@ -13,7 +13,7 @@ export async function produtos(C, a, salvar) {
   } catch (e) {
     return C.handleErr(e);
   }
-  sheet("🛍️ Produtos de " + U.first(title(a.nome || "")), (p, close) => {
+  sheet("🛍️ Produtos de " + comId(a, U.first(title(a.nome || ""))), (p, close) => {
     p.append(
       el(
         "p",

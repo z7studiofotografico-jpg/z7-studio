@@ -261,6 +261,14 @@ function cantos() {
   }
 }
 export function pinta(fim) {
+  if (s.nomes || ehTurma(s.modelo)) return desenha(fim);
+  // sem o nome do aluno na arte (o nome continua guardado)
+  const n = s.nome;
+  s.nome = "";
+  desenha(fim);
+  s.nome = n;
+}
+function desenha(fim) {
   if (ehTurma(s.modelo)) return turma(fim);
   if (cv.width !== 3508 || cv.height !== 2480) Object.assign(cv, { width: 3508, height: 2480 });
   if (ehCal(s.modelo)) return calend(fim);

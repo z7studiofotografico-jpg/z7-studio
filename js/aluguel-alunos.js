@@ -12,7 +12,7 @@ import { ordemCodigo } from "./aluno-id.js";
 import { kpisValores, limparCacheValores, etiquetaRecep, TIPOS_FILTRO, tipoDoAluno, botaoNovaInstituicao } from "./aluguel-resumo.js";
 import { botoesOutrosAnos } from "./aluguel-resumo.js";
 import { cartaoDoTipo } from "./instituicoes-dados.js";
-import { bloco, el, title, field, inp, inpReais, sel, sheet, botoes, wa, clicavel } from "./ui.js";
+import { bloco, el, title, comId, field, inp, inpReais, sel, sheet, botoes, wa, clicavel } from "./ui.js";
 import * as U from "./util.js";
 import { lerColegios } from "./leitura-unica.js";
 import { lerReais, brl } from "./regras.js";
@@ -458,6 +458,7 @@ function card(a) {
   e.append(top);
   const meta = el("div", "meta");
   [
+    [a.codigo ? "🆔 " + a.codigo : "", "id"],
     [`🏫 ${title(a.instNome || "")}`, "svc"],
     [anoSerie(a), ""],
     [
@@ -574,7 +575,7 @@ export async function mudarStatus(a, para, lote = false) {
   if (paraProducao && !lote) {
     const ok = await confirmar(
       "A foto do aluno já foi tirada?",
-      `${title(a.nome)} vai para a produção (${(a.pacote || []).map(nomeItem).join(", ") || "produtos"}). A foto já foi tirada?`,
+      `${comId(a)} vai para a produção (${(a.pacote || []).map(nomeItem).join(", ") || "produtos"}). A foto já foi tirada?`,
       { sim: "Sim, já tiramos", nao: "Ainda não" }
     );
     if (!ok) return U.toast("Tire a foto antes de mandar para a produção.");

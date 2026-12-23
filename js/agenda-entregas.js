@@ -1,5 +1,5 @@
 // Agendamento: entregas das fotos (da sessão até entregar, com o prazo) e o pedido de avaliação no Google.
-import { el, title, wa, avisoErro } from "./ui.js";
+import { el, title, comId, wa, avisoErro } from "./ui.js";
 import * as U from "./util.js";
 import { C, FS, db, passados, tela, ETAPAS_ENTREGA } from "./agenda-estado.js";
 import { confirmar, confirmarStatus, excluir, faixaExclusao } from "./confirmar.js";
@@ -96,7 +96,12 @@ export function cardEntrega(x) {
     if (et === "Ensaio feito")
       base.append(
         U.mkBtn("Cliente faltou", "", async () => {
-          if (!(await confirmar("Cliente faltou?", `Marcar que ${U.first(title(x.cliente))} faltou ao ensaio de ${U.fmtDate(x.data)}?`)))
+          if (
+            !(await confirmar(
+              "Cliente faltou?",
+              `Marcar que ${comId(x, U.first(title(x.cliente)))} faltou ao ensaio de ${U.fmtDate(x.data)}?`
+            ))
+          )
             return;
           try {
             await FS.updateDoc(FS.doc(db, "ensaios", x.id), { status: "faltou" });
@@ -146,7 +151,7 @@ export async function cancelarAgendamento(x) {
     if (
       !(await confirmar(
         "Cancelar o agendamento?",
-        `Tem certeza que deseja cancelar este agendamento (${title(x.cliente || "")}, ${U.fmtDate(x.data)})?`,
+        `Tem certeza que deseja cancelar este agendamento (${comId(x)}, ${U.fmtDate(x.data)})?`,
         { perigo: true }
       ))
     )
@@ -166,7 +171,7 @@ export async function cancelarAgendamento(x) {
   excluir(C, {
     col: "ensaios",
     id: x.id,
-    rotulo: `Agendamento de ${title(x.cliente || "")} em ${U.fmtDate(x.data)}`,
+    rotulo: `Agendamento de ${comId(x)} em ${U.fmtDate(x.data)}`,
     titulo: "Cancelar o agendamento?"
   });
 }

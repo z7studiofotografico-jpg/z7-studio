@@ -548,6 +548,7 @@ export function formFormando(ctx, T, f, preset) {
             FS.addDoc(FS.collection(db, "edicoes"), {
               col: "formandos",
               alunoId: f.id,
+              codigo: f.codigo || "",
               aluno: f.nome || "",
               escola: f.instNome || "",
               ano: null,

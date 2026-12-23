@@ -33,7 +33,7 @@ function pintaCor(c, d) {
   Object.assign(s, {
     cor: c,
     letra: mix(c, "#000000", 0.38),
-    fundo: s.modelo == "turmaNoite" ? mix(c, "#000000", 0.85) : mix(c, "#ffffff", k ? 0.88 : 0.955)
+    fundo: s.escuro ? mix(c, "#000000", 0.85) : mix(c, "#ffffff", k ? 0.88 : 0.955)
   });
   if (!k) s.detalhe = d || mix(c, "#ffffff", 0.55);
 }
@@ -42,7 +42,8 @@ function mostra() {
   document.querySelectorAll("[data-c]").forEach(b => b.setAttribute("aria-pressed", CORES[b.dataset.c][1] == s.cor));
   for (const k in s) {
     const e = $(k);
-    if (e) e.value = BOOL.includes(k) ? (s[k] ? "1" : "") : s[k];
+    if (e?.type == "checkbox") e.checked = !!s[k];
+    else if (e) e.value = BOOL.includes(k) ? (s[k] ? "1" : "") : s[k];
   }
   document.querySelectorAll("[data-m]").forEach(b => b.setAttribute("aria-pressed", b.dataset.m == s.modelo));
   document.querySelectorAll("[data-a]").forEach(b => (b.checked = b.dataset.a == s.ano));
@@ -97,8 +98,8 @@ function usaFixo(q) {
 }
 function marcaFixos() {
   document.querySelectorAll("[data-m]").forEach(b => {
-    b.textContent = b.textContent.replace("📌 ", "");
-    if (fixo(b.dataset.m)?.modelo == b.dataset.m) b.textContent = "📌 " + b.textContent;
+    const t = b.querySelector("span");
+    t.textContent = (fixo(b.dataset.m)?.modelo == b.dataset.m ? "📌 " : "") + t.textContent.replace("📌 ", "");
   });
 }
 const f = $("f");
@@ -108,7 +109,14 @@ f.addEventListener("focusin", e => {
 f.addEventListener("input", e => {
   const k = e.target.id;
   if (!(k in s)) return;
-  s[k] = BOOL.includes(k) ? !!e.target.value : NUM.includes(k) ? +e.target.value : e.target.value;
+  s[k] =
+    e.target.type == "checkbox"
+      ? e.target.checked
+      : BOOL.includes(k)
+        ? !!e.target.value
+        : NUM.includes(k)
+          ? +e.target.value
+          : e.target.value;
   if (k == "nome") {
     $("alu").value = "";
     if (alunos[vez]) Object.assign(alunos[vez], { nome: s.nome, id: "" });
@@ -161,7 +169,11 @@ f.addEventListener("click", e => {
     if (fx && fx.modelo == m) usaFixo(fx);
     else {
       const c = escola?.cidade && BASE[m].cidade ? { cidade: escola.cidade } : {};
-      porAjustes({ ...BASE[m], nome: s.nome, colegio: s.colegio, serie: s.serie, ...c });
+      // trocar só o visual do quadro: o que já foi escolhido e escrito continua
+      const fica =
+        ehTurma(m) && ehTurma(s.modelo) ? ["nomes", "pe", "ano", "sub", "abre", "corpo", "data", "ass1", "ass2", "logo", "lt"] : [];
+      const igual = Object.fromEntries(fica.map(k => [k, s[k]]));
+      porAjustes({ ...BASE[m], nome: s.nome, colegio: s.colegio, serie: s.serie, ...c, ...igual });
       if (c.cidade && s.data.startsWith("Rio de Janeiro,")) s.data = s.data.replace("Rio de Janeiro", () => c.cidade);
       poeAno();
       if (e) pintaCor(e, cal ? "" : d);
@@ -330,6 +342,11 @@ $("lg").addEventListener("change", e =>
   })
 );
 $("fundoTurma").addEventListener("change", e => le(e.target.files[0], i => (fundoFoto = i)));
+$("semFundo").onclick = () => {
+  fundoFoto = null;
+  $("fundoTurma").value = "";
+  ver();
+};
 let pega = null;
 const pt = e => {
     const r = cv.getBoundingClientRect();
@@ -368,6 +385,17 @@ $("alu").addEventListener("change", e => {
   mostra();
   fontes();
 });
+const MINI = self.Z7_MINI || {}; // a página de teste traz as imagens dentro dela
+// as miniaturas dos modelos: desenhos prontos em icons/modelos (feitos por esta mesma tela)
+for (const b of document.querySelectorAll("[data-m]")) {
+  const n = document.createElement("span"),
+    i = new Image();
+  n.textContent = b.textContent;
+  i.alt = "";
+  i.loading = "lazy";
+  i.src = MINI[b.dataset.m] || `icons/modelos/${b.dataset.m}.webp`;
+  b.replaceChildren(i, n);
+}
 // só o que é do modelo: o nome do aluno e o ano mudam sempre
 const doModelo = () => {
   const q = { ...s, escolhida: s.escolhida || "" };
@@ -383,7 +411,11 @@ $("guardar").onclick = async () => {
       em = embl[s.cidade];
     diz("Guardando...");
     try {
-      await escola.guardar(t, q, { logo: lg ? imagem(lg) : "", emblema: em ? imagem(em) : "" });
+      await escola.guardar(t, q, {
+        logo: lg ? imagem(lg) : "",
+        emblema: em ? imagem(em) : "",
+        fundo: t == "turma" && fundoFoto ? imagem(fundoFoto, 1800, 0.8) : ""
+      });
       (escola.fixos ??= {})[t] = q;
       marcaFixos();
       diz(
@@ -509,13 +541,13 @@ async function arquivos(t = $("tam").value) {
 }
 self.arquivosZ7 = arquivos;
 // a imagem do logo para guardar no cadastro (até 600 px; o fundo transparente continua)
-function imagem(i) {
+function imagem(i, lado = 600, q = 0.9) {
   const c = document.createElement("canvas"),
-    z = Math.min(1, 600 / i.width, 600 / i.height);
+    z = Math.min(1, lado / i.width, lado / i.height);
   c.width = Math.max(1, i.width * z);
   c.height = Math.max(1, i.height * z);
   c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
-  return c.toDataURL("image/webp", 0.9);
+  return c.toDataURL("image/webp", q);
 }
 // o app chama aqui ao escolher o colégio e a turma
 self.z7Diploma = e => {
@@ -525,6 +557,15 @@ self.z7Diploma = e => {
   volta = [];
   porAluno(null);
   porLogo(null);
+  fundoFoto = null;
+  if (e.fundo) {
+    const i = new Image();
+    i.onload = () => {
+      fundoFoto = i;
+      ver();
+    };
+    i.src = e.fundo;
+  }
   $("doApp").hidden = false;
   document.querySelector("h1").hidden = true;
   $("guardar").textContent = "Fixar para este colégio";

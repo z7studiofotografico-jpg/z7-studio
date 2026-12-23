@@ -1,6 +1,7 @@
 // 🖼️ (23/12/2026) O quadro da turma da tela "Artes para imprimir": todas as fotos numa arte só, para imprimir.
 // Sai em A4, no espaço do kit (21 x 14,8), em A3 e nos quadros grandes (30x40 até 60x90) que vão para o colégio.
 // As fotos se ajeitam sozinhas: quantas fileiras couberem com a foto no maior tamanho possível.
+import { pintaCena } from "./diploma-cenas.js";
 import { cv, g, s, imgs, mix, escr, troca, oLogo, traco, porCaixas } from "./diploma-arte.js";
 
 // tamanho → [largura, altura] em cm, deitado
@@ -19,13 +20,13 @@ export const TAMANHOS = {
 export const ehGrande = t => t === "A3" || /^\d+x\d+$/.test(t);
 const LADO = 3508; // lado maior do desenho, em unidades (as mesmas das outras artes)
 
-// n fotos na área w × h (foto de pé, 2 × 3, com a faixa do nome embaixo): as fileiras com a foto maior.
+// n fotos na área w × h (alto = altura ÷ largura da foto, com a faixa do nome embaixo): as fileiras com a foto maior.
 // As primeiras fileiras ficam com as fotos que sobram, e todas ficam centralizadas.
-export function fileiras(n, w, h, vao = 0.09, nome = 0) {
+export function fileiras(n, w, h, vao = 0.09, nome = 0, alto = 1.5) {
   let melhor = null;
   for (let r = 1; r <= n; r++) {
     const col = Math.ceil(n / r);
-    const l = Math.min(w / (col + (col - 1) * vao), h / (r * (1.5 + nome) + (r - 1) * vao));
+    const l = Math.min(w / (col + (col - 1) * vao), h / (r * (alto + nome) + (r - 1) * vao));
     if (!melhor || l > melhor.l) melhor = { l, r };
   }
   if (!melhor) return { l: 0, linhas: [] };
@@ -45,7 +46,7 @@ function ouro(x0, y0, x1, y1) {
   ["#7a5212", "#fff0b8", s.ouro, "#fff6d2", "#8a5c10"].forEach((c, i) => q.addColorStop(i / 4, mix(s.ouro, c, i % 2 ? 0.7 : 0.35)));
   return q;
 }
-// letra dourada (fundo escuro) ou na cor do colégio (fundo claro), diminuindo até caber
+// o letreiro no estilo do modelo (s.tit), diminuindo até caber
 function letreiro(t, x, y, f, tam, max, alinha = "center") {
   t = troca(t || "");
   if (!t) return;
@@ -56,22 +57,38 @@ function letreiro(t, x, y, f, tam, max, alinha = "center") {
     z -= 2;
     fo();
   }
+  const metal = cores => {
+    const q = g.createLinearGradient(0, y - z * 0.8, 0, y + z * 0.1);
+    cores.forEach((c, i) => q.addColorStop(i / (cores.length - 1), c));
+    return q;
+  };
   g.save();
   g.textAlign = alinha;
   g.textBaseline = "alphabetic";
   g.lineJoin = "round";
-  if (s.modelo === "turmaNoite") {
+  if (s.tit === "ouro") {
     sombra("#000c", z * 0.16, z * 0.05);
     g.lineWidth = z * 0.05;
     g.strokeStyle = "#3a2606";
     g.strokeText(t, x, y);
     g.shadowColor = "transparent";
     g.fillStyle = ouro(0, y - z * 0.8, 0, y + z * 0.1);
-  } else if (s.modelo === "turmaInfantil") {
+  } else if (s.tit === "prata" && z > 60 * K) {
+    // prata por dentro e fio dourado em volta (o letreiro do quadro do Roberto Lyra)
+    sombra("#000d", z * 0.22, z * 0.05);
+    g.lineWidth = z * 0.1;
+    g.strokeStyle = metal(["#fff3c4", s.ouro, "#8a5c10", "#ffe9a8"]);
+    g.strokeText(t, x, y);
+    g.shadowColor = "transparent";
+    g.fillStyle = metal(["#ffffff", "#c9d1de", "#5e6a80", "#f5f7fb", "#aab4c4"]);
+  } else if (s.tit === "contorno") {
     g.lineWidth = z * 0.16;
     g.strokeStyle = "#ffffff";
     g.strokeText(t, x, y);
     g.fillStyle = s.letra;
+  } else if (s.tit === "branco" || s.tit === "prata") {
+    sombra("#000a", z * 0.14, z * 0.05);
+    g.fillStyle = "#ffffff";
   } else g.fillStyle = s.letra;
   g.fillText(t, x, y);
   g.restore();
@@ -83,88 +100,11 @@ function cobre(i, x, y, w, h, alto = 0.3) {
   g.drawImage(i, (i.width - a) / 2, (i.height - b) * alto, a, b, x, y, w, h);
 }
 function fundo(W, H, foto) {
-  g.fillStyle = s.fundo;
+  if (!foto) return pintaCena(s.cena, W, H);
+  cobre(foto, 0, 0, W, H, 0.5);
+  if (!s.escuro) return;
+  g.fillStyle = "#00000059";
   g.fillRect(0, 0, W, H);
-  if (foto) {
-    cobre(foto, 0, 0, W, H, 0.5);
-    if (s.modelo === "turmaNoite") {
-      g.fillStyle = "#00000059";
-      g.fillRect(0, 0, W, H);
-    }
-    return;
-  }
-  let z = 11;
-  const sorte = () => (z = (z * 16807) % 2147483647) / 2147483647;
-  if (s.modelo === "turmaNoite") {
-    const q = g.createRadialGradient(W / 2, H * 0.3, 50, W / 2, H * 0.45, W * 0.75);
-    q.addColorStop(0, mix(s.cor, "#ffffff", 0.12));
-    q.addColorStop(0.55, mix(s.cor, "#000000", 0.5));
-    q.addColorStop(1, mix(s.cor, "#000000", 0.86));
-    g.fillStyle = q;
-    g.fillRect(0, 0, W, H);
-    // cortinas dos lados
-    for (const lado of [0, 1]) {
-      g.save();
-      if (lado) {
-        g.translate(W, 0);
-        g.scale(-1, 1);
-      }
-      for (let i = 0; i < 7; i++) {
-        const x = i * W * 0.021,
-          c = g.createLinearGradient(x, 0, x + W * 0.024, 0);
-        c.addColorStop(0, mix(s.cor, "#000000", 0.75));
-        c.addColorStop(0.5, mix(s.cor, "#ffffff", 0.1));
-        c.addColorStop(1, mix(s.cor, "#000000", 0.75));
-        g.globalAlpha = 0.75 - i * 0.09;
-        g.fillStyle = c;
-        g.beginPath();
-        g.moveTo(x, 0);
-        g.lineTo(x + W * 0.024, 0);
-        g.quadraticCurveTo(x + W * 0.02, H * 0.6, x + W * 0.012 - i * 9, H);
-        g.lineTo(x - W * 0.012 - i * 9, H);
-        g.quadraticCurveTo(x - 6, H * 0.6, x, 0);
-        g.fill();
-      }
-      g.restore();
-    }
-    // brilhos dourados
-    for (let i = 0; i < 190; i++) {
-      const x = sorte() * W,
-        y = Math.pow(sorte(), 1.6) * H,
-        r = 3 + Math.pow(sorte(), 3) * 46;
-      g.globalAlpha = r > 20 ? 0.12 : 0.5 * sorte() + 0.12;
-      g.fillStyle = mix(s.ouro, "#fff3c0", sorte());
-      g.beginPath();
-      g.arc(x, y, r, 0, 7);
-      g.fill();
-    }
-    g.globalAlpha = 1;
-    return;
-  }
-  if (s.modelo === "turmaInfantil") {
-    const q = g.createLinearGradient(0, 0, 0, H);
-    q.addColorStop(0, mix(s.cor, "#ffffff", 0.45));
-    q.addColorStop(1, s.fundo);
-    g.fillStyle = q;
-    g.fillRect(0, 0, W, H);
-    for (let i = 0; i < 70; i++) {
-      g.fillStyle = ["#e2574c", "#f7b52c", "#5aa83a", "#2b8fd0", "#ffffff"][i % 5];
-      g.globalAlpha = 0.55;
-      g.beginPath();
-      g.arc(sorte() * W, sorte() * H, 8 + sorte() * 22, 0, 7);
-      g.fill();
-    }
-    g.globalAlpha = 1;
-    return;
-  }
-  // claro: faixas na cor do colégio em cima e embaixo
-  const f = H * 0.022;
-  g.fillStyle = s.cor;
-  g.fillRect(0, 0, W, f);
-  g.fillRect(0, H - f, W, f);
-  g.fillStyle = s.ouro;
-  g.fillRect(0, f + 8, W, 7);
-  g.fillRect(0, H - f - 15, W, 7);
 }
 function bandeira(x, y, h) {
   const w = h / 0.7;
@@ -191,26 +131,39 @@ function bandeira(x, y, h) {
   g.restore();
   return w;
 }
+// o contorno da foto: retângulo, cantos redondos, arco em cima ou círculo; f = folga (a moldura é a mesma forma, maior)
+function contorno(x, y, w, h, f = 0) {
+  const p = new Path2D(),
+    m = s.mold;
+  if (m === "circulo") p.arc(x + w / 2, y + h / 2, w / 2 + f, 0, 7);
+  else {
+    const r = m === "arco" ? [w / 2 + f, w / 2 + f, 0, 0] : m === "redonda" || m === "cores" ? w * 0.08 + f : 0;
+    p.roundRect(x - f, y - f, w + 2 * f, h + 2 * f, r);
+  }
+  return p;
+}
+const COLORIDAS = ["#e2574c", "#f08a24", "#5aa83a", "#2b8fd0", "#7a4fc0"];
 function moldura(x, y, w, h, i) {
-  const b = w * 0.035;
+  const m = s.mold,
+    b = w * (m === "cores" || m === "redonda" ? 0.045 : m === "fina" ? 0.016 : 0.035);
   g.save();
   sombra("#0009", 22, 8);
+  const metal = m === "ouro" || m === "arco" || m === "circulo";
   g.fillStyle =
-    s.modelo === "turmaInfantil"
-      ? ["#e2574c", "#f08a24", "#5aa83a", "#2b8fd0", "#7a4fc0"][i % 5]
-      : s.modelo === "turmaClaro"
-        ? "#ffffff"
-        : ouro(x, y, x + w, y + h);
-  if (s.modelo === "turmaInfantil") {
-    g.beginPath();
-    g.roundRect(x - b * 1.4, y - b * 1.4, w + b * 2.8, h + b * 2.8, w * 0.1);
-    g.fill();
-  } else g.fillRect(x - b, y - b, w + 2 * b, h + 2 * b);
+    m === "cores" ? COLORIDAS[i % 5] : metal ? ouro(x, y, x + w, y + h) : m === "fina" ? s.ouro : m === "cor" ? s.cor : "#ffffff";
+  if (m === "polaroid") {
+    g.translate(x + w / 2, y + h / 2);
+    g.rotate((((i * 7) % 5) - 2) * 0.012);
+    g.fillRect(-w / 2 - b * 1.5, -h / 2 - b * 1.5, w + b * 3, h + b * 4.5);
+    g.restore();
+    return;
+  }
+  g.fill(contorno(x, y, w, h, b));
   g.restore();
-  if (s.modelo === "turmaClaro") {
+  if (m === "branca") {
     g.strokeStyle = s.ouro;
     g.lineWidth = Math.max(3, w * 0.012);
-    g.strokeRect(x - b, y - b, w + 2 * b, h + 2 * b);
+    g.stroke(contorno(x, y, w, h, b));
   }
 }
 // fotos = [{ img, nome }], fundoFoto = a imagem de fundo que a pessoa colocou (ou null)
@@ -235,13 +188,14 @@ export function desenhaTurma(fotos, fundoFoto, tam, fim, px = 0) {
   // as fotos
   const ex = !fotos.length && !fim ? 24 : 0,
     n = fotos.length || ex,
-    nomeH = s.nomes ? (s.modelo === "turmaInfantil" ? 0.26 : 0.2) : 0,
-    vao = 0.11;
+    nomeH = s.nomes ? (["cores", "redonda", "polaroid"].includes(s.mold) ? 0.26 : 0.2) : 0,
+    vao = 0.11,
+    prop = s.mold === "circulo" ? 1 : 1.5;
   const aw = W - 2 * mg,
     ah = H - topo - pePag - 40 * u;
-  const { l, linhas } = fileiras(n, aw, ah, vao, nomeH);
+  const { l, linhas } = fileiras(n, aw, ah, vao, nomeH, prop);
   const w = Math.min(l, W * 0.24),
-    h = w * 1.5,
+    h = w * prop,
     ph = h + w * nomeH,
     alto = linhas.length * ph + (linhas.length - 1) * w * vao;
   let y = topo + (ah - alto) / 2,
@@ -250,18 +204,17 @@ export function desenhaTurma(fotos, fundoFoto, tam, fim, px = 0) {
     let x = (W - (c * w + (c - 1) * w * vao)) / 2;
     for (let j = 0; j < c; j++, i++) {
       moldura(x, y, w, h, i);
-      if (fotos[i]) cobre(fotos[i].img, x, y, w, h);
-      else {
-        g.fillStyle = mix(s.cor, "#ffffff", 0.7);
-        g.fillRect(x, y, w, h);
-      }
+      g.save();
+      g.clip(contorno(x, y, w, h));
+      if (fotos[i]) cobre(fotos[i].img, x, y, w, h, prop === 1 ? 0.12 : 0.3);
+      else boneco(x, y, w, h);
+      g.restore();
       if (s.nomes && fotos[i]) nomeEmbaixo(fotos[i].nome, x + w / 2, y + h + w * (nomeH - 0.045), w);
       x += w * (1 + vao);
     }
     y += ph + w * vao;
   }
   if (ex) {
-    porCaixas(null, null);
     traco([W / 2 - 700, H / 2 - 90, 1400, 180], "Escolha as fotos da turma, uma por aluno");
   }
   rodape(W, H, u, mg, k);
@@ -276,7 +229,19 @@ export function desenhaTurma(fotos, fundoFoto, tam, fim, px = 0) {
   g.setTransform(1, 0, 0, 1, 0, 0);
   porCaixas(null, null);
 }
-const claro = () => (s.modelo === "turmaNoite" ? "#f6ead0" : s.letra);
+// no lugar da foto que ainda não foi colocada
+function boneco(x, y, w, h) {
+  g.fillStyle = mix(s.cor, "#ffffff", 0.72);
+  g.fillRect(x, y, w, h);
+  g.fillStyle = mix(s.cor, "#ffffff", 0.35);
+  g.beginPath();
+  g.arc(x + w / 2, y + h * 0.4, w * 0.17, 0, 7);
+  g.fill();
+  g.beginPath();
+  g.ellipse(x + w / 2, y + h * 1.02, w * 0.38, h * 0.42, 0, 0, 7);
+  g.fill();
+}
+const claro = () => (s.escuro ? "#f6ead0" : s.letra);
 // nome e último sobrenome; se ainda não couber, a letra diminui
 export function nomeCurto(n) {
   const p = String(n || "")
@@ -290,7 +255,7 @@ function nomeEmbaixo(n, x, y, w) {
   g.save();
   g.textAlign = "center";
   g.fillStyle = claro();
-  if (s.modelo === "turmaNoite") sombra("#000", 8, 2);
+  if (s.escuro) sombra("#000", 8, 2);
   const fo = () => (g.font = `700 ${z}px "${s.fTxt}",sans-serif`);
   fo();
   while (z > w * 0.06 && g.measureText(t).width > w * 1.04) {
@@ -301,7 +266,7 @@ function nomeEmbaixo(n, x, y, w) {
   g.restore();
 }
 function rodape(W, H, u, mg, k) {
-  const y = H - (s.modelo === "turmaClaro" ? 235 : 205) * u;
+  const y = H - (s.cena === "claro" ? 235 : 205) * u;
   letreiro(s.sub, mg, y + 10 * u, s.fNome, 130 * u * k, W * 0.27, "left");
   letreiro(String(s.ano), mg, y + 130 * u, s.fTit, 118 * u * k, W * 0.27, "left");
   // no meio: o logo da Z7, a bandeira e o logo do colégio ou emblema do município
@@ -326,7 +291,7 @@ function rodape(W, H, u, mg, k) {
   if (lg) {
     const lh = (cx * lg.height) / lg.width;
     // no fundo escuro o emblema vai numa plaquinha branca, para as letras aparecerem
-    if (s.modelo === "turmaNoite") {
+    if (s.escuro) {
       g.fillStyle = "#fffffff2";
       g.beginPath();
       g.roundRect(x - 20 * u, y0 + h / 2 - lh / 2 - 14 * u, cx + 40 * u, lh + 28 * u, 18 * u);

@@ -3949,6 +3949,17 @@ await cenario("Cadastro automático: diploma e calendário ajustáveis (23/12/20
   const foto = n => ({ name: n, mimeType: "image/png", buffer: Buffer.from(png, "base64") });
   await dp.locator("#png").setInputFiles([foto("26-ALFA-33- JOAO.png"), foto("26-ALFA-32- MARIA.png"), foto("26-ALFA-32- MARIA (2).png")]);
   await dp.getByText(/2 aluno\(s\) no quadro\. 1 foto\(s\) repetida\(s\)/).waitFor();
+  ok((await dp.locator('[data-g="turma"] [data-m]').count()) === 20, "são 20 modelos de quadro da turma");
+  ok(!(await dp.locator("#nomes").isChecked()), "o nome do aluno no quadro é opcional e começa desligado");
+  const alfa = () => dp.locator("#c").evaluate(c => c.toDataURL("image/jpeg", 0.3).length);
+  await pg.waitForTimeout(400);
+  const semNome = await alfa();
+  await dp.locator("#nomes").check();
+  await pg.waitForTimeout(400);
+  ok((await alfa()) !== semNome, "marcando a caixinha, o nome entra embaixo da foto");
+  await dp.locator('[data-m="turmaFormatura"]').click();
+  ok(await dp.locator("#nomes").isChecked(), "trocar o modelo não desmarca o nome do aluno");
+  ok(await dp.locator('[data-m="turmaFormatura"] img').evaluate(i => i.complete && i.naturalWidth === 300), "cada modelo mostra a miniatura");
   await dp.locator("#tam").selectOption("50x60");
   const [q] = await Promise.all([pg.waitForEvent("download"), dp.locator("#baixar").click()]);
   const jq = fs.readFileSync(await q.path());
@@ -6129,7 +6140,8 @@ await cenario("Agenda ligada à Central de Entregas: baixou tudo, vira Entregue 
       Object.assign({}, base, {
         "ensaios/lg1": en("BAIXOU EXEMPLO", "901-EST-26", { entregaSite: { codigo: "aaaa", expira: dia(10), relatorio: {} } }),
         "ensaios/lg2": en("ESPERA EXEMPLO", "902-EST-26", { entregaSite: { codigo: "bbbb", expira: dia(10), relatorio: { baixadas: ["A.jpg"] } } }),
-        "ensaios/lg3": en("NOVO EXEMPLO", "903-EST-26", {})
+        "ensaios/lg3": en("NOVO EXEMPLO", "903-EST-26", {}),
+        "repasse/lgpr": { nome: "PELO PR EXEMPLO", codigo: "26ALFA-77", escola: "COLEGIO ALFA", ano: 2026, etapa: "ENTREGUE", contatos: [] }
       })
     )
   );
@@ -6139,7 +6151,9 @@ await cenario("Agenda ligada à Central de Entregas: baixou tudo, vira Entregue 
       contentType: "application/json",
       headers: { "access-control-allow-origin": "*" },
       body: JSON.stringify({
-        entregas: [],
+        entregas: [
+          { codigo: "cccc", ref: "repasse/lgpr", cliente: "PELO PR EXEMPLO", tel: "21900000002", tipo: "escola", criada: dia(-1), expira: dia(20), nFotos: 3 }
+        ],
         lembrar: [],
         mudou: [{ codigo: "aaaa", ref: "ensaios/lg1", versao: 2, expira: dia(3), baixadas: [{ nome: "A.jpg" }], baixouTudoEm: dia(0) + "T10:00:00-03:00" }]
       })
@@ -6165,6 +6179,12 @@ await cenario("Agenda ligada à Central de Entregas: baixou tudo, vira Entregue 
   const central = pg.locator(".sheet:visible").filter({ hasText: "Central de Entregas" }).last();
   await central.locator(".lc-item", { hasText: "Novo Exemplo" }).waitFor({ timeout: 8000 });
   ok((await central.locator(".lc-item").count()) === 1, "o botão abre a Central já naquele cliente");
+  // o que já está no site mostra o código do aluno (o site só guarda o nome; o código vem do cadastro)
+  await central.locator('input[type="search"], input[placeholder*="uscar"]').first().fill("");
+  await central.locator(".central-abas button", { hasText: /No site|Aguardando/ }).first().click();
+  const pelo = central.locator(".lc-item", { hasText: "Pelo Pr Exemplo" });
+  await pelo.waitFor({ timeout: 8000 });
+  ok(/26ALFA-77/.test(await pelo.textContent()), "a entrega que está no site mostra o código do aluno");
   ok(!erros.length, "sem erros no console: " + erros.join(" | "));
 });
 

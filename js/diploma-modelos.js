@@ -217,22 +217,58 @@ const turma = (modelo, o) =>
     data: "www.z7studio.com.br",
     ass1: "(21) 99881-7771",
     ass2: "@z7studiofotografico",
-    nomes: true,
+    nomes: false, // o nome embaixo da foto é opcional
     pe: false,
     fTxt: "Montserrat",
     ...o
   });
-turma("turmaNoite", { cor: "#1f3a78", letra: "#0c1a3a", fundo: "#0a1020", detalhe: "#7fa6e8", ouro: "#c99a3a", fTit: "Cinzel" });
-turma("turmaClaro", { cor: "#2f6a37", letra: "#1d4524", fundo: "#f8fbf6", detalhe: "#9ed62f", ouro: "#b08a3c", fTit: "Playfair Display" });
-turma("turmaInfantil", {
-  cor: "#2b8fd0",
-  letra: "#1c4668",
-  fundo: "#fff6e2",
-  detalhe: "#f7b52c",
-  fTit: "Baloo 2",
-  fTxt: "Baloo 2",
-  fNome: "Baloo 2"
-});
+// [modelo, nome no botão, fundo, moldura, letreiro, fundo escuro?, cor, letra do título]
+export const QUADROS = [
+  ["turmaNoite", "Noite de gala", "noite", "ouro", "ouro", true, "#1f3a78", "Cinzel"],
+  ["turmaFormatura", "Salão de formatura", "formatura", "ouro", "prata", true, "#1f5fae", "Poiret One"],
+  ["turmaVeludo", "Cortina de teatro", "veludo", "ouro", "ouro", true, "#8a1420", "Playfair Display"],
+  ["turmaPretoOuro", "Preto e ouro", "pretoOuro", "ouro", "ouro", true, "#3a3a40", "Poiret One"],
+  ["turmaEstrelas", "Céu estrelado", "estrelas", "fina", "branco", true, "#27408f", "Great Vibes"],
+  ["turmaCidade", "Cidade à noite", "cidade", "fina", "branco", true, "#2c2f6e", "Montserrat"],
+  ["turmaBiblioteca", "Biblioteca", "biblioteca", "ouro", "ouro", true, "#5a2f1a", "Cinzel"],
+  ["turmaFesta", "Festa", "festa", "redonda", "branco", true, "#1f6fc0", "Baloo 2"],
+  ["turmaClaro", "Claro", "claro", "branca", "cor", false, "#2f6a37", "Playfair Display"],
+  ["turmaCetim", "Cetim com dourado", "cetim", "fina", "contorno", false, "#33517a", "Cinzel"],
+  ["turmaFaixas", "Faixas e dourado", "faixas", "branca", "contorno", false, "#1f5fae", "Playfair Display"],
+  ["turmaMarmore", "Mármore", "marmore", "ouro", "contorno", false, "#3b4654", "Cinzel"],
+  ["turmaOndas", "Ondas", "ondas", "redonda", "contorno", false, "#0f7f86", "Gelasio"],
+  ["turmaModerno", "Moderno", "moderno", "cor", "contorno", false, "#1d3566", "Montserrat"],
+  ["turmaPergaminho", "Pergaminho", "pergaminho", "arco", "cor", false, "#6b4226", "Cinzel"],
+  ["turmaFloral", "Flores", "floral", "circulo", "contorno", false, "#c04477", "Great Vibes"],
+  ["turmaAquarela", "Aquarela", "aquarela", "polaroid", "cor", false, "#5a6fc0", "Great Vibes"],
+  ["turmaLousa", "Quadro-negro", "lousa", "polaroid", "branco", true, "#2f6a4a", "Baloo 2"],
+  ["turmaInfantil", "Infantil", "infantil", "cores", "contorno", false, "#2b8fd0", "Baloo 2"],
+  ["turmaEspaco", "Espaço", "espaco", "circulo", "branco", true, "#3b4fb8", "Baloo 2"]
+];
+const mistura = (c, k, t) =>
+  "#" +
+  [1, 3, 5]
+    .map(i =>
+      Math.round(parseInt(c.slice(i, i + 2), 16) * (1 - t) + k * t)
+        .toString(16)
+        .padStart(2, "0")
+    )
+    .join("");
+for (const [modelo, , cena, mold, tit, escuro, cor, fTit] of QUADROS)
+  turma(modelo, {
+    cena,
+    mold,
+    tit,
+    escuro,
+    cor,
+    fTit,
+    letra: mistura(cor, 0, 0.42),
+    fundo: escuro ? mistura(cor, 0, 0.85) : mistura(cor, 255, 0.95),
+    detalhe: mistura(cor, 255, 0.55),
+    ouro: escuro ? "#c99a3a" : "#b08a3c",
+    fTxt: fTit === "Baloo 2" ? "Baloo 2" : "Montserrat",
+    fNome: fTit === "Baloo 2" ? "Baloo 2" : "Great Vibes"
+  });
 export const ehTurma = m => /^turma/.test(m);
 export const ehCal = m => m == "calendario" || /^cal[A-Z]/.test(m);
 const HOJE = new Date();
@@ -250,6 +286,7 @@ export const CID = [
   "Magé",
   "Governo do Estado"
 ];
+for (const k in BASE) BASE[k].nomes ??= true;
 for (const k in BASE) BASE[k].ano = ehCal(k) && HOJE.getMonth() >= 8 ? AH + 1 : AH;
 export const CORES = [
   ["Verde", "#2f6a37", "#9ed62f"],

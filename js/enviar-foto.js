@@ -3,7 +3,7 @@
 // gerador de prévias (folha com todas as fotos, marca d'água e nome + as fotos separadas e numeradas).
 // 17/11/2026: grava direto no site (z7studio.com.br/previas), não mais no Google Drive: cada aluno que abre a
 // prévia vira visita no site. As fotos originais não mudam.
-import { el, sheet, title } from "./ui.js";
+import { el, sheet, title, comId } from "./ui.js";
 import * as U from "./util.js";
 import { prep, marca } from "./mockup.js";
 import { reduzir, desenharFolha } from "./previa.js";
@@ -18,7 +18,7 @@ const jpg = cv => new Promise(res => cv.toBlob(res, "image/jpeg", 0.72));
 
 // o: { aoGravar() quando a prévia está no site (ex.: marcar na lista), verFotos() para o botão "Ver as fotos" }
 export function enviarFotoAluno(C, it, o = {}) {
-  sheet("📤 Enviar foto de " + U.first(title(it.nome || "")), (p, close) => {
+  sheet("📤 Enviar foto de " + comId(it, U.first(title(it.nome || ""))), (p, close) => {
     if (!it.escola) {
       p.append(el("p", "wait", "Este aluno está sem colégio. Coloque o colégio antes de enviar a prévia."), U.mkBtn("Fechar", "", close));
       return;
@@ -27,7 +27,7 @@ export function enviarFotoAluno(C, it, o = {}) {
       el(
         "p",
         "hint",
-        `Escolha as fotos de ${title(it.nome || "")} no computador (pode marcar várias de uma vez ou escolher a pasta do aluno). ` +
+        `Escolha as fotos de ${comId(it)} no computador (pode marcar várias de uma vez ou escolher a pasta do aluno). ` +
           "O app põe a marca d'água e grava no site. Se o aluno já tem fotos, as novas se somam às que estão lá."
       ),
       el("p", "hint", `${it.escola}${it.ano ? " · " + it.ano : ""}${it.codigo ? " · " + it.codigo : ""}`)
@@ -152,7 +152,7 @@ export function enviarFotoAluno(C, it, o = {}) {
         esquecerSite();
         esquecerListas();
         barra.hidden = true;
-        info.textContent = `✅ Prévia de ${title(it.nome || "")} gravada no site (${fotos.length} foto${fotos.length > 1 ? "s" : ""}).`;
+        info.textContent = `✅ Prévia de ${comId(it)} gravada no site (${fotos.length} foto${fotos.length > 1 ? "s" : ""}).`;
         U.toast("Prévia no site ✅");
         bGravar.hidden = true;
         acoes.textContent = "";

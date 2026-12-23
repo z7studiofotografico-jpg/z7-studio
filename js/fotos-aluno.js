@@ -1,7 +1,7 @@
 // "🖼️ Fotos do aluno" (cartão do PR): busca no site a folha numerada e as fotos separadas do aluno, para mandar a
 // folha pelo WhatsApp e, com as fotos que a família escolher, montar o quadro e os porta-retratos.
 // (22/12/2026) nada mais vem do Google Drive: as 89 mil prévias antigas já estão no site.
-import { el, sheet, title } from "./ui.js";
+import { el, sheet, title, comId } from "./ui.js";
 import * as U from "./util.js";
 import { criarDrive, idDaPasta } from "./drive-fotos.js";
 import { openMockup } from "./mockup.js";
@@ -70,7 +70,7 @@ function botaoEnviar(C, it, p, close, precoTxt, cartaoTxt) {
 
 // precoTxt: o texto do preço do kit (o mesmo da prévia)
 export function abrirFotosDoAluno(C, it, precoTxt, cartaoTxt = "") {
-  sheet("🖼️ Fotos de " + U.first(title(it.nome || "")), async (p, close) => {
+  sheet("🖼️ Fotos de " + comId(it, U.first(title(it.nome || ""))), async (p, close) => {
     const info = el("p", "hint", "Procurando as fotos…");
     p.append(info);
     const D = abrirDrive(C);
@@ -287,7 +287,7 @@ export async function excluirFoto(C, it, f, rot, r, o = {}) {
   const { confirmar } = await import("./confirmar.js");
   const img = o.url ? Object.assign(el("img", "foto-conf"), { src: o.url, alt: "" }) : null;
   const sim = await confirmar(
-    `Excluir ${nomeDaFoto(rot)} de ${U.first(title(it.nome || ""))}?`,
+    `Excluir ${nomeDaFoto(rot)} de ${comId(it, U.first(title(it.nome || "")))}?`,
     "Ela sai do site e a família não vê mais. As outras fotos continuam.",
     { sim: "Sim, excluir", nao: "Cancelar", perigo: true, extra: img }
   );
@@ -310,7 +310,7 @@ export async function excluirTodas(C, it, r, o = {}) {
   const n = r.fotos.length || r.folhas.length;
   if (
     !(await confirmar(
-      `Excluir ${n === 1 ? "a foto" : `as ${n} fotos`} de ${U.first(title(it.nome || ""))}?`,
+      `Excluir ${n === 1 ? "a foto" : `as ${n} fotos`} de ${comId(it, U.first(title(it.nome || "")))}?`,
       "Elas saem do site e a família não vê mais. Depois é só tocar em “📤 Enviar fotos” e mandar as certas.",
       { sim: "Sim, excluir todas", nao: "Cancelar", perigo: true }
     ))

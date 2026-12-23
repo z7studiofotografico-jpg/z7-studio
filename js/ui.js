@@ -8,6 +8,8 @@ export function el(tag, cls, text) {
   if (text != null) e.textContent = text;
   return e;
 }
+// o nome com o código do aluno ao lado (Adriano: em todo lugar do sistema tem que aparecer o código)
+export const comId = (x, nome) => [nome || title((x && (x.nome || x.cliente || x.aluno)) || ""), x && x.codigo].filter(Boolean).join(" · ");
 export function title(s) {
   return (
     String(s || "")

@@ -119,7 +119,13 @@ export function passarColegio(C, inst) {
 // Cartão do aluno no PR: passa este aluno para alguém da equipe. salvar(patch, mensagem) grava no aluno.
 export function passarAluno(C, it, salvar) {
   sheet("📤 Passar este aluno para a equipe", (p, close) => {
-    p.append(el("p", "hint", `${it.nome || ""}${it.escola ? " · " + it.escola : ""}${it.ano ? " · " + it.ano : ""}`));
+    p.append(
+      el(
+        "p",
+        "hint",
+        `${it.codigo ? it.codigo + " · " : ""}${it.nome || ""}${it.escola ? " · " + it.escola : ""}${it.ano ? " · " + it.ano : ""}`
+      )
+    );
     const pessoa = escolherPessoa(C, p);
     p.append(botoes(close, "Passar"));
     p.addEventListener("submit", ev => {

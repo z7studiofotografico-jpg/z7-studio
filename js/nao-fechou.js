@@ -1,6 +1,6 @@
 // Instituição que "Não fechou" (item 2.2): motivo (lista + texto livre), concorrente e data de retorno no ano
 // seguinte (o Adriano é avisado antes dessa data). E a lista de todas as que não fecharam, com os motivos.
-import { el, field, sel, sheet, botoes, title, bloco } from "./ui.js";
+import { el, field, sel, sheet, botoes, title, comId, bloco } from "./ui.js";
 import * as U from "./util.js";
 
 export const MOTIVOS_NAO_FECHOU = [
@@ -16,7 +16,7 @@ export const MOTIVOS_NAO_FECHOU = [
 export const retornoPadrao = (hoje = U.todayStr()) => `${Number(hoje.slice(0, 4)) + 1}-02-01`;
 
 export function abrirNaoFechou(C, it, salvar) {
-  sheet("❌ Não fechou: " + title(it.nome || ""), (p, close) => {
+  sheet("❌ Não fechou: " + comId(it), (p, close) => {
     const nf = it.naoFechou || {};
     const mot = sel(MOTIVOS_NAO_FECHOU, nf.motivo || "", "escolha o motivo");
     mot.required = true;

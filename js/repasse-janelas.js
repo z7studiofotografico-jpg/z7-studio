@@ -1,5 +1,5 @@
 // PR: janelinhas do contato: registrar a venda, entrega (endereço e data) e notas
-import { el, title, sheet as abrirSheet, field, botoes, blocosDesde } from "./ui.js";
+import { el, title, comId, sheet as abrirSheet, field, botoes, blocosDesde } from "./ui.js";
 import * as U from "./util.js";
 import { C, segDe, assumir, save, precos, semPreco, vendaDe, NOME_VENDA, ehFormatura } from "./repasse-estado.js";
 import { KITS, ICONE_KIT } from "./kits.js";
@@ -23,7 +23,7 @@ export function openPago(it) {
       p.append(avisoSemPreco(C, it, vendaDe(it), NOME_VENDA[vendaDe(it)], segDe(it)), U.mkBtn("Fechar", "", close));
     });
   sheet("Registrar venda", (p, close) => {
-    p.append(el("p", "hint", title(it.nome) + " · " + title(it.escola)));
+    p.append(el("p", "hint", comId(it) + " · " + title(it.escola)));
     // Valor sai da tabela de preços (Ajustes); "outro valor" fica marcado para conferência.
     // (15/12/2026) PR: primeiro o kit que a família escolheu (Paspatur, Kit PR ou Kit Completo); o valor segue o kit.
     const pr = !ehFormatura();
@@ -149,7 +149,7 @@ export function openPago(it) {
 }
 export function openEntrega(it) {
   sheet("Entrega", (p, close) => {
-    p.append(el("p", "hint", title(it.nome)));
+    p.append(el("p", "hint", comId(it)));
     p.append(entregaCampos(p, it), actions(close, "Salvar"));
     p.addEventListener("submit", ev => {
       ev.preventDefault();
@@ -301,7 +301,7 @@ function entregaCampos(p, it, { venda = false } = {}) {
 
 export function openNotas(it) {
   sheet("Notas", (p, close) => {
-    p.append(el("p", "hint", title(it.nome)));
+    p.append(el("p", "hint", comId(it)));
     const t = el("textarea");
     t.rows = 4;
     t.maxLength = 1500;
@@ -327,7 +327,7 @@ export function openNotas(it) {
 // venda já registrada sem a forma de pagamento (ou para corrigir): Pix, cartão, dinheiro… e o comprovante
 export function openFormaPag(it) {
   sheet("Forma de pagamento", (p, close) => {
-    p.append(el("p", "hint", title(it.nome) + (it.valor ? " · " + U.money(it.valor) : "")));
+    p.append(el("p", "hint", comId(it) + (it.valor ? " · " + U.money(it.valor) : "")));
     const fp = el("select");
     ["Pix", "Cartão", "Dinheiro", "Link", "Recorrente", "Boleto", "Outro"].forEach(x => {
       const o = el("option", null, x);

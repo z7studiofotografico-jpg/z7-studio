@@ -4,9 +4,10 @@
 // (ensaio, PR ou Formatura) e, se o cliente baixou tudo ou disse "Recebi", marca como entregue sozinho. Depois avisa
 // o site que já guardou (assim não grava de novo). Quase nenhuma leitura do banco: só o aluno de cada entrega que mudou.
 // Também traz quem lembrar hoje: ainda não baixou e as fotos saem do site em até 3 dias.
-import { el, title, wa } from "./ui.js";
+import { el, comId, wa } from "./ui.js";
 import * as U from "./util.js";
 import { api, relatorioEnxuto, msgLembrete, dataBR } from "./entrega-site.js";
+import { buscarCodigos, codigoDaEntrega } from "./entrega-codigos.js";
 
 const COLECOES = ["ensaios", "repasse", "formaturaAlunos", "formandos"];
 const ESPERA = 10 * 60 * 1000;
@@ -48,6 +49,7 @@ export async function sincronizarEntregas(C, FS, db, forcar) {
     return lembrarCache;
   }
   lembrarCache = r.lembrar || [];
+  await buscarCodigos(C, FS, db, lembrarCache);
   for (const h of r.mudou || []) {
     const [col, id] = String(h.ref || "").split("/");
     try {
@@ -84,7 +86,7 @@ export function cardsLembrar(lista) {
   itens.forEach(x => {
     const e = el("article", "card today");
     const top = el("div", "card-top");
-    top.append(el("h3", "name", "⏰ " + title(x.cliente || "")), el("span", "stage", "LEMBRAR"));
+    top.append(el("h3", "name", "⏰ " + comId({ nome: x.cliente, codigo: codigoDaEntrega(x) })), el("span", "stage", "LEMBRAR"));
     e.append(top);
     const falta = Math.round((new Date(x.expira + "T12:00") - new Date(hoje + "T12:00")) / 864e5);
     e.append(

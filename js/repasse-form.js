@@ -330,6 +330,7 @@ function avisarEdicao(it, patch) {
   FS.addDoc(FS.collection(db, "edicoes"), {
     col: colNome(),
     alunoId: it.id,
+    codigo: it.codigo || "",
     aluno: patch.nome || it.nome || "",
     escola: patch.escola || it.escola || "",
     ano: patch.ano || it.ano || null,

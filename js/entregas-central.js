@@ -9,7 +9,8 @@
 //   🛒 Avulsas    → não comprou kit: as fotos com marca d'água, ele escolhe e paga cada uma (sem preço até você pôr)
 //   📄 Relatório → o período: enviadas, baixadas, pendentes, fotos extras vendidas e quanto entrou
 // Leituras do banco: só ao abrir (uma consulta por tipo, sem ficar ouvindo); as entregas vêm do site, sem banco.
-import { el, title, sheet, abrirEmail } from "./ui.js";
+import { buscarCodigos, codigoDaEntrega } from "./entrega-codigos.js";
+import { el, title, comId, sheet, abrirEmail } from "./ui.js";
 import * as U from "./util.js";
 import { linhaGenerica } from "./lista-compacta.js";
 import { confirmar } from "./confirmar.js";
@@ -233,7 +234,7 @@ export async function abrirCentral(C, ctx) {
     U.mkBtn("✕ Remover da lista", "btn-off", async () => {
       const ok = await confirmar(
         "Remover da lista?",
-        title(i.nome || "este aluno") + " some da Central (dá para restaurar depois). O cadastro da pessoa não é apagado."
+        comId(i, title(i.nome || "este aluno")) + " some da Central (dá para restaurar depois). O cadastro da pessoa não é apagado."
       );
       if (ok) ocultar(i.id, i.nome);
     });
@@ -282,6 +283,8 @@ export async function abrirCentral(C, ctx) {
     enviar = lista.filter(i => !ja.has(i.id) && !(i.doc.entregaSite && i.doc.entregaSite.codigo));
     carregando = false;
     desenhar();
+    const lidos = lista.concat((cacheEnsaios ? cacheEnsaios.lista : []).map(x => ({ id: "ensaios/" + x.id, codigo: x.codigo })));
+    buscarCodigos(C, FS, db, site, lidos).then(novo => novo && desenhar());
     sincronizarEntregas(C, FS, db, true);
     // já traz o número das Avulsas assim que a Central abre (uma consulta só, em segundo plano)
     if (!avulsas) carregarAvulsas();
@@ -357,7 +360,7 @@ export async function abrirCentral(C, ctx) {
       h,
       nome: h.cliente,
       tel: h.tel,
-      codigo: "",
+      codigo: codigoDaEntrega(h),
       colegio: "",
       selo,
       cor: baixou ? "verde" : h.apagadaEm ? "vermelho" : falta <= 3 ? "amarelo" : "azul",
@@ -449,7 +452,7 @@ export async function abrirCentral(C, ctx) {
           )
         )
       );
-    act.append(U.mkBtn("📄 Relatório", "btn-azul", () => abrirRelatorio(h.cliente, i.rel)));
+    act.append(U.mkBtn("📄 Relatório", "btn-azul", () => abrirRelatorio(h.cliente, i.rel, i.codigo)));
     act.append(btnRemover(i));
     e.append(act);
     return e;
@@ -775,7 +778,18 @@ export async function abrirCentral(C, ctx) {
     if (r.valorExtras) corpo.append(el("p", "hint", `Pix ${reais(r.pix)} · cartão ${reais(r.cartao)}`));
     const t = el("table", "central-tabela");
     const cab = el("tr");
-    const COLS = ["Enviada", "Cliente", "Origem", "Fotos", "Escolheu", "Comprou", "Baixou", ...PESSOAS.map(p => p[1]), "Situação"];
+    const COLS = [
+      "Enviada",
+      "Código",
+      "Cliente",
+      "Origem",
+      "Fotos",
+      "Escolheu",
+      "Comprou",
+      "Baixou",
+      ...PESSOAS.map(p => p[1]),
+      "Situação"
+    ];
     COLS.forEach(x => cab.append(el("th", "", x)));
     t.append(cab);
     const linhas = [COLS.join("\t")];
@@ -791,6 +805,7 @@ export async function abrirCentral(C, ctx) {
             : "Aguardando baixar, até " + dataBR(h.expira);
       const cel = [
         dataBR(h.criada).slice(0, 5),
+        codigoDaEntrega(h) || "—",
         title(h.cliente || ""),
         (ROTULO_COL[col] || "") + " " + (h.tipo || ""),
         String(h.nFotos || 0),

@@ -200,6 +200,7 @@ legend + p,
 }
 .modelos {
   display: grid;
+  grid-auto-rows: max-content;
   gap: 8px;
   grid-template-columns: 1fr 1fr;
 }
@@ -210,4 +211,24 @@ legend + p,
 .tipos button {
   font-weight: 700;
   text-align: left;
+}
+.modelos button {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 5px 5px 7px;
+  font-size: 14px;
+  line-height: 1.2;
+}
+.modelos img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 300 / 212;
+  border-radius: 5px;
+  box-shadow: none;
+  cursor: pointer;
+}
+[data-g="turma"] {
+  max-height: 560px;
+  overflow: auto;
 }

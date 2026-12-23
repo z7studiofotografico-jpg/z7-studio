@@ -1,6 +1,6 @@
 // Agendamento: linhas de visitas do vendedor, ensaios no estúdio (analisar, remarcar, lembrar) e compromissos.
 import { ENDERECO, ESTUDIO } from "./mensagens.js";
-import { el, title, field, sheet, botoes, avisoErro } from "./ui.js";
+import { el, title, comId, field, sheet, botoes, avisoErro } from "./ui.js";
 import * as U from "./util.js";
 import { openEnsaio, openComp } from "./agenda-form.js";
 import { diaTxt, fimDe } from "./agenda-tempo.js";
@@ -111,7 +111,7 @@ export function cardAnalisar(x) {
 }
 export function naoDa(x) {
   sheet("Não dá nesse horário", (p, close) => {
-    p.append(el("p", "hint", `${title(x.cliente)} · ${diaTxt(x.data)} ${x.hora || ""}. O Adriano vê o motivo e remarca com o cliente.`));
+    p.append(el("p", "hint", `${comId(x)} · ${diaTxt(x.data)} ${x.hora || ""}. O Adriano vê o motivo e remarca com o cliente.`));
     const mot = el("input");
     mot.maxLength = 200;
     mot.placeholder = "ex.: tenho formatura à noite, melhor de manhã";
@@ -139,7 +139,13 @@ export function cardRemarcar(x) {
   const top = el("div", "card-top");
   top.append(el("h3", "name", `📷 ${title(x.cliente)}`), el("span", "stage", "REMARCAR"));
   e.append(top);
-  e.append(el("div", "fu late", `${diaTxt(x.data)} · ${x.hora || "sem horário"} · ${x.tipo || "Ensaio"}`));
+  e.append(
+    el(
+      "div",
+      "fu late",
+      `${x.codigo ? "🆔 " + x.codigo + " · " : ""}${diaTxt(x.data)} · ${x.hora || "sem horário"} · ${x.tipo || "Ensaio"}`
+    )
+  );
   e.append(
     el("p", "notes", `${x.analisadoPor ? U.first(x.analisadoPor) : "A Luciana"} pediu para remarcar${x.motivo ? ": " + x.motivo : "."}`)
   );

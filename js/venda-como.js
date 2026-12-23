@@ -2,7 +2,7 @@
 // A família recebe o link com Paspatur, Kit PR e Kit Completo; quando ela diz qual quer, qualquer pessoa da equipe
 // marca aqui, e o preço, as mensagens e os botões de pagamento passam a seguir esse kit (campo vendaComo).
 // Pagando pelo link do site, o kit já fica marcado sozinho. Depois de pago, só o admin troca.
-import { el, title } from "./ui.js";
+import { el, title, comId } from "./ui.js";
 import * as U from "./util.js";
 import { C, vendaDe, NOME_VENDA, precoTxt, save, ehFormatura } from "./repasse-estado.js";
 import { KITS, ICONE_KIT } from "./kits.js";
@@ -22,7 +22,7 @@ export async function trocarVenda(it, para) {
   if (PAGOS.includes(it.etapa)) {
     const { confirmar } = await import("./confirmar.js");
     const texto =
-      `${U.first(title(it.nome)) || "O aluno"} passa de ${NOME_VENDA[vendaDe(it)]} para ${NOME_VENDA[para]}. ` +
+      `${comId(it, U.first(title(it.nome)) || "O aluno")} passa de ${NOME_VENDA[vendaDe(it)]} para ${NOME_VENDA[para]}. ` +
       "A venda já registrada continua com o valor gravado.";
     if (!(await confirmar(`Trocar para ${NOME_VENDA[para]}?`, texto, { sim: "Sim, trocar", nao: "Não" }))) return false;
   }

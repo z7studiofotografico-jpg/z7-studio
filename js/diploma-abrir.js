@@ -91,6 +91,7 @@ export async function abrirDiploma(C, tipo = "") {
             fixos: Object.assign({}, g.fixos),
             logo: g.logo || "",
             emblema: g.emblema || "",
+            fundo: g.fundo || "",
             achar: arquivo => alunoDaFoto(arquivo, alunos),
             guardar: (qual, modelo, img) =>
               FS.setDoc(
@@ -98,7 +99,8 @@ export async function abrirDiploma(C, tipo = "") {
                 Object.assign(
                   { colegio: c.nome, fixos: { [qual]: modelo }, em: new Date().toISOString(), por: C.me || "" },
                   img.logo ? { logo: img.logo } : {},
-                  img.emblema ? { emblema: img.emblema } : {}
+                  img.emblema ? { emblema: img.emblema } : {},
+                  qual === "turma" ? { fundo: img.fundo } : {}
                 ),
                 { merge: true }
               )

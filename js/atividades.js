@@ -20,7 +20,7 @@ const RESUMO = [
 // Gravação de um aluno do PR/Paspatur/Formatura → atividade (ou null). it = como estava; patch = o que mudou.
 export function atividadeDoPatch(it, patch, hoje) {
   if (!it || !patch) return null;
-  const quem = [title1(it.nome) || "um aluno", it.escola ? `(${title1(it.escola)})` : ""].filter(Boolean).join(" ");
+  const quem = [title1(it.nome) || "um aluno", it.codigo || "", it.escola ? `(${title1(it.escola)})` : ""].filter(Boolean).join(" ");
   if (patch.etapa && patch.etapa !== it.etapa) {
     if (patch.etapa === "CAÍDO") return { tipo: "caido", texto: `passou ${quem} para caídos` };
     if (patch.etapa === "PAGO") return { tipo: "venda", texto: `vendeu para ${quem}` };

@@ -2,7 +2,7 @@
 // Desligado, o robô só SIMULA (a cada hora): mostra aqui quais parcelas geraria e quem está sem CPF, para conferir
 // antes de ligar. Ligado, gera o Pix e o boleto sozinho, cancela o que foi pago por fora e dá baixa no que o Inter recebeu.
 import { confirmar } from "./confirmar.js";
-import { el, sheet, title } from "./ui.js";
+import { el, sheet, comId } from "./ui.js";
 import { brl } from "./regras.js";
 import * as U from "./util.js";
 
@@ -45,13 +45,13 @@ export async function abrirPainelInter(C) {
         b,
         ligado ? "Pix e boletos gerados" : "Seriam gerados",
         r.gerar || [],
-        x => `${title(x.nome || "")} · ${x.inst || ""} · parcela ${x.n} · ${brl(x.valor)} · vence ${U.fmtDate(x.venc)}`
+        x => `${comId(x)} · ${x.inst || ""} · parcela ${x.n} · ${brl(x.valor)} · vence ${U.fmtDate(x.venc)}`
       );
       lista(
         b,
         "Sem CPF ou cadastro incompleto (não dá para gerar)",
         r.faltaCadastro || [],
-        x => `${title(x.nome || "")} · ${x.inst || ""} · falta ${(x.falta || []).join(" e ")}`
+        x => `${comId(x)} · ${x.inst || ""} · falta ${(x.falta || []).join(" e ")}`
       );
       if (ligado) {
         lista(b, "Baixas automáticas", r.baixas || [], x => `parcela ${x.n} · ${x.forma || ""} ${x.valor ? brl(x.valor) : ""}`);

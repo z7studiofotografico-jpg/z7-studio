@@ -4349,9 +4349,21 @@ button.cad-op {
   gap: 10px;
   align-items: center;
 }
+.dip-topo select,
+.dip-topo .sel-busca input {
+  height: 44px;
+  margin: 0;
+  box-sizing: border-box;
+}
 .dip-topo select {
   flex: 1 1 200px;
   min-width: 0;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--fg);
+  font: inherit;
 }
 .dip-quadro {
   flex: 1 1 auto;

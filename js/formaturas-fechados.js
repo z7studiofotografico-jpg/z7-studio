@@ -131,6 +131,7 @@ function abaAlunos(box, i, o) {
       ok = quitado(f);
     const linha = el("div", "lc-linha lc-" + (at ? "vermelho" : ok ? "verde" : "azul"));
     const nm = el("div", "lc-nome");
+    if (f.codigo) nm.append(el("span", "lc-id", f.codigo));
     nm.append(
       el("b", null, title(f.nome) || "Sem nome"),
       el(

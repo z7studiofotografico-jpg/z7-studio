@@ -6,7 +6,7 @@ import * as U from "./util.js";
 
 const NOMES = { repasse: "PR", paspatur: "Paspatur", formaturaAlunos: "Formatura", formandos: "Venda Antecipada" };
 export const textoEdicao = x =>
-  `${title(x.aluno || "")} (${NOMES[x.col] || x.col}${x.escola ? " · " + title(x.escola) : ""}${x.ano ? " · " + x.ano : ""}) — editado por ${
+  `${title(x.aluno || "")}${x.codigo ? " · " + x.codigo : ""} (${NOMES[x.col] || x.col}${x.escola ? " · " + title(x.escola) : ""}${x.ano ? " · " + x.ano : ""}) — editado por ${
     x.por || x.porEmail || "?"
   } em ${U.fmtDate(String(x.em).slice(0, 10))} às ${String(x.em).slice(11, 16)}: ${(x.campos || []).join("; ")}`;
 

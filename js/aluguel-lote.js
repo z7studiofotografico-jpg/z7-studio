@@ -1,7 +1,7 @@
 // ⏩ Avançar o colégio inteiro (Aluguel de becas, 13/11/2026): quando vamos ao colégio medimos todo mundo, então
 // passa todos de uma etapa para a próxima de uma vez (ex.: Cadastrado → Beca medida), sem ir de 1 em 1.
 // Só para a frente e uma etapa por vez. Quem não dá para passar (sem tamanho, sem estoque) fica de fora e aparece na lista.
-import { el, title, sheet } from "./ui.js";
+import { el, title, comId, sheet } from "./ui.js";
 import * as U from "./util.js";
 import { confirmar } from "./confirmar.js";
 import { USO, idUso } from "./becas-uso.js";
@@ -154,7 +154,7 @@ async function sugerirTrocas(C, travados, para, mudarStatus, msg) {
       const z = T.sugerirTamanho(a, faltaNoDia);
       const r = z ? await T.trocarEAvancar(C, a, z, para, mudarStatus) : "sem tamanho livre";
       if (r === "ok") ok++;
-      else nao.push(`${title(a.nome)}: ${r}`);
+      else nao.push(`${comId(a)}: ${r}`);
     }
     msg.append(
       el(
@@ -172,7 +172,7 @@ export async function avisoSemEstoque(dia, falta, abrirEstoque, a = null, para =
   const T = a && para && C ? await import("./aluguel-troca.js") : null;
   const z = T ? T.sugerirTamanho(a, faltaNoDia) : "";
   if (z) {
-    const sim = await confirmar("Sem estoque nesse dia", `${txt} Tem ${z} livre: trocar ${title(a.nome)} de ${a.tamanho} para ${z}?`, {
+    const sim = await confirmar("Sem estoque nesse dia", `${txt} Tem ${z} livre: trocar ${comId(a)} de ${a.tamanho} para ${z}?`, {
       sim: `🔁 Trocar para ${z}`,
       nao: "Não trocar"
     });
@@ -197,7 +197,7 @@ const MODOS = {
 };
 export async function participacao(C, a, modo, salvar) {
   const [titulo, texto] = MODOS[modo];
-  if (!(await confirmar(titulo, `${title(a.nome)} ${texto}`, { sim: "Sim", nao: "Não" }))) return;
+  if (!(await confirmar(titulo, `${comId(a)} ${texto}`, { sim: "Sim", nao: "Não" }))) return;
   const nome = { nao: "Não vai participar", paspatur: "Só o Paspatur", vai: "Vai participar" }[modo];
   return salvar(a, await patchParticipacao(C, a, modo), "Marcado: " + nome);
 }

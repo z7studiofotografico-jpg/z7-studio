@@ -353,12 +353,12 @@ for (const d of candidatos.values()) {
   }
   const falta = faltaParaEmitir(f, await instDe(f.instId));
   if (falta.length) {
-    resumo.faltaCadastro.push({ id: f.id, nome: f.nome, inst: f.instNome || "", falta });
+    resumo.faltaCadastro.push({ id: f.id, nome: f.nome, codigo: f.codigo || "", inst: f.instNome || "", falta });
     continue;
   }
   const sn = seuNumero(`formandos:${f.id}:${p.n}`);
   if (!LIGADO) {
-    resumo.gerar.push({ id: f.id, nome: f.nome, inst: f.instNome || "", n: p.n, venc: p.venc, valor: p.valor });
+    resumo.gerar.push({ id: f.id, nome: f.nome, codigo: f.codigo || "", inst: f.instNome || "", n: p.n, venc: p.venc, valor: p.valor });
     continue;
   }
   try {
@@ -390,7 +390,7 @@ for (const d of candidatos.values()) {
       .doc(sn)
       .set({ col: "formandos", id: f.id, n: p.n, vs: [p.vencOriginal], codigo: cod, situacao: cob.situacao, baixado: false, em: agora() });
     await d.ref.update({ cobInter: cob, atualizadoEm: agora() });
-    resumo.gerar.push({ id: f.id, nome: f.nome, inst: f.instNome || "", n: p.n, venc: p.venc, valor: p.valor });
+    resumo.gerar.push({ id: f.id, nome: f.nome, codigo: f.codigo || "", inst: f.instNome || "", n: p.n, venc: p.venc, valor: p.valor });
     console.log("Gerada:", f.id, "parcela", p.n, "vence", p.venc, cob.pix ? "com Pix" : "sem Pix ainda");
   } catch (e) {
     console.error("Gerar", f.id, e.message);

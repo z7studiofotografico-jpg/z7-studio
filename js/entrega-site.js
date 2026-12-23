@@ -7,7 +7,7 @@
 // O relatório (o que ele escolheu, comprou e baixou) fica guardado no aluno para sempre, mesmo depois de apagadas.
 // Só o admin sobe, muda as regras, renova e apaga (site/publico/previas-api/entrega.php); a equipe vê o link e a
 // senha (guardados no aluno, em "entregaSite") e manda pelo WhatsApp.
-import { el, title, sheet, emailOk, abrirEmail } from "./ui.js";
+import { el, title, comId, sheet, emailOk, abrirEmail } from "./ui.js";
 import * as U from "./util.js";
 import { confirmar } from "./confirmar.js";
 import { waPelo, quadroEntrega } from "./numeros-celular.js";
@@ -171,11 +171,11 @@ async function copias(file, marca) {
 }
 
 // o relatório completo numa janela (para saber quais fotos mandar se o cliente pedir de novo)
-export function abrirRelatorio(nome, rel) {
+export function abrirRelatorio(nome, rel, codigo) {
   sheet(
     "📄 Relatório da entrega",
     (p, close) => {
-      p.append(el("p", "hint", title(nome || "")));
+      p.append(el("p", "hint", comId({ nome, codigo })));
       const linhas = [];
       const bloco = (tit, itens) => {
         if (!itens || !itens.length) return;
@@ -203,7 +203,7 @@ export function abrirRelatorio(nome, rel) {
       cp.type = "button";
       cp.onclick = () =>
         navigator.clipboard
-          .writeText(title(nome || "") + "\n" + linhas.join("\n"))
+          .writeText(comId({ nome, codigo }) + "\n" + linhas.join("\n"))
           .then(() => U.toast("Copiado"))
           .catch(() => U.toast("Não deu para copiar"));
       const f = el("button", "btn btn-primary", "Fechar");
@@ -247,7 +247,9 @@ export function abrirEntregaSite(C, alvo) {
     "🌐 Entrega das fotos pelo site",
     (p, close) => {
       p.classList.add("entrega-site");
-      p.append(el("p", "hint", `${title(alvo.nome || "")} · fotos ${alvo.deQue || ""}`.trim()));
+      p.append(
+        el("p", "hint", `${comId(Object.assign({ codigo: alvo.codigo }, doc, { nome: alvo.nome }))} · fotos ${alvo.deQue || ""}`.trim())
+      );
       // de onde são as fotos e o que o cliente comprou (para ter certeza do que está enviando)
       if (alvo.origem && alvo.origem.length) {
         const o = el("div", "entrega-origem");
@@ -481,7 +483,7 @@ export function abrirEntregaSite(C, alvo) {
           if (antes && antes.relatorio)
             corpo.append(
               el("p", "hint", "Entrega anterior: " + (resumoRelatorio(antes.relatorio) || "sem movimento")),
-              U.mkBtn("📄 Relatório anterior", "", () => abrirRelatorio(alvo.nome, antes.relatorio))
+              U.mkBtn("📄 Relatório anterior", "", () => abrirRelatorio(alvo.nome, antes.relatorio, doc && doc.codigo))
             );
           if (!C.isAdmin) return corpo.append(el("p", "hint", "As fotos ainda não subiram. Quem sobe é o Adriano ou a Luciana."));
           // (16/12/2026) o passo a passo na tela: o "enviar" é escolher as fotos (elas sobem sozinhas) e depois o WhatsApp
@@ -572,7 +574,7 @@ export function abrirEntregaSite(C, alvo) {
               U.toast("Não deu para copiar");
             }
           }),
-          U.mkBtn("📄 Relatório", "", () => abrirRelatorio(alvo.nome, ent.relatorio))
+          U.mkBtn("📄 Relatório", "", () => abrirRelatorio(alvo.nome, ent.relatorio, doc && doc.codigo))
         );
         if (C.isAdmin)
           acoes.append(
