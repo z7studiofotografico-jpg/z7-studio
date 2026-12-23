@@ -141,7 +141,7 @@ export function abrirCadastroAluno(C, o = {}) {
         s.append(h);
         return s;
       };
-      // ---------- Fotos do colégio inteiro (admin): 🤖 Cadastro automático (as prévias vão pela janela do colégio) ----------
+      // ---------- Fotos do colégio inteiro (admin): 📷 Do ensaio até a pasta do aluno (as prévias vão pela janela do colégio) ----------
       if (C.isAdmin) {
         const f = el("section", "cad-parte cad-fotos");
         const h = el("div", "cad-tit");
@@ -153,12 +153,12 @@ export function abrirCadastroAluno(C, o = {}) {
               .then(m => m.abrirEscolherPrevias(C, null, "", (insts.find(i => i.id === sCol.value) || {}).nome || ""))
               .catch(e => C.handleErr(e))
           ),
-          U.mkBtn("🤖 Cadastro automático", "btn-sm", () =>
-            import("./fichas.js").then(m => m.abrirCadastroAutomatico(C)).catch(e => C.handleErr(e))
+          U.mkBtn("📷 Do ensaio até a pasta do aluno", "btn-sm", () =>
+            import("./ensaio-passos.js").then(m => m.abrirEnsaio(C)).catch(e => C.handleErr(e))
           )
         );
         const dica =
-          "Prévias em lote: escolha o colégio e a pasta com uma pasta por aluno; as fotos vão para o site, cada uma no seu aluno. Cadastro automático: o app lê as fichas e cadastra os alunos.";
+          "Prévias em lote: escolha o colégio e a pasta com uma pasta por aluno; as fotos vão para o site, cada uma no seu aluno. Do ensaio até a pasta do aluno: edita, separa os alunos pelo rosto, confirma o nome e cria as pastas.";
         f.append(h, el("p", "hint", dica), q);
         p.append(f);
       }

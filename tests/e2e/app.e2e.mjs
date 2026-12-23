@@ -354,7 +354,7 @@ const base = {
     pedidoPor: "Pedro Vendedor"
   }
 };
-// 🤖 Cadastro automático: uma ficha já lida pelo Claude, esperando a conferência (sem número na ficha)
+// uma ficha guardada, esperando o nome do aluno (sem número na ficha)
 base["fichas/ficha1"] = {
   escola: "COLEGIO ALFA",
   ano: hoje.getFullYear(),
@@ -1285,24 +1285,15 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
     // 🤖 Cadastro automático: conferir a ficha lida e confirmar (sem número na ficha → o menor número livre)
     await ir(pg, "#home");
     await pg.locator("#tileCadastrar").click();
-    await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "🤖 Cadastro automático" }).click();
-    const ca = pg.locator(".sheet").filter({ hasText: "🤖 Cadastro automático" });
-    if (process.env.FOTOS) {
-      // prévia da tela "Separar por rosto" (o navegador do teste não abre pastas, então fingimos que abre)
-      await pg.evaluate(() => (window.showDirectoryPicker = async () => ({ name: "LUCIANA", entries: async function* () {} })));
-      await ca.getByRole("button", { name: "🙂 Separar por rosto" }).click();
-      const rr = pg.locator(".sheet").filter({ hasText: "Separar por rosto" }).last();
-      await rr.getByText("Para onde vão esses alunos").waitFor({ timeout: 6000 });
-      await rr.getByRole("button", { name: /Adicionar pasta/ }).click();
-      await rr.getByText("📁 LUCIANA").waitFor({ timeout: 4000 });
-      await pg.screenshot({ path: process.env.FOTOS + "/separar-rosto.png" });
-      await rr.getByRole("button", { name: "Fechar" }).click();
-    }
-    await ca.getByRole("button", { name: /Conferir \(1\)/ }).click();
-    const cf = pg.locator(".sheet").filter({ hasText: "Conferir fichas" });
-    await cf.getByText("Sem número na ficha").waitFor({ timeout: 8000 });
-    await cf.getByRole("button", { name: "✔ Confirmar" }).click();
-    await cf.getByText(/cadastro novo/).waitFor({ timeout: 8000 });
+    await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "📷 Do ensaio até a pasta do aluno" }).click();
+    const ca = pg.locator(".sheet").filter({ hasText: "Quatro passos, na ordem" });
+    await ca.getByText("falta dar nome a 1 aluno").waitFor({ timeout: 8000 });
+    await ca.getByRole("button", { name: "Continuar" }).click();
+    const cf = pg.locator(".sheet").filter({ hasText: "Qual é o nome deste aluno?" });
+    await cf.getByText("Não está na lista: vai ser cadastrado").waitFor({ timeout: 8000 });
+    await cf.getByRole("button", { name: "Confirmar e ir para o próximo" }).click();
+    await cf.getByText("Todos os alunos têm nome").waitFor({ timeout: 8000 });
+    ok(await cf.getByRole("button", { name: "📁 Criar as pastas (1)" }).isVisible(), "no fim, oferece criar a pasta do aluno");
     s = await store();
     const gus = Object.values(s).find(x => x && x.nome === "GUSTAVO FICHA");
     ok(
@@ -2550,30 +2541,97 @@ await cenario("PR: mãe não respondeu, mandar para o pai começa pela 1ª mensa
   ok(erros.length === 0, "sem erros no console" + (erros.length ? ": " + erros.slice(0, 3).join(" | ") : ""));
 });
 
-await cenario("Cadastro automático: confirmar todos de uma vez", async () => {
+await cenario("Qual é o nome deste aluno? (23/12/2026): sugestão, aluno repetido, juntar e dividir", async () => {
   const d = migrar(base);
-  d["fichas/ficha2"] = Object.assign({}, d["fichas/ficha1"], {
-    pasta: "Aluno 02 (_MG_0003)",
-    lido: { numero: "40", nome: "Bia Todos", turma: "901" },
-    duvidas: [],
-    fotos: ["_MG_0003.JPG"]
+  const Y = new Date().getFullYear();
+  delete d["fichas/ficha1"];
+  const img = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
+  const fic = (n, fotos) => ({
+    escola: "COLEGIO ALFA",
+    ano: Y,
+    colNome: "repasse",
+    pasta: `Aluno 0${n} (F${n})`,
+    n,
+    total: 4,
+    img,
+    rosto: img,
+    minis: fotos.map(() => img),
+    fotos,
+    fichas: [fotos[0]],
+    arquivo: fotos[0],
+    origem: "ENSAIO",
+    status: "nova"
   });
+  d["fichas/q1"] = fic(1, ["1.jpg", "2.jpg"]);
+  d["fichas/q2"] = fic(2, ["3.jpg"]);
+  d["fichas/q3"] = fic(3, ["4.jpg", "5.jpg"]);
+  d["fichas/q4"] = fic(4, ["6.jpg"]);
+  d["repasse/jaTem"] = {
+    nome: "BIA JA CADASTRADA",
+    nomeBusca: "BIA JA CADASTRADA",
+    escola: "COLEGIO ALFA",
+    ano: Y,
+    turma: "3003",
+    etapa: "NA FILA",
+    codigo: String(Y).slice(2) + "CA-90",
+    contatos: [{ tipo: "Mãe", nome: "Mãe Exemplo", tel: "21900000199" }]
+  };
   const { pg, erros, store } = await abrir(ADRIANO, d);
   await pg.locator("#tileCadastrar").click();
-  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "🤖 Cadastro automático" }).click();
-  const ca = pg.locator(".sheet").filter({ hasText: "🤖 Cadastro automático" });
-  await ca.getByRole("button", { name: /Conferir \(2\)/ }).click();
-  const cf = pg.locator(".sheet").filter({ hasText: "Conferir fichas" });
-  const todos = cf.getByRole("button", { name: "✔ Confirmar todos (2)" });
-  await todos.click();
-  await cf.getByRole("button", { name: /Toque de novo/ }).click();
-  await cf.getByRole("button", { name: "✅ Todos confirmados" }).waitFor({ timeout: 8000 });
-  await pg.screenshot({ path: (process.env.FOTOS || "/tmp") + "/fichas-todos.png" });
+  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "📷 Do ensaio até a pasta do aluno" }).click();
+  const ca = pg.locator(".sheet").filter({ hasText: "Quatro passos, na ordem" });
+  await ca.getByText("falta dar nome a 4 alunos").waitFor({ timeout: 8000 });
+  ok(/Passo 2, parou no aluno 1 de 4/.test(await ca.textContent()), "a janela mostra onde parou");
+  await ca.getByRole("button", { name: "Continuar" }).click();
+  const cf = pg.locator(".sheet").filter({ hasText: "Qual é o nome deste aluno?" });
+  const nome = cf.getByLabel("Nome do aluno");
+  const ir2 = cf.getByRole("button", { name: "Confirmar e ir para o próximo" });
+  // 1: escolhe quem já está cadastrado
+  await cf.getByText("Aluno 1 de 4").waitFor();
+  await nome.fill("bia");
+  await cf.getByRole("button", { name: /BIA|Bia Ja Cadastrada/ }).click();
+  ok(/telefone da mãe já preenchido/.test(await cf.textContent()), "mostra o que o cadastro já tem");
+  await ir2.click();
+  // 2: é o mesmo do anterior
+  await cf.getByText("Aluno 2 de 4").waitFor();
+  await cf.getByRole("button", { name: "É o mesmo do anterior, juntar" }).click();
+  await pg.locator(".sheet").last().getByRole("button", { name: "Juntar", exact: true }).click();
+  // 3: são dois alunos
+  await cf.getByText("Aluno 3 de 4").waitFor();
+  await cf.getByRole("button", { name: "São dois alunos, dividir" }).click();
+  const dv = pg.locator(".sheet").filter({ hasText: "Toque nas fotos do outro aluno" });
+  await dv.locator(".faltou-foto", { hasText: "5.jpg" }).click();
+  await dv.getByRole("button", { name: "Dividir", exact: true }).click();
+  await cf.getByText("Aluno 3 de 4, 1 foto").waitFor();
+  await nome.fill("Caio Novo Um");
+  await ir2.click();
+  await calmo(pg);
+  ok((await nome.inputValue()) === "", "o outro aluno aparece logo depois, sem nome");
+  await nome.fill("Davi Novo Dois");
+  await ir2.click();
+  // 4: digitou o nome de quem já existe, sem escolher na lista: o app pergunta
+  await cf.getByText("Aluno 4 de 4").waitFor();
+  await nome.fill("Caio Novo Um");
+  await ir2.click();
+  const pq = pg.locator(".sheet").filter({ hasText: "Este aluno já está cadastrado?" });
+  await pq.getByRole("button", { name: "Voltar" }).click();
+  ok((await cf.getByText("Aluno 4 de 4").count()) === 1, "Voltar não grava nada");
+  await ir2.click();
+  await pq.getByRole("button", { name: "Sim, é o mesmo aluno" }).click();
+  await cf.getByText("Todos os alunos têm nome").waitFor({ timeout: 8000 });
   const s = await store();
-  const bia = Object.values(s).find(x => x && x.nome === "BIA TODOS");
-  const gus = Object.values(s).find(x => x && x.nome === "GUSTAVO FICHA");
-  ok(bia && gus && !s["fichas/ficha1"] && !s["fichas/ficha2"], "Confirmar todos: os 2 alunos cadastrados e as fichas saem da lista");
-  ok(bia && /-40$/.test(bia.codigo), "Confirmar todos: usa o número da ficha (" + (bia && bia.codigo) + ")");
+  const por = n => Object.entries(s).filter(([k, x]) => k.startsWith("repasse/") && x.nome === n);
+  ok(por("BIA JA CADASTRADA").length === 1 && por("CAIO NOVO UM").length === 1 && por("DAVI NOVO DOIS").length === 1, "nenhum aluno em dobro");
+  const pastas = Object.entries(s)
+    .filter(([k]) => k.startsWith("pastasFotos/"))
+    .map(([, x]) => x.nome + ":" + x.fotos.join())
+    .sort();
+  ok(
+    pastas.join("|") === "BIA JA CADASTRADA:1.jpg,2.jpg,3.jpg|CAIO NOVO UM:4.jpg,6.jpg|DAVI NOVO DOIS:5.jpg",
+    "cada foto com o seu aluno: " + pastas.join("|")
+  );
+  ok(!Object.keys(s).some(k => k.startsWith("fichas/")), "as fotos das fichas saem do app");
+  ok(s["repasse/jaTem"].contatos.length === 1 && s["repasse/jaTem"].codigo.endsWith("-90"), "o cadastro que já existia não perde nada");
   ok(erros.length === 0, "sem erros no console" + (erros.length ? ": " + erros.slice(0, 3).join(" | ") : ""));
 });
 
@@ -3874,9 +3932,9 @@ await cenario("Cadastro automático: diploma e calendário ajustáveis (23/12/20
   );
   await ir(pg, "#home");
   await pg.locator("#tileCadastrar").click();
-  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "🤖 Cadastro automático" }).click();
-  const ca = pg.locator(".sheet").filter({ hasText: "🤖 Cadastro automático" }).last();
-  const bt = ca.getByRole("button", { name: "🖨️ Artes para imprimir" });
+  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "📷 Do ensaio até a pasta do aluno" }).click();
+  const ca = pg.locator(".sheet").filter({ hasText: "Quatro passos, na ordem" }).last();
+  const bt = ca.getByRole("button", { name: "Artes para imprimir" });
   await bt.waitFor();
   if (process.env.FOTO) await pg.screenshot({ path: process.env.FOTO + "-app.png" });
   const abrirColegio = async () => {
@@ -3992,51 +4050,6 @@ await cenario("Cadastro automático: diploma e calendário ajustáveis (23/12/20
   const b = fs.readFileSync(await arq.path());
   ok(b.length > 500000 && b[13] === 1 && b.readUInt16BE(14) === 300, "o arquivo sai em 300 dpi");
   ok(!erros.length, "sem erros no console: " + erros.join(" | "));
-});
-
-await cenario("Cadastro automático: um toque manda as fichas para o Claude ler (25/11/2026)", async () => {
-  const Y = new Date().getFullYear();
-  const d = Object.assign({}, migrar(base), {
-    "fichas/fn1": {
-      escola: "COLEGIO BETA",
-      ano: Y,
-      colNome: "repasse",
-      pasta: "26 -CB- 01 - ANA NOVA",
-      img: "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
-      status: "nova"
-    },
-    "fichas/fn2": {
-      escola: "COLEGIO BETA",
-      ano: Y,
-      colNome: "repasse",
-      pasta: "26 -CB- 02 - BIA NOVA",
-      img: "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
-      status: "nova"
-    }
-  });
-  const { pg, erros, store } = await abrir(ADRIANO, d);
-  await ir(pg, "#home");
-  await pg.locator("#tileCadastrar").click();
-  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "🤖 Cadastro automático" }).click();
-  const ca = pg.locator(".sheet").filter({ hasText: "🤖 Cadastro automático" }).last();
-  await ca.getByText(/2 para ler/).waitFor({ timeout: 8000 });
-  await ca.getByRole("button", { name: "🤖 Pedir a leitura" }).click();
-  await calmo(pg);
-  const st = await store();
-  ok(
-    Object.keys(st).some(k => /^fichasPedidos\//.test(k) && st[k].status === "na fila"),
-    "o pedido entra na fila"
-  );
-  await ca.getByRole("button", { name: "🤖 Mandar para o Claude ler" }).waitFor({ timeout: 8000 });
-  ok(/toque em “🤖 Mandar para o Claude ler” e aperte Enter/.test(await ca.textContent()), "o aviso diz o que fazer");
-  await pg.evaluate(() => [...document.querySelectorAll("button")].find(b => /Claude no site/.test(b.textContent)).click());
-  await pg.waitForTimeout(300);
-  ok(
-    (await pg.evaluate(() => window.__aberto)) === "https://claude.ai/new?q=l%C3%AA%20as%20fichas",
-    "o site do Claude abre com “lê as fichas”"
-  );
-  if (process.env.FOTOS) await ca.locator(".panel").screenshot({ path: process.env.FOTOS + "/fichas-claude.png" });
-  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 
 await cenario("Tabela de preço do PR: os 3 kits, iguais para todos os colégios (o Juntar colégio saiu)", async () => {
@@ -6251,12 +6264,12 @@ await cenario("Entrega pelo site: os cards do PR não têm mais o botão (fica t
 await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir as pastas dos alunos", async () => {
   const { pg, erros } = await abrir(ADRIANO, migrar(base));
   await pg.locator("#tileCadastrar").click();
-  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "🤖 Cadastro automático" }).click();
-  const ca = pg.locator(".sheet").filter({ hasText: "🤖 Cadastro automático" }).last();
-  await ca.getByRole("button", { name: "1️⃣ Editar no Lightroom" }).waitFor();
-  ok((await ca.getByRole("button", { name: "3️⃣ Conferir as pastas dos alunos" }).count()) === 1, "tem o Conferir as pastas");
+  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "📷 Do ensaio até a pasta do aluno" }).click();
+  const ca = pg.locator(".sheet").filter({ hasText: "Quatro passos, na ordem" }).last();
+  await ca.getByRole("button", { name: "Editar no Lightroom" }).waitFor();
+  ok((await ca.getByRole("button", { name: "Conferir", exact: true }).count()) === 1, "tem o Conferir as pastas");
   if (process.env.FOTOS) await ca.locator(".panel").screenshot({ path: process.env.FOTOS + "/cadastro-auto.png" });
-  await ca.getByRole("button", { name: "1️⃣ Editar no Lightroom" }).click();
+  await ca.getByRole("button", { name: "Editar no Lightroom" }).click();
   // a pasta do robô de mentira (o Lightroom não abre aqui): o app mostra se ele está ligado e lista as pastas
   await pg.evaluate(async () => {
     const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("Z7 Robo", { create: true });
@@ -6285,7 +6298,7 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   ok(await ed.getByRole("button", { name: "▶ Editar todas" }).isDisabled(), "sem escolher a pasta, não edita");
   if (process.env.FOTOS) await ed.locator(".panel").screenshot({ path: process.env.FOTOS + "/editar-lightroom.png" });
   await ed.getByRole("button", { name: "Fechar" }).click();
-  await ca.getByRole("button", { name: "3️⃣ Conferir as pastas dos alunos" }).click();
+  await ca.getByRole("button", { name: "Conferir", exact: true }).click();
   const cp = pg.locator(".sheet:visible").filter({ hasText: "Conferir as pastas dos alunos" }).last();
   await cp.getByRole("button", { name: "📁 Escolher a pasta do colégio" }).waitFor();
   if (process.env.FOTOS) await cp.locator(".panel").screenshot({ path: process.env.FOTOS + "/conferir-pastas.png" });
@@ -6555,11 +6568,11 @@ await cenario("Cadastro automático do Aluguel de becas (beca, tamanho e kit da 
   const { pg, erros, store } = await abrir(ADRIANO, migrar(d));
   await ir(pg, "#home");
   await pg.locator("#tileCadastrar").click();
-  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "🤖 Cadastro automático" }).click();
-  const ca = pg.locator(".sheet").filter({ hasText: "🤖 Cadastro automático" });
+  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "📷 Do ensaio até a pasta do aluno" }).click();
+  const ca = pg.locator(".sheet").filter({ hasText: "Quatro passos, na ordem" });
   ok(
     await ca
-      .getByRole("button", { name: "📤 Fichas do Aluguel de becas" })
+      .getByRole("button", { name: "Enviar fichas do aluguel" })
       .waitFor({ timeout: 5000 })
       .then(() => true)
       .catch(() => false),
@@ -6574,7 +6587,7 @@ await cenario("Cadastro automático do Aluguel de becas (beca, tamanho e kit da 
     fs.mkdirSync(dirCol + "/" + al, { recursive: true });
     fotos.forEach(f => fs.copyFileSync(AQUI + "../../icons/icon-192.png", dirCol + "/" + al + "/" + f));
   }
-  await ca.getByRole("button", { name: "📤 Fichas do Aluguel de becas" }).click();
+  await ca.getByRole("button", { name: "Enviar fichas do aluguel" }).click();
   const fa = pg.locator(".sheet").filter({ hasText: "Fichas do Aluguel de becas" }).last();
   await fa.locator("select").first().selectOption("i1");
   await fa.locator("input[webkitdirectory]").setInputFiles(dirCol);
@@ -6593,14 +6606,17 @@ await cenario("Cadastro automático do Aluguel de becas (beca, tamanho e kit da 
         .join() === "0001.jpg,a.jpg",
     "pasta do colégio: uma ficha por aluno, com a 1ª foto de cada um: " + fichasPasta.map(([, x]) => x.pasta + "/" + x.arquivo).join(" | ")
   );
-  const grupo = ca.locator(".cad-parte", { hasText: "Aluguel de becas" });
-  await grupo.getByRole("button", { name: /Conferir \(1\)/ }).click();
-  const cf = pg.locator(".sheet").filter({ hasText: "Conferir fichas" });
-  await cf.getByText("Aluguel de becas").first().waitFor({ timeout: 8000 });
+  const av = ca.locator(".ens-aviso", { hasText: "Aluguel de becas" });
+  await av.getByText("falta dar nome a 3 alunos").waitFor({ timeout: 8000 });
+  await av.getByRole("button", { name: "Continuar" }).click();
+  const cf = pg.locator(".sheet").filter({ hasText: "Qual é o nome deste aluno?" });
+  // as fichas da pasta já trazem o nome; vai até a da Livia
+  for (let i = 0; i < 2; i++) await cf.getByRole("button", { name: "Deixar para depois" }).click();
+  ok((await cf.getByLabel("Nome do aluno").inputValue()) === "Livia Aluguel", "a ficha que já tinha nome vem preenchida");
   await cf.getByLabel("Tamanho").selectOption("G");
   for (const n of ["Beca", "Paspatur", "Canudo"]) await cf.locator("label.chk", { hasText: n }).locator("input[type=checkbox]").check();
-  await cf.getByRole("button", { name: "✔ Confirmar" }).click();
-  await cf.getByText(/cadastro novo/).waitFor({ timeout: 8000 });
+  await cf.getByRole("button", { name: "Confirmar e ir para o próximo" }).click();
+  await cf.getByText("2 ficaram para depois").waitFor({ timeout: 8000 });
   const st = await store();
   const a = Object.entries(st).find(([k, x]) => k.startsWith("alugueis/") && x && x.nome === "LIVIA ALUGUEL");
   const v = a && a[1];
@@ -7363,18 +7379,10 @@ await cenario("Celular: 5 minutos sem uso trava o app (senha ou digital para vol
   ok(!(await c.pg.locator("#trava").count()), "no computador não trava");
 });
 
-await cenario("📂 Fotos numa pasta só: separa pela ficha e cria as pastas dos alunos (20/11/2026)", async () => {
+await cenario("📂 Separar os alunos: nomes, pastas e aluno que faltou (23/12/2026)", async () => {
   const d = migrar(base);
   delete d["fichas/ficha1"];
   const { pg, erros, store } = await abrir(ADRIANO, d);
-  if (process.env.REAIS) {
-    const fsr = await import("node:fs");
-    const lista = fsr
-      .readdirSync(process.env.REAIS)
-      .sort()
-      .map(n => [n, fsr.readFileSync(process.env.REAIS + "/" + n).toString("base64")]);
-    await pg.evaluate(l => (window.__reais = l), lista);
-  }
   // a pasta do ensaio no computador (simulada): 5 fotos, a 1ª e a 4ª com a ficha (papel branco escrito)
   await pg.evaluate(async () => {
     const foto = async ficha => {
@@ -7447,113 +7455,44 @@ await cenario("📂 Fotos numa pasta só: separa pela ficha e cria as pastas dos
     }
     const raiz = new Pasta("2026-11-18 - COLEGIO ALFA");
     const fichas = [1, 0, 0, 1, 0];
-    // (prévia com fotos de verdade: REAIS=pasta com as fotos reduzidas)
-    if (window.__reais) {
-      for (const [n, b64] of window.__reais) raiz.m.set(n, new Arq(n, await (await fetch("data:image/jpeg;base64," + b64)).blob()));
-      window.__pastaTeste = raiz;
-      window.showDirectoryPicker = async () => raiz;
-      return;
-    }
     for (let i = 0; i < 5; i++) raiz.m.set(`_MG_09${10 + i}.JPG`, new Arq(`_MG_09${10 + i}.JPG`, await foto(fichas[i])));
     window.__pastaTeste = raiz;
     window.showDirectoryPicker = async () => raiz;
   });
   await ir(pg, "#home");
   await pg.locator("#tileCadastrar").click();
-  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "🤖 Cadastro automático" }).click();
-  const ca = pg.locator(".sheet").filter({ hasText: "🤖 Cadastro automático" });
-  await ca.getByRole("button", { name: /Separar pela ficha/ }).click();
-  const sp = pg.locator(".sheet").filter({ hasText: "📂 Separar as fotos pela ficha" });
-  await sp.getByLabel("Colégio").waitFor();
+  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "📷 Do ensaio até a pasta do aluno" }).click();
+  const ca = pg.locator(".sheet").filter({ hasText: "Quatro passos, na ordem" });
+  await ca.getByRole("button", { name: "Separar", exact: true }).click();
+  const sp = pg.locator(".sheet").filter({ hasText: "O app junta as fotos de cada aluno pelo rosto" });
   await sp.getByLabel("Colégio").selectOption({ label: "Colegio Alfa" });
+  await sp.locator(".cad-op").nth(2).click(); // PR
   await sp.getByRole("button", { name: "📁 Escolher a pasta das fotos" }).click();
-  if (process.env.REAIS) {
-    await sp.getByText(/\d+ fotos · \d+ alunos/).waitFor({ timeout: 60000 });
-    await pg.setViewportSize({ width: 700, height: 2600 });
-    await pg.waitForTimeout(800);
-    await sp.locator(".eb-datas").screenshot({ path: process.env.FOTOS + "/separar-ficha-real.png" });
-    return;
-  }
-  await sp.getByText(/5 fotos · 2 alunos/).waitFor({ timeout: 15000 });
+  await sp.getByText("Fotos soltas nesta pasta · 5 fotos").waitFor();
+  if (process.env.FOTOS) await sp.locator(".panel").screenshot({ path: process.env.FOTOS + "/separar.png" });
+  await sp.locator(".actions").getByRole("button", { name: "Separar" }).click();
+  // (o motor de rosto não baixa aqui: separa pela ficha) os nomes, um aluno por vez
+  const cf = pg.locator(".sheet").filter({ hasText: "Qual é o nome deste aluno?" });
+  await cf.getByText("Aluno 1 de 2, 3 fotos").waitFor({ timeout: 60000 });
   ok(true, "acha as 2 fichas e separa 2 alunos");
-  // o app não viu uma ficha: ✂️ Separar e escolher a foto (e depois "Não é ficha" desfaz)
-  await sp.locator(".eb-data").nth(1).getByRole("button", { name: "✂️ Separar" }).click();
-  await pg
-    .locator(".sheet")
-    .filter({ hasText: "Qual foto é a ficha" })
-    .getByRole("button", { name: /_MG_0914/ })
-    .click();
-  await sp.getByText(/5 fotos · 3 alunos/).waitFor({ timeout: 5000 });
-  ok(true, "✂️ Separar: a foto escolhida começa outro aluno");
-  await sp.locator(".eb-data").nth(2).getByRole("button", { name: "Não é ficha" }).click();
-  await sp.getByText(/5 fotos · 2 alunos/).waitFor({ timeout: 5000 });
-  ok(true, "Não é ficha: junta de volta");
-  if (process.env.FOTOS) await sp.locator(".panel").screenshot({ path: process.env.FOTOS + "/separar-ficha.png" });
-  // para onde vão os alunos (obrigatório): PR
-  await sp.locator(".cad-op").nth(2).click();
-  await sp.getByRole("button", { name: "Guardar as fichas" }).click();
-  await sp.waitFor({ state: "detached", timeout: 15000 });
-  await calmo(pg);
   let s = await store();
   const fs = Object.entries(s).filter(([k, x]) => k.startsWith("fichas/") && x.origem === "2026-11-18 - COLEGIO ALFA");
-  ok(fs.length === 2, "guarda as 2 fichas para o Claude ler");
   const f1 = fs.find(([, x]) => x.arquivo === "_MG_0910.JPG");
-  ok(f1 && f1[1].fotos.join() === "_MG_0910.JPG,_MG_0911.JPG,_MG_0912.JPG", "cada ficha leva as fotos do aluno");
-  // o Claude leu e vocês conferiram: o aluno 01 fica com a pasta a criar (como faz o Confirmar)
-  const Y = new Date().getFullYear();
-  await pg.evaluate(
-    ([id, ano]) => {
-      window.__store.set("repasse/novo1", {
-        nome: "MARIA EDUARDA FERREIRA DOS SANTOS SILVA",
-        escola: "COLEGIO ALFA",
-        ano,
-        codigo: String(ano).slice(2) + "CA-01"
-      });
-      window.__store.set("pastasFotos/" + id, {
-        escola: "COLEGIO ALFA",
-        ano,
-        colNome: "repasse",
-        alunoId: "novo1",
-        codigo: String(ano).slice(2) + "CA-01",
-        nome: "MARIA EDUARDA FERREIRA DOS SANTOS SILVA",
-        fotos: ["_MG_0910.JPG", "_MG_0911.JPG", "_MG_0912.JPG"],
-        origem: "2026-11-18 - COLEGIO ALFA",
-        status: "a criar"
-      });
-    },
-    [f1[0].split("/")[1], Y]
+  ok(
+    fs.length === 2 && f1[1].fotos.join() === "_MG_0910.JPG,_MG_0911.JPG,_MG_0912.JPG" && f1[1].img && f1[1].minis.length === 3,
+    "cada aluno com as fotos, a ficha e as miniaturas dele"
   );
-  await ca.getByRole("button", { name: "Fechar" }).click();
-  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "🤖 Cadastro automático" }).click();
-  // (26/11/2026) ➕ o aluno que faltou: a última foto vai para um aluno novo ("✍️ Preencher à mão")
-  {
-    await ca.getByRole("button", { name: "➕ Incluir o aluno que faltou" }).click();
-    const fa = pg.locator(".sheet").filter({ hasText: "Incluir o aluno que faltou" });
-    await fa.locator(".faltou-foto", { hasText: "_MG_0912.JPG" }).click();
-    await fa.getByRole("button", { name: "➕ Criar o aluno com essas fotos" }).click();
-    await calmo(pg);
-    const st = await store();
-    const nova = Object.entries(st).find(([k, v]) => k.startsWith("fichas/") && v.status === "nova" && /que faltou/.test(v.pasta || ""));
-    const pf = Object.entries(st).find(([k]) => k.startsWith("pastasFotos/"));
-    ok(
-      nova && nova[1].fotos.join() === "_MG_0912.JPG" && pf && pf[1].fotos.length === 2,
-      "➕ aluno que faltou: ficha nova com a foto marcada; sai da pasta do outro"
-    );
-    // desfaz, para o resto do teste seguir igual
-    await pg.evaluate(
-      ([k, kp]) => {
-        window.__store.delete(k);
-        const v = window.__store.get(kp);
-        v.fotos = ["_MG_0910.JPG", "_MG_0911.JPG", "_MG_0912.JPG"];
-        window.__store.set(kp, v);
-      },
-      [nova[0], pf[0]]
-    );
-  }
-  await ca.getByRole("button", { name: /Criar as pastas dos alunos \(1\)/ }).click();
-  await calmo(pg);
-  await pg.waitForTimeout(500);
-  const pasta = `${String(Y).slice(2)} -CA- 01 - MARIA EDUARDA F. S. SILVA`;
+  if (process.env.FOTOS) await cf.locator(".panel").screenshot({ path: process.env.FOTOS + "/nome.png" });
+  await cf.getByLabel("Nome do aluno").fill("Maria Eduarda Ferreira dos Santos Silva");
+  await cf.getByLabel("Nº da ficha").fill("77");
+  await cf.getByRole("button", { name: "Confirmar e ir para o próximo" }).click();
+  await cf.getByText("Aluno 2 de 2, 2 fotos").waitFor();
+  await cf.getByRole("button", { name: "Deixar para depois" }).click();
+  const bPastas = cf.getByRole("button", { name: "📁 Criar as pastas (1)" });
+  await bPastas.click();
+  await cf.getByText("1 pasta de aluno criada, com 3 fotos").waitFor({ timeout: 10000 });
+  const Y = new Date().getFullYear();
+  const pasta = `${String(Y).slice(2)} -CA- 77 - MARIA EDUARDA F. S. SILVA`;
   const r = await pg.evaluate(p => {
     const raiz = window.__pastaTeste;
     const al = raiz.m.get(p);
@@ -7565,11 +7504,30 @@ await cenario("📂 Fotos numa pasta só: separa pela ficha e cria as pastas dos
   );
   ok(r.soltas.join() === "_MG_0913.JPG,_MG_0914.JPG", "as fotos do outro aluno continuam na pasta do colégio");
   s = await store();
-  ok(
-    s["repasse/novo1"].fotosPasta === pasta && s["repasse/novo1"].fotosArquivos.length === 3,
-    "o aluno fica com a pasta e as fotos no app"
-  );
-  ok(s["pastasFotos/" + f1[0].split("/")[1]].status === "feita", "a pasta fica marcada como feita");
+  const al = Object.values(s).find(x => x.nome === "MARIA EDUARDA FERREIRA DOS SANTOS SILVA");
+  ok(al && al.fotosPasta === pasta && al.fotosArquivos.length === 3, "o aluno fica com a pasta e as fotos no app");
+  await cf.getByRole("button", { name: "Fechar" }).click();
+  await ca.getByText("falta dar nome a 1 aluno").waitFor();
+  ok(/parou no aluno 2 de 2/.test(await ca.textContent()), "a janela lembra onde parou");
+  // passo 3: as fotos que faltavam são de um aluno novo
+  await pg.evaluate(async () => {
+    const raiz = window.__pastaTeste;
+    const de = [...raiz.m.values()].find(h => h.kind === "directory");
+    de.m.set("INTRUSA.JPG", raiz.m.get("_MG_0914.JPG"));
+    raiz.m.delete("_MG_0914.JPG");
+  });
+  await ca.getByRole("button", { name: "Conferir", exact: true }).click();
+  const cp = pg.locator(".sheet").filter({ hasText: "Conferir as pastas dos alunos" }).last();
+  await cp.getByRole("button", { name: "📁 Escolher a pasta do colégio" }).click();
+  await cp.getByText("Mostrar só os alunos").click();
+  await cp.locator("figure", { hasText: "INTRUSA.JPG" }).locator("select").selectOption("_novo");
+  const an = pg.locator(".sheet").filter({ hasText: "➕ Aluno novo" }).last();
+  await an.getByLabel("Nome do aluno").fill("Rui Que Faltou");
+  await an.getByRole("button", { name: "Cadastrar e criar a pasta" }).click();
+  await cp.locator("h3", { hasText: "RUI QUE FALTOU" }).waitFor({ timeout: 8000 });
+  const rui = Object.values(await store()).find(x => x.nome === "RUI QUE FALTOU");
+  const la = await pg.evaluate(p => [...(window.__pastaTeste.m.get(p) || { m: new Map() }).m.keys()], rui.fotosPasta);
+  ok(rui.escola === "COLEGIO ALFA" && la.join() === "INTRUSA.JPG", "aluno que faltou: cadastrado, com a pasta e a foto dele");
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 

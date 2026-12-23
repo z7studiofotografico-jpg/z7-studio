@@ -305,7 +305,9 @@ export function abrirPreviasLote(C, o = {}) {
     const lFicha = el("label", "chk");
     lFicha.append(
       ficha,
-      document.createTextNode(" A 1ª foto de cada aluno é a ficha: sempre sai da prévia (e fica guardada para o 🤖 Cadastro automático)")
+      document.createTextNode(
+        " A 1ª foto de cada aluno é a ficha: sempre sai da prévia (e fica guardada para o passo 2 de “Do ensaio até a pasta do aluno”)"
+      )
     );
     // só as fichas (sem gerar as prévias de novo): para guardar as fichas de um colégio que já tem as prévias prontas
     const soFichas = el("input");
@@ -547,7 +549,7 @@ export function abrirPreviasLote(C, o = {}) {
             }
             barra.value = i + 1;
           }
-          info.textContent = `Pronto! 🤖 ${ok} de ${alunos.length} fichas guardadas para o Cadastro automático.`;
+          info.textContent = `Pronto! 🤖 ${ok} de ${alunos.length} fichas guardadas. Falta dar os nomes em “Do ensaio até a pasta do aluno”.`;
           return;
         }
         let pasta, nomes;
@@ -794,7 +796,7 @@ export function abrirPreviasLote(C, o = {}) {
           resumoFora +
           " " +
           resumoFotos() +
-          (fichasOk ? ` 🤖 ${fichasOk} fichas guardadas para o Cadastro automático.` : "") +
+          (fichasOk ? ` 🤖 ${fichasOk} fichas guardadas. Falta dar os nomes em “Do ensaio até a pasta do aluno”.` : "") +
           (falharam.length ? ` ⚠️ ${falharam.length} aluno${falharam.length > 1 ? "s" : ""} com foto que não saiu (motivo abaixo).` : "") +
           (livre
             ? " As prévias ficam só no seu computador, nessa pasta: é só mandar pelo WhatsApp para quem vai vender."

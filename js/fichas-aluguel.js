@@ -1,11 +1,11 @@
-// 🤖 Cadastro automático do Aluguel de becas (13/11/2026): as fotos das fichas vão direto (uma foto por aluno),
-// o Claude lê e, na conferência, entram também os dados do cartão do aluguel: beca (infantil ou adulto), tamanho,
+// Fichas do Aluguel de becas (13/11/2026): as fotos das fichas vão direto (uma foto por aluno),
+// vocês confirmam o nome com a ficha ao lado (nomear-alunos.js) e entram também os dados do cartão do aluguel: beca (infantil ou adulto), tamanho,
 // faixa, capelo e o kit (Beca, Paspatur, Canudo, Certificado). O valor sai dos preços do Contrato do colégio.
 import { el, title, sheet, field, sel } from "./ui.js";
 import * as U from "./util.js";
 import { lerColegios } from "./leitura-unica.js";
-import { fotoDaFicha, chaveGrupo, chaveGrupoCol, contatosDaFicha, acharExistente, soNumero, menorLivre } from "./fichas.js";
-import { lerCodigo, fmtCodigo, codigoBusca } from "./aluno-id.js";
+import { fotoDaFicha, chaveGrupo, chaveGrupoCol, contatosDaFicha, acharExistente, soNumero, numeroDoAluno } from "./fichas.js";
+import { fmtCodigo, codigoBusca } from "./aluno-id.js";
 import { TAMANHOS, FAIXAS, CAPELOS, ligarTamanhoUnico } from "./becas-estoque.js";
 import { ITENS_PACOTE, kitsDo, valorDoPacote } from "./contrato-colegio-regras.js";
 import { chipItem, lerQtd } from "./itens-qtd.js";
@@ -20,7 +20,7 @@ export function enviarFichasAluguel(C, depois) {
         "p",
         "hint",
         "Escolha o colégio e a pasta do colégio no computador (uma pasta por aluno): o app pega só a 1ª foto de cada aluno, que é a ficha. " +
-          "Depois toque em Pedir a leitura. As fichas servem só para o cadastro: depois de confirmadas, são apagadas."
+          "Depois você confirma o nome de cada um, com a ficha ao lado. As fichas servem só para o cadastro: depois de confirmadas, são apagadas."
       )
     );
     const insts = [];
@@ -111,7 +111,7 @@ export function enviarFichasAluguel(C, depois) {
           console.warn("[Z7] ficha do aluguel", e);
         }
       }
-      U.toast(`✅ ${n} fichas guardadas. Agora toque em Pedir a leitura.`);
+      U.toast(`✅ ${n} fichas guardadas. Agora toque em Continuar para dar os nomes.`);
       close();
       if (depois) depois();
     });
@@ -210,12 +210,14 @@ export function camposAluguel(ja, contrato) {
 
 // 3) grava no Aluguel de becas: junta com o aluno que já existe (pelo nome ou pelo número) ou cria um novo
 const kitSemBeca = p => (p || []).length > 0 && !(p || []).some(k => k === "beca" || k === "pelerine");
-export async function confirmarAluguel(C, { f, lido, extra, existentes, usados, sigla, contrato }) {
+export async function confirmarAluguel(
+  C,
+  { f, lido, extra, existentes, usados, sigla, contrato, achado = acharExistente(existentes, f, lido) }
+) {
   const { FS, db } = C;
   if (!lido.nome) throw Object.assign(new Error("Falta o nome do aluno."), { aviso: true });
-  const achado = acharExistente(existentes, f, lido);
   const nFicha = soNumero(lido.numero);
-  const n = achado && lerCodigo(achado.codigo || "") ? lerCodigo(achado.codigo).n : nFicha || menorLivre(usados);
+  const n = numeroDoAluno(achado, nFicha, usados);
   usados.add(n);
   const codigo = (achado && achado.codigo) || fmtCodigo(Number(f.ano), sigla, n);
   const contatos = contatosDaFicha(lido);
@@ -257,6 +259,11 @@ export async function confirmarAluguel(C, { f, lido, extra, existentes, usados, 
   let novo = false;
   if (achado) {
     const patch = Object.assign({}, base);
+    // o que a ficha não trouxe continua como estava no cadastro
+    const tels = new Set((achado.contatos || []).map(c => String(c.tel || "").replace(/\D/g, "")));
+    patch.contatos = [...(achado.contatos || []), ...contatos.filter(c => !tels.has(c.tel))];
+    patch.endereco = Object.assign({}, achado.endereco || {}, Object.fromEntries(Object.entries(endereco).filter(([, v]) => v)));
+    ["tel", "responsavel", "nascimento", "email"].forEach(k => patch[k] || (patch[k] = achado[k] || ""));
     // o nome completo da ficha no lugar do curto
     if (String(lido.nome).length > String(achado.nome || "").length) {
       patch.nome = lido.nome.toUpperCase();

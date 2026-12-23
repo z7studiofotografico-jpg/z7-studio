@@ -1,11 +1,9 @@
-// 🤖 Cadastro automático (12/11/2026): a foto da ficha (a 1ª de cada aluno na pasta do ensaio) fica numa área fechada
-// (coleção "fichas", só o admin), o Claude lê a letra de mão, e a equipe confere aqui antes de virar cadastro.
-// Status da ficha: "nova" (esperando leitura) → "lida" (esperando conferência) → confirmada (a ficha é apagada).
-// Pedido por colégio ("fichasPedidos"): o colégio fica travado enquanto está "na fila" ou "conferir".
-import { el, title, sheet } from "./ui.js";
+// As fichas dos alunos (12/11/2026; desde 23/12/2026 sem a leitura do Claude): a foto da ficha fica numa área fechada
+// (coleção "fichas", só o admin) até a equipe confirmar o nome do aluno em nomear-alunos.js; aí a ficha é apagada.
+// Aqui ficam só as contas e a gravação; a janela é ensaio-passos.js.
 import * as U from "./util.js";
+import { title } from "./ui.js";
 import { lerCodigo, fmtCodigo } from "./aluno-id.js";
-import { siglaDoColegio } from "./cadastro-regras.js";
 
 export const CAMPOS = [
   ["numero", "Nº da ficha"],
@@ -27,7 +25,7 @@ export const CAMPOS = [
 const LADO = 1600; // tamanho em que a letra da ficha dá para ler (testado em 12/11/2026)
 
 // a tela de conferência, em linhas de 6 colunas: [campo, largura]
-const ORDEM_CONF = [
+export const ORDEM_CONF = [
   ["numero", 2],
   ["turma", 2],
   ["nasc", 2],
@@ -196,72 +194,6 @@ export async function guardarFicha(C, { escola, ano, colNome, pasta, arquivos })
   return escolhida;
 }
 
-// ---------- 2. Leitura (o Claude usa pelo navegador do computador) ----------
-// pendentes: fichas dos colégios pedidos no botão, ainda sem leitura
-export async function pendentes(C) {
-  const { FS, db } = C;
-  const ped = await FS.getDocs(FS.query(FS.collection(db, "fichasPedidos"), FS.where("status", "==", "na fila")));
-  const out = [];
-  for (const d of ped.docs) {
-    const p = d.data();
-    const s = await FS.getDocs(
-      FS.query(
-        FS.collection(db, "fichas"),
-        FS.where("escola", "==", p.escola),
-        FS.where("ano", "==", p.ano),
-        FS.where("status", "==", "nova")
-      )
-    );
-    s.forEach(f => out.push({ id: f.id, escola: p.escola, ano: p.ano, pasta: f.data().pasta }));
-  }
-  return out;
-}
-// mostra a ficha grande na tela (para ler); parte 0 = metade de cima, 1 = de baixo
-export async function ver(C, id, parte = 1, zoom = 1) {
-  const s = await C.FS.getDoc(C.FS.doc(C.db, "fichas", id));
-  if (!s.exists()) return "não achei";
-  document.getElementById("z7Ficha")?.remove();
-  const box = el("div");
-  box.id = "z7Ficha";
-  box.style.cssText = "position:fixed;inset:0;z-index:99999;background:#000;overflow:hidden";
-  const img = el("img");
-  img.src = s.data().img;
-  img.style.cssText = `position:absolute;left:50%;transform:translateX(-50%) scale(${zoom});transform-origin:top center;width:auto;height:${parte === 1 ? 200 : 100}vh;top:${parte === 1 ? -100 : 0}vh`;
-  box.onclick = () => box.remove();
-  box.append(img);
-  document.body.append(box);
-  return s.data().pasta;
-}
-export function fecharVer() {
-  document.getElementById("z7Ficha")?.remove();
-}
-// (25/11/2026) abre o Claude com o pedido já escrito (só apertar Enter): no app do computador (claude://, que tem o
-// navegador do app para ler as fichas) ou, se pedir, no site claude.ai
-export const PEDIDO_FICHAS = "lê as fichas";
-export function abrirClaudeFichas(site) {
-  const q = encodeURIComponent(PEDIDO_FICHAS);
-  if (site) return window.open("https://claude.ai/new?q=" + q, "_blank", "noopener");
-  location.href = "claude://claude.ai/new?q=" + q;
-}
-// grava o que foi lido; duvidas = campos com letra difícil
-export async function gravarLeitura(C, id, lido, duvidas = []) {
-  const limpo = {};
-  CAMPOS.forEach(([k]) => (limpo[k] = String(lido[k] || "").trim()));
-  await C.FS.updateDoc(C.FS.doc(C.db, "fichas", id), {
-    lido: limpo,
-    duvidas: duvidas.filter(k => CAMPOS.some(([c]) => c === k)),
-    status: "lida",
-    lidaEm: new Date().toISOString()
-  });
-}
-// colégio todo lido: sai da fila e vai para a conferência
-export async function terminarLeitura(C) {
-  const { FS, db } = C;
-  const ped = await FS.getDocs(FS.query(FS.collection(db, "fichasPedidos"), FS.where("status", "==", "na fila")));
-  for (const d of ped.docs) await FS.updateDoc(d.ref, { status: "conferir", lidoEm: new Date().toISOString() });
-  return ped.size;
-}
-
 // ---------- 3. Número do ID: o da ficha, ou o menor livre a partir do 1 ----------
 export function menorLivre(usados) {
   let n = 1;
@@ -295,392 +227,7 @@ export function contatosDaFicha(l) {
     .filter(c => c.tel);
 }
 
-// ---------- 4. Janela: 🤖 Cadastro automático ----------
-export function abrirCadastroAutomatico(C, colNome = "") {
-  sheet(
-    "🤖 Cadastro automático",
-    async (p, close) => {
-      p.classList.add("cad");
-      p.append(
-        el(
-          "p",
-          "hint",
-          "Ordem: 1️⃣ edite as fotos em lote (antes de separar) · 2️⃣ separe pela ficha e confira a leitura das fichas · 3️⃣ confira as pastas dos alunos · 4️⃣ depois do evento, reconheça as fotos do evento."
-        )
-      );
-      const lista = el("div");
-      // Aluguel de becas: as fotos das fichas vão direto (uma por aluno), sem as prévias
-      const bAlu = U.mkBtn("📤 Fichas do Aluguel de becas", "btn-sm", () =>
-        import("./fichas-aluguel.js").then(m => m.enviarFichasAluguel(C, montar)).catch(e => C.handleErr(e))
-      );
-      // 📂 (20/11/2026) todas as fotos numa pasta só: o app separa os alunos pela foto da ficha e, depois da conferência,
-      // cria a pasta de cada aluno com as fotos dentro
-      const bSep = U.mkBtn("2️⃣ Separar pela ficha (fotos numa pasta só)", "btn-sm", () =>
-        import("./fichas-separar.js").then(m => m.abrirSepararPelaFicha(C, montar)).catch(e => C.handleErr(e))
-      );
-      const bPastas = U.mkBtn("📁 Criar as pastas dos alunos", "btn-sm btn-primary", () =>
-        import("./fichas-separar.js").then(m => m.criarPastas(C, montar)).catch(e => C.handleErr(e))
-      );
-      bPastas.hidden = true;
-      const contarPastas = () =>
-        import("./fichas-separar.js")
-          .then(m => m.pastasACriar(C))
-          .then(l => {
-            bPastas.hidden = !l.length;
-            bPastas.textContent = `📁 Criar as pastas dos alunos (${l.length})`;
-          })
-          .catch(() => {});
-      // ➕ (26/11/2026) o aluno cuja ficha o app não achou (as fotos dele foram para a pasta do anterior)
-      const bFaltou = U.mkBtn("➕ Incluir o aluno que faltou", "btn-sm", () =>
-        import("./aluno-que-faltou.js").then(m => m.abrirAlunoQueFaltou(C, montar)).catch(e => C.handleErr(e))
-      );
-      // 🙂 (01/12/2026) separar as fotos pelo rosto (não depende da ordem nem da 1ª foto ser a ficha)
-      const bRosto = U.mkBtn("🙂 Separar por rosto", "btn-sm", () =>
-        import("./rostos-tela.js").then(m => m.abrirSepararPorRosto(C)).catch(e => C.handleErr(e))
-      );
-      // 🧑‍🤝‍🧑 (08/12/2026) reconhecer as fotos do evento contra os alunos já separados e copiar para "aluno/evento"
-      const bEvento = U.mkBtn("4️⃣ Reconhecer fotos do evento", "btn-sm", () =>
-        import("./reconhecimento-rosto.js").then(m => m.abrirReconhecimento(C)).catch(e => C.handleErr(e))
-      );
-      // 1️⃣ (23/12/2026) editar as fotos no Lightroom ANTES de separar (nenhuma foto é editada duas vezes)
-      const bEditar = U.mkBtn("1️⃣ Editar no Lightroom", "btn-sm", () =>
-        import("./editar-lightroom.js").then(m => m.abrirEditarLightroom()).catch(e => C.handleErr(e))
-      );
-      // 🔎 (16/12/2026) conferir à mão as pastas dos alunos: repetidas e fotos de outro aluno (sem créditos do Claude)
-      const bConferir = U.mkBtn("3️⃣ Conferir as pastas dos alunos", "btn-sm", () =>
-        import("./conferir-pastas.js").then(m => m.abrirConferirPastas(C)).catch(e => C.handleErr(e))
-      );
-      // 🔧 (16/12/2026, veio do Painel do colégio, que saiu) os nomes dos colégios pelo cadastro de Instituições
-      const bPadronizar = U.mkBtn("🔧 Padronizar nomes dos colégios", "btn-sm", () =>
-        import("./colegio-padronizar.js").then(m => m.abrirPadronizarColegios(C)).catch(e => C.handleErr(e))
-      );
-      // (16/12/2026) o caminho das fotos em ordem (numerado); as exceções ficam embaixo, sem número
-      // 🎓 (23/12/2026) diploma, certificado, calendário e quadro da turma, prontos para imprimir (com o colégio e os alunos do cadastro)
-      const bDiploma = U.mkBtn("🖨️ Artes para imprimir", "btn-sm", () =>
-        import("./diploma-abrir.js").then(m => m.abrirDiploma(C)).catch(e => C.handleErr(e))
-      );
-      const acoes = el("div", "eb-bts");
-      acoes.append(bEditar, bSep, bConferir, bEvento);
-      const outros = el("div", "eb-bts");
-      outros.append(bDiploma, bRosto, bFaltou, bAlu, bPadronizar);
-      p.append(
-        el("b", "", "O caminho das fotos, em ordem"),
-        acoes,
-        bPastas,
-        el("p", "hint", "Depois: entregar e vender pela 📤 Central de Entregas (Agendamento). Quando precisar:"),
-        outros,
-        lista,
-        U.mkBtn("Fechar", "", close)
-      );
-      const { FS, db } = C;
-      async function montar() {
-        contarPastas();
-        lista.textContent = "Carregando…";
-        let fichas, pedidos;
-        try {
-          const [a, b] = await Promise.all([
-            FS.getDocs(colNome ? FS.query(FS.collection(db, "fichas"), FS.where("colNome", "==", colNome)) : FS.collection(db, "fichas")),
-            FS.getDocs(FS.collection(db, "fichasPedidos"))
-          ]);
-          fichas = a.docs.map(d => ({ id: d.id, ...d.data() }));
-          pedidos = new Map(b.docs.map(d => [d.id, d.data()]));
-        } catch (e) {
-          lista.textContent = "Não consegui abrir as fichas agora.";
-          return C.handleErr(e);
-        }
-        lista.textContent = "";
-        const grupos = new Map();
-        fichas.forEach(f => {
-          const k = chaveGrupoCol(f.escola, f.ano, f.colNome);
-          if (!grupos.has(k))
-            grupos.set(k, {
-              escola: f.escola,
-              ano: f.ano,
-              instId: f.instId || "",
-              colNome: f.colNome || colNome || "repasse",
-              nova: 0,
-              lida: 0,
-              fichas: []
-            });
-          const g = grupos.get(k);
-          g[f.status] = (g[f.status] || 0) + 1;
-          g.fichas.push(f);
-        });
-        if (!grupos.size)
-          lista.append(
-            el("p", "hint", "Nenhuma ficha guardada ainda. Gere as prévias de um colégio com “A 1ª foto de cada aluno é a ficha” marcado.")
-          );
-        grupos.forEach((g, k) => {
-          const ped = pedidos.get(k);
-          const b = el("div", "cad-parte");
-          const st =
-            ped && ped.status === "na fila"
-              ? "🔒 Na fila de leitura: toque em “🤖 Mandar para o Claude ler” e aperte Enter no Claude"
-              : ped && ped.status === "conferir"
-                ? "🔒 Lido: falta conferir"
-                : "";
-          b.append(
-            el("b", null, (g.ano ? g.ano + " · " : "") + g.escola + (g.colNome === "alugueis" ? " · Aluguel de becas" : "")),
-            el("p", "hint", `${g.nova || 0} para ler · ${g.lida || 0} para conferir${st ? " · " + st : ""}`)
-          );
-          const acoes = el("div", "quick");
-          if (g.nova && !(ped && ped.status === "na fila"))
-            acoes.append(
-              U.mkBtn("🤖 Pedir a leitura", "btn-sm btn-primary", async () => {
-                await FS.setDoc(FS.doc(db, "fichasPedidos", k), {
-                  escola: g.escola,
-                  ano: g.ano,
-                  colNome: g.colNome,
-                  status: "na fila",
-                  pedidoEm: new Date().toISOString(),
-                  por: C.me || ""
-                });
-                U.toast("Pedido feito. Abrindo o Claude com “lê as fichas”: é só apertar Enter");
-                abrirClaudeFichas();
-                montar();
-              })
-            );
-          // (25/11/2026) colégio na fila: um toque abre o Claude do computador com “lê as fichas” já escrito
-          if (ped && ped.status === "na fila")
-            acoes.append(
-              U.mkBtn("🤖 Mandar para o Claude ler", "btn-sm btn-primary", () => abrirClaudeFichas()),
-              U.mkBtn("🌐 Claude no site", "btn-sm", () => abrirClaudeFichas(true))
-            );
-          // fichas que o Claude não conseguiu ler (foto desfocada ou sem a ficha): a equipe digita da ficha em papel
-          if (g.nova) acoes.append(U.mkBtn(`✍️ Preencher à mão (${g.nova})`, "btn-sm", () => conferir(C, g, g.colNome, montar, "nova")));
-          if (g.lida) {
-            acoes.append(U.mkBtn(`📋 Conferir (${g.lida})`, "btn-sm", () => conferir(C, g, g.colNome, montar)));
-            acoes.append(
-              U.mkBtn("⬇️ Planilha", "btn-sm", () =>
-                import("./cadastro-aluno.js").then(m =>
-                  m.baixarPlanilha(
-                    "fichas-" + U.chave(g.escola).slice(0, 20),
-                    g.fichas
-                      .filter(f => f.status === "lida")
-                      .map(f => ({ pasta: f.pasta, ...f.lido, duvidas: (f.duvidas || []).join(", ") })),
-                    [["pasta", "Pasta"], ...CAMPOS, ["duvidas", "⚠️ Conferir"]]
-                  )
-                )
-              )
-            );
-          }
-          b.append(acoes);
-          lista.append(b);
-        });
-      }
-      montar();
-    },
-    { div: true, wide: true }
-  );
-}
-
-// ---------- 5. Conferência: a ficha de um lado, os campos do outro ----------
-async function conferir(C, g, colNome, depois, status = "lida") {
-  const { FS, db } = C;
-  // alunos que já estão no app (mesmo colégio e ano): para juntar e para achar o número livre
-  const alu = colNome === "alugueis" ? await import("./fichas-aluguel.js") : null;
-  const existentes = alu
-    ? await alu.existentesAluguel(C, g)
-    : (await FS.getDocs(FS.query(FS.collection(db, colNome), FS.where("escola", "==", g.escola), FS.where("ano", "==", g.ano)))).docs.map(
-        d => ({ id: d.id, ...d.data() })
-      );
-  // (14/12/2026) Formatura (Linha de Frente): também carrega os alunos da venda antecipada (coleção formandos,
-  // mesmo colégio, venda="ant", qualquer ano) para reaproveitar nome/telefone/endereço — sem reler a ficha.
-  let antecipados = [];
-  if (colNome === "formaturaAlunos") {
-    try {
-      const snap = await FS.getDocs(FS.query(FS.collection(db, "formandos"), FS.where("instNome", "==", g.escola)));
-      antecipados = snap.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.venda === "ant");
-    } catch (e) {
-      console.warn("[Z7] antecipados", e);
-    }
-  }
-  const contrato = alu ? await alu.contratoAluguel(C, g) : null;
-  const usados = new Set(existentes.map(x => (lerCodigo(x.codigo || "") || {}).n).filter(Boolean));
-  const sigla = (existentes.map(x => lerCodigo(x.codigo || "")).find(x => x && x.sigla) || {}).sigla || siglaDoColegio({ nome: g.escola });
-  sheet(
-    "📋 Conferir fichas · " + g.escola,
-    (p, close) => {
-      p.classList.add("cad", "ficha-janela");
-      const fichas = g.fichas.filter(f => f.status === status).sort((a, b) => a.pasta.localeCompare(b.pasta, "pt-BR", { numeric: true }));
-      const info = el(
-        "p",
-        "hint",
-        status === "nova"
-          ? `${fichas.length} fichas sem leitura (foto desfocada ou sem a ficha). Digite os dados da ficha em papel e confirme; a pasta já diz quem é o aluno.`
-          : `${fichas.length} fichas para conferir. Os campos com ⚠️ estavam difíceis de ler: confira com a foto.`
-      );
-      p.append(info);
-      // ✔ Confirmar todos (20/11/2026): confirma um por um, na ordem das pastas, como se tocasse em cada ✔ Confirmar
-      const fila = [];
-      if (fichas.length > 1) {
-        let certeza = false;
-        const todos = U.mkBtn(`✔ Confirmar todos (${fichas.length})`, "btn-primary", async () => {
-          if (!certeza) {
-            certeza = true;
-            todos.textContent = `Toque de novo para confirmar os ${fichas.length} alunos`;
-            return;
-          }
-          todos.disabled = true;
-          let n = 0;
-          for (const fazer of fila) {
-            todos.textContent = `Confirmando… ${++n} de ${fila.length}`;
-            await fazer();
-          }
-          todos.textContent = "✅ Todos confirmados";
-        });
-        p.append(todos);
-      }
-      fichas.forEach(f => p.append(cartao(f)));
-      p.append(U.mkBtn("Fechar janela", "", () => (close(), depois())));
-      function cartao(f) {
-        const b = el("div", "cad-parte ficha-conf");
-        const foto = el("img", "ficha-foto");
-        foto.src = f.img;
-        foto.alt = "Ficha de " + f.pasta;
-        foto.onclick = () => foto.classList.toggle("grande");
-        const campos = el("div", "ficha-campos");
-        const ins = {};
-        // na ordem da ficha: nº, turma e nascimento · aluno e celular · mãe e celular · pai e celular · endereço ·
-        // nº, bairro e cidade · CEP e e-mail (12/11/2026)
-        const ROT = Object.fromEntries(CAMPOS);
-        ORDEM_CONF.forEach(([k, larg]) => {
-          const rot = ROT[k];
-          const d = el("div", "field fc-" + larg + ((f.duvidas || []).includes(k) ? " duvida" : ""));
-          const l = el("label", null, ((f.duvidas || []).includes(k) ? "⚠️ " : "") + rot);
-          const i = el("input");
-          // sem leitura: o nome vem da pasta ("26 -CIEP433- 019 - CAMILLE V.S PACHECO")
-          i.value = (f.lido || {})[k] || (k === "nome" && !f.lido ? title(dadosDaPasta(f.pasta).nome) : "");
-          i.id = "fc-" + f.id.slice(-20) + "-" + k;
-          l.htmlFor = i.id;
-          ins[k] = i;
-          d.append(l, i);
-          campos.append(d);
-        });
-        // reaproveita a venda antecipada: achado pelo nome (sem ambiguidade), preenche os campos vazios com o que a
-        // antecipada já tem (nome, turma, celulares, endereço) — assim não precisa reler a ficha. Só quando não é
-        // um aluno que já está na própria lista da formatura (aí "ja" junta normalmente).
-        const ja = acharExistente(existentes, f, f.lido || {});
-        // candidatos na venda antecipada pelo nome; só reaproveita quando há um só (nome igual não preenche sozinho)
-        const cands = !ja && antecipados.length ? candidatosPorNome(antecipados, f, f.lido || {}) : [];
-        const antec = cands.length === 1 ? cands[0] : null;
-        if (antec) {
-          const pre = (k, v) => {
-            const val = String(v == null ? "" : v).trim();
-            if (val && ins[k] && !ins[k].value.trim()) ins[k].value = val;
-          };
-          pre("nome", title(antec.nome));
-          pre("turma", antec.turma);
-          const e = antec.endereco || {};
-          pre("rua", e.rua);
-          pre("numeroCasa", e.numero);
-          pre("bairro", title(e.bairro));
-          pre("cidade", title(e.cidade));
-          pre("cep", e.cep);
-          (antec.contatos || []).forEach(c => {
-            if (!c || !c.tel) return;
-            if (c.tipo === "Formando") pre("celAluno", c.tel);
-            else if (c.tipo === "Mãe") pre("mae", c.nome), pre("celMae", c.tel);
-            else if (c.tipo === "Pai") pre("pai", c.nome), pre("celPai", c.tel);
-          });
-        }
-        // CEP: busca o endereço oficial (Correios) e oferece para usar; bairro e cidade vazios são preenchidos
-        const cepInfo = el("div", "ficha-cep fc-6");
-        campos.append(cepInfo);
-        const olharCep = async () => {
-          const { lerCep, buscarCep } = await import("./cep.js");
-          const d = lerCep(ins.cep.value);
-          cepInfo.textContent = "";
-          if (!d) return;
-          cepInfo.textContent = "Buscando o CEP…";
-          try {
-            const r = await buscarCep(d);
-            if (!r) return (cepInfo.textContent = "⚠️ CEP não encontrado nos Correios: confira o número com a ficha.");
-            if (!ins.bairro.value.trim()) ins.bairro.value = title(r.bairro);
-            if (!ins.cidade.value.trim()) ins.cidade.value = title(r.cidade);
-            const bate =
-              r.rua && U.chave(ins.rua.value).includes(U.chave(r.rua).replace(/^(RUA|ESTRADA|AVENIDA|TRAVESSA|R|ESTR|AV)\.?\s+/, ""));
-            cepInfo.textContent = `📍 Pelo CEP: ${[title(r.rua), title(r.bairro), title(r.cidade)].filter(Boolean).join(" · ")} ${bate ? "✓" : ""}`;
-            if (r.rua && !bate) {
-              cepInfo.append(
-                U.mkBtn("Usar a rua do CEP", "btn-sm", () => {
-                  // guarda o que estava escrito (lote, quadra, referência) depois da rua oficial
-                  const resto = ins.rua.value.trim();
-                  ins.rua.value = title(r.rua) + (resto ? " (" + resto + ")" : "");
-                  if (r.bairro) ins.bairro.value = title(r.bairro);
-                  if (r.cidade) ins.cidade.value = title(r.cidade);
-                  cepInfo.lastChild.remove();
-                  cepInfo.textContent += " ✓";
-                })
-              );
-            }
-          } catch (_) {
-            cepInfo.textContent = "Não consegui buscar o CEP agora.";
-          }
-        };
-        ins.cep.addEventListener("change", olharCep);
-        olharCep();
-        const aviso = el("p", "hint");
-        // Aluguel de becas: beca, tamanho, faixa, capelo e kit, como no cartão do aluguel
-        const ex = alu ? alu.camposAluguel(ja, contrato) : null;
-        const subLinha = txt => aviso.append(document.createElement("br"), el("span", "hint", txt));
-        if (ja) {
-          aviso.textContent = `🔗 Junta com o aluno que já está no app: ${title(ja.nome)} (${ja.codigo || "sem ID"})`;
-        } else if (antec) {
-          aviso.textContent = `↩️ Reaproveitado da venda antecipada: ${title(antec.nome)} (${antec.codigo || "sem ID"}) — confira e confirme.`;
-          const r = resumoAntecipado(antec);
-          if (r) subLinha("Confira: " + r);
-        } else if (cands.length > 1) {
-          aviso.textContent = `⚠️ ${cands.length} alunos com esse nome na venda antecipada (nome igual pode trocar de aluno) — confira a ficha e preencha à mão:`;
-          cands.forEach(a => subLinha(`• ${a.codigo || "sem ID"} — ${resumoAntecipado(a) || "sem detalhes"}`));
-        } else {
-          aviso.textContent = soNumero((f.lido || {}).numero)
-            ? "Cadastro novo, com o número da ficha."
-            : "⚠️ Cadastro novo e sem número na ficha: ao confirmar, recebe o menor número livre.";
-        }
-        const fazer = async () => {
-          if (ok.disabled) return;
-          ok.disabled = true;
-          try {
-            const lido = Object.fromEntries(Object.entries(ins).map(([k, i]) => [k, i.value.trim()]));
-            const r = alu
-              ? await alu.confirmarAluguel(C, { f, lido, extra: ex.ler(), existentes, usados, sigla, contrato })
-              : await confirmar(C, { f, lido, colNome, existentes, usados, sigla });
-            b.replaceChildren(
-              el(
-                "p",
-                null,
-                `✅ ${title(lido.nome || f.pasta)} · ${r.codigo} · ${r.novo ? "cadastro novo" : "juntado com o cadastro que já existia"}`
-              )
-            );
-          } catch (e) {
-            ok.disabled = false;
-            C.handleErr(e);
-          }
-        };
-        const ok = U.mkBtn("✔ Confirmar", "btn-primary btn-sm", fazer);
-        fila.push(fazer);
-        const topo = el("div", "ficha-topo");
-        topo.append(el("b", null, f.pasta), ok);
-        // pasta que não é de aluno ("14,8", "A3"): tira da lista
-        if (status === "nova")
-          topo.append(
-            U.mkBtn("🗑 Não é aluno", "btn-sm", async () => {
-              await FS.deleteDoc(FS.doc(db, "fichas", f.id));
-              f.status = "descartada";
-              ok.disabled = true;
-              b.replaceChildren(el("p", "hint", `🗑 ${f.pasta}: tirada da lista.`));
-            })
-          );
-        b.append(topo, aviso, foto, campos);
-        if (ex) b.append(el("h4", null, "👘 Aluguel de becas"), ex.box);
-        return b;
-      }
-    },
-    { div: true, wide: true, fixa: true }
-  );
-}
-
+// ---------- 4. Confirmar o aluno (a tela é nomear-alunos.js) ----------
 // "26 -CIEP433- 002 - NATALY BRENDA" → { num: 2, nome: "NATALY BRENDA" }
 export function dadosDaPasta(pasta) {
   const m = String(pasta || "").match(/-\s*(\d{1,4})\s*-\s*(.+)$/);
@@ -741,13 +288,18 @@ export function acharExistente(existentes, f, lido) {
   return (nFicha && existentes.find(x => (lerCodigo(x.codigo || "") || {}).n === nFicha)) || null;
 }
 
+// o número do ID: o do cadastro que já existe, o da ficha (se ninguém usa) ou o menor livre
+export function numeroDoAluno(achado, nFicha, usados) {
+  const c = achado && lerCodigo(achado.codigo || "");
+  return c ? c.n : nFicha && !usados.has(nFicha) ? nFicha : menorLivre(usados);
+}
 // grava o aluno (junta com o que já existe pelo ID ou pelo nome) e apaga a foto da ficha
-export async function confirmar(C, { f, lido, colNome, existentes, usados, sigla }) {
+// achado: o aluno escolhido na tela; null = é aluno novo mesmo; sem dizer nada, o app procura pelo nome e pelo número
+export async function confirmar(C, { f, lido, colNome, existentes, usados, sigla, achado = acharExistente(existentes, f, lido) }) {
   const { FS, db } = C;
   if (!lido.nome) throw Object.assign(new Error("Falta o nome do aluno."), { aviso: true });
   const nFicha = soNumero(lido.numero);
-  const achado = acharExistente(existentes, f, lido);
-  const n = achado && lerCodigo(achado.codigo || "") ? lerCodigo(achado.codigo).n : nFicha || menorLivre(usados);
+  const n = numeroDoAluno(achado, nFicha, usados);
   usados.add(n);
   const codigo = (achado && achado.codigo) || fmtCodigo(Number(f.ano), sigla, n);
   const contatos = contatosDaFicha(lido);

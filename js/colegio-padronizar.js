@@ -1,5 +1,5 @@
-// 🔧 Padronizar os nomes dos colégios pelo cadastro de Instituições (08/12/2026; desde 16/12/2026 fica no
-// 🤖 Cadastro automático, depois que o Painel do colégio saiu). Corrige de uma vez os nomes bagunçados (com prévia) e,
+// 🔧 Padronizar os nomes dos colégios pelo cadastro de Instituições (08/12/2026; desde 23/12/2026 fica em
+// Instituições). Corrige de uma vez os nomes bagunçados (com prévia) e,
 // para os que o cadastro não reconhece, o 🔀 junta com o nome certo à mão.
 import { el, sheet } from "./ui.js";
 import * as U from "./util.js";

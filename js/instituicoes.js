@@ -67,6 +67,13 @@ export function show(t) {
         }
       })
     );
+  // (23/12/2026, veio do Cadastro automático) os nomes dos colégios nos alunos, iguais aos daqui
+  if (C.isAdmin)
+    hb.append(
+      U.mkBtn("🔧 Padronizar nomes", "", () =>
+        import("./colegio-padronizar.js").then(m => m.abrirPadronizarColegios(C)).catch(e => C.handleErr(e))
+      )
+    );
   hb.append(U.mkBtn("❌ Não fecharam: motivos", "", () => listaNaoFecharam(items.filter(i => !ocultoParaMim(C, i)))));
   head.append(hb);
   v.append(head);

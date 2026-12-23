@@ -1,0 +1,509 @@
+// 2️⃣ Separar os alunos, segunda parte (23/12/2026): "Qual é o nome deste aluno?". Um aluno por vez: o rosto e as fotos
+// dele de um lado, a foto da ficha do outro, e o nome. Digitou um pedaço do nome, o app mostra quem já está cadastrado
+// neste colégio (o aluno nunca fica em dobro); quem não está é cadastrado aqui. No fim, o app cria as pastas sozinho.
+import { el, title, sheet, field } from "./ui.js";
+import * as U from "./util.js";
+import { confirmar as perguntar, escolher } from "./confirmar.js";
+import { lerCodigo } from "./aluno-id.js";
+import { siglaDoColegio } from "./cadastro-regras.js";
+import { CAMPOS, ORDEM_CONF, acharExistente, resumoAntecipado, dadosDaPasta, confirmar, idFicha } from "./fichas.js";
+import { COLECAO, pastasACriar, criarPastas, chavePasta, lerPasta } from "./fichas-separar.js";
+
+const NA_FRENTE = ["turma", "numero", "mae", "celMae"]; // os outros ficam em "Mais dados da ficha"
+
+// os alunos que combinam com o que foi digitado: cada pedaço tem que estar no nome ou no código (puro)
+export function sugerirAlunos(lista, texto, max = 5) {
+  const partes = U.chave(texto || "")
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!partes.length) return [];
+  const comeca = x => (U.chave(x.nome || "").startsWith(partes[0]) ? 0 : 1);
+  return lista
+    .filter(x => {
+      const alvo = " " + U.chave((x.nome || "") + " " + (x.codigo || ""));
+      return partes.every(t => alvo.includes(" " + t) || (/\d/.test(t) && alvo.includes(t)));
+    })
+    .sort((a, b) => comeca(a) - comeca(b) || String(a.nome).localeCompare(String(b.nome), "pt-BR"))
+    .slice(0, max);
+}
+// tira algumas fotos de um aluno e devolve os dois pedaços da ficha (puro)
+export function dividirFicha(f, marcadas) {
+  const tira = new Set(marcadas);
+  const parte = sim => {
+    const idx = f.fotos.map((_, i) => i).filter(i => tira.has(f.fotos[i]) === sim);
+    const fotos = idx.map(i => f.fotos[i]);
+    const fichas = (f.fichas || []).filter(n => fotos.includes(n));
+    return { fotos, fichas, arquivo: fichas[0] || "", minis: idx.map(i => (f.minis || [])[i] || "") };
+  };
+  return [parte(false), parte(true)];
+}
+
+// tudo o que a gravação precisa saber do colégio: quem já está no app, os números usados, a sigla e o contrato
+export async function dadosDoColegio(C, g) {
+  const { FS, db } = C;
+  const alu = g.colNome === "alugueis" ? await import("./fichas-aluguel.js") : null;
+  const existentes = alu
+    ? await alu.existentesAluguel(C, g)
+    : (await FS.getDocs(FS.query(FS.collection(db, g.colNome), FS.where("escola", "==", g.escola), FS.where("ano", "==", g.ano)))).docs.map(
+        d => ({ id: d.id, ...d.data() })
+      );
+  // Formatura: os alunos da venda antecipada do mesmo colégio também servem de sugestão (nome, telefone e endereço)
+  let antecipados = [];
+  if (g.colNome === "formaturaAlunos")
+    try {
+      const s = await FS.getDocs(FS.query(FS.collection(db, "formandos"), FS.where("instNome", "==", g.escola)));
+      antecipados = s.docs.map(d => ({ id: d.id, ...d.data(), antecipado: true })).filter(x => x.venda === "ant");
+    } catch (e) {
+      console.warn("[Z7] antecipados", e);
+    }
+  const codigos = existentes.map(x => lerCodigo(x.codigo || "")).filter(Boolean);
+  return {
+    alu,
+    existentes,
+    antecipados,
+    contrato: alu ? await alu.contratoAluguel(C, g) : null,
+    usados: new Set(codigos.map(x => x.n).filter(Boolean)),
+    sigla: (codigos.find(x => x.sigla) || {}).sigla || siglaDoColegio({ nome: g.escola })
+  };
+}
+// grava o aluno pelo destino certo (Contrato do colégio ou PR/Formatura) → { codigo, novo }
+export function gravarAluno(C, D, g, { f, lido, extra, achado }) {
+  const base = { f, lido, achado, existentes: D.existentes, usados: D.usados, sigla: D.sigla };
+  return D.alu ? D.alu.confirmarAluguel(C, { ...base, extra, contrato: D.contrato }) : confirmar(C, { ...base, colNome: g.colNome });
+}
+// achou alguém com nome parecido ou com o mesmo número: pergunta antes de criar outro (aluno nunca em dobro)
+export async function ehOMesmo(D, f, lido) {
+  const p = acharExistente(D.existentes, f, lido);
+  if (!p) return { achado: null };
+  const r = await escolher(
+    "Este aluno já está cadastrado?",
+    `${p.codigo || "sem código"} · ${title(p.nome)}${p.turma || p.serie ? " · " + (p.turma || p.serie) : ""}`,
+    [
+      { txt: "Sim, é o mesmo aluno", v: "sim", cls: "btn-primary" },
+      { txt: "Não, é outro aluno: cadastrar", v: "nao" },
+      { txt: "Voltar", v: null }
+    ]
+  );
+  return r ? { achado: r === "sim" ? p : null } : null;
+}
+
+// g = { escola, ano, instId, colNome, fichas: [...] }
+export async function abrirNomear(C, g, depois) {
+  const { FS, db } = C;
+  let D, pendentes;
+  try {
+    [D, pendentes] = await Promise.all([dadosDoColegio(C, g), pastasACriar(C)]);
+  } catch (e) {
+    return C.handleErr(e);
+  }
+  const doGrupo = x => x.escola === g.escola && Number(x.ano) === Number(g.ano) && x.colNome === g.colNome;
+  const fila = [...g.fichas].sort((a, b) => (a.n || 0) - (b.n || 0) || a.pasta.localeCompare(b.pasta, "pt-BR", { numeric: true }));
+  const aberta = f => f.status === "nova" || f.status === "lida";
+  let i = 0;
+
+  sheet(
+    "2️⃣ Qual é o nome deste aluno?",
+    (p, close) => {
+      p.classList.add("cad", "na-janela");
+      const corpo = el("div");
+      p.append(corpo);
+      const sair = () => (close(), depois && depois());
+      const proximo = () => {
+        i++;
+        while (i < fila.length && !aberta(fila[i])) i++;
+        i < fila.length ? mostrar(fila[i]) : void fim();
+      };
+      // o aluno anterior: o que acabou de ser confirmado, um que ficou para depois, ou o da vez passada
+      const anterior = f => {
+        for (let k = i - 1; k >= 0; k--) if (fila[k].status !== "descartada" && fila[k].status !== "juntada") return fila[k];
+        const x = f.n && pendentes.find(q => doGrupo(q) && q.origem === f.origem && q.n === f.n - 1);
+        return x ? { status: "confirmada", pastaId: x.id, nomeFinal: x.nome } : null;
+      };
+      const ocupado = fn => async ev => {
+        const bts = [...corpo.querySelectorAll("button")];
+        bts.forEach(b => (b.disabled = true));
+        try {
+          await fn(ev);
+        } catch (e) {
+          C.handleErr(e);
+        } finally {
+          bts.forEach(b => (b.disabled = false));
+        }
+      };
+
+      function mostrar(f) {
+        const nFotos = (f.fotos || []).length;
+        corpo.replaceChildren();
+        const nome = title(g.escola) + (g.colNome === "alugueis" ? " · Aluguel de becas" : "");
+        corpo.append(el("p", "hint", `${nome} · ${g.ano || ""}`));
+        const barra = el("progress", "na-barra");
+        barra.max = f.total || fila.length;
+        barra.value = (f.n || i + 1) - 1;
+        barra.setAttribute("aria-label", "Alunos já confirmados");
+        corpo.append(barra);
+        if (f.duasFichas)
+          corpo.append(
+            el("p", "notice", "⚠️ O app achou duas fichas nessas fotos. Se forem dois alunos, toque em “São dois alunos, dividir”.")
+          );
+        const al = el("div", "na-grade");
+
+        // 1) o rosto e as outras fotos
+        const c1 = el("div");
+        const cara = f.rosto || (f.minis || []).find(Boolean) || "";
+        if (cara) {
+          const im = el("img", "na-rosto");
+          im.src = cara;
+          im.alt = "Rosto do aluno";
+          c1.append(im);
+          const fs = el("div", "na-fotos");
+          (f.minis || [])
+            .filter(Boolean)
+            .slice(0, 6)
+            .forEach(m => {
+              const x = el("img");
+              x.src = m;
+              x.alt = "";
+              fs.append(x);
+            });
+          c1.append(fs);
+        }
+        c1.append(
+          el(
+            "small",
+            null,
+            `Aluno ${f.n || i + 1} de ${f.total || fila.length}` + (nFotos ? `, ${nFotos} foto${nFotos > 1 ? "s" : ""}` : "")
+          )
+        );
+
+        // 2) a ficha
+        const c2 = el("div");
+        if (f.img) {
+          const im = el("img", "ficha-foto");
+          im.src = f.img;
+          im.alt = "Foto da ficha";
+          im.onclick = () => im.classList.toggle("grande");
+          c2.append(im, el("small", null, "A foto da ficha. Toque para ver grande."));
+        } else c2.append(el("div", "na-semficha", "O app não achou a foto da ficha deste aluno. Use a ficha de papel."));
+
+        // 3) o nome
+        const c3 = el("div");
+        const ins = {};
+        const lido = f.lido || {};
+        const ROT = Object.fromEntries(CAMPOS);
+        CAMPOS.forEach(([k]) => {
+          ins[k] = el("input");
+          ins[k].autocomplete = "off";
+          ins[k].value = lido[k] || "";
+        });
+        if (!ins.nome.value) ins.nome.value = title(dadosDaPasta(f.pasta).nome || "");
+        ["celAluno", "celMae", "celPai", "numero", "cep"].forEach(k => (ins[k].inputMode = "numeric"));
+        const sug = el("div", "na-sug");
+        sug.setAttribute("aria-live", "polite");
+        const novo = el("div", "ficha-campos");
+        const largura = Object.fromEntries(ORDEM_CONF);
+        const campo = (k, larg) => {
+          const d = field(ROT[k], ins[k]);
+          d.classList.add("fc-" + (larg || largura[k]));
+          return d;
+        };
+        NA_FRENTE.forEach(k => novo.append(campo(k, 3)));
+        const mais = el("details", "na-mais");
+        const maisCampos = el("div", "ficha-campos");
+        ORDEM_CONF.filter(([k]) => k !== "nome" && !NA_FRENTE.includes(k)).forEach(([k]) => maisCampos.append(campo(k)));
+        mais.append(el("summary", null, "Mais dados da ficha"), maisCampos);
+        ins.cep.addEventListener("change", () => void olharCep(ins));
+
+        let escolhido = null;
+        const aluBox = el("div");
+        let extra = null;
+        const montarExtra = () => {
+          if (!D.alu) return;
+          extra = D.alu.camposAluguel(escolhido, D.contrato);
+          aluBox.replaceChildren(el("h4", null, "👘 Aluguel de becas"), extra.box);
+        };
+        const preencher = x => {
+          const pre = (k, v) => String(v || "").trim() && !ins[k].value.trim() && (ins[k].value = String(v).trim());
+          const e = x.endereco || {};
+          pre("turma", x.turma || x.serie);
+          [
+            ["rua", e.rua],
+            ["numeroCasa", e.numero],
+            ["bairro", title(e.bairro || "")],
+            ["cidade", title(e.cidade || "")],
+            ["cep", e.cep]
+          ].forEach(([k, v]) => pre(k, v));
+          (x.contatos || []).forEach(c => {
+            if (!c || !c.tel) return;
+            if (c.tipo === "Formando") pre("celAluno", c.tel);
+            else if (c.tipo === "Mãe") pre("mae", c.nome), pre("celMae", c.tel);
+            else if (c.tipo === "Pai") pre("pai", c.nome), pre("celPai", c.tel);
+          });
+        };
+        const cartao = (x, marcado) => {
+          const b = el("button", "na-aluno" + (marcado ? " marcado" : ""));
+          b.type = "button";
+          b.setAttribute("aria-pressed", String(!!marcado));
+          const l = el("span");
+          l.append(el("b", null, x.codigo || "sem código"), " " + title(x.nome || ""));
+          const mae = (x.contatos || []).find(c => c && c.tipo === "Mãe" && c.tel);
+          const tem = [
+            x.antecipado ? "Venda Antecipada" : "",
+            x.turma || x.serie ? "Turma " + (x.turma || x.serie) : "",
+            mae ? "telefone da mãe já preenchido" : "",
+            x.fotosPasta ? "já tem pasta de fotos" : ""
+          ].filter(Boolean);
+          b.append(l, el("small", null, tem.join(", ") || "sem telefone"));
+          if (x.antecipado && resumoAntecipado(x)) b.append(el("small", null, resumoAntecipado(x)));
+          return b;
+        };
+        const sugerir = () => {
+          sug.replaceChildren();
+          if (escolhido) {
+            const b = cartao(escolhido, true);
+            sug.append(
+              el("label", null, "Já cadastrado neste colégio"),
+              b,
+              U.mkBtn("Não é este aluno", "btn-sm", () => {
+                escolhido = null;
+                montarExtra();
+                sugerir();
+                ins.nome.focus();
+              })
+            );
+          } else {
+            const l = [...sugerirAlunos(D.existentes, ins.nome.value), ...sugerirAlunos(D.antecipados, ins.nome.value, 3)];
+            if (l.length) sug.append(el("label", null, "Já cadastrado? Toque no nome"));
+            l.forEach(x => {
+              const b = cartao(x, false);
+              b.onclick = () => {
+                ins.nome.value = title(x.nome || "");
+                preencher(x);
+                // o da Venda Antecipada só empresta os dados: na Formatura ele é cadastrado agora
+                if (!x.antecipado) escolhido = x;
+                montarExtra();
+                sugerir();
+              };
+              sug.append(b);
+            });
+            if (!l.length && ins.nome.value.trim()) sug.append(el("p", "hint", "Não está na lista: vai ser cadastrado como aluno novo."));
+          }
+        };
+        ins.nome.addEventListener("input", () => {
+          escolhido = null;
+          sugerir();
+        });
+        const fNome = field("Nome do aluno", ins.nome);
+        ins.nome.placeholder = "Digite o começo do nome";
+        c3.append(fNome, sug, novo, mais, aluBox);
+        // a ficha já dizia quem é (pasta com o nome, ou lida antes)
+        if (ins.nome.value) escolhido = acharExistente(D.existentes, f, { ...lido, nome: ins.nome.value });
+        if (escolhido) preencher(escolhido);
+        montarExtra();
+        sugerir();
+
+        al.append(...(cara ? [c1, c2, c3] : [c2, c3]));
+        if (!cara) {
+          al.classList.add("sem-rosto");
+          c2.append(c1);
+        }
+        corpo.append(al);
+
+        // os botões
+        const ant = anterior(f);
+        const bDiv = U.mkBtn("São dois alunos, dividir", "", () => dividir(f));
+        bDiv.hidden = nFotos < 2;
+        const bJun = U.mkBtn(
+          "É o mesmo do anterior, juntar",
+          "",
+          ocupado(() => juntar(f, ant))
+        );
+        bJun.hidden = !ant || !nFotos;
+        const bOk = U.mkBtn(
+          "Confirmar e ir para o próximo",
+          "btn-primary",
+          ocupado(async () => {
+            const dados = Object.fromEntries(Object.entries(ins).map(([k, x]) => [k, x.value.trim()]));
+            if (!dados.nome) return U.toast("Digite o nome do aluno.");
+            const quem = escolhido ? { achado: escolhido } : await ehOMesmo(D, f, dados);
+            if (!quem) return;
+            const r = await gravarAluno(C, D, g, { f, lido: dados, extra: extra && extra.ler(), achado: quem.achado });
+            f.nomeFinal = dados.nome;
+            U.toast(`✅ ${r.codigo} · ${title(dados.nome)}`);
+            proximo();
+          })
+        );
+        const linha = el("div", "na-linha");
+        linha.append(bDiv, bJun, bOk);
+        const outras = el("div", "na-outras");
+        outras.append(
+          U.mkBtn("Deixar para depois", "btn-sm", proximo),
+          U.mkBtn(
+            "Não é aluno",
+            "btn-sm",
+            ocupado(async () => {
+              if (
+                !(await perguntar("Tirar da lista?", "Este grupo de fotos sai da lista. As fotos continuam na pasta, no mesmo lugar.", {
+                  sim: "Tirar"
+                }))
+              )
+                return;
+              await FS.deleteDoc(FS.doc(db, "fichas", f.id));
+              f.status = "descartada";
+              proximo();
+            })
+          ),
+          U.mkBtn("Parar por aqui", "btn-sm", sair)
+        );
+        corpo.append(linha, outras);
+        p.scrollTop = 0;
+        if (!ins.nome.value) ins.nome.focus();
+      }
+
+      async function juntar(f, ant) {
+        const de = title(ant.nomeFinal || ant.pasta || "");
+        if (!(await perguntar("Juntar com o anterior?", `As ${f.fotos.length} fotos deste vão para ${de}.`, { sim: "Juntar" }))) return;
+        if (ant.status === "confirmada") {
+          const ref = FS.doc(db, COLECAO, ant.pastaId || ant.id);
+          const x = await FS.getDoc(ref);
+          if (!x.exists() || x.data().status !== "a criar")
+            return U.toast("A pasta do anterior já foi criada. Use o passo 3 para mover as fotos.");
+          await FS.updateDoc(ref, { fotos: [...new Set([...(x.data().fotos || []), ...f.fotos])] });
+        } else {
+          const j = {
+            fotos: [...ant.fotos, ...f.fotos],
+            fichas: [...(ant.fichas || []), ...(f.fichas || [])],
+            minis: [...(ant.minis || []), ...(f.minis || [])],
+            duasFichas: false
+          };
+          if (!ant.img && f.img) (j.img = f.img), (j.arquivo = f.arquivo || "");
+          await FS.updateDoc(FS.doc(db, "fichas", ant.id), j);
+          Object.assign(ant, j);
+        }
+        await FS.deleteDoc(FS.doc(db, "fichas", f.id));
+        f.status = "juntada";
+        proximo();
+      }
+
+      function dividir(f) {
+        sheet(
+          "São dois alunos",
+          (q, fechar) => {
+            q.append(el("p", "hint", "Toque nas fotos do outro aluno. Elas viram um aluno separado, o próximo da lista."));
+            const marcadas = new Set();
+            const gr = el("div", "faltou-grade");
+            f.fotos.forEach((n, k) => {
+              const b = el("button", "faltou-foto");
+              b.type = "button";
+              b.setAttribute("aria-pressed", "false");
+              if ((f.minis || [])[k]) {
+                const im = el("img");
+                im.src = f.minis[k];
+                im.alt = "";
+                b.append(im);
+              }
+              b.append(el("small", null, n.split("/").pop()));
+              b.onclick = () => {
+                marcadas.has(n) ? marcadas.delete(n) : marcadas.add(n);
+                b.setAttribute("aria-pressed", String(marcadas.has(n)));
+              };
+              gr.append(b);
+            });
+            const ok = U.mkBtn("Dividir", "btn-primary", async () => {
+              if (!marcadas.size) return U.toast("Toque nas fotos do outro aluno.");
+              if (marcadas.size === f.fotos.length) return U.toast("Deixe pelo menos uma foto para cada aluno.");
+              ok.disabled = true;
+              try {
+                await gravarDivisao(f, [...marcadas]);
+                fechar();
+                mostrar(f);
+              } catch (e) {
+                ok.disabled = false;
+                C.handleErr(e);
+              }
+            });
+            const a = el("div", "actions");
+            a.append(ok, U.mkBtn("Cancelar", "", fechar));
+            q.append(gr, a);
+          },
+          { div: true }
+        );
+      }
+      async function gravarDivisao(f, marcadas) {
+        const [fica, vai] = dividirFicha(f, marcadas);
+        const dir = await lerPasta(chavePasta(f.escola, f.ano, f.origem));
+        const { fichaDaPasta, retratoDaPasta } = await import("./separar-alunos.js");
+        const foto = async x => {
+          const semFicha = x.fotos.find(n => !x.fichas.includes(n)) || x.fotos[0];
+          return {
+            img: x.arquivo === f.arquivo ? f.img : (x.arquivo && dir && (await fichaDaPasta(dir, x.arquivo))) || "",
+            rosto: (dir && (await retratoDaPasta(dir, semFicha))) || ""
+          };
+        };
+        Object.assign(fica, await foto(fica), { duasFichas: false });
+        Object.assign(vai, await foto(vai), { duasFichas: false });
+        const pasta = `${f.pasta} · ${vai.fotos[0].split("/").pop()}`;
+        const id = idFicha(f.escola, f.ano, pasta + (f.colNome === "alugueis" ? " ALU" : ""));
+        const novo = { ...f, ...vai, pasta, lido: null, status: "nova" };
+        delete novo.id;
+        await FS.setDoc(FS.doc(db, "fichas", id), novo);
+        await FS.updateDoc(FS.doc(db, "fichas", f.id), fica);
+        Object.assign(f, fica);
+        fila.splice(i + 1, 0, { id, ...novo });
+      }
+
+      // acabou: cria as pastas sozinho (se o navegador já tem a permissão) ou com um toque
+      async function fim() {
+        const faltam = fila.filter(aberta).length;
+        corpo.replaceChildren(el("h3", null, faltam ? "Terminou por agora" : "✅ Todos os alunos têm nome"));
+        if (faltam) corpo.append(el("p", "hint", `${faltam} ficaram para depois. Eles continuam no passo 2.`));
+        const diz = el("p", "rr-prog", "");
+        diz.setAttribute("role", "status");
+        const linha = el("div", "na-linha");
+        corpo.append(diz, linha);
+        const bFim = U.mkBtn("Fechar", "", sair);
+        const itens = (await pastasACriar(C).catch(() => [])).filter(doGrupo);
+        if (!itens.length) return linha.append(bFim);
+        const criar = async () => {
+          bCriar.disabled = true;
+          await criarPastas(
+            C,
+            r => {
+              diz.textContent =
+                `📁 ${r.feitas} pasta${r.feitas === 1 ? "" : "s"} de aluno criada${r.feitas === 1 ? "" : "s"}, com ${r.fotos} fotos.` +
+                (r.erros.length ? ` Atenção: ${r.erros.slice(0, 3).join("; ")}` : "");
+              bCriar.hidden = r.feitas >= itens.length;
+            },
+            (k, n) => (diz.textContent = `Criando a pasta ${k} de ${n}…`),
+            doGrupo
+          );
+          bCriar.disabled = false;
+        };
+        const bCriar = U.mkBtn(`📁 Criar as pastas (${itens.length})`, "btn-primary", () => void criar());
+        linha.append(bFim, bCriar);
+        const dirs = await Promise.all([...new Set(itens.map(x => x.origem))].map(o => lerPasta(chavePasta(g.escola, g.ano, o))));
+        const livres = await Promise.all(
+          dirs.map(async d => !!d && !!d.queryPermission && (await d.queryPermission({ mode: "readwrite" })) === "granted")
+        );
+        if (livres.length && livres.every(Boolean)) await criar();
+        else diz.textContent = "Falta só criar as pastas. O navegador vai pedir para liberar a pasta das fotos.";
+      }
+
+      fila.some(aberta) ? ((i = fila.findIndex(aberta)), mostrar(fila[i])) : void fim();
+    },
+    { div: true, wide: true, fixa: true }
+  );
+}
+
+// CEP: completa a rua, o bairro e a cidade que estiverem vazios
+async function olharCep(ins) {
+  const { lerCep, buscarCep } = await import("./cep.js");
+  const d = lerCep(ins.cep.value);
+  if (!d) return;
+  try {
+    const r = await buscarCep(d);
+    if (!r) return U.toast("CEP não encontrado: confira o número com a ficha.");
+    ["rua", "bairro", "cidade"].forEach(k => !ins[k].value.trim() && r[k] && (ins[k].value = title(r[k])));
+  } catch (_) {
+    U.toast("Não consegui buscar o CEP agora.");
+  }
+}

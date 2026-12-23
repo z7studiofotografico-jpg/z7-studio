@@ -3,6 +3,7 @@
 //   1) Repetidas: a mesma foto duas ou mais vezes na pasta do aluno (mesmo tamanho e mesmo começo do arquivo).
 //   2) Rostos: compara o rosto de cada foto com o rosto do aluno (a "média" das fotos dele). Foto que não parece o
 //      aluno fica marcada, e se parecer outro aluno da turma o app diz quem.
+//   3) Faltou um aluno (23/12/2026): em "Mover para…", "➕ Aluno novo" cadastra e cria a pasta dele.
 // Para cada foto marcada: ✅ Está certo · ➡ Mover para outro aluno (ou _conferir) · 🗑 Apagar a repetida.
 // Mover = copia para a outra pasta e tira desta. Nada muda sem você tocar e confirmar.
 import { el, sheet } from "./ui.js";
@@ -88,7 +89,7 @@ export function abrirConferirPastas(C) {
         el(
           "p",
           "hint",
-          "Escolha a pasta do colégio (a que tem uma pasta por aluno). O app acha as fotos repetidas e as que não parecem ser do aluno. Você decide cada uma: está certo, mover para o aluno certo ou apagar a repetida. Roda no computador, sem gastar créditos do Claude."
+          "Escolha a pasta do colégio (a que tem uma pasta por aluno). O app acha as fotos repetidas e as que não parecem ser do aluno. Você decide cada uma: está certo, mover para o aluno certo ou apagar a repetida. Faltou um aluno? Em “Mover para…”, escolha “Aluno novo”."
         )
       );
       const diz = el("p", "rr-prog");
@@ -164,16 +165,19 @@ export function abrirConferirPastas(C) {
           }
           a.centro = rostoDoAluno(embs);
         }
-        E.estranhas = new Map(
-          acharEstranhas(
-            E.alunos.map(a => ({ nome: a.nome, centro: a.centro, fotos: a.fotos.filter(f => !f.nome.startsWith("evento/")) }))
-          ).map(x => [x.aluno + "|" + x.foto, x])
-        );
+        compararRostos();
         E.rostosFeitos = true;
         diz.textContent = "";
         bRostos.disabled = false;
         bRostos.textContent = "🙂 Conferir os rostos de novo";
         desenhar();
+      }
+      function compararRostos() {
+        E.estranhas = new Map(
+          acharEstranhas(
+            E.alunos.map(a => ({ nome: a.nome, centro: a.centro, fotos: a.fotos.filter(f => !f.nome.startsWith("evento/")) }))
+          ).map(x => [x.aluno + "|" + x.foto, x])
+        );
       }
       function problemas(a) {
         return a.fotos.filter(
@@ -261,26 +265,43 @@ export function abrirConferirPastas(C) {
               est.pareceCom ? `🙂 parece ser ${est.pareceCom}` : `🙂 não parece ser este aluno (${Math.round(est.nota * 100)}%)`
             )
           );
-        if (rep || est) {
+        // (vendo todas as fotos, qualquer uma pode mudar de aluno)
+        if (rep || est || !cx.checked) {
           const bts = el("div", "cp-bts");
-          bts.append(
-            U.mkBtn("✅ Certo", "btn-sm", () => {
-              E.ok.add(k);
-              desenhar();
-            })
-          );
+          if (rep || est)
+            bts.append(
+              U.mkBtn("✅ Certo", "btn-sm", () => {
+                E.ok.add(k);
+                desenhar();
+              })
+            );
           const destino = el("select");
           destino.setAttribute("aria-label", "Mover para");
-          destino.append(new Option("➡ Mover para…", ""), new Option("📂 _conferir", "_conferir"));
+          destino.append(new Option("➡ Mover para…", ""), new Option("➕ Aluno novo…", "_novo"), new Option("📂 _conferir", "_conferir"));
           E.alunos.filter(b => b !== a).forEach(b => destino.append(new Option(b.nome, b.nome)));
-          if (est && est.pareceCom) destino.value = est.pareceCom;
-          destino.onchange = async () => {
-            if (!destino.value) return;
-            const alvo = destino.value;
+          if (est && est.pareceCom) {
+            destino.value = est.pareceCom;
+            bts.append(U.mkBtn("➡ Mover para este aluno", "btn-sm", () => void levar(est.pareceCom)));
+          }
+          const levar = async alvo => {
+            if (!alvo) return;
+            if (alvo === "_novo") {
+              const novo = await (await import("./aluno-novo-pasta.js")).alunoNovo(C, E.dir);
+              if (!novo) return (destino.value = "");
+              alvo = novo.nome;
+              if (!E.alunos.some(b => b.nome === alvo)) E.alunos.push({ nome: alvo, h: novo.h, fotos: [] });
+              await mover(a, f, alvo);
+              // as outras fotos dele, na mesma pasta, passam a aparecer com o nome certo
+              const b = E.alunos.find(x => x.nome === alvo);
+              if (!b.centro && f.emb) b.centro = f.emb;
+              if (E.rostosFeitos) compararRostos();
+              return desenhar();
+            }
             if (!(await confirmar("Mover a foto?", `Mover “${f.nome}” de ${a.nome} para ${alvo}?`))) return (destino.value = "");
             await mover(a, f, alvo);
             desenhar();
           };
+          destino.onchange = () => void levar(destino.value);
           bts.append(destino);
           if (rep)
             bts.append(

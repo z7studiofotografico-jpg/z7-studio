@@ -1,0 +1,144 @@
+// 📷 Do ensaio até a pasta do aluno (23/12/2026, no lugar da janela "Cadastro automático"; desenho aprovado pelo
+// Adriano). Quatro passos, na ordem: editar no Lightroom, separar os alunos, conferir as pastas, fotos do evento.
+// Em cima, o app mostra onde a pessoa parou (alunos sem nome, pastas para criar), com um botão para continuar.
+import { el, title, sheet } from "./ui.js";
+import * as U from "./util.js";
+import { chaveGrupoCol } from "./fichas.js";
+
+const PASSOS = [
+  ["editar", "Editar as fotos", "O Lightroom corrige a cor, corta e endireita.", "Editar no Lightroom"],
+  ["separar", "Separar os alunos", "O app junta as fotos pelo rosto, você confirma o nome e ele cria as pastas.", "Separar"],
+  ["conferir", "Conferir as pastas", "Acha foto repetida ou de outro aluno e inclui quem faltou.", "Conferir"],
+  ["evento", "Fotos do evento", "Depois da formatura, acha cada aluno nas fotos do evento.", "Reconhecer"]
+];
+
+// os alunos que ainda não têm nome, por colégio, ano e destino (puro)
+export function gruposSemNome(fichas) {
+  const m = new Map();
+  fichas
+    .filter(f => f.status === "nova" || f.status === "lida")
+    .forEach(f => {
+      const k = chaveGrupoCol(f.escola, f.ano, f.colNome) + "|" + (f.colNome || "repasse");
+      if (!m.has(k)) m.set(k, { escola: f.escola, ano: f.ano, instId: f.instId || "", colNome: f.colNome || "repasse", fichas: [] });
+      m.get(k).fichas.push(f);
+    });
+  return [...m.values()].map(g => {
+    const n = g.fichas.map(f => f.n).filter(Boolean);
+    const total = Math.max(0, ...g.fichas.map(f => f.total || 0));
+    return { ...g, proximo: n.length ? Math.min(...n) : 0, total };
+  });
+}
+
+export function abrirEnsaio(C) {
+  const abrir = (arq, fn) => () => import(arq).then(fn).catch(e => C.handleErr(e));
+  sheet(
+    "📷 Do ensaio até a pasta do aluno",
+    (p, close) => {
+      p.classList.add("cad", "ens");
+      p.append(el("p", "hint", "Quatro passos, na ordem. O app mostra onde você parou."));
+      const avisos = el("div", "ens-avisos");
+      avisos.setAttribute("aria-live", "polite");
+      const nomear = g => abrir("./nomear-alunos.js", m => m.abrirNomear(C, g, montar))();
+      const acao = {
+        editar: abrir("./editar-lightroom.js", m => m.abrirEditarLightroom()),
+        separar: abrir("./separar-alunos.js", m => m.abrirSepararAlunos(C, nomear)),
+        conferir: abrir("./conferir-pastas.js", m => m.abrirConferirPastas(C)),
+        evento: abrir("./reconhecimento-rosto.js", m => m.abrirReconhecimento(C))
+      };
+      const grade = el("div", "ens-passos");
+      const bts = {};
+      PASSOS.forEach(([k, nome, txt, bt], i) => {
+        const c = el("div", "ens-passo");
+        const im = el("img");
+        im.src = `icons/passos/${k}.svg`;
+        im.alt = "";
+        const t = el("div", "ens-tx");
+        const h = el("b");
+        h.append(el("span", "ens-n", String(i + 1)), nome);
+        bts[k] = U.mkBtn(bt, "", acao[k]);
+        t.append(h, el("p", null, txt), bts[k]);
+        c.append(im, t);
+        grade.append(c);
+      });
+      const pe = el("div", "ens-pe");
+      const l1 = el("div");
+      l1.append(
+        el("span", null, "Só para colégio com aluguel de becas:"),
+        U.mkBtn(
+          "Enviar fichas do aluguel",
+          "btn-sm",
+          abrir("./fichas-aluguel.js", m => m.enviarFichasAluguel(C, montar))
+        )
+      );
+      // fica aqui até o card Impressões existir
+      const l2 = el("div");
+      l2.append(
+        el("span", null, "Diploma, calendário e quadro da turma:"),
+        U.mkBtn(
+          "Artes para imprimir",
+          "btn-sm",
+          abrir("./diploma-abrir.js", m => m.abrirDiploma(C))
+        )
+      );
+      pe.append(l1, l2);
+      p.append(avisos, grade, pe, U.mkBtn("Fechar", "", close));
+
+      function aviso(tit, sub, bt, fn) {
+        const a = el("div", "ens-aviso");
+        const t = el("div");
+        t.append(el("b", null, tit), el("span", null, sub));
+        a.append(t, U.mkBtn(bt, "btn-primary", fn));
+        avisos.append(a);
+      }
+      async function montar() {
+        const { FS, db } = C;
+        let grupos, pastas;
+        try {
+          const { pastasACriar } = await import("./fichas-separar.js");
+          const [s, l] = await Promise.all([FS.getDocs(FS.collection(db, "fichas")), pastasACriar(C)]);
+          grupos = gruposSemNome(s.docs.map(d => ({ id: d.id, ...d.data() })));
+          pastas = l;
+        } catch (e) {
+          return C.handleErr(e);
+        }
+        avisos.replaceChildren();
+        const colegio = x => title(x.escola) + (x.ano && x.ano !== new Date().getFullYear() ? ` ${x.ano}` : "");
+        grupos.forEach(g => {
+          const n = g.fichas.length;
+          aviso(
+            `${colegio(g)}: falta dar nome a ${n} aluno${n > 1 ? "s" : ""}`,
+            g.proximo && g.total
+              ? `Passo 2, parou no aluno ${g.proximo} de ${g.total}`
+              : g.colNome === "alugueis"
+                ? "Aluguel de becas"
+                : "Passo 2",
+            "Continuar",
+            () => nomear(g)
+          );
+        });
+        const porColegio = new Map();
+        pastas.forEach(x => {
+          const k = [x.escola, x.ano, x.origem].join("|");
+          (porColegio.get(k) || porColegio.set(k, []).get(k)).push(x);
+        });
+        porColegio.forEach(l => {
+          const n = l.length,
+            x = l[0];
+          aviso(
+            `${colegio(x)}: falta criar ${n} pasta${n > 1 ? "s" : ""} de aluno`,
+            "Os nomes já estão confirmados",
+            "Criar as pastas",
+            () =>
+              import("./fichas-separar.js")
+                .then(m => m.criarPastas(C, montar, null, y => l.some(z => z.id === y.id)))
+                .catch(e => C.handleErr(e))
+          );
+        });
+        // sem nada parado, o destaque é do passo 1; com aluno sem nome, é do aviso de cima
+        bts.editar.classList.toggle("btn-primary", !avisos.childElementCount);
+      }
+      montar();
+    },
+    { div: true, wide: true }
+  );
+}

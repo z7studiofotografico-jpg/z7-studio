@@ -3782,6 +3782,250 @@ button.cad-op {
   color: #1565c0;
   font-weight: 600;
 }
+/* 📷 Do ensaio até a pasta do aluno (23/12/2026) */
+.ens-aviso {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--warn-soft);
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 12px;
+}
+.ens-aviso > div {
+  flex: 1;
+  min-width: 0;
+}
+.ens-aviso b,
+.ens-aviso span {
+  display: block;
+}
+.ens-aviso span {
+  font-size: 14px;
+  color: var(--warn);
+}
+.ens .btn,
+.na-janela .btn {
+  justify-content: center;
+  text-align: center;
+}
+.ens-passos {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 6px 0 18px;
+}
+.ens-passo {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+}
+.ens-passo img {
+  width: 100%;
+  aspect-ratio: 2;
+  object-fit: cover;
+  display: block;
+  background: #eceae5;
+}
+.ens-tx {
+  padding: 12px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.ens-tx b {
+  display: flex;
+  align-items: center;
+  font-size: 16px;
+  line-height: 1.25;
+}
+.ens-tx p {
+  margin: 6px 0 12px;
+  font-size: 14px;
+  color: var(--muted);
+  flex: 1;
+}
+.ens-n {
+  display: inline-flex;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  margin-right: 8px;
+}
+.ens-pe {
+  border-top: 1px solid var(--line);
+  padding: 12px 0 6px;
+  display: grid;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.ens-pe > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 230px;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+@media (max-width: 860px) {
+  .ens-passos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .ens-passos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ens-passo {
+    flex-direction: row;
+  }
+  .ens-passo img {
+    width: 104px;
+    height: auto;
+    aspect-ratio: auto;
+  }
+  .ens-aviso {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .ens-pe > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+}
+.sa-partes {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+}
+/* qual é o nome deste aluno? */
+.panel.na-janela {
+  max-width: 1100px;
+}
+.na-barra {
+  width: 100%;
+  height: 8px;
+  margin-bottom: 14px;
+  accent-color: var(--accent);
+}
+.na-grade {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr) 380px;
+  gap: 22px;
+  align-items: start;
+}
+.na-grade.sem-rosto {
+  grid-template-columns: minmax(0, 1fr) 420px;
+}
+.na-grade small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.na-rosto {
+  width: 100%;
+  border-radius: 8px;
+  display: block;
+}
+.na-fotos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 6px 0;
+}
+.na-fotos img {
+  width: 100%;
+  height: 76px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.na-grade .ficha-foto {
+  margin: 0 0 4px;
+  border: 1px solid var(--line);
+}
+.na-grade .ficha-foto:not(.grande) {
+  max-height: 60vh;
+  object-fit: contain;
+}
+.na-semficha {
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  padding: 40px 18px;
+  text-align: center;
+  color: var(--muted);
+}
+.na-sug {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+.na-sug label {
+  font-size: 13px;
+  color: var(--muted);
+}
+.na-sug .hint {
+  margin: 0;
+}
+.na-aluno {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 12px;
+  background: var(--surface);
+  cursor: pointer;
+  display: grid;
+  gap: 2px;
+}
+.na-aluno.marcado {
+  border: 2px solid #1f7a4a;
+  background: color-mix(in srgb, #1f7a4a 10%, var(--surface));
+}
+.na-mais {
+  margin: 12px 0;
+}
+.na-mais summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+.na-linha {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+.na-linha .btn {
+  flex: 1;
+}
+.na-outras {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+@media (max-width: 900px) {
+  .na-grade {
+    grid-template-columns: 130px minmax(0, 1fr);
+  }
+  .na-grade > :last-child {
+    grid-column: 1/-1;
+  }
+  .na-grade.sem-rosto {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .na-linha {
+    flex-direction: column-reverse;
+  }
+}
 .faltou-grade {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
@@ -4026,58 +4270,10 @@ button.cad-op {
 }
 
 /* Separar por rosto (01/12/2026) */
-.rr-topo {
-  display: grid;
-  grid-template-columns: 1fr 120px;
-  gap: 8px;
-  margin: 6px 0;
-}
-.rr-pastas {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 6px 0;
-}
-.rr-pasta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  background: var(--next, #faf8f4);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 6px 10px;
-}
 .rr-prog {
   margin: 8px 0;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-}
-.rr-grade {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
-  gap: 8px;
-  margin: 6px 0 14px;
-}
-.rr-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  text-align: center;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 8px;
-}
-.rr-mini {
-  width: 72px;
-  height: 72px;
-  border-radius: 8px;
-  object-fit: cover;
-  background: var(--chip, #eee);
-}
-.rr-card small {
-  color: var(--muted);
 }
 
 /* Reconhecer fotos do evento: conferência referência × evento (08/12/2026) */
