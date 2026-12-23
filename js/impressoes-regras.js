@@ -94,7 +94,8 @@ export const ORIGEM = {
   formaturaAlunos: "Formatura",
   formandos: "Venda Antecipada",
   alugueis: "Aluguel",
-  fora: "Cliente de fora"
+  fora: "Cliente de fora",
+  loja: "Loja do site"
 };
 const dia = s => (/^\d{4}-\d{2}-\d{2}/.test(s || "") ? s.slice(0, 10) : "");
 function prazoDe(col, d) {

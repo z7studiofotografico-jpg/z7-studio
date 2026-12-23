@@ -1,7 +1,7 @@
 // 🖨️ Card Impressões (23/12/2026, desenho aprovado pelo Adriano): montar as folhas, abrir as artes e a fila de impressão.
 // A fila vem sozinha do que foi vendido; ele pode incluir um cliente de fora, passar qualquer um para a frente e
 // imprimir a etiqueta dos Correios. Só o administrador vê. Regras e contas: impressoes-regras.js.
-import { el, title, emPartes, clicavel } from "./ui.js";
+import { el, title, emPartes, clicavel, avisoErro } from "./ui.js";
 import * as U from "./util.js";
 import { confirmar } from "./confirmar.js";
 import { fotosDoAlunoNoSite } from "./site-previas.js";
@@ -90,7 +90,7 @@ async function ler() {
   try {
     guardado = ((await FS.getDoc(ref())).data() || {}).itens || {};
     // as vendas ficam guardadas por 10 minutos (menos leituras do banco)
-    if (!vendas || !vendas.completo || Date.now() - vendas.em > 600000) {
+    if (!vendas || !vendas.completo || !vendas.loja || Date.now() - vendas.em > 600000) {
       let completo = true;
       const partes = await Promise.all(
         [
@@ -106,7 +106,11 @@ async function ler() {
           })
         )
       );
-      vendas = { em: Date.now(), linhas: partes.flat(), completo };
+      // o que foi pago na loja do site (não gasta leitura do banco). Site fora do ar: o resto da fila continua normal
+      const loja = await import("./loja-site.js")
+        .then(m => m.pedidosDaLoja(C))
+        .catch(e => (avisoErro(e, "pedidos da loja", U.toast), null));
+      vendas = { em: Date.now(), linhas: partes.flat().concat(loja || []), completo, loja: !!loja };
     }
   } catch (e) {
     C.handleErr(e);
@@ -115,7 +119,12 @@ async function ler() {
   refazer();
 }
 function refazer() {
-  fila = montarFila((vendas && vendas.linhas) || [], guardado, !!(vendas && vendas.completo));
+  // sem resposta do site não dá para saber se um pedido impresso da loja já saiu: ele espera, em vez de virar "entregue"
+  const g =
+    vendas && vendas.loja
+      ? guardado
+      : Object.fromEntries(Object.entries(guardado).filter(([k, x]) => !k.startsWith("loja_") || x.entregue));
+  fila = montarFila((vendas && vendas.linhas) || [], g, !!(vendas && vendas.completo));
   if (vendas && vendas.completo)
     try {
       localStorage.setItem("z7_impressoes", String(fila.imprimir.length)); // o número do card no Início
@@ -278,11 +287,19 @@ function linha(l) {
   const pz = el("div", "imp-prazo" + (aba !== "entregue" && dia && dia < hoje ? " atrasado" : ""));
   pz.append(el("small", null, aba === "entregue" ? "Entregue em " : "Entregar até "), dia ? U.fmtDate(dia) : "Sem data");
   const ac = el("div", "imp-acoes");
-  const etiqueta = U.mkBtn("Etiqueta", "", () => abrirEtiqueta(l));
+  // a loja é só com retirada no estúdio: no lugar da etiqueta, o aviso de que ficou pronta
+  const etiqueta =
+    l.col !== "loja"
+      ? U.mkBtn("Etiqueta", "", () => abrirEtiqueta(l))
+      : aba === "impresso"
+        ? U.mkBtn("Avisar que está pronta", "", () => abrir("./loja-site.js", m => m.avisarPronta(l)))
+        : "";
   if (aba === "imprimir") {
-    const fotos = l.itens.some(x => x.id === "kit" || ehFoto(x.id));
+    if (l.col === "loja")
+      ac.append(U.mkBtn("Abrir o pedido", "btn-primary", () => abrir("./loja-site.js", m => m.abrirPedidoDaLoja(C, l))));
+    const fotos = l.col !== "loja" && l.itens.some(x => x.id === "kit" || ehFoto(x.id));
     if (fotos) ac.append(U.mkBtn("Montar a folha", "btn-primary", () => montar(l)));
-    else if (l.itens.some(x => ehArte(x.id))) ac.append(U.mkBtn("Abrir as artes", "btn-primary", abrirArtes));
+    else if (l.col !== "loja" && l.itens.some(x => ehArte(x.id))) ac.append(U.mkBtn("Abrir as artes", "btn-primary", abrirArtes));
     ac.append(
       U.mkBtn("Já imprimi", "", () => guardar({ [l.k]: { ...retrato(l), impresso: hoje, frente: null } }, "Impresso ✔")),
       l.g.frente
@@ -297,7 +314,8 @@ function linha(l) {
     ac.append(etiqueta);
   } else {
     // no aluguel e no cliente de fora a entrega fica só aqui na fila: dá para voltar
-    if (!muda(l)) ac.append(U.mkBtn("Voltar para impresso", "", () => guardar({ [l.k]: { entregue: null } }, "Voltou para impresso")));
+    if (!muda(l) && l.col !== "loja")
+      ac.append(U.mkBtn("Voltar para impresso", "", () => guardar({ [l.k]: { entregue: null } }, "Voltou para impresso")));
     ac.append(etiqueta);
   }
   r.append(foto, quem, oque, pz, ac);
@@ -332,7 +350,7 @@ function montar(l) {
 
 // a entrega destes muda também a venda, igual ao botão "Entregue" do aluno: a Central de Entregas e o PR mudam junto.
 // No aluguel só a fila muda: a retirada e a devolução da beca continuam em Aluguel de becas.
-const muda = l => l.col !== "fora" && l.col !== "alugueis";
+const muda = l => !["fora", "alugueis", "loja"].includes(l.col);
 async function entregar(l) {
   const { FS, db } = C,
     hoje = U.todayStr(),
@@ -373,7 +391,17 @@ async function entregar(l) {
     } catch (e) {
       return C.handleErr(e);
     }
-    const foi = new Set(parte.filter(muda).map(x => x.k));
+    // pedido da loja: o site guarda que entregou e apaga a cópia da foto
+    const daLoja = parte.filter(x => x.col === "loja" && x.doc);
+    try {
+      if (daLoja.length) {
+        const m = await import("./loja-site.js");
+        await Promise.all(daLoja.map(x => m.lojaEntregue(C, x.id)));
+      }
+    } catch (e) {
+      return C.handleErr(e);
+    }
+    const foi = new Set(parte.filter(x => muda(x) || x.col === "loja").map(x => x.k));
     if (foi.size) vendas.linhas = vendas.linhas.filter(x => !foi.has(x.k));
     const gravou = await guardar(
       Object.fromEntries(parte.map(x => [x.k, { ...retrato(x), entregue: hoje, frente: null }])),

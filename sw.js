@@ -163,6 +163,8 @@ const SHELL = [
   "./js/impressoes-medidas.js",
   "./js/impressoes-precos.js",
   "./js/impressoes-fora.js",
+  "./js/loja-site.js",
+  "./js/loja-arte.js",
   "./js/folha-a3.js",
   "./js/folha-desenho.js",
   "./js/fotos-no-pc.js",

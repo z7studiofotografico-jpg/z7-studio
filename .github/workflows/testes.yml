@@ -19,6 +19,8 @@ jobs:
         run: php tests/site-funil.php
       - name: Código do site (aviso de pagamento do Inter)
         run: php tests/site-inter-aviso.php
+      - name: Código do site (loja de fotos impressas)
+        run: php tests/site-loja.php
 
   estilo:
     runs-on: ubuntu-latest

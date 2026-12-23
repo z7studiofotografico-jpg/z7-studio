@@ -359,6 +359,7 @@ export function criarLoja(ctx) {
     cab.append(el("h1", null, "Seu pedido"), botao("Escolher mais fotos", "lj-voltar", ctx.voltar));
     const caixa = el("div", "lj-pedido");
     caixa.append(
+      cab,
       lista,
       el("h2", null, "Como você recebe"),
       onde,
@@ -380,7 +381,7 @@ export function criarLoja(ctx) {
       tot,
       el("p", "lj-nota", "Pago, o pedido entra na impressão. Avisamos no WhatsApp quando ficar pronto para retirar.")
     );
-    tela(cab, caixa, barra(pagar));
+    tela(caixa, barra(pagar));
   }
 
   return {

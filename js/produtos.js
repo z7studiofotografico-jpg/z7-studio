@@ -365,6 +365,11 @@ function editar(p) {
       try {
         await C.FS.setDoc(C.FS.doc(C.db, "produtos", id), dados, { merge: true });
         U.toast(novo ? "Produto cadastrado ✅" : "Produto salvo ✅");
+        // foto grande: a loja do site usa o mesmo preço
+        if (/^foto_\d+x\d+$/.test(id))
+          import("./loja-site.js")
+            .then(async m => m.mandarPrecos(C, await carregarCatalogo(C)))
+            .catch(() => U.toast("O preço foi salvo no app, mas o site não respondeu. Salve de novo para a loja ficar igual."));
         close();
         show();
       } catch (e) {

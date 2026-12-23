@@ -55,6 +55,7 @@ export function criarInicio(ctx, Funil) {
     } catch (_) {}
   }
   let ensCount = { at: 0, n: 0 };
+  const lojaCount = { at: 0, n: 0 }; // pedidos novos da loja de fotos impressas
   let fbGuarda = {};
   function guardarFb(nome, texto) {
     fbGuarda = Object.assign({}, fbGuarda, { [nome]: { at: fbCount.at, texto } });
@@ -118,7 +119,20 @@ export function criarInicio(ctx, Funil) {
     }
     // Impressões: o número da última vez que a fila abriu neste aparelho
     const fila = Number(localStorage.getItem("z7_impressoes")) || 0;
-    $("tImpressoes").textContent = fila ? `${fila} para imprimir` : "Abrir";
+    const textoFila = n =>
+      [n && `${n} pedido${n > 1 ? "s" : ""} da loja`, fila && `${fila} para imprimir`].filter(Boolean).join(" · ") || "Abrir";
+    $("tImpressoes").textContent = textoFila(lojaCount.n);
+    // pedido novo pago na loja do site: pergunta ao site (sem ler o banco), no máximo a cada 10 minutos
+    if (ctx.isAdmin && Date.now() - lojaCount.at > 10 * 60000) {
+      lojaCount.at = Date.now();
+      import("./loja-site.js")
+        .then(m => m.pedidosNovos(ctx))
+        .then(n => {
+          lojaCount.n = n;
+          $("tImpressoes").textContent = textoFila(n);
+        })
+        .catch(e => avisoErro(e, "contar os pedidos da loja"));
+    }
     // (16/12/2026) baixa muitos docs só para contar os atrasados: janela maior corta leituras do Firebase
     if (Date.now() - repCount.at > 20 * 60000) {
       repCount.at = Date.now();

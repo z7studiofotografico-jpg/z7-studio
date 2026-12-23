@@ -15,6 +15,8 @@ const arquivos = [];
     else arquivos.push(path.relative(RAIZ, p));
   }
 })(RAIZ);
+// as partes comuns sobem primeiro: a página que precisa delas nunca fica no ar sem elas
+arquivos.sort((a, b) => /-?comum\.php$/.test(b) - /-?comum\.php$/.test(a));
 console.log("Arquivos:", arquivos.join(", "));
 const ftp = new Client(60000);
 // (23/12/2026) com criptografia (FTPS): a senha e as chaves não passam abertas. Se o certificado do servidor não conferir,

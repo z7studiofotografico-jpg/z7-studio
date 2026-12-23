@@ -7,6 +7,7 @@ import { custoReal } from "./catalogo.js";
 import { carregarCatalogo } from "./estoque.js";
 import { TAMANHOS, cabeNaFolha } from "./impressoes-medidas.js";
 import { produtoDoTamanho } from "./impressoes-regras.js";
+import { mandarPrecos } from "./loja-site.js";
 
 const n0 = v => Number(v) || 0;
 const semReais = v => campoReais(n0(v).toFixed(2).replace(".", ","));
@@ -20,7 +21,11 @@ export async function abrirPrecos(C) {
     (p, close) => {
       p.classList.add("imp-precos");
       p.append(
-        el("p", "hint", "Valores em reais, por unidade. É o mesmo preço de Produtos e estoque e do Aluguel: mudou aqui, muda lá."),
+        el(
+          "p",
+          "hint",
+          "Valores em reais, por unidade. É o mesmo preço de Produtos e estoque e do Aluguel: mudou aqui, muda lá. De 40×60 a 60×120 no rolo, o preço também vai para a loja do site."
+        ),
         el("p", "hint", "O custo aparece quando o papel e a tinta têm custo em Produtos e estoque. O lucro é o preço menos o custo.")
       );
       const linhas = [];
@@ -90,18 +95,29 @@ export async function abrirPrecos(C) {
           }
           if (v !== n0(prod.preco) || m !== n0(prod.precoMin)) mudou.push({ id: prod.id, preco: v, precoMin: m });
         }
-        if (!mudou.length) {
-          U.toast("Nenhum preço mudou.");
-          return close();
-        }
         ok.disabled = true;
         try {
+          if (!mudou.length) {
+            await mandarPrecos(C, cat);
+            U.toast("Nenhum preço mudou.");
+            return close();
+          }
           const b = C.FS.writeBatch(C.db),
             atualizadoEm = new Date().toISOString();
           mudou.forEach(({ id, preco, precoMin }) =>
             b.set(C.FS.doc(C.db, "produtos", id), { preco, precoMin, atualizadoEm }, { merge: true })
           );
           await b.commit();
+          mudou.forEach(({ id, preco, precoMin }) =>
+            Object.assign(
+              cat.find(x => x.id === id),
+              { preco, precoMin }
+            )
+          );
+          // a loja do site usa estes preços; se o site não responder, o preço já está salvo no app
+          await mandarPrecos(C, cat).catch(() => {
+            throw new Error("Os preços foram salvos no app, mas o site não respondeu. Toque em Salvar de novo para a loja ficar igual.");
+          });
           U.toast(mudou.length === 1 ? "1 preço salvo ✅" : `${mudou.length} preços salvos ✅`);
           close();
         } catch (e) {

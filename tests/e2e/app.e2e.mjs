@@ -3927,6 +3927,10 @@ await cenario("Impressões: tamanhos e preços, o mesmo preço de Produtos e est
       })
     )
   );
+  // o site (a loja usa estes preços)
+  await pg.route(/previas-api\/entrega\.php/, r =>
+    r.fulfill({ status: r.request().method() === "OPTIONS" ? 204 : 200, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" }, contentType: "application/json", body: '{"pedidos":[]}' })
+  );
   await ir(pg, "#impressoes");
   await pg.getByRole("button", { name: "Tamanhos e preços" }).click();
   const j = pg.locator(".imp-precos");
@@ -3961,6 +3965,84 @@ await cenario("Impressões: tamanhos e preços, o mesmo preço de Produtos e est
   await ir(pg, "#produtos");
   await pg.waitForFunction(() => /Quadro 30x40 com moldura/.test(document.querySelector("#viewProdutos").textContent));
   ok(/89,90/.test(await pg.locator("#viewProdutos .card").filter({ hasText: /^Quadro 30x40 com moldura/ }).first().innerText()), "o mesmo preço em Produtos e estoque");
+  ok(!erros.length, "sem erros: " + erros.join(" | "));
+});
+await cenario("Impressões: pedido pago na loja do site entra na fila e sai pronto para imprimir (23/12/2026)", async () => {
+  const fs = await import("node:fs");
+  const { pg, ctx, erros, store } = await abrir(
+    ADRIANO,
+    migrar(Object.assign({}, base, { "ensaios/lj1": { data: "2026-12-01", cliente: "Cliente Exemplo", codigo: "001-EST-26", status: "confirmado" } }))
+  );
+  const nsu = "abcdefghjkmn-ipxabcde1234";
+  let pedidos = [
+    {
+      nsu, codigo: "abcdefghjkmn", ref: "ensaios/lj1", cliente: "Cliente Exemplo", quem: "", tel: "21900000000", valor: 11000, forma: "pix", pagoEm: new Date().toISOString(),
+      itens: [{ foto: "aa11", nome: "foto 1.jpg", ext: "jpg", tam: "rolo40x60", deitada: false, borda: "branca", pb: false, texto: "Dezembro de 2026", x: 0, y: 0.05, w: 1, h: 0.9, qtd: 2, preco: 5500 }]
+    }
+  ];
+  const chamou = [];
+  const amostra = process.env.AMOSTRAS && process.env.AMOSTRAS + "/amostra-cadeira.jpg";
+  const jpg = amostra
+    ? fs.readFileSync(amostra)
+    : Buffer.from(
+        (
+          await pg.evaluate(() => {
+            const c = document.createElement("canvas");
+            c.width = 1000;
+            c.height = 1500;
+            c.getContext("2d").fillRect(0, 0, 1000, 1500);
+            return c.toDataURL("image/jpeg");
+          })
+        ).split(",")[1],
+        "base64"
+      );
+  await ctx.route(/previas-api\/entrega\.php/, rt => {
+    const corpo = rt.request().postData() || "",
+      v = k => (corpo.match(new RegExp(`name="${k}"\\r\\n\\r\\n([^\\r]*)`)) || [])[1],
+      cab = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" };
+    if (rt.request().method() === "OPTIONS") return rt.fulfill({ status: 204, headers: cab });
+    chamou.push([v("acao"), v("nsu") || v("precos")]);
+    if (v("acao") === "impressoFoto") return rt.fulfill({ status: 200, headers: cab, contentType: "image/jpeg", body: jpg });
+    if (v("acao") === "impressoEntregue") pedidos = [];
+    rt.fulfill({ status: 200, headers: cab, contentType: "application/json", body: JSON.stringify({ pedidos }) });
+  });
+  await pg.setViewportSize({ width: 1280, height: 900 });
+  // o preço salvo no app vai para a loja
+  await ir(pg, "#impressoes");
+  const L = pg.locator("#impLista .imp-linha").filter({ hasText: "001-EST-26" });
+  await L.waitFor();
+  ok(/Loja do site/.test(await L.innerText()) && /Foto 40×60 \(rolo\)\s*2/.test(await L.innerText()), "o pedido pago entra na fila com o código do ensaio");
+  ok((await L.getByRole("button", { name: /Etiqueta|Montar a folha/ }).count()) === 0, "sem etiqueta: a loja é só com retirada");
+  await L.getByRole("button", { name: "Abrir o pedido" }).click();
+  const j = pg.locator(".loja-pedido");
+  const bt = j.getByRole("button", { name: "Baixar pronta para imprimir" });
+  await pg.waitForFunction(() => { const b = [...document.querySelectorAll(".loja-pedido button")].find(x => /Baixar/.test(x.textContent)); return b && !b.disabled; });
+  ok(/Pago R\$ 110,00 no Pix/.test(await j.innerText()) && /borda branca, com texto/.test(await j.innerText()), "mostra quanto pagou e como o cliente montou");
+  if (process.env.FOTOS) await j.screenshot({ path: process.env.FOTOS + "/loja-pedido.png" });
+  const [d] = await Promise.all([pg.waitForEvent("download"), bt.click()]);
+  ok(d.suggestedFilename() === "001-EST-26 - Cliente Exemplo - 40x60 - foto 1 - 2x.jpg", "o arquivo diz de quem é, o tamanho e quantas: " + d.suggestedFilename());
+  const b = fs.readFileSync(await d.path());
+  if (process.env.FOTOS) fs.writeFileSync(process.env.FOTOS + "/loja-arte.jpg", b);
+  let i = 2;
+  while (b[i + 1] < 0xc0 || b[i + 1] > 0xc3) i += 2 + b.readUInt16BE(i + 2);
+  ok(b.readUInt16BE(14) === 200 && b.readUInt16BE(i + 7) === 3150 && b.readUInt16BE(i + 5) === 4724, "sai em 40×60 cm de verdade, 200 dpi");
+  await j.getByRole("button", { name: "Fechar" }).click();
+  await L.getByRole("button", { name: "Já imprimi" }).click();
+  await pg.locator("#impAbas").getByRole("tab", { name: /^Impresso 1/ }).click();
+  await L.getByRole("button", { name: "Avisar que está pronta" }).click();
+  await pg.waitForFunction(() => /5521900000000/.test(window.__aberto || ""));
+  ok(/est%C3%A3o%20prontas/.test(await pg.evaluate(() => window.__aberto)), "o aviso de que ficou pronta abre no WhatsApp do cliente");
+  await L.getByRole("button", { name: "Já entreguei" }).click();
+  await pg.locator(".sheet").last().getByRole("button", { name: "Sim" }).click();
+  await pg.locator("#impAbas").getByRole("tab", { name: "Entregue 1" }).click();
+  await L.waitFor();
+  ok(chamou.some(x => x[0] === "impressoEntregue" && x[1] === nsu), "o site fica sabendo da entrega");
+  ok((await store())["privado/impressoes"].itens["loja_" + nsu].entregue, "a fila guarda a entrega");
+  await pg.getByRole("button", { name: "Tamanhos e preços" }).click();
+  await pg.getByLabel("Preço: 40×60 no rolo", { exact: true }).fill("55");
+  await pg.getByRole("button", { name: "Salvar os preços" }).click();
+  await pg.locator(".imp-precos").waitFor({ state: "detached" });
+  ok(chamou.some(x => x[0] === "precos" && x[1] === '{"rolo40x60":5500}'), "o preço salvo no app vai para a loja do site");
   ok(!erros.length, "sem erros: " + erros.join(" | "));
 });
 await cenario("Impressões: a fila vem do que foi vendido, cliente de fora, folha A3 e etiqueta (23/12/2026)", async () => {

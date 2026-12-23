@@ -4923,6 +4923,29 @@ button.cad-op {
   margin: 0;
   white-space: nowrap;
 }
+.loja-item {
+  display: grid;
+  grid-template-columns: minmax(0, 200px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+.loja-item canvas {
+  max-width: 100%;
+  max-height: 220px;
+  justify-self: center;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+.loja-item > div > * {
+  display: block;
+}
+.loja-item small {
+  color: var(--muted);
+}
+.loja-item .btn {
+  margin: 10px 0 0;
+}
 .panel.imp-fora {
   max-width: 640px;
 }

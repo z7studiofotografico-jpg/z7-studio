@@ -195,6 +195,8 @@
 }
 .lj-pe > .btn:only-child {
   width: 100%;
+  max-width: 620px;
+  margin: 0 auto;
 }
 .lj-pedido {
   max-width: 620px;
@@ -207,11 +209,12 @@
 }
 .lj-lista {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 .lj-item {
   display: grid;
-  grid-template-columns: 76px 1fr auto;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
   gap: 12px;
   padding: 12px;
   background: #fff;

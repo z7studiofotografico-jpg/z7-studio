@@ -157,3 +157,76 @@ test("rolo: foto de até 3 metros numa tira só dela (23/12/2026)", () => {
   assert.equal(f[0].w, 610);
   assert.equal(encaixar({ rolo60x300: 2 }).length, 2);
 });
+
+// ——— loja de fotos impressas do site ———
+import fs from "node:fs";
+import { LOJA_TAMANHOS, medidas, recortar, nitidezDoItem, soBordaBranca } from "../js/loja-arte.js";
+import { precosDaLoja, linhaDaLoja, msgPronta } from "../js/loja-site.js";
+const ler = f => fs.readFileSync(new URL("../" + f, import.meta.url), "utf8");
+test("loja: o que o cliente vê e o que é impresso usam o mesmo desenho e os mesmos tamanhos", () => {
+  assert.equal(ler("js/loja-arte.js"), ler("site/publico/fotos/arte.js"), "copie um arquivo por cima do outro");
+  const php = [...ler("site/publico/previas-api/loja-comum.php").matchAll(/'(rolo\d+x\d+)' => \[(\d+), (\d+)\]/g)].map(m => [
+    m[1],
+    +m[2],
+    +m[3]
+  ]);
+  assert.deepEqual(
+    php,
+    LOJA_TAMANHOS.map(t => [t[0], t[2], t[3]])
+  );
+  LOJA_TAMANHOS.forEach(([id, , w, h]) => {
+    const t = TAMANHOS.find(x => x.id === id);
+    assert.deepEqual([t.w, t.h], [w, h]);
+    assert.ok(w >= 400 && h >= 600, "menor que 40×60 é orçamento");
+    assert.ok(produtoDoTamanho(id), "tem produto para guardar o preço");
+  });
+});
+test("loja: o recorte tem a forma do papel, não sai da foto e acha a nitidez", () => {
+  for (const [larg, alt] of [
+    [4000, 6000],
+    [6000, 4000]
+  ])
+    for (const [tam] of LOJA_TAMANHOS)
+      for (const deitada of [false, true])
+        for (const borda of ["sem", "branca", "preta"])
+          for (const zoom of [1, 2.4]) {
+            const o = { tam, deitada, borda, texto: "Ana" };
+            Object.assign(o, recortar(o, larg, alt, { x: 0.02, y: 0.97 }, zoom));
+            const m = medidas(o);
+            assert.ok(o.x >= 0 && o.y >= 0 && o.x + o.w <= 1.0001 && o.y + o.h <= 1.0001);
+            assert.ok(Math.abs((o.w * larg) / (o.h * alt) - m.foto.w / m.foto.h) < 1e-6, "não estica a foto");
+            assert.ok(nitidezDoItem(o, larg) > 0);
+            if (soBordaBranca(tam)) assert.equal(m.borda, "branca");
+          }
+});
+test("loja: os preços do app vão para o site em centavos, e o pedido vira uma linha da fila", () => {
+  assert.deepEqual(
+    precosDaLoja([
+      { id: "foto_40x60", preco: 55.5 },
+      { id: "foto_60x90", preco: 0 },
+      { id: "foto_30x40", preco: 20 }
+    ]),
+    { rolo40x60: 5550 }
+  );
+  const p = {
+    nsu: "abcdefghjkmn-ipxabcde",
+    cliente: "ANA EXEMPLO",
+    pagoEm: "2026-12-23T18:00:00-03:00",
+    itens: [
+      { tam: "rolo40x60", qtd: 2 },
+      { tam: "rolo40x60", qtd: 1 },
+      { tam: "rolo60x90", qtd: 1 }
+    ]
+  };
+  const l = linhaDaLoja(p, "001-EST-26");
+  assert.deepEqual(l.itens, [
+    { id: "rolo40x60", qtd: 3 },
+    { id: "rolo60x90", qtd: 1 }
+  ]);
+  assert.equal(l.prazo, "2026-12-30");
+  assert.equal(montarFila([l], {}).imprimir.length, 1);
+  const f = montarFila([], { [l.k]: { nome: "Ana", itens: l.itens, entregue: "2026-12-28" } });
+  assert.equal(f.entregue[0].col, "loja");
+  assert.equal(f.entregue[0].id, p.nsu);
+  assert.match(msgPronta(p), /^Oi, Ana! Suas fotos impressas estão prontas/);
+});
