@@ -83,7 +83,11 @@ function renderResp() {
 // Para a tela inicial: quantos contatos para hoje e atrasados
 export function contagem() {
   const st = leads.map(status);
-  return { late: st.filter(s => s === "late").length, today: st.filter(s => s === "today").length };
+  return {
+    late: st.filter(s => s === "late").length,
+    today: st.filter(s => s === "today").length,
+    abertos: leads.filter(l => OPEN.includes(l.etapa)).length
+  };
 }
 export function parar() {
   if (unsubLeads) {

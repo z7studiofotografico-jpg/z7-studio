@@ -88,6 +88,12 @@
               <small>Para os nossos eventos e para outros: retirada, devolução e estoque</small>
               <span class="tile-n" id="tBecas">Abrir</span>
             </a>
+            <a class="tile" href="#impressoes" data-mod="impressoes">
+              <span class="tile-ico" aria-hidden="true" data-ico="printer" data-ico-tam="22">🖨️</span>
+              <b>Impressões</b>
+              <small>Folha A3 do paspatur, quadros, diploma, calendário e a fila do que falta imprimir</small>
+              <span class="tile-n" id="tImpressoes">Abrir</span>
+            </a>
             <a class="tile" href="#pr" data-mod="pr">
               <span class="tile-ico" aria-hidden="true" data-ico="frame" data-ico-tam="22">🖼️</span>
               <b>PR</b>
@@ -102,8 +108,8 @@
             </a>
             <a class="tile" href="#funil" data-mod="funil">
               <span class="tile-ico" aria-hidden="true" data-ico="funnel" data-ico-tam="22">🎯</span>
-              <b>Funil de vendas</b>
-              <small>Leads novos do WhatsApp, propostas e follow-ups</small>
+              <b>Ensaios: funil de vendas</b>
+              <small>Quem pediu orçamento de ensaio, o que está em negociação e os ensaios já marcados</small>
               <span class="tile-n" id="tFunil"></span>
             </a>
             <a class="tile" href="#vendas" data-mod="vendas">
@@ -157,6 +163,8 @@
         <section id="viewFormaturas" class="view" hidden></section>
         <section id="viewBecas" class="view" hidden></section>
         <section id="viewProdutos" class="view" hidden></section>
+        <!-- Impressões (montada por js/impressoes.js, só administradores) -->
+        <section id="viewImpressoes" class="view" hidden></section>
         <!-- Painel de vendas (montado por js/vendas.js, só administradores) -->
         <section id="viewVendas" class="view" hidden></section>
         <section id="viewPagamentos" class="view" hidden></section>
@@ -174,7 +182,7 @@
         <!-- Funil de vendas -->
         <section id="viewFunil" class="view" hidden>
           <div class="vhead">
-            <h2>Funil de vendas</h2>
+            <h2>Ensaios: funil de vendas</h2>
             <button class="btn btn-primary" id="btnNew" type="button">+ Novo lead</button>
           </div>
           <p class="lnum" id="funilNum" hidden></p>

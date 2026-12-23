@@ -3916,7 +3916,138 @@ await cenario("Agendamento · Importação: folha da turma (20 por página, nome
   );
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
-await cenario("Cadastro automático: diploma e calendário ajustáveis (23/12/2026)", async () => {
+await cenario("Impressões: a fila vem do que foi vendido, cliente de fora, folha A3 e etiqueta (23/12/2026)", async () => {
+  const Y = new Date().getFullYear(),
+    A = String(Y).slice(-2),
+    dia = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const al = (n, nome, x) =>
+    Object.assign({ escola: "COLEGIO ALFA", ano: Y, codigo: `${A}-ALFA-${n}`, nome, etapa: "PAGO", pagoEm: dia(-3), valor: 270, historico: [], respEmail: "" }, x);
+  const { pg, erros, store } = await abrir(
+    ADRIANO,
+    migrar(
+      Object.assign({}, base, {
+        "repasse/im1": al("001", "ALUNO EXEMPLO", { vendaComo: "completo" }),
+        "repasse/im2": al("002", "ALUNA EXEMPLO", { pagoEm: dia(-30), endereco: { rua: "Rua Um", numero: "1", cidade: "Nilopolis", cep: "26530170" } }),
+        "formaturaAlunos/im3": al("003", "OUTRO EXEMPLO", { vendaComo: "paspatur", pagoEm: dia(-1) }),
+        "repasse/im4": al("004", "NAO VENDIDO", { etapa: "SEPARADO" }),
+        "alugueis/im5": { instId: "i1", instNome: "COLEGIO ALFA", ano: Y, codigo: `${A}-ALFA-005`, nome: "Beca Exemplo", status: "Produtos em produção", pacote: ["beca", "certificado"], produtos: [], historico: [], respEmail: "" },
+        "ensaios/im6": { data: dia(3), cliente: "Ensaio Exemplo", status: "confirmado" }
+      })
+    )
+  );
+  await pg.setViewportSize({ width: 1280, height: 900 });
+  await ir(pg, "#home");
+  await calmo(pg);
+  const ordem = await pg.locator(".tile:visible b").allTextContents();
+  const pos = n => ordem.indexOf(n);
+  ok(pos("Impressões") > 0 && pos("Impressões") + 1 === pos("PR") && pos("Formaturas") + 1 === pos("Ensaios: funil de vendas"), "Início: Impressões, PR, Formaturas e o funil dos ensaios");
+  ok(/em negociação, \d+ ensaios? marcados?/.test(await pg.textContent("#tFunil")), "o card do funil fala dos ensaios");
+  if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/imp-inicio.png", fullPage: true });
+  await ir(pg, "#impressoes");
+  const L = pg.locator("#impLista .imp-linha:not(.imp-titulos)");
+  await pg.waitForFunction(() => document.querySelectorAll("#impLista .imp-acoes").length >= 4);
+  const nomes = async () => (await L.locator(".imp-quem").allInnerTexts()).join(" | ");
+  const da = n => L.filter({ hasText: n });
+  ok(!/Vendido/.test(await nomes()), "só entra quem comprou");
+  ok(/002/.test(await L.first().innerText()), "o prazo mais perto vem primeiro");
+  ok(/Porta-retrato 10×15\s*2/.test(await da(`${A}-ALFA-001`).innerText()) && /Kit Paspatur\s*1/.test(await da(`${A}-ALFA-001`).innerText()), "o que imprimir e quantos");
+  if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/imp-fila.png", fullPage: true });
+  await da(`${A}-ALFA-003`).getByRole("button", { name: "Passar para a frente" }).click();
+  await pg.waitForFunction(() => /003/.test(document.querySelector("#impLista .imp-linha:not(.imp-titulos)").textContent));
+  ok(/Na frente da fila/.test(await L.first().innerText()), "passou para a frente");
+  // cliente de fora
+  await pg.getByRole("button", { name: "Incluir cliente de fora" }).click();
+  const jf = pg.locator(".imp-fora");
+  await jf.locator('input[placeholder="nome completo"]').fill("Cliente Exemplo");
+  await jf.locator('input[aria-label="Quantos: Foto 10×15"]').fill("7");
+  await jf.locator('input[aria-label="Quantos: Foto 13×18"]').fill("2");
+  if (process.env.FOTOS) await jf.screenshot({ path: process.env.FOTOS + "/imp-fora.png" });
+  await jf.getByRole("button", { name: "Colocar na fila" }).click();
+  await da(`001-IMP-${A}`).waitFor();
+  // montar a folha do cliente de fora: 7 de 10x15 e 2 de 13x18
+  await da(`001-IMP-${A}`).getByRole("button", { name: "Montar a folha" }).click();
+  const jan = pg.locator(".fa3");
+  const img = await pg.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 1600;
+    c.height = 2400;
+    const g = c.getContext("2d");
+    g.fillStyle = "#3b6ea5";
+    g.fillRect(0, 0, 1600, 2400);
+    return c.toDataURL("image/jpeg").split(",")[1];
+  });
+  const fs = await import("node:fs");
+  const pasta = process.env.AMOSTRAS;
+  const arquivos = pasta
+    ? fs.readdirSync(pasta).filter(f => /jpg$/.test(f)).map(f => pasta + "/" + f)
+    : [1, 2].map(n => ({ name: `foto${n}.jpg`, mimeType: "image/jpeg", buffer: Buffer.from(img, "base64") }));
+  ok(await jan.getByRole("button", { name: /Baixar/ }).isDisabled(), "sem fotos não baixa");
+  await jan.locator('input[aria-label="Fotos do aluno"]').setInputFiles(arquivos);
+  await jan.getByText("1 de 2: folha A3").waitFor();
+  await jan.locator(".fa3-mini").nth(1).waitFor();
+  await pg.waitForTimeout(process.env.FOTOS ? 2500 : 0);
+  if (process.env.FOTOS) await jan.screenshot({ path: process.env.FOTOS + "/imp-avulsas.png" });
+  await jan.getByRole("button", { name: "Fechar" }).click();
+  // o kit completo abre com as duas folhas para escolher; o arquivo sai em A3, 300 dpi
+  await da(`${A}-ALFA-001`).getByRole("button", { name: "Montar a folha" }).click();
+  await jan.locator('input[aria-label="Fotos do aluno"]').setInputFiles(arquivos);
+  await jan.locator(".fa3-mini").nth(1).waitFor();
+  const cv = await jan.locator(".fa3-folha").boundingBox();
+  await pg.mouse.click(cv.x + cv.width * 0.75, cv.y + cv.height * 0.5);
+  await jan.locator('input[aria-label="Aproximar a foto"]').waitFor();
+  await jan.locator(".fa3-mini").nth(1).click();
+  ok((await jan.locator(".fa3-mini").nth(1).getAttribute("aria-pressed")) === "true", "troca a foto da vaga escolhida");
+  if (process.env.FOTOS) await jan.screenshot({ path: process.env.FOTOS + "/imp-kit.png" });
+  const [d] = await Promise.all([pg.waitForEvent("download"), jan.getByRole("button", { name: "Baixar em alta" }).click()]);
+  ok(d.suggestedFilename() === `${A}-ALFA-001 - Aluno Exemplo - A3 kit paspatur.jpg`, "o arquivo leva o código e o nome: " + d.suggestedFilename());
+  const b = fs.readFileSync(await d.path());
+  if (process.env.FOTOS) fs.writeFileSync(process.env.FOTOS + "/imp-folha.jpg", b);
+  ok(b.readUInt16BE(14) === 300, "300 dpi gravado no arquivo");
+  let i = 2;
+  while (b[i + 1] < 0xc0 || b[i + 1] > 0xc3) i += 2 + b.readUInt16BE(i + 2);
+  ok(b.readUInt16BE(i + 7) === 4961 && b.readUInt16BE(i + 5) === 3508, "a folha tem o tamanho A3 certo");
+  await jan.getByRole("button", { name: "Quadro e avulsas" }).click();
+  await jan.getByText("1 de 2: folha A3").waitFor();
+  await jan.locator('input[aria-label="Quantas fotos Quadro 30×40 na folha A3"]').fill("0");
+  await jan.locator('input[aria-label="Quantas fotos Porta-retrato 10×15 na folha A3"]').fill("0");
+  await jan.locator('input[aria-label="Quantas fotos 60×150 no rolo"]').fill("1");
+  const [dr] = await Promise.all([pg.waitForEvent("download"), jan.getByRole("button", { name: "Baixar em alta" }).click()]);
+  const br = fs.readFileSync(await dr.path());
+  ok(br.readUInt16BE(14) === 200 && br.length > 100000, "o maior tamanho do rolo (60×150) também sai");
+  await jan.getByRole("button", { name: "Fechar" }).click();
+  // etiqueta aqui, e não mais na janela do aluno
+  await da(`${A}-ALFA-002`).getByRole("button", { name: "Etiqueta" }).click();
+  const et = pg.locator(".sheet").last();
+  ok(/Rua Um, 1/.test(await et.locator(".etq").innerText()) && /ALFA-002/.test(await et.locator(".etq").innerText()), "a etiqueta sai com o endereço e o código");
+  await et.getByRole("button", { name: "Fechar" }).click();
+  // já imprimi → impresso → já entreguei (muda também na venda)
+  await da(`${A}-ALFA-002`).getByRole("button", { name: "Já imprimi" }).click();
+  await pg.locator("#impAbas").getByRole("tab", { name: "Impresso 1" }).click();
+  await da(`${A}-ALFA-002`).getByRole("button", { name: "Já entreguei" }).click();
+  await pg.locator(".sheet").last().getByRole("button", { name: "Sim" }).click();
+  await pg.locator("#impAbas").getByRole("tab", { name: "Entregue 1" }).click();
+  await da(`${A}-ALFA-002`).waitFor();
+  const st = await store();
+  ok(st["repasse/im2"].etapa === "ENTREGUE" && st["repasse/im2"].entregueEm, "a venda também fica entregue");
+  ok(Object.keys(st["privado/impressoes"].itens).length === 3, "a fila guarda só o que mudou, num documento");
+  const faltam = (await pg.locator("#impAbas").getByRole("tab", { name: /Para imprimir/ }).innerText()).match(/\d+$/)[0];
+  await ir(pg, "#home");
+  ok((await pg.textContent("#tImpressoes")) === faltam + " para imprimir", "o Início mostra quantos faltam: " + faltam);
+  if (process.env.FOTOS) {
+    await pg.setViewportSize({ width: 390, height: 844 });
+    await ir(pg, "#impressoes");
+    await pg.waitForTimeout(500);
+    ok((await pg.evaluate(() => document.documentElement.scrollWidth)) <= 390, "cabe no celular");
+    await pg.locator("#impAbas").getByRole("tab", { name: /Para imprimir/ }).click();
+    await pg.screenshot({ path: process.env.FOTOS + "/imp-cel.png", fullPage: true });
+    await da(`${A}-ALFA-001`).getByRole("button", { name: "Montar a folha" }).click();
+    await jan.locator('input[aria-label="Fotos do aluno"]').setInputFiles(arquivos);
+    await pg.waitForTimeout(3000);
+    await pg.screenshot({ path: process.env.FOTOS + "/imp-cel-folha.png" });
+  }
+  ok(!erros.length, "sem erros: " + erros.join(" | "));
+});
+await cenario("Impressões: diploma e calendário ajustáveis (23/12/2026)", async () => {
   const Y = new Date().getFullYear();
   const al = (n, nome) => ({ escola: "COLEGIO ALFA", ano: Y, codigo: `26ALFA-${n}`, nome, etapa: "SEPARADO", historico: [], respEmail: "" });
   const { pg, erros, store } = await abrir(
@@ -3932,10 +4063,8 @@ await cenario("Cadastro automático: diploma e calendário ajustáveis (23/12/20
     )
   );
   await ir(pg, "#home");
-  await pg.locator("#tileCadastrar").click();
-  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "📷 Do ensaio até a pasta do aluno" }).click();
-  const ca = pg.locator(".sheet").filter({ hasText: "Quatro passos, na ordem" }).last();
-  const bt = ca.getByRole("button", { name: "Artes para imprimir" });
+  await ir(pg, "#impressoes");
+  const bt = pg.locator("#viewImpressoes").getByRole("button", { name: "Abrir as artes" });
   await bt.waitFor();
   if (process.env.FOTO) await pg.screenshot({ path: process.env.FOTO + "-app.png" });
   const abrirColegio = async () => {

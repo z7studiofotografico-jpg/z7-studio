@@ -1,4 +1,4 @@
-// 🎓 (23/12/2026) Cadastro automático → "Artes para imprimir" (diploma, calendário e quadro da turma): a tela diploma.html aberta dentro do app, com o colégio
+// 🎓 (23/12/2026) Impressões → "Artes para imprimir" (diploma, calendário e quadro da turma): a tela diploma.html aberta dentro do app, com o colégio
 // e a turma do cadastro. O nome do aluno vem do sistema (pelo código da foto) e o modelo escolhido fica FIXADO no
 // colégio para os próximos anos (config/diploma_<id do colégio>), até alguém fixar outro.
 import { el, title, sheet } from "./ui.js";
@@ -37,7 +37,7 @@ export function juntarAlunos(listas) {
   }
   return [...m.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
-async function alunosDaTurma(C, colegio, ano) {
+export async function alunosDaTurma(C, colegio, ano) {
   const { FS, db } = C;
   const [pr, fo, al] = await Promise.all([
     alunosDoColegio(C, "repasse", { nome: colegio.nome, ano }),

@@ -4702,3 +4702,339 @@ button.cad-op {
 .lr-ensinar p:empty {
   display: none;
 }
+/* 🖨️ Impressões: cartões, fila e a janela de montar a folha (23/12/2026) */
+.imp-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 14px 0 28px;
+}
+.imp-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+}
+.imp-card img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+.imp-card b {
+  font-size: 17px;
+}
+.imp-card p {
+  margin: 6px 0 14px;
+  color: var(--muted);
+  flex: 1;
+}
+#viewImpressoes .btn,
+.fa3 .btn {
+  justify-content: center;
+  text-align: center;
+}
+.imp-cab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.imp-cab h3 {
+  margin: 0;
+  font-size: 20px;
+}
+.imp-abas {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.btn.btn-escuro {
+  background: var(--fg);
+  color: var(--bg);
+  border-color: var(--fg);
+}
+.imp-filtro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.imp-filtro input,
+.imp-filtro select,
+.fa3-tam input {
+  font: inherit;
+  font-size: 16px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--fg);
+  width: 100%;
+  min-width: 0;
+}
+.imp-lista {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 4px 16px;
+}
+.imp-linha {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1.1fr) minmax(0, 1.2fr) 110px 304px;
+  gap: 16px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.imp-titulos {
+  border-top: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.imp-titulos .imp-oque {
+  display: flex;
+  justify-content: space-between;
+}
+.imp-foto {
+  width: 52px;
+  height: 66px;
+  border-radius: 6px;
+  background: var(--chip);
+  overflow: hidden;
+}
+.imp-foto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 15%;
+  display: block;
+}
+.imp-quem > * {
+  display: block;
+}
+.imp-quem small {
+  color: var(--muted);
+}
+.imp-quem em {
+  font-style: normal;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--ok);
+}
+.imp-oque > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.imp-oque i {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.imp-prazo small {
+  display: none;
+}
+.imp-prazo.atrasado {
+  color: var(--late);
+  font-weight: 600;
+}
+.imp-acoes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.imp-acoes .btn,
+.imp-filtro .btn {
+  margin: 0;
+  white-space: nowrap;
+}
+.panel.imp-fora {
+  max-width: 640px;
+}
+.imp-fora details .row2 {
+  margin-top: 10px;
+}
+.panel.fa3 {
+  max-width: 1180px;
+}
+.fa3-corpo {
+  display: grid;
+  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.fa3-lado {
+  display: grid;
+  gap: 12px;
+}
+.fa3-dono {
+  margin: 0;
+  font-weight: 600;
+  font-size: 17px;
+}
+.fa3-rot {
+  display: block;
+  margin: 4px 0 8px;
+}
+.fa3-palco {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface);
+}
+.fa3-pag {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 34px;
+}
+.fa3-folha {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  margin: 8px auto;
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+.fa3-folha.fa3-puxa {
+  touch-action: none;
+  cursor: grab;
+}
+.fa3-ajuste {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+.fa3-fraca {
+  color: var(--late);
+}
+.fa3-pe {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 8px;
+}
+.fa3-minis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fa3-minis:empty {
+  display: none;
+}
+.fa3-mini {
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: none;
+  overflow: hidden;
+  cursor: pointer;
+}
+.fa3-mini[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+.fa3-mini canvas {
+  display: block;
+  width: 60px;
+  height: 75px;
+}
+.fa3-tams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+}
+.fa3-tam {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 4px 4px 4px 10px;
+  min-height: 44px;
+  font-size: 14px;
+}
+.fa3-tam.on {
+  border-color: var(--accent);
+}
+.fa3-tam small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.fa3-tam input {
+  text-align: center;
+  padding: 6px;
+  background: var(--bg);
+}
+@media (max-width: 1020px) {
+  .imp-linha {
+    grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .imp-titulos {
+    display: none;
+  }
+  .imp-prazo {
+    grid-column: 2;
+  }
+  .imp-prazo small {
+    display: inline;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .imp-acoes {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 760px) {
+  .imp-cards,
+  .imp-filtro,
+  .fa3-corpo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .imp-card {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    gap: 4px 12px;
+  }
+  .imp-card img {
+    grid-row: 1 / 3;
+    height: 100%;
+    aspect-ratio: auto;
+    margin: 0;
+  }
+  .imp-card p {
+    margin: 0 0 6px;
+  }
+  .imp-card .btn {
+    grid-column: 1 / -1;
+  }
+  .imp-linha {
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 8px 12px;
+  }
+  .imp-oque {
+    grid-column: 1 / -1;
+  }
+  .imp-prazo {
+    grid-column: 1 / -1;
+  }
+  .fa3-corpo {
+    gap: 12px;
+  }
+  .fa3-palco {
+    bottom: 0;
+    top: auto;
+    border-top: 1px solid var(--line);
+    padding-top: 6px;
+  }
+  .fa3-folha {
+    max-height: 34vh;
+  }
+}

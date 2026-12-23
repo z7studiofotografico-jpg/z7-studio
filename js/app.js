@@ -176,6 +176,7 @@ const VIEWS = {
   formaturas: "viewFormaturas",
   becas: "viewBecas",
   produtos: "viewProdutos",
+  impressoes: "viewImpressoes",
   instituicoes: "viewInst",
   colegios: "viewInst",
   "inst-particular": "viewInstTipo",
@@ -199,7 +200,6 @@ let repasseMod = null,
   pagMod = null,
   formMod = null,
   becasMod = null,
-  prodMod = null,
   curView = "home";
 const APROVADORES = (CFG.aprovadores || []).map(e => String(e).toLowerCase());
 const FSv = Object.assign({}, FS, {
@@ -418,6 +418,7 @@ async function route() {
     formaturas: "formaturas",
     becas: "becas",
     produtos: "produtos",
+    impressoes: "impressoes",
     funil: "funil",
     pr: "pr",
     repasse: "pr",
@@ -448,15 +449,14 @@ async function route() {
   if (pagMod && key !== "pagamentos" && key !== "comissoes") pagMod.hide();
   if (formMod && key !== "formaturas") formMod.hide();
   if (becasMod && key !== "becas") becasMod.hide();
-  if (key === "produtos") {
+  // telas que só abrem (sem parar nada ao sair)
+  if (key === "produtos" || key === "impressoes") {
     try {
-      if (!prodMod) {
-        prodMod = await import("./produtos.js");
-        prodMod.init(ctx);
-      }
-      prodMod.show();
+      const m = key === "produtos" ? await import("./produtos.js") : await import("./impressoes.js");
+      m.init(ctx);
+      m.show();
     } catch (e) {
-      telaFalhou($("viewProdutos"), "viewProdutos", e);
+      telaFalhou($(VIEWS[key]), VIEWS[key], e);
     }
   }
   if (key === "formaturas") {

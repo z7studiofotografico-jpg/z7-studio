@@ -70,17 +70,7 @@ export function abrirEnsaio(C) {
           abrir("./fichas-aluguel.js", m => m.enviarFichasAluguel(C, montar))
         )
       );
-      // fica aqui até o card Impressões existir
-      const l2 = el("div");
-      l2.append(
-        el("span", null, "Diploma, calendário e quadro da turma:"),
-        U.mkBtn(
-          "Artes para imprimir",
-          "btn-sm",
-          abrir("./diploma-abrir.js", m => m.abrirDiploma(C))
-        )
-      );
-      pe.append(l1, l2);
+      pe.append(l1);
       p.append(avisos, grade, pe, U.mkBtn("Fechar", "", close));
 
       function aviso(tit, sub, bt, fn) {

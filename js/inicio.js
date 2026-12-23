@@ -39,6 +39,7 @@ export function criarInicio(ctx, Funil) {
       if (g.quem !== restaurado) return;
       if (g.rep && !repCount.at) Object.assign(repCount, g.rep);
       if (g.inst && !instCount.at) instCount = g.inst;
+      if (g.ens && !ensCount.at) ensCount = g.ens;
       if (g.agenda && !agCount.at) {
         agCount.at = g.agenda.at;
         $("tAgenda").textContent = g.agenda.texto;
@@ -53,6 +54,7 @@ export function criarInicio(ctx, Funil) {
       }
     } catch (_) {}
   }
+  let ensCount = { at: 0, n: 0 };
   let fbGuarda = {};
   function guardarFb(nome, texto) {
     fbGuarda = Object.assign({}, fbGuarda, { [nome]: { at: fbCount.at, texto } });
@@ -64,7 +66,7 @@ export function criarInicio(ctx, Funil) {
     const dia = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
     if ($("helloSub")) $("helloSub").textContent = dia.charAt(0).toUpperCase() + dia.slice(1) + (ctx.me ? " · " + first(ctx.me) : "");
     restaurar();
-    const { late, today } = Funil.contagem();
+    const { late, today, abertos } = Funil.contagem();
     $("tVendas").textContent = ctx.isAdmin ? "Abrir" : "Meu desempenho";
     avisoConferir();
     // lista de nomes dos colégios para o cadastro de alunos (a equipe sem Instituições lê dela): o admin atualiza 1x por dia
@@ -93,8 +95,30 @@ export function criarInicio(ctx, Funil) {
           ? !(ctx.isAdmin || ["becas", "rep", "lf", "formaturas", "colegios"].some(m => pode(m)))
           : !pode(t.dataset.mod) || (t.dataset.mod === "produtos" && !(ctx.P && ctx.P.estoqueLigado === "ligado"));
     });
-    $("tFunil").textContent =
-      late + today ? `${late + today} para hoje` + (late ? ` · ${late} atrasado${late > 1 ? "s" : ""}` : "") : "Nada pendente hoje ✓";
+    // (23/12/2026) o card fala dos ensaios: quantos em negociação, quantos marcados e os contatos do dia
+    const pintaFunil = () => {
+      const n = ensCount.n || 0,
+        p = [`${abertos} em negociação`];
+      if (ctx.isAdmin) p.push(`${n} ensaio${n === 1 ? "" : "s"} marcado${n === 1 ? "" : "s"}`);
+      const dia = late + today ? `${late + today} para hoje${late ? ` (${late} atrasado${late > 1 ? "s" : ""})` : ""}` : "";
+      $("tFunil").textContent = [p.join(", "), dia].filter(Boolean).join(" · ");
+    };
+    pintaFunil();
+    if (ctx.isAdmin && Date.now() - ensCount.at > 20 * 60000) {
+      ensCount.at = Date.now();
+      FS.getDocs(query(collection(db, "ensaios"), where("data", ">=", todayStr()), FS.limit(200)))
+        .then(s => {
+          ensCount.n = s.docs
+            .map(d => d.data())
+            .filter(e => e.kind !== "pessoal" && !e.excluido && !["cancelado", "remarcar", "faltou"].includes(e.status)).length;
+          guardar("ens", { ...ensCount });
+          pintaFunil();
+        })
+        .catch(e => avisoErro(e, "contar os ensaios marcados"));
+    }
+    // Impressões: o número da última vez que a fila abriu neste aparelho
+    const fila = Number(localStorage.getItem("z7_impressoes")) || 0;
+    $("tImpressoes").textContent = fila ? `${fila} para imprimir` : "Abrir";
     // (16/12/2026) baixa muitos docs só para contar os atrasados: janela maior corta leituras do Firebase
     if (Date.now() - repCount.at > 20 * 60000) {
       repCount.at = Date.now();
