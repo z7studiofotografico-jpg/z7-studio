@@ -78,3 +78,21 @@ test("Prévia: sugere a foto em pé para o quadro e as outras para os porta-retr
   assert.deepEqual(sugerirSlots([f(1600, 1000), f(1000, 1600), f(1200, 1200)]), [1, 0, 2]);
   assert.deepEqual(sugerirSlots([f(1000, 1500)]), [0, 0, 0]);
 });
+
+test("Ajuda de vendas: kit x foto avulsa e foto pequena têm botão próprio onde se vende kit", () => {
+  for (const k of ["pr", "paspatur", "formatura", "va"]) {
+    const s = situacoesDo(k, {});
+    assert.match(s.find(x => x.k === "comparou").texto, /só a impressão.*ensaio.*beca.*tratamento/, k);
+    assert.ok(
+      s.some(x => x.k === "pequena"),
+      k
+    );
+  }
+  // no ensaio não há kit para comparar
+  assert.deepEqual(
+    situacoesDo("funil", {})
+      .map(x => x.k)
+      .filter(k => ["comparou", "pequena"].includes(k)),
+    ["pequena"]
+  );
+});

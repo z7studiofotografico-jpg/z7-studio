@@ -6014,6 +6014,13 @@ await cenario("Ajuda de vendas (respostas prontas e texto para o Claude sem tele
   await pg.locator("article", { hasText: "Maria" }).first().getByRole("button", { name: "🆘 Ajuda de vendas" }).click();
   const sh = pg.locator(".sheet").last();
   await sh.getByRole("button", { name: "“Está caro”" }).click();
+  await sh.getByRole("button", { name: "Quer foto pequena avulsa" }).click();
+  await sh.getByRole("button", { name: "“A foto avulsa é mais barata”" }).click();
+  ok(
+    /Olá, Rosa! A foto avulsa é só a impressão/.test(await sh.getByLabel("Resposta (ajuste antes de copiar)").inputValue()),
+    "kit x foto avulsa: resposta pronta com o nome de quem recebe"
+  );
+  if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/ajuda-kit-avulsa.png" });
   await sh.getByRole("button", { name: "Prévia" }).click();
   ok(
     /Olá, Rosa!.*Maria/s.test(await sh.getByLabel("Resposta (ajuste antes de copiar)").inputValue()),
@@ -6060,6 +6067,21 @@ await cenario("Ajuda de vendas (respostas prontas e texto para o Claude sem tele
     "PR: aba Caídos mostra o aluno e o motivo"
   );
   ok(!erros.length, "sem erros no console: " + erros.join(" | "));
+  // a representante (o Roberto, no app de verdade) tem o mesmo botão
+  const r = JSON.parse(JSON.stringify(d));
+  Object.assign(r["repasse/aj1"], { resp: "Ana", respEmail: ANA, ano: Y - 1, etapa: "INTERESSADO", fase: "interessados" });
+  const { pg: pgR } = await abrir(ANA, migrar(r));
+  await ir(pgR, "#pr");
+  await pgR.locator("#rChips").getByText("Provável venda").click();
+  await calmo(pgR);
+  await pgR.locator("article", { hasText: "Maria" }).first().getByRole("button", { name: "🆘 Ajuda de vendas" }).click();
+  const shR = pgR.locator(".sheet").last();
+  await shR.getByRole("button", { name: "“A foto avulsa é mais barata”" }).click();
+  ok(
+    /só a impressão/.test(await shR.getByLabel("Resposta (ajuste antes de copiar)").inputValue()),
+    "a representante também tem a resposta do kit"
+  );
+  ok((await shR.getByRole("button", { name: "✏️ Editar respostas" }).count()) === 0, "editar as respostas é só dos administradores");
 });
 await cenario("PR venda única (15/12/2026): os 3 kits juntos, pessoa da equipe e o kit escolhido na janela do aluno", async () => {
   const Y = new Date().getFullYear();
