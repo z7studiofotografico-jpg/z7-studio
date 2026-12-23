@@ -24,14 +24,14 @@ export const TAMANHOS = [
       [2, 150, 100]
     ]
   },
-  // folha 13 dele, medida em 23/12/2026: tira branca de 25,3 mm à esquerda, 8 fotos encostadas na direita
+  // folha 13 dele, medida em 23/12/2026: 8 fotos de 98,7×148; centralizadas, com 12,7 mm de borda branca de cada lado
   {
     id: "porta10x15",
     nome: "Porta-retrato 10×15",
     obs: "sai 9,8×14,8",
     w: 98.66,
     h: 148,
-    esquerda: 25.34,
+    borda: true,
     fileiras: Array(2).fill([4, 98.66, 148])
   },
   { id: "7x10", nome: "7×10", w: 70, h: 100, fileiras: Array(4).fill([4, 100, 70]) },
@@ -60,7 +60,7 @@ function modelo(t) {
   let y = (A3.h - alt) / 2;
   const v = [];
   t.fileiras.forEach(([n, w, h]) => {
-    const x = t.esquerda ?? (A3.w - n * w) / 2;
+    const x = (A3.w - n * w) / 2;
     for (let i = 0; i < n; i++) v.push({ x: x + i * w, y, w, h });
     y += h;
   });
@@ -150,7 +150,7 @@ function sobrasMisturadas(pecas) {
 // folha só de um tamanho que tem borda própria (porta-retrato): fica no lugar do modelo, com a mesma borda branca
 function comBorda(vagas) {
   const t = tamanho(vagas[0].peca.split("#")[0]);
-  if (t.esquerda === undefined || vagas.length > cabeNaFolha(t) || vagas.some(v => !v.peca.startsWith(`${t.id}#`))) return vagas;
+  if (!t.borda || vagas.length > cabeNaFolha(t) || vagas.some(v => !v.peca.startsWith(`${t.id}#`))) return vagas;
   return modelo(t)
     .slice(0, vagas.length)
     .map((v, i) => ({ peca: vagas[i].peca, ...v }));
@@ -207,13 +207,11 @@ export function encaixar(qtds) {
     : [];
   return [...cheias, ...(mod.length < mist.length ? mod : mist), ...rolos].map(f => ({ ...f, nome: lugarDoNome(f) }));
 }
-// onde cabe o nome: embaixo, ou de lado na margem da direita ou da esquerda; folha toda ocupada fica sem (o nome vai no arquivo)
+// onde cabe o nome: embaixo, ou de lado na margem da direita; folha toda ocupada fica sem (o nome vai no arquivo)
 export function lugarDoNome(f) {
   const baixo = Math.max(...f.vagas.map(v => v.y + v.h)),
-    direita = Math.max(...f.vagas.map(v => v.x + v.w)),
-    esquerda = Math.min(...f.vagas.map(v => v.x));
+    direita = Math.max(...f.vagas.map(v => v.x + v.w));
   if (f.h - baixo >= 7) return { x: f.w / 2, y: (baixo + f.h) / 2, larg: 110 };
   if (f.w - direita >= 7) return { x: (direita + f.w) / 2, y: f.h / 2, larg: 110, deLado: true };
-  if (esquerda >= 7) return { x: esquerda / 2, y: f.h / 2, larg: 110, deLado: true };
   return null;
 }
