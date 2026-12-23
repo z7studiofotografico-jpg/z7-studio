@@ -3928,7 +3928,7 @@ await cenario("Cadastro automático: diploma e calendário ajustáveis (23/12/20
   if (process.env.FOTO) {
     await pg.setViewportSize({ width: 1440, height: 900 });
     if (process.env.PNG) await dp.locator("#png").setInputFiles(process.env.PNG);
-    await dp.locator("h1").scrollIntoViewIfNeeded();
+    await dp.locator("#c").scrollIntoViewIfNeeded();
     await pg.waitForTimeout(1200);
     await pg.screenshot({ path: process.env.FOTO + "-tela.png" });
   }
