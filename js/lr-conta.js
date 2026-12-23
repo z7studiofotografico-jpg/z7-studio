@@ -242,6 +242,17 @@ export function corte({ W, H, rostos, corpos = [], parede, fundo }, parte = 1) {
 }
 
 // O Lightroom guarda corte e perspectiva no arquivo ANTES do giro da foto (orientation); a lente acima de 31 mm diminui o efeito.
+// foto inteira, sem corte nem giro: a conta olha a foto toda, mesmo que alguém já tenha cortado antes
+export const SEM_CORTE = {
+  CropConstrainToWarp: 0,
+  PerspectiveVertical: 0,
+  PerspectiveHorizontal: 0,
+  CropLeft: 0,
+  CropTop: 0,
+  CropRight: 1,
+  CropBottom: 1,
+  CropAngle: 0
+};
 export function geometria(d, orientacao, focal) {
   if (!d || d.motivo) return null;
   const [a, b, c, e] = d.cantos;

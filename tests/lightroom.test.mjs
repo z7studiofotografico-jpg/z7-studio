@@ -1,10 +1,10 @@
 // O robô do Lightroom (23/12/2026): as contas de cor, corte, alinhamento e o que ele aprende
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ajusteCor, corte, soNivel, geometria, linhaPedido, aprender } from "../js/lr-conta.js";
+import { ajusteCor, corte, soNivel, geometria, linhaPedido, aprender, SEM_CORTE } from "../js/lr-conta.js";
 import { tracos, lerParede } from "../js/lr-linhas.js";
 import { respostas, tabela, pastasDoLightroom } from "../js/lr-robo.js";
-import { separarFotos, espalhadas, contaDaFoto } from "../js/editar-lightroom.js";
+import { separarFotos, espalhadas, contaDaFoto, corteDeAntes } from "../js/editar-lightroom.js";
 
 const rosto = o => ({ h: 200, cx: 400, cy: 400, olho: 0, ...o });
 
@@ -123,4 +123,11 @@ test("fotos: não edita duas vezes, nem cópia, nem sem original; pedido só com
   ]);
   assert.ok(!("IncrementalTemperature" in contaDaFoto({ Temperature: "5200" }, visto, { pele: true }, {})));
   assert.equal(linhaPedido("a", null, { HasCrop: true, CropLeft: 0.1 }), "a\tHasCrop=true\tCropLeft=0.1");
+});
+
+test("foto que já tinha corte: a conta parte da foto inteira e, sem rosto, o corte de antes volta", () => {
+  assert.equal(linhaPedido("u", SEM_CORTE).includes("CropRight=1\tCropBottom=1"), true);
+  const f = { CropLeft: "0.1", CropTop: "0", CropRight: "0.9", CropBottom: "0.8", CropAngle: "1.5" };
+  assert.deepEqual(corteDeAntes(f), { CropLeft: 0.1, CropTop: 0, CropRight: 0.9, CropBottom: 0.8, CropAngle: 1.5 });
+  assert.deepEqual(corteDeAntes({}), { CropLeft: 0, CropTop: 0, CropRight: 1, CropBottom: 1, CropAngle: 0 });
 });

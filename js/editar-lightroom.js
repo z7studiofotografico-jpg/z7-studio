@@ -5,7 +5,7 @@
 import { el, sheet, field, sel } from "./ui.js";
 import * as U from "./util.js";
 import * as R from "./lr-robo.js";
-import { ajusteCor, corte, geometria, linhaPedido, aprender } from "./lr-conta.js";
+import { ajusteCor, corte, geometria, linhaPedido, aprender, SEM_CORTE } from "./lr-conta.js";
 
 const ESTILO = "Z7 Evento";
 const LOTE = 24;
@@ -50,6 +50,15 @@ export function contaDaFoto(foto, visto, op, aprendido) {
   for (const c of Object.keys(cor)) if (COR.includes(c) ? !op.pele : !op.rosto) delete cor[c];
   return { ...(op.reto ? geometria(corte(visto), foto.orientation, num(foto.focal)) : null), ...cor };
 }
+
+// o corte que a foto já tinha: volta quando o robô não acha como cortar melhor
+export const corteDeAntes = f =>
+  Object.fromEntries(
+    ["CropLeft", "CropTop", "CropRight", "CropBottom", "CropAngle"].map(c => [
+      c,
+      f[c] === undefined || f[c] === "nil" ? SEM_CORTE[c] : num(f[c])
+    ])
+  );
 
 export function abrirEditarLightroom() {
   let vigia = 0;
@@ -315,11 +324,13 @@ export function abrirEditarLightroom() {
           await Promise.all(["app-previa", "app-antes", "app-depois"].map(s => R.limpar(d, s)));
           await R.escrever(d, "app-grupo.txt", ids);
           await R.escrever(d, "app-amostra.txt", amostras.map(f => f.uuid).join("\n") + "\n");
+          if (op.reto) await R.escrever(d, "app-inteira.txt", l.map(f => linhaPedido(f.uuid, SEM_CORTE)).join("\n") + "\n");
           await R.pedir(
             d,
             [
               ["EXPORTAR", "app-amostra.txt", "app-antes", 900, 85],
               ["ESTILO", "app-grupo.txt", ESTILO],
+              ...(op.reto ? [["AJUSTAR", "app-inteira.txt", "Robo Z7"]] : []),
               ["LISTAR", "app-lista.tsv", pasta.value],
               ["EXPORTAR", "app-grupo.txt", "app-previa", 1400, 88]
             ],
@@ -332,6 +343,7 @@ export function abrirEditarLightroom() {
           for (const f of l) {
             const arq = previas.get(f.uuid);
             if (arq) feitas[f.uuid] = contaDaFoto(agora.get(f.uuid) || f, await olharFoto(arq), op, aprendido);
+            if (arq && op.reto && !("CropLeft" in feitas[f.uuid])) Object.assign(feitas[f.uuid], corteDeAntes(f));
             aoAndar(0.7 + (0.25 * ++i) / l.length);
           }
           const ks = Object.keys(feitas);
