@@ -4829,7 +4829,9 @@ button.cad-op {
 }
 .imp-filtro {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
   gap: 8px;
   margin-bottom: 12px;
 }
@@ -5073,6 +5075,7 @@ button.cad-op {
   .imp-filtro,
   .fa3-corpo {
     grid-template-columns: minmax(0, 1fr);
+    grid-auto-flow: row;
   }
   .imp-card {
     display: grid;

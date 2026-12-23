@@ -4080,6 +4080,30 @@ await cenario("Impressões: a fila vem do que foi vendido, cliente de fora, folh
   const st = await store();
   ok(st["repasse/im2"].etapa === "ENTREGUE" && st["repasse/im2"].entregueEm, "a venda também fica entregue");
   ok(Object.keys(st["privado/impressoes"].itens).length === 3, "a fila guarda só o que mudou, num documento");
+  // em lote: o que está na lista fica entregue; no aluguel só a fila muda, e dá para voltar
+  const aba = n => pg.locator("#impAbas").getByRole("tab", { name: n });
+  await aba(/Para imprimir/).click();
+  await da(`${A}-ALFA-005`).getByRole("button", { name: "Já imprimi" }).click();
+  await da(`${A}-ALFA-003`).getByRole("button", { name: "Já imprimi" }).click();
+  await aba("Impresso 2").click();
+  if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/imp-impresso.png", fullPage: true });
+  await pg.getByRole("button", { name: "Marcar estes como entregues" }).click();
+  const conf = pg.locator(".sheet").last();
+  ok(/Marcar 2 como entregues/.test(await conf.innerText()) && /muda só esta fila/.test(await conf.innerText()), "pergunta antes, e diz o que muda: " + (await conf.innerText()).replace(/\s+/g, " "));
+  if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/imp-lote.png" });
+  await conf.getByRole("button", { name: "Sim" }).click();
+  await aba("Entregue 3").click();
+  const s2 = await store();
+  ok(s2["formaturaAlunos/im3"].etapa === "ENTREGUE" && s2["formaturaAlunos/im3"].entregueEm, "a venda do lote também fica entregue");
+  ok(s2["alugueis/im5"].status === "Produtos em produção" && !s2["alugueis/im5"].entregueEm, "o aluguel da beca não muda");
+  ok((await da(`${A}-ALFA-003`).getByRole("button", { name: "Voltar para impresso" }).count()) === 0, "a venda entregue não volta por aqui");
+  await da(`${A}-ALFA-005`).getByRole("button", { name: "Voltar para impresso" }).click();
+  await aba("Impresso 1").waitFor();
+  // direto de "Para imprimir"
+  await aba(/Para imprimir/).click();
+  await da(`001-IMP-${A}`).getByRole("button", { name: "Já entreguei" }).click();
+  await pg.locator(".sheet").last().getByRole("button", { name: "Sim" }).click();
+  await aba("Entregue 3").waitFor();
   const faltam = (await pg.locator("#impAbas").getByRole("tab", { name: /Para imprimir/ }).innerText()).match(/\d+$/)[0];
   await ir(pg, "#home");
   ok((await pg.textContent("#tImpressoes")) === faltam + " para imprimir", "o Início mostra quantos faltam: " + faltam);
