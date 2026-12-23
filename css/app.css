@@ -3783,6 +3783,9 @@ button.cad-op {
   font-weight: 600;
 }
 /* 📷 Do ensaio até a pasta do aluno (23/12/2026) */
+.panel.ens {
+  max-width: 1040px;
+}
 .ens-aviso {
   display: flex;
   align-items: center;

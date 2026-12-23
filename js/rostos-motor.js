@@ -180,6 +180,9 @@ export async function abrirImagem(file, lado = 1600) {
 export async function rostosDaFoto(file, { minLado = 56 } = {}) {
   const c = await abrirImagem(file);
   const rs = (await acharRostos(c)).filter(r => Math.min(r.w, r.h) >= minLado);
-  for (const r of rs) r.emb = await impressao(c, r);
+  for (const r of rs) {
+    r.emb = await impressao(c, r);
+    r.box = { x: r.x, y: r.y, w: r.w, h: r.h }; // (23/12/2026) quem separa e confere lê a caixa por aqui
+  }
   return { canvas: c, rostos: rs };
 }

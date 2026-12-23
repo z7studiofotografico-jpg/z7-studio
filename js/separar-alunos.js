@@ -6,7 +6,8 @@ import { el, title, sheet, field, sel } from "./ui.js";
 import * as U from "./util.js";
 import { lerColegios } from "./leitura-unica.js";
 import { acharPapel, fotoDaFicha, idFicha } from "./fichas.js";
-import { rostosDaFoto, abrirImagem } from "./rostos-motor.js";
+import { escolher } from "./confirmar.js";
+import { rostosDaFoto, abrirImagem, carregar } from "./rostos-motor.js";
 import { montarAlunos } from "./rostos-separar.js";
 import { separarPorFicha, chavePasta, guardarPasta, arquivoDaPasta, natural } from "./fichas-separar.js";
 
@@ -100,18 +101,43 @@ const paraMini = (canvas, lado, q = 0.7, corte) => {
   c.getContext("2d").drawImage(canvas, x, y, w, h, 0, 0, c.width, c.height);
   return c;
 };
+// o reconhecimento de rosto baixa um arquivo da internet: se não abrir, a pessoa decide (separar só pela ficha erra mais)
+async function motorPronto(diz) {
+  for (;;) {
+    diz("Abrindo o reconhecimento de rosto…");
+    try {
+      await carregar();
+      return true;
+    } catch (e) {
+      console.warn("[Z7] rosto", e);
+    }
+    diz("");
+    const r = await escolher(
+      "O reconhecimento de rosto não abriu",
+      "Confira a internet e tente de novo. Só pela ficha, um aluno sem ficha fica junto com o anterior.",
+      [
+        { txt: "Tentar de novo", v: "de novo", cls: "btn-primary" },
+        { txt: "Separar só pela ficha", v: "ficha" },
+        { txt: "Cancelar", v: null }
+      ]
+    );
+    if (r !== "de novo") return r === "ficha" ? false : null;
+  }
+}
 // lê uma foto: tem ficha? que rostos tem? e uma miniatura
-async function lerFoto(f) {
+async function lerFoto(f, comRosto) {
   const out = { nome: f.nome, papel: false, rostos: [], mini: "" };
   if (!IMG.test(f.nome)) return out;
   const file = await f.h.getFile();
   let canvas;
   try {
-    const r = await rostosDaFoto(file);
-    canvas = r.canvas;
-    out.rostos = r.rostos.map(x => ({ emb: x.emb, box: x.box }));
+    if (comRosto) {
+      const r = await rostosDaFoto(file);
+      canvas = r.canvas;
+      out.rostos = r.rostos.map(x => ({ emb: x.emb, box: x.box }));
+    } else canvas = await abrirImagem(file);
   } catch (e) {
-    out.semMotor = true;
+    console.warn("[Z7] rosto", e);
     canvas = await abrirImagem(file).catch(() => null);
     if (!canvas) return out;
   }
@@ -281,12 +307,14 @@ export function abrirSepararAlunos(C, aoGuardar) {
         rodando = true;
         bIr.disabled = bPasta.disabled = true;
         try {
+          const comRosto = await motorPronto(t => (prog.textContent = t));
+          if (comRosto === null) return;
           arqs.sort((x, y) => natural(x.nome, y.nome));
           const fotos = [];
           for (const f of arqs) {
             if (parar) return;
             prog.textContent = `Lendo as fotos: ${fotos.length + 1} de ${arqs.length}`;
-            fotos.push(await lerFoto(f));
+            fotos.push(await lerFoto(f, comRosto));
           }
           const { grupos, sobras } = juntarAlunos(fotos);
           if (!grupos.length) return (prog.textContent = "Não achei nenhum aluno nessas fotos. Confira se escolheu a pasta certa.");

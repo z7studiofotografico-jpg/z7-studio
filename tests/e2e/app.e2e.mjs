@@ -12,6 +12,7 @@ const tipos = {
   ".html": "text/html",
   ".css": "text/css",
   ".png": "image/png",
+  ".svg": "image/svg+xml",
   ".json": "application/json",
   ".webmanifest": "application/manifest+json"
 };
@@ -7471,7 +7472,8 @@ await cenario("📂 Separar os alunos: nomes, pastas e aluno que faltou (23/12/2
   await sp.getByText("Fotos soltas nesta pasta · 5 fotos").waitFor();
   if (process.env.FOTOS) await sp.locator(".panel").screenshot({ path: process.env.FOTOS + "/separar.png" });
   await sp.locator(".actions").getByRole("button", { name: "Separar" }).click();
-  // (o motor de rosto não baixa aqui: separa pela ficha) os nomes, um aluno por vez
+  // (o motor de rosto não baixa aqui: o app avisa e separa pela ficha) os nomes, um aluno por vez
+  await pg.getByRole("button", { name: "Separar só pela ficha" }).click();
   const cf = pg.locator(".sheet").filter({ hasText: "Qual é o nome deste aluno?" });
   await cf.getByText("Aluno 1 de 2, 3 fotos").waitFor({ timeout: 60000 });
   ok(true, "acha as 2 fichas e separa 2 alunos");
