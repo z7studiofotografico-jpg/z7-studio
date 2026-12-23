@@ -3959,6 +3959,13 @@ await cenario("Cadastro automático: diploma e calendário ajustáveis (23/12/20
   ok((await alfa()) !== semNome, "marcando a caixinha, o nome entra embaixo da foto");
   await dp.locator('[data-m="turmaFormatura"]').click();
   ok(await dp.locator("#nomes").isChecked(), "trocar o modelo não desmarca o nome do aluno");
+  await pg.waitForTimeout(800);
+  const comEmpresa = await alfa();
+  ok(await dp.locator("#empresa").isChecked(), "os dados da empresa começam no quadro");
+  await dp.locator("#empresa").uncheck();
+  await pg.waitForTimeout(800);
+  ok((await alfa()) !== comEmpresa, "um clique tira os dados da empresa");
+  await dp.locator("#empresa").check();
   ok(await dp.locator('[data-m="turmaFormatura"] img').evaluate(i => i.complete && i.naturalWidth === 300), "cada modelo mostra a miniatura");
   await dp.locator("#tam").selectOption("50x60");
   const [q] = await Promise.all([pg.waitForEvent("download"), dp.locator("#baixar").click()]);

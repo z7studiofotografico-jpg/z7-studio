@@ -222,28 +222,30 @@ const turma = (modelo, o) =>
     fTxt: "Montserrat",
     ...o
   });
-// [modelo, nome no botão, fundo, moldura, letreiro, fundo escuro?, cor, letra do título]
+// [modelo, nome no botão, estilo, fundo, lugar dos textos, moldura da foto, letreiro, fundo escuro?, cor, segunda cor, letra do título,
+//  letra de "Formandos", ajustes]
+// prettier-ignore
 export const QUADROS = [
-  ["turmaNoite", "Noite de gala", "noite", "ouro", "ouro", true, "#1f3a78", "Cinzel"],
-  ["turmaFormatura", "Salão de formatura", "formatura", "ouro", "prata", true, "#1f5fae", "Poiret One"],
-  ["turmaVeludo", "Cortina de teatro", "veludo", "ouro", "ouro", true, "#8a1420", "Playfair Display"],
-  ["turmaPretoOuro", "Preto e ouro", "pretoOuro", "ouro", "ouro", true, "#3a3a40", "Poiret One"],
-  ["turmaEstrelas", "Céu estrelado", "estrelas", "fina", "branco", true, "#27408f", "Great Vibes"],
-  ["turmaCidade", "Cidade à noite", "cidade", "fina", "branco", true, "#2c2f6e", "Montserrat"],
-  ["turmaBiblioteca", "Biblioteca", "biblioteca", "ouro", "ouro", true, "#5a2f1a", "Cinzel"],
-  ["turmaFesta", "Festa", "festa", "redonda", "branco", true, "#1f6fc0", "Baloo 2"],
-  ["turmaClaro", "Claro", "claro", "branca", "cor", false, "#2f6a37", "Playfair Display"],
-  ["turmaCetim", "Cetim com dourado", "cetim", "fina", "contorno", false, "#33517a", "Cinzel"],
-  ["turmaFaixas", "Faixas e dourado", "faixas", "branca", "contorno", false, "#1f5fae", "Playfair Display"],
-  ["turmaMarmore", "Mármore", "marmore", "ouro", "contorno", false, "#3b4654", "Cinzel"],
-  ["turmaOndas", "Ondas", "ondas", "redonda", "contorno", false, "#0f7f86", "Gelasio"],
-  ["turmaModerno", "Moderno", "moderno", "cor", "contorno", false, "#1d3566", "Montserrat"],
-  ["turmaPergaminho", "Pergaminho", "pergaminho", "arco", "cor", false, "#6b4226", "Cinzel"],
-  ["turmaFloral", "Flores", "floral", "circulo", "contorno", false, "#c04477", "Great Vibes"],
-  ["turmaAquarela", "Aquarela", "aquarela", "polaroid", "cor", false, "#5a6fc0", "Great Vibes"],
-  ["turmaLousa", "Quadro-negro", "lousa", "polaroid", "branco", true, "#2f6a4a", "Baloo 2"],
-  ["turmaInfantil", "Infantil", "infantil", "cores", "contorno", false, "#2b8fd0", "Baloo 2"],
-  ["turmaEspaco", "Espaço", "espaco", "circulo", "branco", true, "#3b4fb8", "Baloo 2"]
+  ["turmaNoite", "Noite de gala", "Clássico", "noite", "topo", "ouro", "ouro", true, "#1f3a78", "#c99a3a", "Cinzel", "Great Vibes", {}],
+  ["turmaFormatura", "Salão de formatura", "Clássico", "formatura", "topo", "ouro", "prata", true, "#1f5fae", "#c99a3a", "Cinzel", "Great Vibes", {}],
+  ["turmaMarfim", "Marfim e filete dourado", "Clássico", "marfim", "topo", "canaleta", "cor", false, "#6d2433", "#b08a3c", "Cormorant Garamond", "Cormorant Garamond", { borda: 105, recuo: 200 }],
+  ["turmaEntalhada", "Moldura entalhada", "Clássico", "entalhada", "topo", "ouro", "ouro", true, "#17503f", "#c99a3a", "Cinzel", "Great Vibes", { borda: 110 }],
+  ["turmaGaleria", "Galeria", "Minimalista", "galeria", "lado", "nada", "cor", false, "#26323d", "#8a8f94", "Jost", "Jost", { vao: 0.16 }],
+  ["turmaAno", "O ano em destaque", "Minimalista", "ano", "base", "nada", "cor", false, "#33475b", "#8a8f94", "Jost", "Jost", { vao: 0.06 }],
+  ["turmaFosco", "Preto fosco", "Minimalista", "fosco", "esq", "nada", "claro", true, "#2b3a4a", "#c9ccd0", "Jost", "Jost", { vao: 0.14 }],
+  ["turmaPapel", "Papel em camadas", "Relevo 3D", "papel", "topo", "papel", "cor", false, "#14748c", "#d9a441", "Montserrat", "Montserrat", { borda: 250 }],
+  ["turmaMadeira", "Madeira entalhada", "Relevo 3D", "madeira", "topo", "nicho", "entalhe", false, "#7a4524", "#c99a3a", "Playfair Display", "Playfair Display", { vao: 0.14 }],
+  ["turmaGesso", "Gesso em relevo", "Relevo 3D", "gesso", "topo", "gesso", "relevo", false, "#5d6b7c", "#b08a3c", "Cinzel", "Cinzel", { vao: 0.17, recuo: 900, borda: 45 }],
+  ["turmaManchas", "Manchas orgânicas", "Abstrato", "manchas", "esq", "branca", "cor", false, "#1d6f78", "#e0a13a", "DM Serif Display", "DM Serif Display", {}],
+  ["turmaCurvas", "Curvas em movimento", "Abstrato", "curvas", "lado", "nada", "claro", false, "#4a2a78", "#f0a35c", "Jost", "Jost", { vao: 0.08 }],
+  ["turmaPincel", "Pinceladas e ouro", "Abstrato", "pincel", "base", "branca", "contorno", false, "#1f4f8f", "#c79a3c", "DM Serif Display", "DM Serif Display", {}],
+  ["turmaConcreto", "Concreto e cobre", "Industrial", "concreto", "esq", "metal", "cor", false, "#2f3336", "#b5653a", "Oswald", "Oswald", { vao: 0.13 }],
+  ["turmaGrafite", "Malha de grafite", "Industrial", "grafite", "lado", "metal", "cobre", true, "#3b4a57", "#b5653a", "Oswald", "Oswald", { vao: 0.13 }],
+  ["turmaAco", "Chapa de aço", "Industrial", "aco", "topo", "metal", "branco", true, "#41505e", "#b5653a", "Saira Stencil One", "Saira Stencil One", { vao: 0.13, borda: 20 }],
+  ["turmaArcos", "Arcos de terra", "Escandinavo", "arcos", "lado", "arco", "cor", false, "#b9694a", "#e2b978", "Fraunces", "Fraunces", { vao: 0.1 }],
+  ["turmaFolhas", "Ramos suaves", "Escandinavo", "folhas", "topo", "redonda", "cor", false, "#6b7f62", "#c9a67a", "Fraunces", "Fraunces", { recuo: 500 }],
+  ["turmaAzulejo", "Azulejo e cartaz", "Eclético", "azulejo", "lado", "cor", "claro", false, "#1c4e6b", "#e39a3b", "Abril Fatface", "Abril Fatface", { vao: 0.12 }],
+  ["turmaBlocos", "Blocos de montar", "Eclético", "blocos", "base", "redonda", "cor", false, "#1f77b8", "#f6b52e", "Baloo 2", "Baloo 2", { recuo: 690 }]
 ];
 const mistura = (c, k, t) =>
   "#" +
@@ -254,20 +256,23 @@ const mistura = (c, k, t) =>
         .padStart(2, "0")
     )
     .join("");
-for (const [modelo, , cena, mold, tit, escuro, cor, fTit] of QUADROS)
+for (const [modelo, , , cena, lay, mold, tit, escuro, cor, ouro, fTit, fNome, mais] of QUADROS)
   turma(modelo, {
     cena,
+    lay,
     mold,
     tit,
     escuro,
     cor,
+    ouro,
     fTit,
+    fNome,
+    fTxt: { Jost: "Jost", Oswald: "Oswald", Fraunces: "Fraunces", "Baloo 2": "Baloo 2" }[fTit] || "Montserrat",
     letra: mistura(cor, 0, 0.42),
     fundo: escuro ? mistura(cor, 0, 0.85) : mistura(cor, 255, 0.95),
     detalhe: mistura(cor, 255, 0.55),
-    ouro: escuro ? "#c99a3a" : "#b08a3c",
-    fTxt: fTit === "Baloo 2" ? "Baloo 2" : "Montserrat",
-    fNome: fTit === "Baloo 2" ? "Baloo 2" : "Great Vibes"
+    empresa: true, // telefone, rede social, site e logo do estúdio: um clique tira tudo
+    ...mais
   });
 export const ehTurma = m => /^turma/.test(m);
 export const ehCal = m => m == "calendario" || /^cal[A-Z]/.test(m);

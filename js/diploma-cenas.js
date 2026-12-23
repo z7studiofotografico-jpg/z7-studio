@@ -80,16 +80,6 @@ function desfocada(W, H, z, desfoque, fn) {
   k.drawImage(c, 0, 0);
   g.drawImage(d, 0, 0, W, H);
 }
-function estrela(x, y, r, c, pontas = 5, dentro = 0.45) {
-  g.fillStyle = c;
-  g.beginPath();
-  for (let i = 0; i < pontas * 2; i++) {
-    const a = -Math.PI / 2 + (i * Math.PI) / pontas,
-      t = i % 2 ? r * dentro : r;
-    g.lineTo(x + t * Math.cos(a), y + t * Math.sin(a));
-  }
-  g.fill();
-}
 // o capelo (chapéu de formatura), visto de frente
 function capelo(x, y, z, giro, c, borla = s.ouro) {
   g.save();
@@ -136,44 +126,58 @@ function lustre(x, y, z) {
     }
   }
 }
-function pregas(x0, x1, y0, y1, n, forte = 1) {
-  const l = (x1 - x0) / n;
-  for (let i = 0; i < n; i++) {
-    const x = x0 + i * l;
-    g.fillStyle = linear(x, 0, x + l, 0, escuro(0.72 * forte), escuro(0.1), clara(0.12), escuro(0.25), escuro(0.72 * forte));
-    g.fillRect(x, y0, l + 1.5, y1 - y0);
+// sombra que acompanha a escala da saída (sem argumentos, desliga)
+function sombra(c = "#00000000", b = 0, y = 0, x = 0) {
+  const k = g.getTransform().a;
+  g.shadowColor = c;
+  g.shadowBlur = b * k;
+  g.shadowOffsetX = x * k;
+  g.shadowOffsetY = y * k;
+}
+function quadro(W, H, d, c, w) {
+  g.strokeStyle = c;
+  g.lineWidth = w;
+  g.strokeRect(d, d, W - 2 * d, H - 2 * d);
+}
+const cantos = (W, H, d) => [
+  [d, d, 1, 1],
+  [W - d, d, -1, 1],
+  [d, H - d, 1, -1],
+  [W - d, H - d, -1, -1]
+];
+export const cobreadoDe = q => ["#6e3418", "#d98a5b", "#f6c7a2", "#b5653a", "#7a3b1c"].forEach((c, i) => q.addColorStop(i / 4, c));
+function cobreado(x0, y0, x1, y1) {
+  const q = g.createLinearGradient(x0, y0, x1, y1);
+  cobreadoDe(q);
+  return q;
+}
+// a textura do material: um grão fino repetido (papel, gesso, cimento)
+function grao(W, H, a) {
+  const c = document.createElement("canvas"),
+    n = 220;
+  c.width = c.height = n;
+  const k = c.getContext("2d"),
+    d = k.createImageData(n, n);
+  for (let i = 0; i < d.data.length; i += 4) {
+    const v = sorte() * 255;
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
+    d.data[i + 3] = 255;
   }
-}
-function flor(x, y, r, c, giro) {
+  k.putImageData(d, 0, 0);
   g.save();
-  g.translate(x, y);
-  g.rotate(giro);
-  for (const [n, z, t] of [
-    [6, 1, 0.25],
-    [6, 0.72, 0],
-    [5, 0.45, -0.15]
-  ])
-    for (let i = 0; i < n; i++) {
-      g.save();
-      g.rotate((i * 2 * Math.PI) / n + z * 2);
-      g.fillStyle = radial(0, -r * z * 0.2, r * z, mix(c, PRETO, 0.18), t > 0 ? mix(c, BRANCO, 0.55) : mix(c, BRANCO, 0.3));
-      g.globalAlpha = 0.9;
-      g.beginPath();
-      g.ellipse(0, -r * z * 0.5, r * z * 0.36, r * z * 0.52, 0, 0, 7);
-      g.fill();
-      g.restore();
-    }
-  bola(0, 0, r * 0.14, s.ouro);
+  g.globalAlpha = a;
+  g.globalCompositeOperation = "overlay";
+  g.fillStyle = g.createPattern(c, "repeat");
+  g.scale(3, 3);
+  g.fillRect(0, 0, W / 3, H / 3);
+  g.globalAlpha = a * 0.8;
+  g.scale(4, 4);
+  g.fillRect(0, 0, W / 12, H / 12);
   g.restore();
 }
-function folha(x, y, r, giro, c) {
-  g.save();
-  g.translate(x, y);
-  g.rotate(giro);
-  g.scale(r / 100, r / 100);
-  forma("M0 0Q34 -50 0 -120Q-34 -50 0 0Z", c);
-  risca("M0 0L0 -108", mix(c, BRANCO, 0.4), 2);
-  g.restore();
+function junta(x0, y0, x1, y1) {
+  risca(`M${x0} ${y0}L${x1} ${y1}`, "#6f7171", 7);
+  risca(`M${x0 + 6} ${y0 + 6}L${x1 + 6} ${y1 + 6}`, "#ffffff55", 4);
 }
 
 export const CENAS = {
@@ -243,512 +247,533 @@ export const CENAS = {
     brilhos(W, H * 0.5, 70, 40);
     tudo(W, H, linear(0, 0, 0, H, "#00000040", "#00000010", "#00000085"));
   },
-  claro(W, H) {
-    tudo(W, H, s.fundo);
-    const f = H * 0.022;
-    g.fillStyle = s.cor;
-    g.fillRect(0, 0, W, f);
-    g.fillRect(0, H - f, W, f);
-    g.fillStyle = s.ouro;
-    g.fillRect(0, f + 8, W, 7);
-    g.fillRect(0, H - f - 15, W, 7);
-  },
-  infantil(W, H) {
-    tudo(W, H, linear(0, 0, 0, H, clara(0.45), s.fundo));
-    for (let i = 0; i < 70; i++)
-      bola(sorte() * W, sorte() * H, 8 + sorte() * 22, ["#e2574c", "#f7b52c", "#5aa83a", "#2b8fd0", BRANCO][i % 5], 0.55);
-  },
-  // cortina de teatro fechada, com o bandô em cima e o palco iluminado
-  veludo(W, H) {
-    pregas(0, W, 0, H, Math.round(W / 118));
-    tudo(W, H, radial(W / 2, H * 0.42, W * 0.7, "#ffffff2e", "#00000000", "#000000a8"));
-    const n = 7,
-      l = W / n,
-      a = H * 0.03;
-    for (let i = 0; i < n; i++) {
-      const x = i * l;
-      forma(
-        `M${x} 0H${x + l}V${a * 0.5}Q${x + l / 2} ${a * 2.1} ${x} ${a * 0.5}Z`,
-        linear(x, 0, x + l, 0, escuro(0.6), clara(0.1), escuro(0.6))
-      );
-      risca(`M${x} ${a * 0.5}Q${x + l / 2} ${a * 2.1} ${x + l} ${a * 0.5}`, dourado(x, 0, x + l, 0), 16);
-    }
-    g.fillStyle = linear(0, H * 0.86, 0, H, "#6a3c1c", "#2a160a");
-    g.fillRect(0, H * 0.865, W, H * 0.135);
-    for (let i = 1; i < 6; i++) risca(`M0 ${H * (0.865 + i * i * 0.0048)}H${W}`, "#1c0e0670", 4);
-    luz(W / 2, H * 0.92, W * 0.42, "#ffdf9a55");
-  },
-  estrelas(W, H) {
-    tudo(W, H, linear(0, 0, W * 0.3, H, escuro(0.82), escuro(0.5), mix(clara(0.1), "#7a3fa8", 0.35), escuro(0.6)));
-    for (let i = 0; i < 9; i++) luz(sorte() * W, sorte() * H, W * (0.1 + sorte() * 0.16), mix(clara(0.35), "#b06ad8", sorte()) + "38");
-    for (let i = 0; i < 620; i++)
-      bola(sorte() * W, sorte() * H, 1 + Math.pow(sorte(), 4) * 9, mix(BRANCO, "#ffe7a6", sorte()), 0.35 + sorte() * 0.65);
-    for (let i = 0; i < 16; i++) estrela(sorte() * W, sorte() * H, 18 + sorte() * 26, "#fff8dcd0", 4, 0.12);
-    for (const [x, y] of [
-      [0.12, 0.09],
-      [0.86, 0.2],
-      [0.72, 0.045]
-    ]) {
-      g.fillStyle = linear(W * x, H * y, W * (x + 0.09), H * (y - 0.05), "#ffffffee", "#ffffff00");
-      g.beginPath();
-      g.moveTo(W * x, H * y);
-      g.lineTo(W * (x + 0.09), H * (y - 0.05));
-      g.lineTo(W * x + 7, H * y + 9);
-      g.fill();
-    }
-  },
-  pretoOuro(W, H) {
-    tudo(W, H, radial(W / 2, H / 2, W * 0.7, "#2a2a2e", "#111113", "#050506"));
-    const o = dourado(0, 0, W, H),
-      e = Math.min(W, H) * 0.009;
-    g.strokeStyle = o;
-    for (const [d, w] of [
-      [e, 10],
-      [e * 1.7, 4]
-    ]) {
-      g.lineWidth = w;
-      g.strokeRect(d, d, W - 2 * d, H - 2 * d);
-    }
-    // leques nos cantos de cima (embaixo ficam os textos)
-    const r = Math.min(W, H) * 0.17;
-    for (const [x, y, a] of [
-      [0, 0, 0],
-      [W, 0, 1]
-    ]) {
+  // CLÁSSICO · papel marfim com passe-partout e filetes dourados
+  marfim(W, H) {
+    const u = Math.min(W, H) / 2480;
+    tudo(W, H, radial(W / 2, H / 2, W * 0.72, "#f7f0e0", "#efe5cf", "#dfd0b1"));
+    grao(W, H, 0.05);
+    const o = dourado(0, 0, W, H);
+    sombra("#5a40205a", 34, 10);
+    g.fillStyle = "#fbf7ec";
+    g.fillRect(96 * u, 96 * u, W - 192 * u, H - 192 * u);
+    sombra();
+    quadro(W, H, 60 * u, o, 9 * u);
+    quadro(W, H, 116 * u, s.cor, 5 * u);
+    quadro(W, H, 132 * u, o, 3 * u);
+    for (const [x, y, a, b] of cantos(W, H, 116 * u)) {
       g.save();
       g.translate(x, y);
-      g.rotate((a * Math.PI) / 2);
-      g.globalAlpha = 0.9;
-      forma(`M0 0H${r}A${r} ${r} 0 0 1 0 ${r}Z`, "#0b0b0d");
-      for (let k = 1; k <= 4; k++) risca(`M${(r * k) / 4} 0A${(r * k) / 4} ${(r * k) / 4} 0 0 1 0 ${(r * k) / 4}`, o, k === 4 ? 9 : 4);
-      for (let k = 0; k <= 8; k++)
-        risca(
-          `M${(r / 4) * Math.cos((k * Math.PI) / 16)} ${(r / 4) * Math.sin((k * Math.PI) / 16)}L${r * Math.cos((k * Math.PI) / 16)} ${r * Math.sin((k * Math.PI) / 16)}`,
-          o,
-          3
-        );
+      g.scale(a * u * 0.95, b * u * 0.95);
+      forma("M-8 -8H128V40H40V128H-8Z", "#fbf7ec");
+      for (const d of [
+        "M0 128C0 44 44 0 128 0",
+        "M18 118C20 66 66 20 118 18C90 34 96 64 66 66C64 96 34 90 18 118Z",
+        "M128 0C152 0 156 32 132 32C116 32 118 14 130 16",
+        "M0 128C0 152 32 156 32 132C32 116 14 118 16 130"
+      ])
+        risca(d, s.cor, 4.5);
+      bola(30, 30, 9, s.ouro);
       g.restore();
     }
-    g.globalAlpha = 1;
-    brilhos(W, H, 90, 18);
   },
-  marmore(W, H) {
-    tudo(W, H, linear(0, 0, W, H, "#fdfdfc", "#eef0f1", "#fafafa", "#e6e9ec"));
-    desfocada(W, H, 3, 3, () => {
-      for (let i = 0; i < 26; i++) {
-        let x = sorte() * W * 1.2 - W * 0.1,
-          y = -80;
+  // CLÁSSICO · moldura dourada entalhada com tecido adamascado dentro
+  entalhada(W, H) {
+    const u = Math.min(W, H) / 2480,
+      b = 128 * u;
+    tudo(W, H, radial(W / 2, H / 2, W * 0.7, escuro(0.18), escuro(0.5), escuro(0.72)));
+    // adamascado: o mesmo ramo repetido, tom sobre tom
+    const p = 330 * u;
+    for (let y = 0, l = 0; y < H + p; y += p * 0.62, l++)
+      for (let x = l % 2 ? 0 : p / 2; x < W + p; x += p) {
+        g.save();
+        g.translate(x, y);
+        g.scale(p / 330, p / 330);
+        g.globalAlpha = 0.16;
+        for (const e of [1, -1]) {
+          g.scale(e, 1);
+          forma("M0 -120C40 -90 46 -50 14 -22C60 -40 96 -10 84 34C74 8 46 4 30 22C46 40 40 70 0 104Z", clara(0.28));
+          g.scale(e, 1);
+        }
+        g.restore();
+      }
+    g.globalAlpha = 1;
+    // o perfil da moldura: faixas de luz e sombra, frisos e contas
+    const faixa = (d, e, claro) => {
+      g.strokeStyle = claro ? dourado(0, 0, W, H) : mix(s.ouro, "#3a2408", 0.55);
+      g.lineWidth = e;
+      g.strokeRect(d + e / 2, d + e / 2, W - 2 * d - e, H - 2 * d - e);
+    };
+    sombra("#000000cc", 60, 16);
+    faixa(0, b, true);
+    sombra();
+    faixa(b * 0.1, b * 0.06, false);
+    faixa(b * 0.2, b * 0.5, true);
+    faixa(b * 0.7, b * 0.05, false);
+    faixa(b * 0.92, b * 0.08, false);
+    const conta = (x, y, i, giro) => {
+      g.save();
+      g.translate(x, y);
+      g.rotate(giro);
+      g.scale(b / 128, b / 128);
+      forma("M-42 18C-30 -22 30 -22 42 18C22 4 8 8 0 26C-8 8 -22 4 -42 18Z", i % 2 ? "#6b450f" : "#8a5c17");
+      forma("M-36 12C-24 -20 24 -20 36 12C18 -2 6 2 0 18C-6 2 -18 -2 -36 12Z", dourado(-36, -20, 36, 20));
+      g.restore();
+    };
+    const lado = (n, f) => Array.from({ length: n }, (_, i) => f((i + 0.5) / n, i)),
+      nx = Math.round((W - 2 * b) / (96 * u)),
+      ny = Math.round((H - 2 * b) / (96 * u));
+    lado(nx, (t, i) => {
+      conta(b + t * (W - 2 * b), b * 0.45, i, 0);
+      conta(b + t * (W - 2 * b), H - b * 0.45, i, Math.PI);
+    });
+    lado(ny, (t, i) => {
+      conta(b * 0.45, b + t * (H - 2 * b), i, -Math.PI / 2);
+      conta(W - b * 0.45, b + t * (H - 2 * b), i, Math.PI / 2);
+    });
+    for (const [x, y, a, c] of cantos(W, H, 0)) {
+      g.save();
+      g.translate(x, y);
+      g.scale(a * 1.5 * u, c * 1.5 * u);
+      sombra("#000000aa", 20, 6);
+      forma("M0 0H150C146 40 120 46 104 74C96 90 90 96 74 104C46 120 40 146 0 150Z", dourado(0, 0, 150, 150));
+      sombra();
+      risca("M14 128C22 74 74 22 128 14M34 112C40 78 78 40 112 34C88 52 92 66 72 72C66 92 52 88 34 112", "#6b450f", 5);
+      bola(38, 38, 15, "#fff0bd");
+      g.restore();
+    }
+  },
+  // MINIMALISTA · parede de galeria
+  galeria(W, H, A) {
+    tudo(W, H, "#fcfcfb");
+    g.fillStyle = s.cor;
+    g.fillRect(A.col - 3, A.y, 5, A.h);
+  },
+  // MINIMALISTA · um tom só, o ano é o desenho
+  ano(W, H) {
+    tudo(W, H, mix("#eceef0", s.cor, 0.05));
+  },
+  // MINIMALISTA · preto fosco com um filete
+  fosco(W, H) {
+    const u = Math.min(W, H) / 2480;
+    tudo(W, H, mix("#17181a", s.cor, 0.12));
+    grao(W, H, 0.05);
+    quadro(W, H, 62 * u, "#ffffff55", 2.5 * u);
+  },
+  // RELEVO · folhas de papel recortado, uma sobre a outra
+  papel(W, H) {
+    const tons = [escuro(0.42), escuro(0.2), s.cor, clara(0.28), clara(0.52), clara(0.74), "#fbfbf9"];
+    tudo(W, H, tons[0]);
+    const u = Math.min(W, H) / 2480, // a largura das camadas é a mesma nos quatro lados, deitado ou em pé
+      mw = W / 2,
+      mh = H / 2;
+    tons.slice(1).forEach((c, i) => {
+      const f = 70 + i * 50,
+        r = (k, z) => (((i * 97 + k * 151) % 100) / 100 - 0.5) * z;
+      // o recorte de cada folha: um contorno ondulado fechado, cada vez menor
+      const p = [],
+        n = 28;
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * 2 * Math.PI,
+          e = 0.16,
+          co = Math.sign(Math.cos(a)) * Math.pow(Math.abs(Math.cos(a)), e),
+          se = Math.sign(Math.sin(a)) * Math.pow(Math.abs(Math.sin(a)), e);
+        p.push([mw + co * (mw - (f - r(k, 74)) * u), mh + se * (mh - (f * 0.86 - r(k + 3, 64)) * u)]);
+      }
+      const m = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const c0 = m(p[n - 1], p[0]);
+      let d = `M${c0}`;
+      p.forEach((q, k) => (d += `Q${q[0]} ${q[1]} ${m(q, p[(k + 1) % n])}`));
+      sombra("#00000085", 46, 20, 8);
+      forma(d + "Z", c);
+      sombra();
+      risca(d + "Z", mix(c, BRANCO, 0.5), 3);
+    });
+    grao(W, H, 0.035);
+  },
+  // RELEVO · tábuas de madeira
+  madeira(W, H) {
+    const n = 6,
+      a = H / n,
+      base = mix("#bd8a58", s.cor, 0.16);
+    desfocada(W, H, 1.6, 0.7, () => {
+      for (let i = 0; i < n; i++) {
+        const c = mix(base, i % 2 ? "#7a4a26" : "#dcae7c", 0.1 + sorte() * 0.16);
+        g.save();
         g.beginPath();
-        g.moveTo(x, y);
-        while (y < H + 80) {
-          x += (sorte() - 0.36) * 230;
-          y += 60 + sorte() * 150;
-          g.lineTo(x, y);
+        g.rect(0, i * a, W, a);
+        g.clip();
+        tudo(W, H, c);
+        const nos = [
+          [sorte() * W, (i + 0.3 + sorte() * 0.4) * a],
+          [sorte() * W, (i + 0.3 + sorte() * 0.4) * a]
+        ];
+        for (let k = 0; k < 70; k++) {
+          const y0 = i * a + (k / 69) * a * 1.1 - a * 0.05,
+            f1 = sorte() * 6,
+            esc = sorte();
+          g.beginPath();
+          for (let x = 0; x <= W; x += 44) {
+            let y = y0 + Math.sin(x * 0.0016 + f1 * 0.15 + i) * 13 + Math.sin(x * 0.006 + f1 * 0.2) * 3;
+            for (const [nx, ny] of nos) {
+              const dx = (x - nx) / 210,
+                dy = y0 - ny;
+              y += Math.sign(dy || 1) * 34 * Math.exp(-dx * dx) * Math.exp(-Math.abs(dy) / 90);
+            }
+            g.lineTo(x, y);
+          }
+          g.globalAlpha = 0.1 + esc * 0.22;
+          g.strokeStyle = esc > 0.7 ? mix(c, "#f0c896", 0.6) : mix(c, "#2a1608", 0.75);
+          g.lineWidth = 2 + sorte() * 7;
+          g.stroke();
         }
-        g.globalAlpha = 0.16 + sorte() * 0.25;
-        g.strokeStyle = mix("#8d98a3", s.cor, 0.3);
-        g.lineWidth = 5 + sorte() * 46;
-        g.stroke();
+        g.globalAlpha = 1;
+        g.restore();
+        g.fillStyle = linear(0, i * a - 7, 0, i * a + 9, "#1a0d05", "#1a0d05", mix(c, BRANCO, 0.35));
+        g.fillRect(0, i * a - 5, W, 11);
       }
     });
+    tudo(W, H, radial(W / 2, H * 0.42, W * 0.72, "#fff0d020", "#00000000", "#1a0a0085"));
+  },
+  // RELEVO · gesso branco com louros em baixo-relevo
+  gesso(W, H) {
+    const u = Math.min(W, H) / 2480,
+      c = mix("#eceae6", s.cor, 0.07);
+    tudo(W, H, linear(0, 0, W, H, mix(c, BRANCO, 0.5), c, mix(c, PRETO, 0.09)));
+    grao(W, H, 0.045);
+    const alto = (fn, k = 1) => {
+      sombra("#ffffff", 16 * k, -9 * k, -9 * k);
+      fn();
+      sombra(mix(c, PRETO, 0.5) + "b0", 24 * k, 13 * k, 13 * k);
+      fn();
+      sombra();
+    };
+    for (const d of [54, 104]) alto(() => quadro(W, H, d * u, c, (d === 54 ? 26 : 8) * u), 0.8);
+    // um ramo de louro de cada lado do título
+    espelho(W, () => {
+      for (let i = 0; i < 9; i++) {
+        const t = i / 8,
+          x = W * 0.075 + t * t * 150 * u,
+          y = (640 - t * 440) * u + (W > H ? 0 : 0);
+        for (const e of [1, -1]) {
+          g.save();
+          g.translate(x, y - 40 * u);
+          g.rotate((e * (0.95 - t * 0.3) + 0.25 * t) * 1);
+          g.scale(u * (0.62 - t * 0.12), u * (0.62 - t * 0.12));
+          if (y < 330 * u) alto(() => forma("M0 0C40 -44 40 -110 0 -160C-40 -110 -40 -44 0 0Z", c), 0.7);
+          g.restore();
+        }
+      }
+    });
+  },
+  // ABSTRATO · manchas orgânicas, assimétricas
+  manchas(W, H) {
+    tudo(W, H, "#faf8f4");
+    const m = (x, y, r, c, sem, a = 1) => {
+      semente = sem;
+      const n = 7,
+        p = Array.from({ length: n }, (_, i) => {
+          const t = (i / n) * 2 * Math.PI,
+            q = r * (0.68 + sorte() * 0.55);
+          return [x * W + q * Math.cos(t) * 1.15, y * H + q * Math.sin(t)];
+        }),
+        k = (a1, b) => [(a1[0] + b[0]) / 2, (a1[1] + b[1]) / 2];
+      let d = `M${k(p[n - 1], p[0])}`;
+      p.forEach((q, i) => (d += `Q${q} ${k(q, p[(i + 1) % n])}`));
+      g.globalAlpha = a;
+      forma(d + "Z", c);
+      g.globalAlpha = 1;
+      return d + "Z";
+    };
+    const r = Math.min(W, H);
+    m(0.93, 0.1, r * 0.46, clara(0.72), 31);
+    m(1.01, 0.5, r * 0.2, s.cor, 77);
+    m(0.03, 0.86, r * 0.5, mix(s.ouro, BRANCO, 0.55), 19);
+    m(-0.01, 0.99, r * 0.34, s.ouro, 53);
+    g.save();
+    g.translate(r * 0.03, -r * 0.03);
+    risca(m(0.93, 0.1, r * 0.46, "#00000000", 31), escuro(0.45), 5);
+    risca(m(0.03, 0.86, r * 0.5, "#00000000", 19), escuro(0.45), 5);
+    g.restore();
+  },
+  // ABSTRATO · feixe de curvas em movimento
+  curvas(W, H, A) {
+    tudo(W, H, linear(0, 0, W, H, "#fbfaf8", "#f1efec"));
+    const l = A.col > 0 ? A.col * 1.0 : W;
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, A.col > 0 ? l : W, A.col > 0 ? H : (410 * W) / 2480);
+    g.clip();
+    tudo(W, H, linear(0, 0, l, H, escuro(0.3), escuro(0.62)));
+    for (let i = 0; i < 46; i++) {
+      const t = i / 45;
+      g.globalAlpha = 0.16 + 0.6 * Math.pow(Math.sin(t * Math.PI), 2);
+      risca(
+        `M${-80 + t * 260} ${H * (0.3 + t * 0.2)}C${l * (0.3 + t * 0.9)} ${H * (0.38 + t * 0.12)} ${l * (-0.35 + t * 0.7)} ${H * (0.74 - t * 0.1)} ${l * (0.5 + t * 0.95)} ${H * (1.04 - t * 0.12)}`,
+        mix(clara(0.35), s.ouro, t),
+        5
+      );
+    }
+    g.restore();
     g.globalAlpha = 1;
-    for (let i = 0; i < 6; i++) {
-      let x = W * (i / 5) - 200,
-        y = -20;
-      const p = [`M${x} ${y}`];
-      while (y < H + 40) {
-        x += (sorte() - 0.3) * 260;
-        y += 70 + sorte() * 160;
-        p.push(`L${x} ${y}`);
-      }
-      risca(p.join(""), dourado(0, 0, W * 0.4, H), 4 + sorte() * 5);
-    }
-    g.strokeStyle = dourado(0, 0, W, H);
-    g.lineWidth = 16;
-    g.strokeRect(40, 40, W - 80, H - 80);
   },
-  // cetim branco com arcos dourados
-  cetim(W, H) {
-    tudo(W, H, linear(0, 0, W, H, "#f4f6f9", "#ffffff", "#dfe4ea", "#fbfcfd"));
-    desfocada(W, H, 4, 7, () => {
-      for (let i = 0; i < 11; i++) {
-        const y = (i / 10) * H,
-          t = (sorte() - 0.5) * H * 0.5;
+  // ABSTRATO · pinceladas largas com folha de ouro
+  pincel(W, H) {
+    tudo(W, H, "#f8f6f2");
+    const pincelada = (x0, y0, x1, y1, larg, c, n = 90) => {
+      const dx = x1 - x0,
+        dy = y1 - y0,
+        q = Math.hypot(dx, dy);
+      g.save();
+      g.translate(x0, y0);
+      g.rotate(Math.atan2(dy, dx));
+      for (let i = 0; i < n; i++) {
+        const y = (i / n - 0.5) * larg,
+          borda = Math.abs(i / n - 0.5) * 2;
+        g.globalAlpha = 0.5 + sorte() * 0.5;
         risca(
-          `M-100 ${y}C${W * 0.3} ${y + t} ${W * 0.6} ${y - t} ${W + 100} ${y + t * 0.6}`,
-          i % 2 ? "#ffffff" : mix("#c3ccd6", s.cor, 0.18),
-          60 + sorte() * 90
+          `M${sorte() * 90 + borda * borda * 160} ${y}Q${q * 0.5} ${y + larg * 0.16} ${q - sorte() * 240 - borda * 200} ${y + sorte() * 12}`,
+          mix(c, sorte() > 0.5 ? BRANCO : PRETO, sorte() * 0.2),
+          (larg / n) * (0.9 + sorte() * 1.6)
         );
       }
-    });
-    const o = dourado(0, 0, W, H),
-      r = W * 0.36;
-    for (const [x, y] of [
-      [W * 0.02, -H * 0.24],
-      [W * 0.98, -H * 0.24],
-      [W * 0.02, H * 1.24],
-      [W * 0.98, H * 1.24]
-    ]) {
-      g.save();
-      g.shadowColor = "#6b7a8c55";
-      g.shadowBlur = 30;
-      g.strokeStyle = o;
-      g.lineWidth = 12;
-      g.beginPath();
-      g.arc(x, y, r * 0.98, 0, 7);
-      g.stroke();
-      g.lineWidth = 4;
-      g.beginPath();
-      g.arc(x + r * 0.14, y, r * 1.08, 0, 7);
-      g.stroke();
       g.restore();
+      g.globalAlpha = 1;
+    };
+    const r = Math.min(W, H);
+    pincelada(-W * 0.06, H * 0.8, W * 0.74, H * 0.9, r * 0.3, clara(0.6));
+    pincelada(-W * 0.04, H * 0.97, W * 0.52, H * 0.95, r * 0.16, s.cor);
+    pincelada(W * 0.66, H * 0.07, W * 1.05, H * 0.02, r * 0.2, s.cor);
+    pincelada(W * 0.84, H * 0.19, W * 1.05, H * 0.12, r * 0.08, escuro(0.5), 40);
+    for (let i = 0; i < 150; i++) {
+      const cima = i % 3 === 0,
+        x = cima ? W * (0.64 + sorte() * 0.36) : W * sorte() * 0.72,
+        y = cima ? H * sorte() * 0.13 : H * (0.79 + sorte() * 0.19),
+        z = 4 + Math.pow(sorte(), 4) * 44;
+      forma(
+        `M${x} ${y}l${z} ${z * (sorte() - 0.3)}l${-z * 0.3} ${z * 0.8}l${-z * 0.9} ${-z * 0.2}Z`,
+        [s.ouro, mix(s.ouro, "#fff2c0", 0.6), mix(s.ouro, "#6b450f", 0.4)][i % 3]
+      );
     }
   },
-  // faixas curvas na cor do colégio com o dourado no meio
-  faixas(W, H) {
-    tudo(W, H, linear(0, 0, W, H, "#ffffff", "#f1f3f6", "#e6eaef"));
-    const px = (x, y) => `${W * x} ${H * y}`;
-    const canto = () => {
-      forma(
-        `M${px(0, 0.55)}C${px(0.12, 0.78)} ${px(0.4, 0.93)} ${px(0.78, 1)}H0Z`,
-        linear(0, H * 0.5, W * 0.7, H, clara(0.45), clara(0.2))
-      );
-      forma(`M${px(0, 0.62)}C${px(0.12, 0.83)} ${px(0.36, 0.95)} ${px(0.66, 1)}H0Z`, dourado(0, H * 0.6, W * 0.6, H));
-      forma(
-        `M${px(0, 0.67)}C${px(0.11, 0.86)} ${px(0.33, 0.965)} ${px(0.58, 1)}H0Z`,
-        linear(0, H * 0.7, W * 0.5, H, clara(0.08), s.cor, escuro(0.35))
-      );
-      forma(
-        `M${px(0, 0.8)}C${px(0.1, 0.8)} ${px(0.22, 0.95)} ${px(0.36, 1)}H0Z`,
-        linear(0, H * 0.8, W * 0.3, H, escuro(0.55), escuro(0.25))
-      );
-    };
-    canto();
-    g.save();
-    g.translate(W, H);
-    g.rotate(Math.PI);
-    canto();
-    g.restore();
-  },
-  ondas(W, H) {
-    tudo(W, H, s.fundo);
-    const camada = (y, a, c) => {
-      const p = [`M0 ${H}V${y}`];
-      for (let i = 0; i < 3; i++) p.push(`q${W / 12} ${-a} ${W / 6} 0t${W / 6} 0`);
-      forma(p.join("") + `V${H}Z`, c);
-    };
-    camada(H * 0.84, H * 0.07, clara(0.72));
-    camada(H * 0.88, H * -0.06, clara(0.5));
-    camada(H * 0.93, H * 0.05, s.cor);
-    camada(H * 0.965, H * -0.04, escuro(0.3));
-    g.save();
-    g.translate(W, H);
-    g.rotate(Math.PI);
-    camada(H * 0.93, H * 0.05, clara(0.6));
-    camada(H * 0.96, H * -0.035, s.cor);
-    g.restore();
-  },
-  moderno(W, H) {
-    tudo(W, H, linear(0, 0, W, H, "#ffffff", s.fundo));
-    const u = Math.min(W, H);
-    const canto = () => {
-      forma(`M0 0H${u * 0.62}L0 ${u * 0.62}Z`, clara(0.75));
-      forma(`M0 0H${u * 0.46}L0 ${u * 0.46}Z`, s.cor);
-      forma(`M0 0H${u * 0.24}L0 ${u * 0.24}Z`, escuro(0.4));
-      forma(`M${u * 0.49} 0H${u * 0.51}L0 ${u * 0.51}V${u * 0.49}Z`, s.ouro);
-    };
-    canto();
-    g.save();
-    g.translate(W, H);
-    g.rotate(Math.PI);
-    canto();
-    g.restore();
-    for (let y = 0; y < 7; y++)
-      for (let x = 0; x < 9; x++) {
-        bola(W - 60 - x * 42, 60 + y * 42, 6, s.cor, 0.35);
-        bola(60 + x * 42, H - 60 - y * 42, 6, s.cor, 0.35);
-      }
-  },
-  // estantes de livros, fora de foco
-  biblioteca(W, H) {
-    desfocada(W, H, 2, 1.1, () => {
-      tudo(W, H, "#2a170c");
-      const n = 6,
-        a = H / n;
-      for (let l = 0; l < n; l++) {
-        let x = 0;
-        while (x < W) {
-          const w = 26 + sorte() * 46,
-            h = a * (0.6 + sorte() * 0.27),
-            c = mix(["#7a2222", "#1f3c5c", "#2d5134", "#8a6a2c", "#4a2f57", "#6b4a2e"][(sorte() * 6) | 0], s.cor, 0.35);
-          g.fillStyle = linear(x, 0, x + w, 0, mix(c, PRETO, 0.5), mix(c, BRANCO, 0.12), mix(c, PRETO, 0.4));
-          g.fillRect(x, (l + 0.9) * a - h, w - 3, h);
-          g.fillStyle = s.ouro;
-          g.fillRect(x + 4, (l + 0.9) * a - h * 0.82, w - 11, 5);
-          g.fillRect(x + 4, (l + 0.9) * a - h * 0.2, w - 11, 5);
-          x += w;
+  // INDUSTRIAL · cimento queimado com barra de cobre
+  concreto(W, H) {
+    const u = Math.min(W, H) / 2480;
+    tudo(W, H, mix("#b4b5b4", s.cor, 0.06));
+    desfocada(W, H, 6, 9, () => {
+      for (let i = 0; i < 90; i++) bola(sorte() * W, sorte() * H, 60 + sorte() * 360, sorte() > 0.5 ? "#ffffff" : "#6b6d6e", 0.1);
+    });
+    grao(W, H, 0.12);
+    // juntas da forma e os furos dos tirantes
+    const nx = W > H ? 3 : 2,
+      ny = W > H ? 2 : 3;
+    for (let i = 1; i < nx; i++) junta((W * i) / nx, 0, (W * i) / nx, H);
+    for (let i = 1; i < ny; i++) junta(0, (H * i) / ny, W, (H * i) / ny);
+    for (let i = 0; i < nx; i++)
+      for (const y of [0.022, 0.978])
+        for (const x of [0.06, 0.94]) {
+          bola(((i + x) * W) / nx, y * H, 17 * u, "#5c5e5e");
+          bola(((i + x) * W) / nx + 3 * u, y * H + 4 * u, 13 * u, "#7d7f7f");
         }
-        g.fillStyle = linear(0, (l + 0.9) * a, 0, (l + 1) * a, "#8a5a30", "#3c210f");
-        g.fillRect(0, (l + 0.9) * a, W, a * 0.1);
-      }
-    });
-    tudo(W, H, radial(W / 2, H * 0.45, W * 0.68, "#140a0499", "#140a0480", "#0a0502d8"));
-    luz(W * 0.5, 0, W * 0.4, "#ffcf7a50");
+    sombra("#00000080", 26, 12);
+    g.fillStyle = cobreado(0, 0, W, 0);
+    g.fillRect(0, 392 * u, W, 16 * u);
+    sombra();
   },
-  // quadro-negro com moldura de madeira e desenhos de giz
-  lousa(W, H) {
-    tudo(W, H, radial(W / 2, H / 2, W * 0.7, mix("#2f5d46", s.cor, 0.25), mix("#1f4031", s.cor, 0.2)));
-    desfocada(W, H, 4, 8, () => {
-      for (let i = 0; i < 22; i++)
-        risca(
-          `M${sorte() * W} ${sorte() * H}q${(sorte() - 0.5) * 900} ${(sorte() - 0.5) * 300} ${(sorte() - 0.5) * 1500} ${(sorte() - 0.5) * 260}`,
-          "#ffffff10",
-          90
-        );
-    });
-    g.lineCap = "round";
-    const giz = "#ffffffa8",
-      u = Math.min(W, H) / 2480;
-    const des = (x, y, z, giro, ...d) => {
+  // INDUSTRIAL · grafite com a malha do projeto aparente
+  grafite(W, H, A) {
+    const u = Math.min(W, H) / 2480,
+      p = 62 * u;
+    tudo(W, H, mix("#26282b", s.cor, 0.12));
+    grao(W, H, 0.06);
+    g.fillStyle = "#ffffff";
+    for (let x = 0, i = 0; x < W; x += p, i++) {
+      g.globalAlpha = i % 5 ? 0.035 : 0.1;
+      g.fillRect(x, 0, 2.5 * u, H);
+    }
+    for (let y = 0, i = 0; y < H; y += p, i++) {
+      g.globalAlpha = i % 5 ? 0.035 : 0.1;
+      g.fillRect(0, y, W, 2.5 * u);
+    }
+    g.globalAlpha = 1;
+    if (A.col > 0) {
+      g.fillStyle = cobreado(0, 0, 0, H);
+      g.fillRect(A.col - 8 * u, 0, 16 * u, H);
+    }
+  },
+  // INDUSTRIAL · chapas de aço escuro parafusadas
+  aco(W, H) {
+    const u = Math.min(W, H) / 2480,
+      chapa = (x, y, w, h) => {
+        g.save();
+        g.beginPath();
+        g.rect(x, y, w, h);
+        g.clip();
+        tudo(W, H, linear(x, y, x + w, y + h, "#4a4d51", mix("#2c2e31", s.cor, 0.2), "#3d4043", "#1f2123"));
+        for (let i = 0; i < h / 5; i++) {
+          g.globalAlpha = sorte() * 0.06;
+          g.fillStyle = sorte() > 0.5 ? BRANCO : PRETO;
+          g.fillRect(x, y + i * 5, w, 3);
+        }
+        g.globalAlpha = 1;
+        g.restore();
+        risca(`M${x + 5} ${y + h}V${y + 5}H${x + w}`, "#ffffff40", 7 * u);
+        risca(`M${x} ${y + h - 3}H${x + w - 3}V${y}`, "#000000b0", 9 * u);
+        for (const [a, b] of [
+          [46, 46],
+          [w / u - 46, 46],
+          [46, h / u - 46],
+          [w / u - 46, h / u - 46]
+        ]) {
+          const px = x + a * u,
+            py = y + b * u;
+          sombra("#000000", 12, 5);
+          bola(px, py, 19 * u, "#55585c");
+          sombra();
+          g.fillStyle = radial(px - 6 * u, py - 7 * u, 26 * u, "#d7dade", "#7d8186", "#3a3d40");
+          g.beginPath();
+          g.arc(px, py, 17 * u, 0, 7);
+          g.fill();
+          g.fillStyle = "#1b1c1e";
+          g.fillRect(px - 11 * u, py - 2.5 * u, 22 * u, 5 * u);
+        }
+      };
+    const f = 14 * u,
+      a = 330 * u,
+      b = 350 * u;
+    tudo(W, H, "#0d0e0f");
+    chapa(f, f, W - 2 * f, a - f);
+    chapa(f, a + f, W - 2 * f, H - a - b - 2 * f);
+    chapa(f, H - b + f, W - 2 * f, b - 2 * f);
+  },
+  // ESCANDINAVO · arcos em tons de terra
+  arcos(W, H, A) {
+    const u = Math.min(W, H) / 2480;
+    tudo(W, H, "#f6f0e6");
+    const areia = "#ead9c0",
+      salvia = "#a9b59a",
+      l = A.col > 0 ? A.col : W,
+      arco = (x, y, r, cores) =>
+        cores.forEach((c, i) => {
+          const q = r * (1 - i * 0.23);
+          forma(`M${x - q} ${y + H}V${y}A${q} ${q} 0 0 1 ${x + q} ${y}V${y + H}Z`, c);
+        });
+    if (A.col > 0) {
       g.save();
-      g.translate(W * x, H * y);
+      g.beginPath();
+      g.rect(0, 0, l, H);
+      g.clip();
+      tudo(W, H, areia);
+      // os arcos terminam antes do telefone e do site
+      g.beginPath();
+      g.rect(0, 0, l, H - 500 * u);
+      g.clip();
+      bola(l * 0.72, H * 0.525, l * 0.13, mix(s.ouro, BRANCO, 0.2));
+      arco(l * 0.3, H * 0.72, l * 0.46, [clara(0.15), "#f6f0e6", clara(0.45), "#f6f0e6"]);
+      arco(l * 0.86, H * 0.8, l * 0.36, [salvia, areia, mix(salvia, PRETO, 0.22)]);
+      g.restore();
+    } else arco(W / 2, W * 0.46 + 410 * u, W * 0.46, [areia]);
+  },
+  // ESCANDINAVO · ramos simples
+  folhas(W, H) {
+    const u = Math.min(W, H) / 2480;
+    tudo(W, H, "#faf8f2");
+    bola(W * 0.02, H * 0.02, 560 * u, mix("#ecdfca", s.cor, 0.06));
+    bola(W * 1.0, H * 0.72, 430 * u, mix("#ecdfca", s.cor, 0.06));
+    const ramo = (x, y, giro, z, c, n = 8) => {
+      g.save();
+      g.translate(x, y);
       g.rotate(giro);
       g.scale(z * u, z * u);
-      d.forEach(p => risca(p, giz, 6 / z));
-      g.restore();
-    };
-    des(0.052, 0.1, 1, -0.2, "M0 -34L100 0L0 34L-100 0Z", "M-52 18V56Q0 80 52 56V18", "M0 0L74 14V66");
-    des(0.945, 0.1, 1.1, 0.1, "M-80 -50Q-40 -76 0 -46Q40 -76 80 -50V50Q40 24 0 54Q-40 24 -80 50Z", "M0 -46V54");
-    des(0.045, 0.62, 1, 0, "M-40 60L0 -60L40 60Z", "M-22 6H22");
-    des(
-      0.955,
-      0.58,
-      1,
-      0,
-      "M-60 0A60 24 0 1 0 60 0A60 24 0 1 0 -60 0",
-      "M-30 -52A60 24 60 1 0 30 52A60 24 60 1 0 -30 -52",
-      "M30 -52A60 24 120 1 0 -30 52A60 24 120 1 0 30 -52"
-    );
-    des(0.05, 0.36, 1, 0.5, "M-12 -90H12V50L0 84L-12 50Z", "M-12 -66H12");
-    g.lineCap = "butt";
-    const m = Math.min(W, H) * 0.013;
-    g.strokeStyle = linear(0, 0, W, H, "#a8713a", "#6b4120", "#b98246", "#5a3519");
-    g.lineWidth = m * 2;
-    g.strokeRect(0, 0, W, H);
-    g.strokeStyle = "#2c1809";
-    g.lineWidth = 6;
-    g.strokeRect(m, m, W - 2 * m, H - 2 * m);
-  },
-  floral(W, H) {
-    tudo(W, H, linear(0, 0, W, H, "#fffdfb", s.fundo));
-    const z = Math.min(W, H) / 2480,
-      verde = "#7f9f7c";
-    const ramo = () => {
-      for (let i = 0; i < 17; i++)
-        folha(
-          (60 + sorte() * 620) * z,
-          (50 + sorte() * 460) * z,
-          (120 + sorte() * 90) * z,
-          1.2 + sorte() * 2.2,
-          mix(verde, ["#4f7a5a", "#a9bf9a"][i % 2], sorte())
-        );
-      for (const [x, y, r, c] of [
-        [130, 120, 190, s.cor],
-        [410, 90, 130, clara(0.4)],
-        [100, 400, 125, clara(0.5)],
-        [300, 290, 105, mix(s.cor, "#ffb48f", 0.5)],
-        [620, 70, 80, clara(0.25)],
-        [70, 620, 78, clara(0.25)]
-      ])
-        flor(x * z, y * z, r * z, c, sorte() * 6);
-      for (let i = 0; i < 22; i++) bola((sorte() * 860 + 20) * z, (sorte() * 660 + 20) * z, (5 + sorte() * 8) * z, s.ouro, 0.7);
-    };
-    ramo();
-    g.save();
-    g.translate(W, H);
-    g.rotate(Math.PI);
-    ramo();
-    g.restore();
-    g.strokeStyle = s.ouro;
-    g.lineWidth = 5;
-    g.strokeRect(54, 54, W - 108, H - 108);
-  },
-  aquarela(W, H) {
-    tudo(W, H, "#fffefc");
-    desfocada(W, H, 3, 5, () => {
-      const t = [s.cor, clara(0.4), mix(s.cor, "#ff9ec2", 0.6), mix(s.cor, "#ffd98a", 0.65), mix(s.cor, "#8fd8ff", 0.6)];
-      for (let i = 0; i < 90; i++) {
-        const lado = i % 4,
-          b = Math.pow(sorte(), 1.7);
-        const x = lado < 2 ? sorte() * W : lado === 2 ? b * W * 0.2 : W - b * W * 0.2,
-          y = lado === 0 ? b * H * 0.24 : lado === 1 ? H - b * H * 0.24 : sorte() * H;
-        g.globalAlpha = 0.13;
-        g.fillStyle = t[i % 5];
-        g.beginPath();
-        const r = W * (0.035 + sorte() * 0.075);
-        for (let k = 0; k < 14; k++) {
-          const a = (k / 14) * 2 * Math.PI,
-            q = r * (0.72 + sorte() * 0.5);
-          g.lineTo(x + q * Math.cos(a), y + q * Math.sin(a));
+      g.lineCap = "round";
+      risca("M0 0Q30 -300 0 -640", c, 7);
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.7) / n;
+        for (const e of [1, -1]) {
+          g.save();
+          g.translate(30 * Math.sin(t * Math.PI) * 0.5, -t * 620);
+          g.rotate(e * (1.05 - t * 0.45));
+          g.scale(1 - t * 0.35, 1 - t * 0.35);
+          forma("M0 0C46 -40 46 -110 0 -164C-46 -110 -46 -40 0 0Z", c);
+          g.restore();
         }
-        g.fill();
-      }
-      g.globalAlpha = 1;
-    });
-    for (let i = 0; i < 80; i++)
-      bola(
-        sorte() * W,
-        sorte() < 0.5 ? sorte() * H * 0.2 : H - sorte() * H * 0.2,
-        3 + sorte() * 13,
-        mix(s.cor, BRANCO, sorte() * 0.5),
-        0.35
-      );
-  },
-  // capelos para o alto e confete
-  festa(W, H) {
-    tudo(W, H, linear(0, 0, 0, H, escuro(0.35), s.cor, clara(0.25)));
-    g.save();
-    g.translate(W / 2, H * 0.55);
-    for (let i = 0; i < 28; i++) {
-      g.rotate((2 * Math.PI) / 28);
-      forma(`M0 0L${-W * 0.035} ${-W}H${W * 0.035}Z`, i % 2 ? "#ffffff0f" : "#ffffff00");
-    }
-    g.restore();
-    const c = ["#ffd23f", "#ff6b6b", "#4ecdc4", "#ffffff", "#ff9f1c", "#b388ff"];
-    for (let i = 0; i < 260; i++) {
-      g.save();
-      g.translate(sorte() * W, sorte() * H);
-      g.rotate(sorte() * 6);
-      g.fillStyle = c[i % 6];
-      g.globalAlpha = 0.85;
-      if (i % 3) g.fillRect(-14, -7, 28, 14);
-      else {
-        g.beginPath();
-        g.arc(0, 0, 10, 0, 7);
-        g.fill();
       }
       g.restore();
-    }
-    const z = Math.min(W, H) / 2480;
-    for (const [x, y, t, a] of [
-      [0.06, 0.09, 1.7, -0.4],
-      [0.94, 0.1, 1.7, 0.45],
-      [0.035, 0.42, 1.15, 0.3],
-      [0.965, 0.46, 1.15, -0.35],
-      [0.05, 0.72, 1.3, -0.2],
-      [0.955, 0.76, 1.3, 0.25]
-    ])
-      capelo(W * x, H * y, t * z, a, "#1b1b24");
+    };
+    const verde = mix("#8fa287", s.cor, 0.35);
+    ramo(W * 0.005, 640 * u, 0.62, 0.95, verde);
+    ramo(-10 * u, 330 * u, 1.35, 0.72, clara(0.3), 7);
+    ramo(W - 40 * u, H - 330 * u, -0.05, 1.0, verde);
+    ramo(W - 20 * u, H - 330 * u, -0.42, 0.62, clara(0.3), 7);
   },
-  cidade(W, H) {
-    tudo(W, H, linear(0, 0, 0, H, escuro(0.8), escuro(0.45), mix(s.cor, "#ff9a5c", 0.45), "#ffbe7a"));
-    for (let i = 0; i < 220; i++) bola(sorte() * W, Math.pow(sorte(), 1.8) * H * 0.7, 1 + Math.pow(sorte(), 3) * 6, "#fff6dc", 0.7);
-    for (const [base, c, alt] of [
-      [0.8, mix(escuro(0.45), "#c0704a", 0.25), 0.2],
-      [0.87, escuro(0.7), 0.17],
-      [0.95, escuro(0.88), 0.13]
-    ]) {
-      let x = -40;
-      while (x < W) {
-        const w = 90 + sorte() * 170,
-          h = H * alt * (0.35 + sorte() * 0.95),
-          y = H * base - h;
-        g.fillStyle = c;
-        g.fillRect(x, y, w, H - y);
-        if (sorte() > 0.75) g.fillRect(x + w / 2 - 4, y - 70, 8, 70);
-        for (let a = y + 26; a < H * base + 40; a += 42)
-          for (let b = x + 16; b < x + w - 24; b += 34)
-            if (sorte() > 0.55) {
-              g.fillStyle = "#ffd98a";
-              g.globalAlpha = 0.25 + sorte() * 0.6;
-              g.fillRect(b, a, 15, 20);
-              g.globalAlpha = 1;
-            }
-        x += w + 4;
-      }
-    }
-    tudo(W, H, linear(0, H * 0.7, 0, H, "#00000000", "#00000090"));
-  },
-  // papel antigo com cantos trabalhados
-  pergaminho(W, H) {
-    tudo(W, H, radial(W / 2, H / 2, W * 0.72, "#fbf0d4", "#f1dcae", "#c99f62"));
-    desfocada(W, H, 4, 9, () => {
-      for (let i = 0; i < 60; i++) bola(sorte() * W, sorte() * H, 40 + sorte() * 190, sorte() < 0.5 ? "#a8763a" : "#fff8e4", 0.09);
-    });
-    const c = mix(s.cor, "#5a3716", 0.35),
-      d = 26;
-    g.strokeStyle = c;
-    g.lineWidth = 12;
-    g.strokeRect(d, d, W - 2 * d, H - 2 * d);
-    g.lineWidth = 4;
-    g.strokeRect(d + 18, d + 18, W - 2 * d - 36, H - 2 * d - 36);
-    for (const [x, y, a, b] of [
-      [d, d, 1, 1],
-      [W - d, d, -1, 1],
-      [d, H - d, 1, -1],
-      [W - d, H - d, -1, -1]
-    ]) {
-      g.save();
-      g.translate(x, y);
-      g.scale(a * 0.62, b * 0.62);
-      forma("M-16 -16H190V60H60V190H-16Z", "#f3dfb4");
-      for (const p of [
-        "M0 170C0 60 60 0 170 0",
-        "M24 150C24 90 90 24 150 24C110 40 120 84 84 84C84 120 40 110 24 150Z",
-        "M170 0C200 0 206 40 176 40C156 40 156 16 174 18",
-        "M0 170C0 200 40 206 40 176C40 156 16 156 18 174"
-      ])
-        risca(p, c, 8);
-      bola(40, 40, 15, s.ouro);
-      g.restore();
-    }
-  },
-  // foguete e planetas, para os pequenos
-  espaco(W, H) {
-    tudo(W, H, linear(0, 0, W, H, escuro(0.7), escuro(0.35), mix(s.cor, "#8a3fc0", 0.45)));
-    for (let i = 0; i < 260; i++) bola(sorte() * W, sorte() * H, 2 + Math.pow(sorte(), 3) * 9, BRANCO, 0.3 + sorte() * 0.7);
-    for (let i = 0; i < 14; i++) estrela(sorte() * W, sorte() * H, 20 + sorte() * 22, "#ffe066");
-    const z = Math.min(W, H) / 2480,
-      planeta = (x, y, r, c, anel) => {
-        x *= W;
-        y *= H;
-        r *= z;
-        g.fillStyle = g.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
-        g.fillStyle.addColorStop(0, mix(c, BRANCO, 0.55));
-        g.fillStyle.addColorStop(1, mix(c, PRETO, 0.2));
-        g.beginPath();
-        g.arc(x, y, r, 0, 7);
-        g.fill();
-        if (anel) {
-          g.strokeStyle = "#ffe7a6";
-          g.lineWidth = r * 0.13;
-          g.beginPath();
-          g.ellipse(x, y, r * 1.65, r * 0.42, -0.35, -0.35, Math.PI + 0.35);
-          g.stroke();
-        } else
-          for (const [a, b, q] of [
-            [-0.3, 0.2, 0.2],
-            [0.3, -0.25, 0.14],
-            [0.25, 0.4, 0.17]
-          ])
-            bola(x + a * r, y + b * r, q * r, mix(c, PRETO, 0.3), 0.6);
+  // ECLÉTICO · azulejo geométrico de três cores com letra de cartaz antigo
+  azulejo(W, H, A) {
+    const [c1, c2, c3] = [s.cor, s.ouro, "#f3ead8"];
+    tudo(W, H, c3);
+    const z = A.col > 0 ? A.col / 4 : W / 32,
+      nx = A.col > 0 ? 4 : 32,
+      peca = (x, y, k) => {
+        const [a, b] = [
+          [c1, c3],
+          [c2, c1],
+          [c3, c1],
+          [c1, c2]
+        ][(k * 7) % 4];
+        g.save();
+        g.translate(x + z / 2, y + z / 2);
+        g.rotate(((k % 4) * Math.PI) / 2);
+        g.fillStyle = a;
+        g.fillRect(-z / 2 - 0.5, -z / 2 - 0.5, z + 1, z + 1);
+        const m = z / 2;
+        if (k % 3 === 0) forma(`M${-m} ${-m}H${m}A${z} ${z} 0 0 1 ${-m} ${m}Z`, b);
+        else if (k % 3 === 1) {
+          forma(`M${-m} ${-m}A${m} ${m} 0 0 1 ${-m} ${m}Z`, b);
+          forma(`M${m} ${-m}A${m} ${m} 0 0 0 ${m} ${m}Z`, b);
+        } else {
+          bola(0, 0, m * 0.72, b);
+          bola(0, 0, m * 0.32, a);
+        }
+        g.restore();
       };
-    planeta(0.055, 0.13, 125, "#ff8a5c", true);
-    planeta(0.955, 0.36, 88, "#6fd3c0", false);
-    planeta(0.04, 0.6, 74, "#ffd23f", false);
-    planeta(0.965, 0.79, 105, "#ff7ab0", true);
-    g.save();
-    g.translate(W * 0.94, H * 0.12);
-    g.rotate(0.5);
-    g.scale(z * 1.25, z * 1.25);
-    forma("M-34 96Q0 200 34 96Z", "#ffb02e");
-    forma("M-18 96Q0 150 18 96Z", "#fff1a8");
-    forma("M-50 40L-92 112L-40 92ZM50 40L92 112L40 92Z", "#e2574c");
-    forma("M0 -130Q66 -50 46 96H-46Q-66 -50 0 -130Z", "#f4f7fb");
-    forma("M0 -130Q30 -96 42 -56H-42Q-30 -96 0 -130Z", "#e2574c");
-    bola(0, -10, 25, "#2b8fd0");
-    bola(-7, -17, 8, "#d8f0ff");
-    g.restore();
+    const l0 = A.col > 0 ? Math.round((H * 0.5) / z) : 0,
+      l1 = A.col > 0 ? Math.floor((H - (500 * Math.min(W, H)) / 2480) / z) : 1;
+    // na coluna, os azulejos ficam embaixo do nome e acima dos contatos
+    if (A.col > 0) {
+      g.fillStyle = c1;
+      g.fillRect(0, 0, A.col, H);
+      for (let y = l0; y < l1; y++) for (let x = 0; x < nx; x++) peca(x * z, y * z, x * 5 + y * 3 + ((x * y) % 4));
+    } else {
+      g.fillStyle = c1;
+      g.fillRect(0, 0, W, 410 * (W / 2480));
+      for (let x = 0; x < nx; x++) peca(x * z, H - z, x * 5 + 2);
+    }
+  },
+  // ECLÉTICO · blocos de montar, para a educação infantil
+  blocos(W, H) {
+    const u = Math.min(W, H) / 2480,
+      [a, b, c] = [s.cor, s.ouro, "#e4572e"];
+    tudo(W, H, "#fffaf0");
+    const y = H - 610 * u,
+      z = 305 * u;
+    g.fillStyle = mix(s.cor, BRANCO, 0.82);
+    g.fillRect(0, y, W, H - y);
+    // os blocos ficam no canto direito de cima e na base, sem passar por baixo do texto
+    const q = (x, yy, t, cor, giro = 0) => {
+      g.save();
+      g.translate(x, yy);
+      g.rotate(giro);
+      if (t === "q") {
+        g.fillStyle = cor;
+        g.fillRect(-z / 2, -z / 2, z, z);
+      } else if (t === "c") bola(0, 0, z / 2, cor);
+      else if (t === "t") forma(`M0 ${-z / 2}L${z / 2} ${z / 2}H${-z / 2}Z`, cor);
+      else forma(`M${-z / 2} ${z / 2}V${-z / 2}A${z} ${z} 0 0 1 ${z / 2} ${z / 2}Z`, cor);
+      g.restore();
+    };
+    q(z / 2, y + z / 2, "q", a);
+    bola(z / 2, y + z / 2, z * 0.27, b);
+    q(z / 2, y + z * 1.5, "a", c);
+    q(z * 1.5, y + z * 1.5, "t", b);
+    q(z * 1.5, y + z / 2, "c", c);
   }
 };
 // luz quente no meio do salão
@@ -757,10 +782,10 @@ function tudoDegrade(W, H) {
 }
 // na tela, o fundo pronto fica guardado: mexer no texto ou nas fotos não desenha tudo de novo
 let guardado = null;
-export function pintaCena(nome, W, H) {
-  const chave = [nome, W, H, s.cor, s.ouro, s.fundo].join(),
-    guarda = W * H < 9e6;
-  if (guardado?.chave === chave) return tela.drawImage(guardado.c, 0, 0);
+export function pintaCena(nome, W, H, A) {
+  const chave = [nome, W, H, A.col, s.cor, s.ouro].join(),
+    guarda = tela.getTransform().a <= 1; // para imprimir grande, desenha direto na resolução do papel
+  if (guarda && guardado?.chave === chave) return tela.drawImage(guardado.c, 0, 0);
   guardado = null;
   semente = 11;
   g = tela;
@@ -771,7 +796,7 @@ export function pintaCena(nome, W, H) {
     g = c.getContext("2d");
   }
   g.save();
-  (CENAS[nome] || CENAS.claro)(W, H);
+  (CENAS[nome] || CENAS.marfim)(W, H, A);
   g.restore();
   if (!c) return;
   tela.drawImage(c, 0, 0);

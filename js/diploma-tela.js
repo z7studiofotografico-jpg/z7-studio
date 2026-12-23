@@ -171,7 +171,9 @@ f.addEventListener("click", e => {
       const c = escola?.cidade && BASE[m].cidade ? { cidade: escola.cidade } : {};
       // trocar só o visual do quadro: o que já foi escolhido e escrito continua
       const fica =
-        ehTurma(m) && ehTurma(s.modelo) ? ["nomes", "pe", "ano", "sub", "abre", "corpo", "data", "ass1", "ass2", "logo", "lt"] : [];
+        ehTurma(m) && ehTurma(s.modelo)
+          ? ["nomes", "empresa", "pe", "ano", "sub", "abre", "corpo", "data", "ass1", "ass2", "logo", "lt"]
+          : [];
       const igual = Object.fromEntries(fica.map(k => [k, s[k]]));
       porAjustes({ ...BASE[m], nome: s.nome, colegio: s.colegio, serie: s.serie, ...c, ...igual });
       if (c.cidade && s.data.startsWith("Rio de Janeiro,")) s.data = s.data.replace("Rio de Janeiro", () => c.cidade);

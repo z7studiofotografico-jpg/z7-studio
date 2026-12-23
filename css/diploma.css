@@ -232,3 +232,11 @@ legend + p,
   max-height: 560px;
   overflow: auto;
 }
+.modelos h3 {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  font-size: 15px;
+}
+.modelos h3:first-child {
+  margin-top: 0;
+}
