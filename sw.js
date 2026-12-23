@@ -88,6 +88,7 @@ const SHELL = [
   "./diploma.html",
   "./css/diploma.css",
   "./js/diploma-tela.js",
+  "./js/diploma-turma.js",
   "./js/diploma-abrir.js",
   "./js/diploma-arte.js",
   "./js/diploma-calendario.js",

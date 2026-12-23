@@ -355,8 +355,8 @@ export function abrirCadastroAutomatico(C, colNome = "") {
         import("./colegio-padronizar.js").then(m => m.abrirPadronizarColegios(C)).catch(e => C.handleErr(e))
       );
       // (16/12/2026) o caminho das fotos em ordem (numerado); as exceções ficam embaixo, sem número
-      // 🎓 (23/12/2026) diploma, certificado e calendário ajustáveis, prontos para imprimir (com o colégio e os alunos do cadastro)
-      const bDiploma = U.mkBtn("🎓 Diploma e calendário", "btn-sm", () =>
+      // 🎓 (23/12/2026) diploma, certificado, calendário e quadro da turma, prontos para imprimir (com o colégio e os alunos do cadastro)
+      const bDiploma = U.mkBtn("🖨️ Artes para imprimir", "btn-sm", () =>
         import("./diploma-abrir.js").then(m => m.abrirDiploma(C)).catch(e => C.handleErr(e))
       );
       const acoes = el("div", "eb-bts");

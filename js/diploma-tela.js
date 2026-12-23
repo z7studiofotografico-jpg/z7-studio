@@ -1,9 +1,10 @@
-// 🎓 (23/12/2026) Tela "Diploma e calendário" (diploma.html): modelos com cor, textos, emblema, foto e ano ajustáveis.
+// 🎓 (23/12/2026) Tela "Artes para imprimir" (diploma.html): diploma, calendário e quadro da turma, com modelos com cor, textos, emblema, foto e ano ajustáveis.
 // Tudo é desenhado no navegador e baixado em 300 dpi. Sozinha, esta página não lê nem grava nada no banco; dentro do app,
 // js/diploma-abrir.js entrega o colégio, os alunos e o modelo fixado (self.z7Diploma) e guarda o que for fixado.
-import { LOGOS, BASE, CID, CORES, AH, ehCal } from "./diploma-modelos.js";
-import { cv, s, logoP, cxA, cxL, embl, imgs, mix, pinta, porAjustes, porAluno, porLogo, porCalendario } from "./diploma-arte.js";
+import { LOGOS, BASE, CID, CORES, AH, ehCal, ehTurma } from "./diploma-modelos.js";
+import { cv, s, logoP, cxA, cxL, embl, imgs, mix, pinta, porAjustes, porAluno, porLogo, porCalendario, porTurma } from "./diploma-arte.js";
 import { calend } from "./diploma-calendario.js";
+import { desenhaTurma, TAMANHOS, ehGrande } from "./diploma-turma.js";
 porCalendario(calend);
 document.querySelectorAll("[data-a]").forEach((b, i) => {
   b.dataset.a = AH + i;
@@ -16,8 +17,11 @@ const $ = i => document.getElementById(i);
 let alunos = [],
   vez = 0,
   volta = [];
-const BOOL = ["ondas", "moldura", "linhas"],
+let fundoFoto = null; // a imagem de fundo do quadro da turma
+const BOOL = ["ondas", "moldura", "linhas", "nomes", "pe"],
   NUM = ["at", "lt", "tTit", "tTxt"];
+const comFoto = () => alunos.filter(a => a.img);
+porTurma((fim, px) => desenhaTurma(comFoto(), fundoFoto, $("tam").value, fim, px));
 let fila = 0;
 const ver = () => {
   cancelAnimationFrame(fila);
@@ -26,7 +30,11 @@ const ver = () => {
 function pintaCor(c, d) {
   s.escolhida = c;
   const k = ehCal(s.modelo);
-  Object.assign(s, { cor: c, letra: mix(c, "#000000", 0.38), fundo: mix(c, "#ffffff", k ? 0.88 : 0.955) });
+  Object.assign(s, {
+    cor: c,
+    letra: mix(c, "#000000", 0.38),
+    fundo: s.modelo == "turmaNoite" ? mix(c, "#000000", 0.85) : mix(c, "#ffffff", k ? 0.88 : 0.955)
+  });
   if (!k) s.detalhe = d || mix(c, "#ffffff", 0.55);
 }
 function mostra() {
@@ -38,8 +46,37 @@ function mostra() {
   }
   document.querySelectorAll("[data-m]").forEach(b => b.setAttribute("aria-pressed", b.dataset.m == s.modelo));
   document.querySelectorAll("[data-a]").forEach(b => (b.checked = b.dataset.a == s.ano));
+  modo();
   $("qual").textContent = alunos.length ? `${vez + 1} de ${alunos.length}` : "Sem foto";
   ver();
+}
+// o quadro da turma usa os mesmos campos com outro sentido: troca os nomes deles e mostra os tamanhos de quadro
+const NOMES = {
+  titulo: "Título (nome do colégio)",
+  sub: "Escrito no rodapé",
+  abre: "Turma (abaixo do título)",
+  corpo: "Aviso na lateral (vazio não aparece)",
+  data: "Site",
+  ass1: "Telefone",
+  ass2: "Rede social",
+  png: "Fotos da turma (uma por aluno, escolha todas)"
+};
+function modo() {
+  const t = ehTurma(s.modelo);
+  for (const k in NOMES) {
+    const n = $(k).closest("label").firstChild;
+    n.original ??= n.nodeValue;
+    n.nodeValue = t ? NOMES[k] : n.original;
+  }
+  const tipo = tipoDe(s.modelo);
+  document.querySelectorAll("[data-tipo]").forEach(b => b.setAttribute("aria-pressed", b.dataset.tipo == tipo));
+  document.querySelectorAll("[data-g]").forEach(e => (e.hidden = e.dataset.g != tipo));
+  document.querySelectorAll("[data-so]").forEach(e => (e.hidden = (e.dataset.so == "turma") != t));
+  const op = $("tam").selectedOptions[0];
+  if (op?.hidden) $("tam").value = "A4";
+  const [a, b] = TAMANHOS[$("tam").value] || TAMANHOS.A4,
+    r = s.pe && ehGrande($("tam").value) ? b / a : a / b;
+  cv.style.width = t ? `min(100%, max(${Math.round(340 * r)}px, calc((100vh - 300px) * ${r})))` : "";
 }
 const marca = () => {
     volta.push(JSON.stringify(s));
@@ -48,7 +85,9 @@ const marca = () => {
   diz = t => ($("aviso").textContent = t);
 // o colégio aberto pelo app: { nome, cidade, alunos: [{ id, nome }], fixos: { diploma, calendario }, achar, guardar }
 let escola = null;
-const tipoDe = m => (ehCal(m) ? "calendario" : "diploma"),
+const PRIMEIRO = { diploma: "particular", calendario: "calendario", turma: "turmaNoite" };
+const tipoDe = m => (ehTurma(m) ? "turma" : ehCal(m) ? "calendario" : "diploma"),
+  TIPO = { turma: "quadro da turma", calendario: "calendário", diploma: "diploma" },
   fixo = m => escola?.fixos?.[tipoDe(m)];
 // o modelo fixado abre com o ano certo: ele vale também para os próximos anos
 function usaFixo(q) {
@@ -92,6 +131,7 @@ f.addEventListener("change", e => {
     mostra();
   }
 });
+$("tam").addEventListener("change", mostra);
 const vai = n => {
   if (!alunos.length) return;
   vez = (n + alunos.length) % alunos.length;
@@ -107,15 +147,21 @@ f.addEventListener("click", e => {
   if (b.id == "ant") return vai(vez - 1);
   if (b.id == "prox") return vai(vez + 1);
   marca();
-  if (b.dataset.m) {
+  // trocar de "Diploma" para "Calendário" ou "Quadro": abre o modelo fixado do colégio ou o primeiro da lista
+  const m = b.dataset.tipo
+    ? b.dataset.tipo == tipoDe(s.modelo)
+      ? ""
+      : escola?.fixos?.[b.dataset.tipo]?.modelo || PRIMEIRO[b.dataset.tipo]
+    : b.dataset.m;
+  if (m) {
     const e = s.escolhida,
       d = s.detalhe,
       cal = ehCal(s.modelo);
-    const fx = fixo(b.dataset.m);
-    if (fx && fx.modelo == b.dataset.m) usaFixo(fx);
+    const fx = fixo(m);
+    if (fx && fx.modelo == m) usaFixo(fx);
     else {
-      const c = escola?.cidade ? { cidade: escola.cidade } : {};
-      porAjustes({ ...BASE[b.dataset.m], nome: s.nome, colegio: s.colegio, serie: s.serie, ...c });
+      const c = escola?.cidade && BASE[m].cidade ? { cidade: escola.cidade } : {};
+      porAjustes({ ...BASE[m], nome: s.nome, colegio: s.colegio, serie: s.serie, ...c });
       if (c.cidade && s.data.startsWith("Rio de Janeiro,")) s.data = s.data.replace("Rio de Janeiro", () => c.cidade);
       poeAno();
       if (e) pintaCor(e, cal ? "" : d);
@@ -155,12 +201,15 @@ const le = (a, fn) => {
   i.onerror = () => diz("Não consegui abrir essa imagem.");
   i.src = u;
 };
-function corta(i) {
-  const c = document.createElement("canvas");
-  c.width = i.naturalWidth;
-  c.height = i.naturalHeight;
+// muitas fotos de uma vez: guarda menores (o navegador não aguenta 60 fotos de 24 MP abertas)
+const ladoDe = n => (n <= 12 ? 6000 : n <= 45 ? 1800 : 1300);
+function corta(i, lado) {
+  const c = document.createElement("canvas"),
+    z = Math.min(1, lado / Math.max(i.naturalWidth, i.naturalHeight));
+  c.width = Math.round(i.naturalWidth * z);
+  c.height = Math.round(i.naturalHeight * z);
   const q = c.getContext("2d", { willReadFrequently: true });
-  q.drawImage(i, 0, 0);
+  q.drawImage(i, 0, 0, c.width, c.height);
   const d = q.getImageData(0, 0, c.width, c.height).data;
   let a = c.width,
     b = c.height,
@@ -206,7 +255,7 @@ $("png").addEventListener("change", async e => {
         u = URL.createObjectURL(a);
       i.onload = () => {
         const al = escola?.achar(a.name);
-        L.push({ img: corta(i), nome: al ? al.nome : nomeDe(a.name), id: al ? al.id : "" });
+        L.push({ img: corta(i, ladoDe(e.target.files.length)), nome: al ? al.nome : nomeDe(a.name), id: al ? al.id : "" });
         URL.revokeObjectURL(u);
         r();
       };
@@ -214,6 +263,22 @@ $("png").addEventListener("change", async e => {
       i.src = u;
     });
   if (!L.length) return diz("Não consegui abrir essa imagem.");
+  if (ehTurma(s.modelo)) {
+    // uma foto por aluno, em ordem alfabética
+    const ja = new Set();
+    alunos = L.filter(x => !x.id || (!ja.has(x.id) && ja.add(x.id))).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    vai(0);
+    const semCad = escola?.alunos.length ? alunos.filter(x => !x.id).length : 0,
+      semFoto = (escola?.alunos || []).filter(a => !ja.has(a.id)).map(a => a.nome);
+    return diz(
+      `${alunos.length} aluno(s) no quadro.` +
+        (L.length > alunos.length ? ` ${L.length - alunos.length} foto(s) repetida(s) do mesmo aluno ficaram de fora.` : "") +
+        (semCad ? ` ${semCad} foto(s) sem aluno no cadastro.` : "") +
+        (semFoto.length
+          ? ` Faltam ${semFoto.length} do cadastro: ${semFoto.slice(0, 6).join(", ")}${semFoto.length > 6 ? "..." : ""}.`
+          : "")
+    );
+  }
   alunos = L;
   vai(0);
   const q = L.filter(x => x.img.op).length,
@@ -264,6 +329,7 @@ $("lg").addEventListener("change", e =>
     }
   })
 );
+$("fundoTurma").addEventListener("change", e => le(e.target.files[0], i => (fundoFoto = i)));
 let pega = null;
 const pt = e => {
     const r = cv.getBoundingClientRect();
@@ -321,7 +387,7 @@ $("guardar").onclick = async () => {
       (escola.fixos ??= {})[t] = q;
       marcaFixos();
       diz(
-        `Modelo de ${t == "diploma" ? "diploma" : "calendário"} fixado para ${escola.nome}. Vale também para os próximos anos. Para trocar, escolha outro e clique em "Fixar para este colégio".`
+        `Modelo de ${TIPO[t]} fixado para ${escola.nome}. Vale também para os próximos anos. Para trocar, escolha outro e clique em "Fixar para este colégio".`
       );
     } catch (e) {
       diz("Não consegui guardar: " + (e?.message || e));
@@ -370,8 +436,45 @@ async function jpg(c) {
   }
   return new Blob([u], { type: "image/jpeg" });
 }
+// o quadro da turma: um arquivo no tamanho exato, em 300 dpi (no kit A3, a mesma arte repetida na folha)
+async function quadro(t) {
+  const base = `QUADRO DA TURMA ${s.ano} - ${s.colegio.trim() || "COLÉGIO"} - `,
+    n = t == "A3-4" ? 4 : t == "A3-2" ? 2 : 1;
+  const R = [];
+  if (n == 1) {
+    desenhaTurma(comFoto(), fundoFoto, t, true, Math.round((TAMANHOS[t][0] / 2.54) * 300));
+    R.push([base + t, await jpg(cv)]);
+  } else {
+    desenhaTurma(comFoto(), fundoFoto, "A4", true, 3508);
+    R.push([base + "FOLHA A3 COM " + n, await jpg(folhaA3(n, () => {}, Array(n).fill(0)))]);
+  }
+  pinta();
+  return R;
+}
+function folhaA3(n, por, L) {
+  const c = document.createElement("canvas");
+  c.width = 4961;
+  c.height = 3508;
+  const q = c.getContext("2d");
+  q.imageSmoothingQuality = "high";
+  q.fillStyle = "#fff";
+  q.fillRect(0, 0, 4961, 3508);
+  L.forEach((i, j) => {
+    por(i);
+    if (n == 4) q.drawImage(cv, 30 + (j % 2) * 2471, 16 + (j >> 1) * 1758, 2430, 1718);
+    else {
+      q.save();
+      q.translate(2480 + j * 2481, 0);
+      q.rotate(Math.PI / 2);
+      q.drawImage(cv, 0, 0, 3508, 2480);
+      q.restore();
+    }
+  });
+  return c;
+}
 async function arquivos(t = $("tam").value) {
   await fontes();
+  if (ehTurma(s.modelo)) return quadro(t);
   const de = vez,
     nm = s.nome,
     R = [],
@@ -397,28 +500,7 @@ async function arquivos(t = $("tam").value) {
       q.drawImage(cv, 0, 0, 2480, 1754);
     }
     R.push([base + (nm ? " - " + nm : ""), await jpg(c)]);
-  } else
-    for (let k = 0; k < L.length; k += n) {
-      const c = document.createElement("canvas");
-      c.width = 4961;
-      c.height = 3508;
-      const q = c.getContext("2d");
-      q.imageSmoothingQuality = "high";
-      q.fillStyle = "#fff";
-      q.fillRect(0, 0, 4961, 3508);
-      L.slice(k, k + n).forEach((i, j) => {
-        por(i);
-        if (n == 4) q.drawImage(cv, 30 + (j % 2) * 2471, 16 + (j >> 1) * 1758, 2430, 1718);
-        else {
-          q.save();
-          q.translate(2480 + j * 2481, 0);
-          q.rotate(Math.PI / 2);
-          q.drawImage(cv, 0, 0, 3508, 2480);
-          q.restore();
-        }
-      });
-      R.push([`FOLHA A3 - ${base} - ${k / n + 1}`, await jpg(c)]);
-    }
+  } else for (let k = 0; k < L.length; k += n) R.push([`FOLHA A3 - ${base} - ${k / n + 1}`, await jpg(folhaA3(n, por, L.slice(k, k + n)))]);
   vez = de;
   porAluno(alunos[de]?.img || null);
   s.nome = nm;
@@ -466,15 +548,13 @@ self.z7Diploma = e => {
       };
       i.src = v;
     }
-  const q = e.fixos?.diploma || e.fixos?.calendario;
+  // continua no que a pessoa já estava fazendo (diploma, calendário ou quadro)
+  const tp = tipoDe(s.modelo),
+    q = e.fixos?.[tp];
   if (q) usaFixo(q);
   else {
-    porAjustes({
-      ...BASE.particular,
-      colegio: e.nome,
-      serie: s.serie,
-      ...(e.publico ? { ...BASE.publico, colegio: e.nome, serie: s.serie, ...(cid ? { cidade: cid } : {}) } : {})
-    });
+    const m = tp == "diploma" && e.publico ? "publico" : PRIMEIRO[tp];
+    porAjustes({ ...BASE[m], colegio: e.nome, serie: s.serie, ...(cid && BASE[m].cidade ? { cidade: cid } : {}) });
     if (cid) s.data = s.data.replace(/^Rio de Janeiro,/, () => cid + ",");
   }
   marcaFixos();
@@ -487,8 +567,7 @@ self.z7Diploma = e => {
 $("baixar").onclick = async () => {
   const fal = [];
   if (!s.colegio.trim()) fal.push("o nome do colégio");
-  if (s.logo == "cidade" && !embl[s.cidade] && !imgs[s.cidade]) fal.push("o emblema de " + (s.cidade || "um município"));
-  if (s.logo == "escola" && !embl["#" + s.colegio.trim()] && !logoP) fal.push("o logo do colégio");
+  // (o logo e o emblema são opcionais: em branco, não saem na impressão)
   if (fal.length && !$("baixar").dataset.sem) {
     $("baixar").dataset.sem = 1;
     return diz("Falta " + fal.join(" e ") + ". Preencha ou clique de novo para baixar assim mesmo.");
@@ -542,5 +621,8 @@ for (const c of [...CID, ...SAL]) {
     i.src = v;
   }
 }
+// o app abre direto no que foi pedido (diploma.html#turma)
+const pedido = PRIMEIRO[location.hash.slice(1)];
+if (pedido) porAjustes({ ...BASE[pedido] });
 mostra();
 fontes();

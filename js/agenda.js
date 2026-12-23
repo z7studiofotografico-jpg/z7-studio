@@ -97,12 +97,13 @@ export function show() {
     U.mkBtn("🖨️ Fichas", "btn-azul btn-sm", () => import("./fichas-impressao.js").then(m => m.escolherFichas()).catch(e => C.handleErr(e)))
   );
   // 🖼️ Folha de fotos da turma (antiga Importação) também aqui, ao lado das Fichas, em roxo (18/11/2026); continua no Aluguel de becas
+  // (23/12/2026) o nome diz para que serve: esta é a prévia com marca d'água; a de imprimir fica em "Artes para imprimir"
   // (a Agenda é desenhada antes de o app saber quem é admin: o botão aparece sempre e confere ao tocar)
   hb.append(
-    U.mkBtn("🖼️ Folha de fotos da turma", "btn-roxo btn-sm", () =>
+    U.mkBtn("📲 Prévia da turma (WhatsApp)", "btn-roxo btn-sm", () =>
       C.isAdmin || C.aprovador
         ? import("./previas-lote.js").then(m => m.abrirPreviasLote(C, { livre: true })).catch(e => C.handleErr(e))
-        : U.toast("A Folha de fotos é só do Adriano e da Luciana.")
+        : U.toast("A prévia da turma é só do Adriano e da Luciana.")
     )
   );
   head.append(hb);

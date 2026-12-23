@@ -1,4 +1,4 @@
-// 🎓 (23/12/2026) Cadastro automático → "Diploma e calendário": a tela diploma.html aberta dentro do app, com o colégio
+// 🎓 (23/12/2026) Cadastro automático → "Artes para imprimir" (diploma, calendário e quadro da turma): a tela diploma.html aberta dentro do app, com o colégio
 // e a turma do cadastro. O nome do aluno vem do sistema (pelo código da foto) e o modelo escolhido fica FIXADO no
 // colégio para os próximos anos (config/diploma_<id do colégio>), até alguém fixar outro.
 import { el, title, sheet } from "./ui.js";
@@ -47,14 +47,15 @@ async function alunosDaTurma(C, colegio, ano) {
   return juntarAlunos([pr, fo, al.docs.map(d => d.data())]);
 }
 
-export async function abrirDiploma(C) {
+// tipo (opcional) = já abre em "turma", "calendario" ou "diploma"
+export async function abrirDiploma(C, tipo = "") {
   const { FS, db } = C;
   const colegios = (await lerColegios(C))
     .filter(c => c.nome && !c.juntadoEm)
     .sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
   const Y = new Date().getFullYear();
   sheet(
-    "🎓 Diploma e calendário",
+    "🖨️ Artes para imprimir",
     (p, close) => {
       p.classList.add("dip-janela");
       const topo = el("div", "dip-topo");
@@ -68,9 +69,9 @@ export async function abrirDiploma(C) {
       diz.setAttribute("role", "status");
       topo.append(sC, sA, U.mkBtn("Fechar", "btn-sm", close));
       const fr = el("iframe", "dip-quadro");
-      fr.title = "Diploma e calendário";
+      fr.title = "Artes para imprimir";
       const pronta = new Promise(r => fr.addEventListener("load", r, { once: true }));
-      fr.src = "diploma.html";
+      fr.src = "diploma.html" + (tipo ? "#" + tipo : "");
       let vez = 0;
       const abrir = async () => {
         const c = colegios.find(x => x.id === sC.value);
@@ -91,11 +92,11 @@ export async function abrirDiploma(C) {
             logo: g.logo || "",
             emblema: g.emblema || "",
             achar: arquivo => alunoDaFoto(arquivo, alunos),
-            guardar: (tipo, modelo, img) =>
+            guardar: (qual, modelo, img) =>
               FS.setDoc(
                 ref,
                 Object.assign(
-                  { colegio: c.nome, fixos: { [tipo]: modelo }, em: new Date().toISOString(), por: C.me || "" },
+                  { colegio: c.nome, fixos: { [qual]: modelo }, em: new Date().toISOString(), por: C.me || "" },
                   img.logo ? { logo: img.logo } : {},
                   img.emblema ? { emblema: img.emblema } : {}
                 ),

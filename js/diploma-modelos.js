@@ -140,7 +140,8 @@ Object.assign(BASE, {
     selo: "",
     fTit: "Playfair Display",
     fTxt: "Montserrat",
-    cidade: "Belford Roxo",
+    cidade: "",
+    logo: "escola", // o logo do colégio é opcional: em branco, não sai na impressão
     titulo: "",
     sub: "",
     abre: "",
@@ -202,6 +203,37 @@ cal("calInfantil", {
   ax: 855,
   ay: 2160
 });
+// o quadro da turma (pedido de 23/12/2026, no estilo do quadro do C.E. Roberto Lyra): todas as fotos numa arte
+const turma = (modelo, o) =>
+  (BASE[modelo] = {
+    ...BASE.publico,
+    modelo,
+    cidade: "",
+    logo: "escola",
+    titulo: "[colégio]",
+    sub: "Formandos",
+    abre: "",
+    corpo: "",
+    data: "www.z7studio.com.br",
+    ass1: "(21) 99881-7771",
+    ass2: "@z7studiofotografico",
+    nomes: true,
+    pe: false,
+    fTxt: "Montserrat",
+    ...o
+  });
+turma("turmaNoite", { cor: "#1f3a78", letra: "#0c1a3a", fundo: "#0a1020", detalhe: "#7fa6e8", ouro: "#c99a3a", fTit: "Cinzel" });
+turma("turmaClaro", { cor: "#2f6a37", letra: "#1d4524", fundo: "#f8fbf6", detalhe: "#9ed62f", ouro: "#b08a3c", fTit: "Playfair Display" });
+turma("turmaInfantil", {
+  cor: "#2b8fd0",
+  letra: "#1c4668",
+  fundo: "#fff6e2",
+  detalhe: "#f7b52c",
+  fTit: "Baloo 2",
+  fTxt: "Baloo 2",
+  fNome: "Baloo 2"
+});
+export const ehTurma = m => /^turma/.test(m);
 export const ehCal = m => m == "calendario" || /^cal[A-Z]/.test(m);
 const HOJE = new Date();
 export const AH = HOJE.getFullYear();

@@ -250,7 +250,7 @@ export function abrirPreviasLote(C, o = {}) {
     livre = !site;
   const colNome = (site && site.colNome) || "repasse";
   const titSite = site ? `📤 Prévias para o site · ${site.col.nome}${site.col.ano ? " · " + site.col.ano : ""}` : "";
-  sheet(livre ? "🖼️ Folha de fotos da turma" : titSite, (p, close) => {
+  sheet(livre ? "📲 Prévia da turma (WhatsApp)" : titSite, (p, close) => {
     p.append(
       el(
         "p",
@@ -260,6 +260,13 @@ export function abrirPreviasLote(C, o = {}) {
           : "No computador: escolha a pasta do colégio no servidor (com uma pasta por aluno). Para cada aluno sai a folha com todas as fotos dele, a marca d'água e o nome, mais as fotos separadas e numeradas, e tudo vai direto para o site, já no aluno do app. O representante vê as fotos na hora."
       )
     );
+    if (livre)
+      p.append(
+        U.mkBtn("🖨️ Quero imprimir: abrir o Quadro da turma", "btn-sm", () => {
+          close();
+          import("./diploma-abrir.js").then(m => m.abrirDiploma(C, "turma")).catch(e => C.handleErr(e));
+        })
+      );
     if (!window.showDirectoryPicker) {
       p.append(el("p", "wait", "Abra o app no Chrome ou no Edge do computador para usar esta função."));
       return;

@@ -202,3 +202,11 @@ legend + p,
   display: grid;
   grid-template-columns: 1fr 1fr;
 }
+.tipos {
+  display: grid;
+  gap: 8px;
+}
+.tipos button {
+  font-weight: 700;
+  text-align: left;
+}

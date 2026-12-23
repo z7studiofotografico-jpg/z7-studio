@@ -3702,9 +3702,9 @@ await cenario("Agendamento · Importação: prévias de qualquer pasta, sem muda
     window.showDirectoryPicker = async () => fila.shift();
   });
   await ir(pg, "#agenda");
-  const bt = pg.locator("#viewAgenda").getByRole("button", { name: "🖼️ Folha de fotos da turma" });
+  const bt = pg.locator("#viewAgenda").getByRole("button", { name: "📲 Prévia da turma (WhatsApp)" });
   await bt.waitFor({ timeout: 8000 });
-  ok(await bt.isVisible(), "Agenda tem o botão 🖼️ Folha de fotos da turma, ao lado das Fichas");
+  ok(await bt.isVisible(), "Agenda tem o botão 📲 Prévia da turma (WhatsApp), ao lado das Fichas");
   await bt.click();
   const sh = pg.locator(".sheet:visible").last();
   ok(!/Pular quem já comprou/.test(await sh.textContent()), "importação livre: entram todos (sem pular ninguém)");
@@ -3772,7 +3772,7 @@ await cenario("Agendamento · Importação: folha da turma (20 por página, nome
     window.showDirectoryPicker = async () => fila.shift();
   });
   await ir(pg, "#agenda");
-  await pg.locator("#viewAgenda").getByRole("button", { name: "🖼️ Folha de fotos da turma" }).click();
+  await pg.locator("#viewAgenda").getByRole("button", { name: "📲 Prévia da turma (WhatsApp)" }).click();
   const sh = pg.locator(".sheet:visible").last();
   await sh.getByLabel("Colégio (cabeçalho)").fill("Legacy School Nova Iguaçu");
   await sh.getByLabel("Turma (cabeçalho)").fill("5º ano A");
@@ -3876,7 +3876,7 @@ await cenario("Cadastro automático: diploma e calendário ajustáveis (23/12/20
   await pg.locator("#tileCadastrar").click();
   await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "🤖 Cadastro automático" }).click();
   const ca = pg.locator(".sheet").filter({ hasText: "🤖 Cadastro automático" }).last();
-  const bt = ca.getByRole("button", { name: "🎓 Diploma e calendário" });
+  const bt = ca.getByRole("button", { name: "🖨️ Artes para imprimir" });
   await bt.waitFor();
   if (process.env.FOTO) await pg.screenshot({ path: process.env.FOTO + "-app.png" });
   const abrirColegio = async () => {
@@ -3913,6 +3913,7 @@ await cenario("Cadastro automático: diploma e calendário ajustáveis (23/12/20
   ok((await dp.locator("#cor").inputValue()) === "#7d1f36", "a cor escolhida continua ao trocar de modelo");
   await dp.locator("#guardar").click();
   await dp.getByText(/Modelo de diploma fixado/).waitFor();
+  await dp.locator('[data-tipo="calendario"]').click();
   await dp.locator('[data-m="calOndas"]').click();
   const anoCal = new Date().getMonth() >= 8 ? "#a1" : "#a0";
   ok(await dp.locator(anoCal).isChecked(), "o calendário abre no ano certo (a partir de setembro, no próximo)");
@@ -3943,12 +3944,25 @@ await cenario("Cadastro automático: diploma e calendário ajustáveis (23/12/20
   await dp.locator("#guardar").click();
   await dp.getByText(/Modelo de diploma fixado/).waitFor();
   ok((await store())["config/diploma_i1"].fixos.diploma.modelo === "particular", "dá para trocar o modelo fixado");
-  await dp.locator("#baixar").click();
-  ok(/Falta o logo do colégio/.test(await dp.locator("#aviso").textContent()), "sem o logo do colégio, avisa antes de baixar");
+  // o quadro da turma: uma foto por aluno, em ordem alfabética, no tamanho do quadro
+  await dp.locator('[data-tipo="turma"]').click();
+  const foto = n => ({ name: n, mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await dp.locator("#png").setInputFiles([foto("26-ALFA-33- JOAO.png"), foto("26-ALFA-32- MARIA.png"), foto("26-ALFA-32- MARIA (2).png")]);
+  await dp.getByText(/2 aluno\(s\) no quadro\. 1 foto\(s\) repetida\(s\)/).waitFor();
+  await dp.locator("#tam").selectOption("50x60");
+  const [q] = await Promise.all([pg.waitForEvent("download"), dp.locator("#baixar").click()]);
+  const jq = fs.readFileSync(await q.path());
+  let sof = 2;
+  while (jq[sof + 1] !== 0xc0) sof += 2 + jq.readUInt16BE(sof + 2);
+  ok(jq.readUInt16BE(sof + 7) === 7087 && Math.abs(jq.readUInt16BE(sof + 5) - 5906) < 2 && jq.readUInt16BE(14) === 300, "o quadro 50 x 60 sai em 300 dpi: " + jq.readUInt16BE(sof + 7) + " x " + jq.readUInt16BE(sof + 5));
+  if (process.env.FOTO) await pg.screenshot({ path: process.env.FOTO + "-quadro.png" });
+  await dp.locator('[data-tipo="calendario"]').click();
+  ok((await dp.locator('[data-m="calOndas"]').getAttribute("aria-pressed")) === "true", "ao voltar para Calendário, abre o fixado do colégio");
+  ok((await dp.locator("#tam").inputValue()) === "A4", "o tamanho de quadro não fica no calendário");
   await dp.locator('[data-m="calInfantil"]').click();
   await dp.locator("#tam").selectOption("A3-4");
   await pg.waitForTimeout(500);
-  await dp.locator("#logo").selectOption("");
+  ok((await dp.locator("#logo").inputValue()) === "escola", "o calendário vem com o lugar do logo do colégio em branco (opcional)");
   const [arq] = await Promise.all([pg.waitForEvent("download"), dp.locator("#baixar").click()]);
   ok(/^FOLHA A3 - CALENDÁRIO \d{4} - 1\.jpg$/.test(arq.suggestedFilename()), "baixa a folha A3: " + arq.suggestedFilename());
   const b = fs.readFileSync(await arq.path());

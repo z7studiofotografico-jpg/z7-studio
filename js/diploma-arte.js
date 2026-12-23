@@ -1,5 +1,5 @@
 // 🎓 (23/12/2026) O desenho do diploma, do certificado e do calendário (usado por diploma-tela.js).
-import { BASE, ehCal } from "./diploma-modelos.js";
+import { BASE, ehCal, ehTurma } from "./diploma-modelos.js";
 export const cv = document.getElementById("c");
 export const g = cv.getContext("2d");
 // o que está na tela agora: os ajustes (s), a foto do aluno e os logos; diploma-tela.js troca por aqui
@@ -12,6 +12,8 @@ export const porAjustes = v => (s = v);
 export const porAluno = v => (aluno = v);
 let calend = () => {}; // o desenho dos calendários (diploma-calendario.js), que diploma-tela.js liga aqui
 export const porCalendario = f => (calend = f);
+let turma = () => {}; // o quadro da turma (diploma-turma.js), ligado do mesmo jeito
+export const porTurma = f => (turma = f);
 export const porLogo = v => (logoP = v);
 export const mix = (a, b, t) =>
   "#" +
@@ -22,7 +24,7 @@ export const mix = (a, b, t) =>
         .padStart(2, "0")
     )
     .join("");
-const troca = t => {
+export const troca = t => {
   const c = s.colegio.trim(),
     n = c || "Nome do colégio";
   return t
@@ -259,6 +261,8 @@ function cantos() {
   }
 }
 export function pinta(fim) {
+  if (ehTurma(s.modelo)) return turma(fim);
+  if (cv.width !== 3508 || cv.height !== 2480) Object.assign(cv, { width: 3508, height: 2480 });
   if (ehCal(s.modelo)) return calend(fim);
   const P = s.modelo != "particular",
     X = P ? 1954 : 1754,

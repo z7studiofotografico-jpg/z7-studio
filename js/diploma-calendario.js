@@ -164,6 +164,12 @@ function poeLogo(fim, w0 = 560, h0 = 170) {
   traco(c, s.logo == "cidade" ? "Envie o emblema: " + (s.cidade || "cidade") : "Logo da escola");
   return c;
 }
+// o nome do colégio: sem logo na impressão, ele ocupa o lugar do logo, um pouco maior
+function nomeColegio(x, y, tam, max, e, logo, fim) {
+  const so = !logo && (fim || !s.logo),
+    z = (tam * (so ? 1.4 : 1) * s.tTxt) / 100;
+  escr(s.escola, x, so ? s.ly + z * 0.35 : y, s.fTxt, z, s.letra, { p: 700, e, m: max });
+}
 function anoGrande(x, y, tam, cor, contorno) {
   const f = `700 ${(tam * s.tTit) / 100}px "${s.fTit}",serif`;
   if (contorno) {
@@ -256,7 +262,7 @@ function classico(fim) {
   g.fillRect(...F);
   noQuadro(F, caixa(...F), fim, [1240, 1830]);
   const l = poeLogo(fim);
-  escr(s.escola, 1955, 395, s.fTxt, (30 * s.tTxt) / 100, s.letra, { p: 700, e: 0.08, m: 660 });
+  nomeColegio(1955, 395, 30, 660, 0.08, l, fim);
   anoGrande(2780, 385, 330, s.cor, "ouro");
   divisor(2780, 455, 400);
   meses(1690, 525, 424, 580, 4, 1, "faixa");
@@ -296,7 +302,7 @@ function ondas(fim) {
   anoGrande(1090, 400, 330, s.cor);
   risco(760, 1420, 488, s.ouro, 6);
   const l = poeLogo(fim, 620, 190);
-  escr(s.escola, 1880, 440, s.fTxt, (32 * s.tTxt) / 100, s.letra, { p: 700, e: 0.08, m: 720 });
+  nomeColegio(1880, 440, 32, 720, 0.08, l, fim);
   meses(210, 560, 520, 612, 4, 1.09, "nome");
   g.fillStyle = "#ffffffe8";
   g.fill(caixa(2360, 2282, 940, 110, 55));
@@ -380,7 +386,7 @@ function central(fim) {
   g.fill(forma);
   noQuadro(F, forma, fim, [980, 1440]);
   const l = poeLogo(fim, 760, 170);
-  escr(s.escola, 1754, 606, s.fTxt, (32 * s.tTxt) / 100, s.letra, { p: 700, e: 0.08, m: 980 });
+  nomeColegio(1754, 606, 32, 980, 0.08, l, fim);
   meses(170, 420, 520, 650, 2, 1.14, "faixa", 0, 6);
   meses(2378, 420, 520, 650, 2, 1.14, "faixa", 6, 12);
   if (s.nome) escr(s.nome, 1754, 2325, s.fNome, 88, s.letra, { m: 1000 });
@@ -462,7 +468,7 @@ function infantil(fim) {
     escr(s.nome, 855, 2245, s.fNome, 84, s.letra, { m: 1000 });
   }
   const l = poeLogo(fim, 600, 210);
-  escr(s.escola, 2060, 425, s.fTxt, (34 * s.tTxt) / 100, s.letra, { p: 700, e: 0.04, m: 760 });
+  nomeColegio(2060, 425, 34, 760, 0.04, l, fim);
   const a = String(s.ano);
   g.font = `700 ${(330 * s.tTit) / 100}px "${s.fTit}",sans-serif`;
   g.textAlign = "center";
