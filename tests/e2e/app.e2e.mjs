@@ -3916,10 +3916,10 @@ await cenario("Cadastro automático: diploma e calendário ajustáveis (23/12/20
   ok((await dp.locator('[data-cid="Nova Iguaçu"]').getAttribute("aria-pressed")) === "true", "um clique coloca o emblema do município");
   ok(await dp.locator("#enviaLogo").isHidden(), "com emblema, não pede arquivo");
   const figura = { name: "logo.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") };
-  await dp.locator('[data-cid="Mesquita"]').click();
+  await dp.locator('[data-cid="Seropédica"]').click();
   await dp.locator("#lg").setInputFiles(figura);
-  await dp.getByText("Emblema de Mesquita guardado").waitFor();
-  ok(/^data:image/.test((await store())["config/diploma_emblemas"].emblemas.Mesquita), "o emblema enviado fica guardado para todos os colégios do município");
+  await dp.getByText("Emblema de Seropédica guardado").waitFor();
+  ok(/^data:image/.test((await store())["config/diploma_emblemas"].emblemas["Seropédica"]), "o emblema enviado fica guardado para todos os colégios do município");
   await dp.locator('[data-rede="escola"]').click();
   await dp.locator("#lg").setInputFiles(figura);
   await dp.getByText(/Logo de .* guardado/).waitFor();

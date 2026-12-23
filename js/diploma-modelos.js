@@ -13,7 +13,9 @@ export const LOGOS = {
   Itaguaí: "icons/emblemas/itaguai.png",
   Niterói: "icons/emblemas/niteroi.png",
   Maricá: "icons/emblemas/marica.png",
-  Itaboraí: "icons/emblemas/itaborai.png"
+  Itaboraí: "icons/emblemas/itaborai.png",
+  Mesquita: "icons/emblemas/mesquita.png",
+  "Governo do Estado": "icons/emblemas/estado-do-rio.png"
 };
 export const BASE = {
   particular: {

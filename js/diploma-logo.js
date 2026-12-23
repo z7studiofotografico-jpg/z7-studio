@@ -39,9 +39,9 @@ export function cliqueLogo(b) {
     aba = d.rede;
     if (aba === "escola") poe("escola");
     else {
-      // já conhece o município pelo cadastro: um clique basta (colégio do Estado não usa o emblema da cidade)
+      // já conhece o município pelo cadastro: um clique basta (CIEP e colégio estadual usam o do Governo do Estado)
       const doEstado = /^(ciep|c\.? ?e\.? |col[eé]gio estadual)/i.test(s.colegio),
-        c = s.cidade || (doEstado ? "" : T.escola()?.cidade);
+        c = s.cidade || (doEstado ? "Governo do Estado" : T.escola()?.cidade);
       if (c) poe("cidade", c);
     }
   } else if (d.cid) {
