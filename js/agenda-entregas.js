@@ -1,10 +1,25 @@
 // Agendamento: entregas das fotos (da sessão até entregar, com o prazo) e o pedido de avaliação no Google.
 import { el, title, wa, avisoErro } from "./ui.js";
 import * as U from "./util.js";
-import { C, FS, db, passados, ETAPAS_ENTREGA } from "./agenda-estado.js";
+import { C, FS, db, passados, tela, ETAPAS_ENTREGA } from "./agenda-estado.js";
 import { confirmar, confirmarStatus, excluir, faixaExclusao } from "./confirmar.js";
-export function etapaEntrega(x) {
-  return (x.entrega && x.entrega.etapa) || "Ensaio feito";
+import { dataBR } from "./entrega-site.js";
+import { etapaDoEnsaio } from "./entrega-regras.js";
+export const etapaEntrega = etapaDoEnsaio;
+// (23/12/2026) a Agenda ligada à 📤 Central: o que aconteceu com as fotos que foram para o site
+function linhaDoSite(x) {
+  const s = x.entregaSite;
+  if (!s) {
+    const a = x.entregaSiteAntes;
+    return a
+      ? { cls: "late", t: `As fotos saíram do site em ${dataBR(a.em)} sem o cliente baixar tudo. Envie de novo pela Central.` }
+      : null;
+  }
+  const rel = s.relatorio || {},
+    n = (rel.baixadas || []).length,
+    falta = diasAte(s.expira);
+  const fez = n ? `baixou ${n}, falta o resto` : (rel.escolhidas || []).length ? "escolheu as fotos, falta baixar" : "aguardando baixar";
+  return { cls: falta <= 3 ? "today" : "", t: `🌐 Fotos no site: ${fez} (até ${dataBR(s.expira)})` };
 }
 export function entregasAbertas() {
   return passados
@@ -28,7 +43,7 @@ export function cardEntrega(x) {
     entregue = et === "Entregue";
   const pz = prazoDe(x),
     falta = diasAte(pz);
-  const cls = entregue ? "won" : falta < 0 ? "late" : falta <= 3 ? "today" : "";
+  const cls = entregue ? "won" : x.entregaSite ? "" : falta < 0 ? "late" : falta <= 3 ? "today" : "";
   const e = el("article", "card " + cls);
   const fx = faixaExclusao(C, "ensaios", x);
   if (fx) e.append(fx);
@@ -39,17 +54,20 @@ export function cardEntrega(x) {
   if (x.codigo) e.lastChild.append(el("span", "tag", "🆔 " + x.codigo));
   e.lastChild.append(el("span", "tag svc", x.tipo || "Ensaio"), el("span", "tag", "Ensaio em " + U.fmtDate(x.data)));
   if (!entregue) {
-    e.append(
-      el(
-        "div",
-        "fu " + (falta < 0 ? "late" : falta <= 3 ? "today" : ""),
-        falta < 0
-          ? `Atrasado ${-falta} dia${falta < -1 ? "s" : ""} (prazo era ${U.fmtDate(pz)})`
-          : falta === 0
-            ? "Prazo de entrega: hoje"
-            : `Faltam ${falta} dia${falta > 1 ? "s" : ""} para entregar (até ${U.fmtDate(pz)})`
-      )
-    );
+    const site = linhaDoSite(x);
+    if (site) e.append(el("div", "fu " + site.cls, site.t));
+    if (!x.entregaSite)
+      e.append(
+        el(
+          "div",
+          "fu " + (falta < 0 ? "late" : falta <= 3 ? "today" : ""),
+          falta < 0
+            ? `Atrasado ${-falta} dia${falta < -1 ? "s" : ""} (prazo era ${U.fmtDate(pz)})`
+            : falta === 0
+              ? "Prazo de entrega: hoje"
+              : `Faltam ${falta} dia${falta > 1 ? "s" : ""} para entregar (até ${U.fmtDate(pz)})`
+        )
+      );
     const passos = el("div", "passos");
     const i = ETAPAS_ENTREGA.indexOf(et);
     ETAPAS_ENTREGA.forEach((p, k) => passos.append(el("span", k <= i ? "on" : "", p)));
@@ -60,7 +78,9 @@ export function cardEntrega(x) {
     const i = ETAPAS_ENTREGA.indexOf(et),
       prox = ETAPAS_ENTREGA[i + 1],
       ant = ETAPAS_ENTREGA[i - 1];
-    if (prox === "Entregue" && x.tel)
+    // com as fotos no site, quem manda é a Central: some da lista sozinho quando o cliente baixar tudo
+    act.append(U.mkBtn(x.entregaSite ? "📤 Ver na Central" : "📤 Enviar pela Central", "", () => tela.central(x)));
+    if (prox === "Entregue" && x.tel && !x.entregaSite)
       act.append(
         U.mkBtn("📲 Avisar que está pronto", "", () =>
           abrirWa(
@@ -72,7 +92,7 @@ export function cardEntrega(x) {
     // barra fixa na base do card: Avançar, Voltar, Cliente faltou e Cancelar (sempre com Sim / Não)
     const base = el("div", "acao-base");
     base.append(U.mkBtn(prox === "Entregue" ? "✅ Entregue" : "Avançar: " + prox, "btn-ok", () => mudarEntrega(x, et, prox)));
-    if (ant) base.append(U.mkBtn("Voltar: " + ant, "", () => mudarEntrega(x, et, ant)));
+    if (ant && !x.entregaSite) base.append(U.mkBtn("Voltar: " + ant, "", () => mudarEntrega(x, et, ant)));
     if (et === "Ensaio feito")
       base.append(
         U.mkBtn("Cliente faltou", "", async () => {

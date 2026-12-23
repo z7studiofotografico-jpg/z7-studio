@@ -69,6 +69,11 @@ export function show() {
   head.append(el("h2", null, "Agendamento"));
   // Colégio (dia de fotos do PR ou formatura): quem tem Instituições, inclusive o vendedor.
   // Ensaio no estúdio e compromisso: só o Adriano e a Luciana.
+  // o botão da Central em cada card de entrega: abre já procurando aquele cliente
+  tela.central = x =>
+    import("./entregas-central.js")
+      .then(m => m.abrirCentral(C, { FS, db, ensaios: () => passados, busca: x.cliente, aba: x.entregaSite ? "site" : "enviar" }))
+      .catch(e => C.handleErr(e));
   const hb = el("div", "agact");
   if (C.pode("colegios")) hb.append(U.mkBtn("+ Agendar colégio", "btn-verde btn-sm", () => agendarColegio(C)));
   if (marco())

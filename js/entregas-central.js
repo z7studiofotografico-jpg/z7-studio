@@ -182,8 +182,8 @@ export function contarPeriodo(lista, de, ate) {
 
 export async function abrirCentral(C, ctx) {
   const { FS, db } = ctx;
-  let aba = "enviar",
-    busca = "",
+  let aba = ctx.aba || "enviar",
+    busca = ctx.busca || "",
     origem = "",
     colegio = "",
     periodo = "mes";
@@ -493,8 +493,9 @@ export async function abrirCentral(C, ctx) {
   }
   async function aoMandar(col, id, d) {
     if (col === "ensaios" && !(d.entrega && d.entrega.etapa === "Entregue")) {
-      if (await confirmar("Marcar como entregue?", "Mandou o link das fotos. Marcar o ensaio como entregue?"))
-        await FS.updateDoc(FS.doc(db, col, id), { entrega: { etapa: "Entregue", em: hoje(), por: C.me || "" } });
+      // (23/12/2026) ligado à Agenda: mandou o link = "Pronto"; vira "Entregue" sozinho quando o cliente baixar tudo
+      await FS.updateDoc(FS.doc(db, col, id), { entrega: { etapa: "Pronto", em: hoje(), por: C.me || "" } });
+      U.toast("Na Agenda: Pronto. Quando o cliente baixar tudo, vira Entregue sozinho.");
     } else if ((col === "repasse" || col === "formaturaAlunos") && d.etapa === "PAGO") {
       if (await confirmar("Marcar como entregue?", "Mandou o link das fotos. Marcar a venda como entregue?"))
         await FS.updateDoc(FS.doc(db, col, id), {

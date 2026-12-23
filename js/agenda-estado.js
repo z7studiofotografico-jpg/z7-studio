@@ -37,7 +37,7 @@ export function iniciar(ctx) {
   colE = FS.collection(db, "ensaios");
 }
 // Ligação com a tela principal (agenda.js preenche): quem grava ou muda algo pede para redesenhar
-export const tela = { render() {} };
+export const tela = { render() {}, central() {} };
 export const ETAPAS_ENTREGA = ["Ensaio feito", "Fotos escolhidas", "Em edição", "Pronto", "Entregue"];
 export const $ = id => document.getElementById(id);
 export const CAMPO = { formatura: "formatura", fotos: "diaFotos", paspatur: "diaPaspatur", becas: "diaBecas" };

@@ -35,6 +35,7 @@ test("no aluno fica só o resumo (a equipe manda o link sem perguntar ao site)",
 
 import { regrasDe, textoRegras, regrasParaSite, tipoPorKit, precisaMarca } from "../js/entrega-regras.js";
 import { patchDoSite } from "../js/entrega-sync.js";
+import { etapaDoEnsaio } from "../js/entrega-regras.js";
 import { resumoRelatorio, relatorioEnxuto } from "../js/entrega-site.js";
 
 test("regras padrão do Adriano: ensaio R$ 10 a mais, PR/Completo/Formatura grátis, Paspatur R$ 7, 15 e 3 dias", () => {
@@ -299,4 +300,12 @@ test("e-mail: vem do cadastro, o digitado na entrega fica gravado e nada se perd
     pai: { nome: "", tel: "", email: "" }
   });
   assert.deepEqual(e.contatos, [{ tipo: "Mãe", nome: "M", tel: "", email: "mae@exemplo.com" }]);
+});
+
+test("etapa do ensaio na Agenda: fotos no site = Pronto; baixou = Entregue; sem site, a etapa marcada", () => {
+  assert.equal(etapaDoEnsaio({}), "Ensaio feito");
+  assert.equal(etapaDoEnsaio({ entrega: { etapa: "Em edição" } }), "Em edição");
+  assert.equal(etapaDoEnsaio({ entregaSite: { codigo: "a" } }), "Pronto");
+  assert.equal(etapaDoEnsaio({ entregaSite: { codigo: "a" }, entrega: { etapa: "Entregue" } }), "Entregue");
+  assert.equal(etapaDoEnsaio({ entregaSite: null, entrega: { etapa: "Pronto" } }), "Pronto");
 });
