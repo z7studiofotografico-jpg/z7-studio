@@ -1,0 +1,1 @@
+Pasta fechada. Este arquivo serve para conferir a trava: ele nunca pode abrir pela internet.
