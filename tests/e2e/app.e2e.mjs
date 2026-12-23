@@ -3916,6 +3916,53 @@ await cenario("Agendamento · Importação: folha da turma (20 por página, nome
   );
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
+await cenario("Impressões: tamanhos e preços, o mesmo preço de Produtos e estoque (23/12/2026)", async () => {
+  const { pg, erros, store } = await abrir(
+    ADRIANO,
+    migrar(
+      Object.assign({}, base, {
+        "produtos/papel_glossy230_A4": { custo: 4 },
+        "produtos/foto_10x15": { preco: 5, precoMin: 3 },
+        "produtos/quadro_30x40": { custo: 20, fisico: 7, reservado: 2 }
+      })
+    )
+  );
+  await ir(pg, "#impressoes");
+  await pg.getByRole("button", { name: "Tamanhos e preços" }).click();
+  const j = pg.locator(".imp-precos");
+  await j.waitFor();
+  ok((await j.locator(".imp-pr:not(.imp-pr-titulos)").count()) === 23, "os 12 tamanhos da A3 e os 11 do rolo");
+  const c = n => j.getByLabel(n, { exact: true });
+  ok((await c("Preço: 10×15").inputValue()) === "5,00" && (await c("Preço: A4").inputValue()) === "", "o que já tinha preço aparece; o resto em branco");
+  ok(/1,00\s*4,00/.test((await j.locator(".imp-pr").filter({ has: pg.getByLabel("Preço: 10×15", { exact: true }) }).innerText()).replace(/\n/g, " ")), "custo e lucro do 10×15");
+  await c("Preço mínimo: 10×15").fill("9");
+  await j.getByRole("button", { name: "Salvar os preços" }).click();
+  await pg.waitForFunction(() => /mínimo não pode ser maior/.test(document.body.textContent));
+  await c("Preço mínimo: 10×15").fill("3");
+  await c("Preço: Quadro 30×40").fill("89,9");
+  await c("Preço: 60×150 no rolo").fill("1.250,00");
+  if (process.env.FOTOS) {
+    await pg.waitForTimeout(3500);
+    await pg.setViewportSize({ width: 1320, height: 1000 });
+    await j.screenshot({ path: process.env.FOTOS + "/imp-precos.png" });
+    await pg.setViewportSize({ width: 390, height: 844 });
+    await j.screenshot({ path: process.env.FOTOS + "/imp-precos-cel.png" });
+  }
+  await pg.setViewportSize({ width: 390, height: 844 });
+  ok(await j.evaluate(e => e.scrollWidth <= e.clientWidth + 1), "cabe no celular");
+  await pg.setViewportSize({ width: 1280, height: 900 });
+  await pg.waitForTimeout(1600);
+  await j.getByRole("button", { name: "Salvar os preços" }).click();
+  await j.waitFor({ state: "detached" });
+  const s = await store();
+  const q = s["produtos/quadro_30x40"];
+  ok(q.preco === 89.9 && q.fisico === 7 && q.reservado === 2 && q.custo === 20, "gravou o preço sem mexer no estoque nem no custo");
+  ok(s["produtos/foto_60x150"].preco === 1250 && !s["produtos/foto_7x10"], "só grava o que mudou");
+  await ir(pg, "#produtos");
+  await pg.waitForFunction(() => /Quadro 30x40 com moldura/.test(document.querySelector("#viewProdutos").textContent));
+  ok(/89,90/.test(await pg.locator("#viewProdutos .card").filter({ hasText: /^Quadro 30x40 com moldura/ }).first().innerText()), "o mesmo preço em Produtos e estoque");
+  ok(!erros.length, "sem erros: " + erros.join(" | "));
+});
 await cenario("Impressões: a fila vem do que foi vendido, cliente de fora, folha A3 e etiqueta (23/12/2026)", async () => {
   const Y = new Date().getFullYear(),
     A = String(Y).slice(-2),

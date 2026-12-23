@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { TAMANHOS, encaixar, cabeNaFolha, folhaKit } from "../js/impressoes-medidas.js";
-import { itensDaVenda, daVenda, montarFila, codigoDeFora, antigas } from "../js/impressoes-regras.js";
+import { produtoDoTamanho, itensDaVenda, daVenda, montarFila, codigoDeFora, antigas } from "../js/impressoes-regras.js";
+import { PADRAO } from "../js/catalogo.js";
 import { codigoDaPasta, ehDoAluno, fotosBoas, fichaPeloNome } from "../js/fotos-no-pc.js";
 import { recorte, nitidez } from "../js/folha-desenho.js";
 
@@ -134,4 +135,17 @@ test("a pasta do aluno: pelo código e pelo nome, sem a ficha nem a arte pronta"
   assert.ok(fotosBoas(o, [e]).includes(e), "a editada vale no lugar da original");
   assert.equal(fotosBoas(o, [e]).length, 3);
   assert.equal(fichaPeloNome(["A (2).JPG", "A (1).JPG", "A (11).JPG"]), "A (1).JPG");
+});
+
+test("tamanhos e preços: cada tamanho tem um produto só, o mesmo de Produtos e estoque", () => {
+  const ids = TAMANHOS.map(t => produtoDoTamanho(t.id));
+  ids.forEach((id, i) =>
+    assert.ok(
+      PADRAO.some(p => p.id === id && p.categoria === "venda"),
+      TAMANHOS[i].id
+    )
+  );
+  assert.equal(new Set(ids).size, TAMANHOS.length);
+  assert.equal(produtoDoTamanho("39x29"), "quadro_30x40");
+  assert.equal(produtoDoTamanho("porta10x15"), "porta_retrato_10x15");
 });

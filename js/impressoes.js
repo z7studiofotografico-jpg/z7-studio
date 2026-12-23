@@ -60,6 +60,8 @@ export async function show() {
   const cab = el("div", "imp-cab");
   cab.append(
     el("h3", null, "Fila de impressão"),
+    el("span", "imp-cab-vao"),
+    U.mkBtn("Tamanhos e preços", "", () => abrir("./impressoes-precos.js", m => m.abrirPrecos(C))),
     U.mkBtn("Incluir cliente de fora", "", () => abrirFora(null))
   );
   const abas = el("div", "imp-abas");

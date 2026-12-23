@@ -4744,6 +4744,74 @@ button.cad-op {
   gap: 12px;
   flex-wrap: wrap;
 }
+.imp-cab-vao {
+  flex: 1;
+}
+.panel.imp-precos {
+  max-width: 1200px;
+}
+.imp-pr-grade {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+  align-items: start;
+  margin-top: 16px;
+}
+.imp-pr-grade h3 {
+  margin: 0 0 6px;
+}
+.imp-pr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 62px 84px 84px 66px;
+  gap: 8px;
+  align-items: center;
+  min-height: 50px;
+  border-bottom: 1px solid var(--line);
+}
+.imp-pr-titulos {
+  min-height: 34px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.imp-pr small {
+  display: block;
+  color: var(--muted);
+}
+.imp-pr > :nth-child(n + 2) {
+  text-align: right;
+}
+.imp-pr input {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+}
+.imp-pr .ganha {
+  color: #1d7043;
+  font-weight: 700;
+}
+.imp-pr .perde {
+  color: #b3202a;
+  font-weight: 700;
+}
+@media (max-width: 900px) {
+  .imp-pr-grade {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+@media (max-width: 480px) {
+  .imp-pr {
+    grid-template-columns: minmax(0, 1fr) 50px 68px 68px 52px;
+    gap: 5px;
+    font-size: 14px;
+  }
+}
 .imp-cab h3 {
   margin: 0;
   font-size: 20px;

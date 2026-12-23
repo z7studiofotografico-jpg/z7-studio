@@ -36,6 +36,10 @@ const DO_PRODUTO = {
   quadro_30x40: [{ id: "39x29", qtd: 1 }],
   porta_retrato_10x15: [{ id: "porta10x15", qtd: 1 }],
   diploma: [{ id: "diploma", qtd: 1 }],
+  foto_3x4: [{ id: "3x4", qtd: 1 }],
+  foto_5x7: [{ id: "5x7", qtd: 1 }],
+  foto_15x21: [{ id: "21x15", qtd: 1 }],
+  foto_21x29: [{ id: "29x21", qtd: 1 }],
   foto_7x10: [{ id: "7x10", qtd: 1 }],
   foto_10x15: [{ id: "10x15", qtd: 1 }],
   foto_13x18: [{ id: "13x18", qtd: 1 }],
@@ -43,9 +47,15 @@ const DO_PRODUTO = {
   foto_20x30: [{ id: "20x30", qtd: 1 }],
   foto_21x29_7: [{ id: "a4", qtd: 1 }],
   ...Object.fromEntries(
-    ["30x30", "30x40", "30x45", "50x70", "60x90", "60x120", "60x150"].map(t => ["foto_" + t, [{ id: "rolo" + t, qtd: 1 }]])
+    ["30x30", "30x40", "30x45", "40x50", "40x60", "50x60", "50x70", "60x80", "60x90", "60x120", "60x150"].map(t => [
+      "foto_" + t,
+      [{ id: "rolo" + t, qtd: 1 }]
+    ])
   )
 };
+// tamanho da impressora → o produto que guarda o preço dele em Produtos e estoque (um preço só para o app inteiro)
+export const produtoDoTamanho = id =>
+  (Object.entries(DO_PRODUTO).find(([, l]) => l.length === 1 && l[0].id === id && l[0].qtd === 1) || [])[0] || null;
 function somar(l) {
   const m = new Map();
   l.forEach(x => m.set(x.id, (m.get(x.id) || 0) + x.qtd));
