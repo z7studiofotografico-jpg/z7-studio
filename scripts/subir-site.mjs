@@ -16,7 +16,9 @@ const arquivos = [];
 })(RAIZ);
 console.log("Arquivos:", arquivos.join(", "));
 const ftp = new Client(60000);
-await ftp.access({ host: process.env.FTP_HOST, user: process.env.FTP_USER, password: process.env.FTP_PASS, secure: false });
+// (23/12/2026) com criptografia (FTPS): a senha e as chaves não passam abertas. Se o certificado do servidor não conferir,
+// para aqui, antes de enviar qualquer coisa: o site continua como estava.
+await ftp.access({ host: process.env.FTP_HOST, user: process.env.FTP_USER, password: process.env.FTP_PASS, secure: true });
 // a conta FTP pode começar na pasta do usuário (com public_html dentro) ou já no public_html
 const raizSite = (await ftp.list()).some(x => x.name === "public_html") ? "/public_html" : await ftp.pwd();
 for (const a of arquivos) {
