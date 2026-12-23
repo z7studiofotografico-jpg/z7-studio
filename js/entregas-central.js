@@ -34,6 +34,7 @@ import { sincronizarEntregas } from "./entrega-sync.js";
 
 export const DIAS_ENSAIOS = 90;
 let cacheEnsaios = null;
+let cacheCaidos = null; // { em, lista } os caídos do PR e da Formatura, também por 10 minutos
 const ROTULO_COL = { ensaios: "📸 Ensaio", repasse: "🖼️ PR", formaturaAlunos: "🎓 Formatura", formandos: "🎓 Formatura" };
 const hoje = () => U.todayStr();
 const semAcento = s =>
@@ -135,12 +136,12 @@ export function itemAvulsa(it, col, P) {
     tipo: "avulsa",
     selo: "NÃO COMPROU",
     sub: `🛒 Não comprou kit · ${base.colegio || "sem colégio"}`,
-    passo: `${it.motivo || it.motivoCaido || "sem motivo anotado"} · ${textoRegras(regrasDe(P, "avulsa"))}`,
-    deQue: col === "ensaios" ? "do ensaio" : "da formatura",
+    passo: `${it.caidoMotivo || it.motivo || "sem motivo anotado"} · ${textoRegras(regrasDe(P, "avulsa"))}`,
+    deQue: col === "ensaios" || col === "repasse" ? "do ensaio" : "da formatura",
     origem: [
       base.origem[0],
       ["Quais fotos", "todas as fotos do aluno, com marca d'água: ele escolhe e paga cada uma (sem preço até você colocar; 0 = grátis)"],
-      ["Por que não comprou", it.motivo || it.motivoCaido || ""]
+      ["Por que não comprou", it.caidoMotivo || it.motivo || ""]
     ]
   });
 }
@@ -290,8 +291,16 @@ export async function abrirCentral(C, ctx) {
     desenhar();
     const l = [];
     try {
-      for (const col of ["repasse", "formaturaAlunos"])
-        (await pegar(col, FS.where("etapa", "==", "CAIDO"))).forEach(it => l.push(itemAvulsa(it, col, C.P)));
+      // (23/12/2026) procurava "CAIDO" sem acento e a aba ficava sem os caídos do PR e da Formatura
+      if (!cacheCaidos || Date.now() - cacheCaidos.em > 10 * 60 * 1000) {
+        const lista = [];
+        for (const col of ["repasse", "formaturaAlunos"])
+          (await pegar(col, FS.where("etapa", "==", "CAÍDO"))).forEach(it => lista.push([it, col]));
+        cacheCaidos = { em: Date.now(), lista };
+      }
+      cacheCaidos.lista
+        .filter(([it]) => !(it.excluido && it.excluido.em)) // com pedido de exclusão não se oferece nada
+        .forEach(([it, col]) => l.push(itemAvulsa(it, col, C.P)));
       (await pegar("formandos", FS.where("status", "==", "semkit"))).forEach(f => l.push(itemAvulsa(f, "formandos", C.P)));
     } catch (e) {
       C.handleErr(e);

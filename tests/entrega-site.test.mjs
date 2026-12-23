@@ -120,8 +120,9 @@ test("Central: cada aluno explica de onde são as fotos e o que comprou", () => 
   assert.equal(itemPR({ id: "f1", kit: "Kit 03" }, "formaturaAlunos").tipo, "formatura");
   const f = itemFormando({ id: "x", nome: "B", instNome: "CIEP 433", kit: "Kit 02", parcelas: 2, pagamentos: [{}, {}] });
   assert.match(f.passo, /2\/2 parcelas pagas \(quitado\)/);
-  const a = itemAvulsa({ id: "r3", nome: "C", escola: "BETA", motivo: "Achou caro" }, "repasse", {});
+  const a = itemAvulsa({ id: "r3", nome: "C", escola: "BETA", caidoMotivo: "Achou caro" }, "repasse", {});
   assert.equal(a.tipo, "avulsa");
+  assert.equal(a.deQue, "do ensaio");
   assert.match(a.passo, /Achou caro · Nenhuma incluída · sem preço/);
 });
 

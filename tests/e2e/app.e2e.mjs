@@ -6008,6 +6008,45 @@ await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senh
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 
+await cenario("Central · Avulsas: os caídos do PR e da Formatura aparecem, com o motivo (23/12/2026)", async () => {
+  const Y = new Date().getFullYear();
+  const al = (nome, motivo, o) =>
+    Object.assign(
+      { nome, escola: "COLEGIO ALFA", ano: Y, seg: "lf", etapa: "CAÍDO", caidoMotivo: motivo, contatos: [{ tipo: "Mãe", nome: "Rosa", tel: "21988887777" }], telefones: ["21988887777"] },
+      o
+    );
+  const { pg, erros, store } = await abrir(
+    ADRIANO,
+    migrar(
+      Object.assign({}, base, {
+        "repasse/cv1": al("LARA CAIDA", "Achou caro"),
+        "formaturaAlunos/cv2": al("HUGO CAIDO", "Mudou de escola"),
+        "repasse/cv3": al("NINA EXCLUIDA", "Não quer", { excluido: { em: dia(-1) } })
+      })
+    )
+  );
+  await pg.context().route(/previas-api\/entrega\.php/, rt =>
+    rt.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ entregas: [], lembrar: [], mudou: [] }) })
+  );
+  await ir(pg, "#agenda");
+  await pg.getByRole("button", { name: "📤 Central de Entregas" }).click();
+  const central = pg.locator(".sheet:visible").filter({ hasText: "Central de Entregas" }).last();
+  await central.locator(".chip", { hasText: "Avulsas" }).click();
+  const lara = central.locator(".lc-item", { hasText: "Lara" });
+  await lara.waitFor({ timeout: 8000 });
+  const t = await central.textContent();
+  ok(/Lara Caida/.test(t) && /Hugo Caido/.test(t), "aparecem o caído do PR e o da Formatura");
+  ok(/Achou caro/.test(t) && /Mudou de escola/.test(t), "com o motivo de cada um");
+  ok(!/Nina/.test(t), "quem tem pedido de exclusão não aparece");
+  if (process.env.FOTO) await central.locator(".panel").screenshot({ path: process.env.FOTO });
+  await lara.locator(".lc-linha").click();
+  await lara.getByRole("button", { name: "🛒 Oferecer as fotos" }).click();
+  await calmo(pg);
+  const j = pg.locator(".sheet:visible").last();
+  ok(/Lara Caida · fotos do ensaio/.test(await j.textContent()) && (await j.locator("input").evaluateAll(l => l.some(x => x.value === "Rosa"))), "Oferecer as fotos abre com o contato da mãe");
+  ok((await store())["repasse/cv1"].etapa === "CAÍDO", "abrir não muda a etapa do aluno");
+  ok(!erros.length, "sem erros no console: " + erros.join(" | "));
+});
 await cenario("Entrega pelo site: os cards do PR não têm mais o botão (fica tudo na Central)", async () => {
   const { pg, erros } = await abrir(ADRIANO, migrar(base));
   await ir(pg, "#pr");
