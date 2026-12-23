@@ -3966,6 +3966,12 @@ await cenario("Cadastro automático: diploma e calendário ajustáveis (23/12/20
   await pg.waitForTimeout(800);
   ok((await alfa()) !== comEmpresa, "um clique tira os dados da empresa");
   await dp.locator("#empresa").check();
+  await pg.setViewportSize({ width: 900, height: 900 });
+  await dp.locator("#fTit").evaluate(e => e.scrollIntoView({ block: "center" }));
+  await pg.waitForTimeout(300);
+  const topo = await dp.locator("#c").evaluate(c => c.getBoundingClientRect());
+  ok(topo.top >= 0 && topo.top < 40 && topo.height > 150, "na tela estreita o desenho continua à vista enquanto a pessoa altera embaixo");
+  await pg.setViewportSize({ width: 1440, height: 900 });
   ok(await dp.locator('[data-m="turmaFormatura"] img').evaluate(i => i.complete && i.naturalWidth === 300), "cada modelo mostra a miniatura");
   await dp.locator("#tam").selectOption("50x60");
   const [q] = await Promise.all([pg.waitForEvent("download"), dp.locator("#baixar").click()]);

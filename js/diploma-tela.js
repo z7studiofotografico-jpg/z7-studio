@@ -77,7 +77,7 @@ function modo() {
   if (op?.hidden) $("tam").value = "A4";
   const [a, b] = TAMANHOS[$("tam").value] || TAMANHOS.A4,
     r = s.pe && ehGrande($("tam").value) ? b / a : a / b;
-  cv.style.width = t ? `min(100%, max(${Math.round(340 * r)}px, calc((100vh - 300px) * ${r})))` : "";
+  cv.style.setProperty("--r", t ? r : 1.4145); // a tela escolhe a largura pela proporção da arte (diploma.css)
 }
 const marca = () => {
     volta.push(JSON.stringify(s));
@@ -127,6 +127,7 @@ f.addEventListener("input", e => {
       s.data = /^[^,]+,/.test(s.data) ? s.data.replace(/^[^,]+/, () => s.cidade) : s.data;
     mostra();
   }
+  if (k == "pe") mostra(); // deitado ou em pé: a prévia muda de proporção
   ver();
   fontes();
 });
