@@ -9,7 +9,11 @@ export const LOGOS = {
   Nilópolis: "icons/emblemas/nilopolis.png",
   Queimados: "icons/emblemas/queimados.png",
   Magé: "icons/emblemas/mage.png",
-  Japeri: "icons/emblemas/japeri.png"
+  Japeri: "icons/emblemas/japeri.png",
+  Itaguaí: "icons/emblemas/itaguai.png",
+  Niterói: "icons/emblemas/niteroi.png",
+  Maricá: "icons/emblemas/marica.png",
+  Itaboraí: "icons/emblemas/itaborai.png"
 };
 export const BASE = {
   particular: {
