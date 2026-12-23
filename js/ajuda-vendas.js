@@ -39,6 +39,17 @@ const S = {
     "“Está caro”",
     "{oi} Entendo! Dá para dividir no cartão. É uma lembrança para a vida toda 😊 Quer que eu te mostre as opções?"
   ],
+  // a família compara o kit com a foto solta: uma é só a impressão, o outro é o trabalho todo
+  comparou: [
+    "comparou",
+    "“A foto avulsa é mais barata”",
+    "{oi} A foto avulsa é só a impressão. O kit inclui o ensaio, a beca, o tratamento das fotos e todas as peças prontas. Quer que eu te mostre o que vem nele?"
+  ],
+  pequena: [
+    "pequena",
+    "Quer foto pequena avulsa",
+    "{oi} A foto pequena é por orçamento. Me diz qual foto, o tamanho e quantas você quer, que eu te passo o valor por aqui 😊"
+  ],
   pensar: ["pensar", "“Vou pensar”", "{oi} Claro, sem pressa! Posso te chamar de novo em alguns dias para tirar alguma dúvida?"],
   pagamento: ["pagamento", "Forma de pagamento", "{oi} Aceitamos {formas}. Qual fica melhor para você?"],
   prazo: ["prazo", "Prazo de entrega", "{oi} Depois do pagamento, o prazo de entrega é de [prazo]. Te aviso quando estiver pronto!"]
@@ -52,6 +63,8 @@ export const CARDS = {
     situacoes: [
       S.preco,
       S.caro,
+      S.comparou,
+      S.pequena,
       S.pensar,
       S.pagamento,
       ["previa", "Prévia", "{oi} Vou te mandar a prévia das fotos de {aluno} para você ver como fica o kit 📸"],
@@ -66,6 +79,8 @@ export const CARDS = {
     situacoes: [
       S.preco,
       S.caro,
+      S.comparou,
+      S.pequena,
       S.pensar,
       S.pagamento,
       ["previa", "Prévia", "{oi} Vou te mandar a prévia do Kit Paspatur de fotos de {aluno} 📸"],
@@ -79,6 +94,8 @@ export const CARDS = {
     situacoes: [
       S.preco,
       S.caro,
+      S.comparou,
+      S.pequena,
       S.pensar,
       S.pagamento,
       ["previa", "Prévia", "{oi} Vou te mandar a prévia das fotos da formatura de {aluno} para você escolher 📸"],
@@ -97,6 +114,8 @@ export const CARDS = {
         "{oi} Os kits da formatura de {colegio} podem ser parcelados até a formatura. Quer que eu te mande as opções?"
       ],
       S.caro,
+      S.comparou,
+      S.pequena,
       S.pensar,
       ["pagamento", "Boleto ou Pix", "{oi} Pode pagar pelo boleto ou, se preferir, no Pix: {pix}."],
       [
@@ -134,6 +153,7 @@ export const CARDS = {
     situacoes: [
       ["preco", "Preço do ensaio", "{oi} O ensaio sai por [valor]. Inclui [o que inclui]. Quer que eu veja as datas livres?"],
       S.caro,
+      S.pequena,
       S.pensar,
       S.pagamento,
       ["agenda", "Agendar", "{oi} Tenho horário em [data]. Fica bom para você?"],
