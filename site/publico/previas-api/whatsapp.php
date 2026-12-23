@@ -48,7 +48,7 @@ $dir = dirname(__DIR__) . '/previas/wa/fila';
 if (!is_dir($dir)) @mkdir($dir, 0750, true);
 // a pasta não abre pela internet
 $ht = dirname($dir) . '/.htaccess';
-if (!is_file($ht)) @file_put_contents($ht, "Require all denied\nDeny from all\n");
+if (!is_file($ht)) @file_put_contents($ht, "Require all denied\nOptions -Indexes\n");
 // um arquivo por hora, uma linha por aviso
 $arq = $dir . '/' . gmdate('Ymd-H') . '.jsonl';
 $fp = fopen($arq, 'a');

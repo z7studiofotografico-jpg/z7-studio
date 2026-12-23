@@ -89,6 +89,9 @@ if ($numero) {
   // vai para a fila como um aviso do próprio app (o robô grava quem é o dono em config/whatsapp)
   $dir = dirname(__DIR__) . '/previas/wa/fila';
   if (!is_dir($dir)) @mkdir($dir, 0750, true);
+  // a pasta não abre pela internet
+  $ht = dirname($dir) . '/.htaccess';
+  if (!is_file($ht)) @file_put_contents($ht, "Require all denied\nOptions -Indexes\n");
   $linha = json_encode(['z7_conectado' => [
     'tel' => $tel,
     'email' => strtolower(trim((string) ($_POST['email'] ?? ''))),
