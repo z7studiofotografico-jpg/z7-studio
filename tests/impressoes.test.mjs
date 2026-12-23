@@ -21,7 +21,7 @@ function confere(folhas, n) {
 }
 test("todos os tamanhos combinados: 12 na folha A3 e os do rolo; a folha cheia é uma só", () => {
   assert.equal(TAMANHOS.filter(t => !t.rolo).length, 12);
-  assert.equal(TAMANHOS.filter(t => t.rolo).length, 11);
+  assert.equal(TAMANHOS.filter(t => t.rolo).length, 14);
   const cabe = { "39x29": 1, a4: 2, "29x21": 2, "20x30": 1, "15x20": 2, "21x15": 4, "13x18": 4, "10x15": 6, porta10x15: 8, "7x10": 16 };
   Object.entries(cabe).forEach(([id, n]) => {
     assert.equal(cabeNaFolha(TAMANHOS.find(t => t.id === id)), n);
@@ -148,4 +148,12 @@ test("tamanhos e preços: cada tamanho tem um produto só, o mesmo de Produtos e
   assert.equal(new Set(ids).size, TAMANHOS.length);
   assert.equal(produtoDoTamanho("39x29"), "quadro_30x40");
   assert.equal(produtoDoTamanho("porta10x15"), "porta_retrato_10x15");
+});
+
+test("rolo: foto de até 3 metros numa tira só dela (23/12/2026)", () => {
+  const f = encaixar({ rolo60x300: 1, rolo30x40: 2 });
+  confere(f, 3);
+  assert.equal(f[0].vagas[0].h, 3000);
+  assert.equal(f[0].w, 610);
+  assert.equal(encaixar({ rolo60x300: 2 }).length, 2);
 });

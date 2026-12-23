@@ -3931,7 +3931,7 @@ await cenario("Impressões: tamanhos e preços, o mesmo preço de Produtos e est
   await pg.getByRole("button", { name: "Tamanhos e preços" }).click();
   const j = pg.locator(".imp-precos");
   await j.waitFor();
-  ok((await j.locator(".imp-pr:not(.imp-pr-titulos)").count()) === 23, "os 12 tamanhos da A3 e os 11 do rolo");
+  ok((await j.locator(".imp-pr:not(.imp-pr-titulos)").count()) === 26, "os 12 tamanhos da A3 e os 14 do rolo");
   const c = n => j.getByLabel(n, { exact: true });
   ok((await c("Preço: 10×15").inputValue()) === "5,00" && (await c("Preço: A4").inputValue()) === "", "o que já tinha preço aparece; o resto em branco");
   ok(/1,00\s*4,00/.test((await j.locator(".imp-pr").filter({ has: pg.getByLabel("Preço: 10×15", { exact: true }) }).innerText()).replace(/\n/g, " ")), "custo e lucro do 10×15");
@@ -4060,10 +4060,10 @@ await cenario("Impressões: a fila vem do que foi vendido, cliente de fora, folh
   await jan.getByText("1 de 2: folha A3").waitFor();
   await jan.locator('input[aria-label="Quantas fotos Quadro 30×40 na folha A3"]').fill("0");
   await jan.locator('input[aria-label="Quantas fotos Porta-retrato 10×15 na folha A3"]').fill("0");
-  await jan.locator('input[aria-label="Quantas fotos 60×150 no rolo"]').fill("1");
+  await jan.locator('input[aria-label="Quantas fotos 60×300 no rolo"]').fill("1");
   const [dr] = await Promise.all([pg.waitForEvent("download"), jan.getByRole("button", { name: "Baixar em alta" }).click()]);
   const br = fs.readFileSync(await dr.path());
-  ok(br.readUInt16BE(14) === 200 && br.length > 100000, "o maior tamanho do rolo (60×150) também sai");
+  ok(br.readUInt16BE(14) === 200 && br.length > 100000, "o maior tamanho do rolo (60×300) também sai");
   await jan.getByRole("button", { name: "Fechar" }).click();
   // etiqueta aqui, e não mais na janela do aluno
   await da(`${A}-ALFA-002`).getByRole("button", { name: "Etiqueta" }).click();

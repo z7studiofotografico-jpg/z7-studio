@@ -5,7 +5,7 @@
 //     controla (true = tem estoque físico), unidade, ficha: [{ insumo, qtd }] (consumo por unidade vendida), minimo (avisar compra) }
 const FOTOS = ["7x10", "10x15", "13x18", "15x20", "20x30", "21x29,7", "30x30", "30x40", "30x45", "50x70", "60x90", "60x120", "60x150"];
 // tamanhos que faltavam para a tabela do card Impressões (23/12/2026)
-FOTOS.push("3x4", "5x7", "15x21", "21x29", "40x50", "40x60", "50x60", "60x80");
+FOTOS.push("3x4", "5x7", "15x21", "21x29", "40x50", "40x60", "50x60", "60x80", "60x200", "60x250", "60x300");
 const GRANDE = t => Number(t.split("x")[0]) >= 40;
 // folha usada por foto (A4 serve até 21x29,7; maiores vão no A3 ou no laboratório)
 const folhaDe = t => (GRANDE(t) ? null : ["30x30", "30x40", "30x45", "3x4", "5x7", "15x21", "21x29"].includes(t) ? "A3" : "A4");

@@ -32,7 +32,7 @@ const CARTOES = [
   [
     "quadros",
     "Quadros e fotos avulsas",
-    "De 3×4 até 60×150. O app encaixa os tamanhos na folha A3 ou no rolo e gasta menos papel.",
+    "De 3×4 até 60×300. O app encaixa os tamanhos na folha A3 ou no rolo e gasta menos papel.",
     "Escolher os tamanhos"
   ],
   ["artes", "Artes para imprimir", "Diploma, calendário e quadro da turma, com os alunos do colégio.", "Abrir as artes"]

@@ -3,7 +3,7 @@
 // Os modelos vieram dos PSDs dele (MODELOS DE IMPRESSAO Z7) e das folhas do Kit Paspatur que ele já imprime.
 export const A3 = { w: 420, h: 297 };
 export const ROLO = 610;
-const ROLO_MAX = 1500;
+const ROLO_MAX = 1500; // tira de várias fotos; uma foto maior que isso (até 3 m) usa uma tira só dela
 
 // fileiras = como o modelo dele arruma a folha cheia: [quantas, largura, altura] de cada fileira
 export const TAMANHOS = [
@@ -48,7 +48,10 @@ export const TAMANHOS = [
     [60, 80],
     [60, 90],
     [60, 120],
-    [60, 150]
+    [60, 150],
+    [60, 200],
+    [60, 250],
+    [60, 300]
   ].map(([a, b]) => ({ id: `rolo${a}x${b}`, nome: `${a}×${b}`, w: a * 10, h: b * 10, rolo: true }))
 ];
 export const tamanho = id => TAMANHOS.find(t => t.id === id) || null;
@@ -177,7 +180,7 @@ function rolo(pecas, jeito) {
         const v = por(f.livres, usa, "alto");
         if (v) return f.vagas.push({ peca: p.peca, ...v });
       }
-      const f = { vagas: [], livres: [{ x: 5, y: 0, w: 600, h: ROLO_MAX }] };
+      const f = { vagas: [], livres: [{ x: 5, y: 0, w: 600, h: Math.max(ROLO_MAX, p.t.h) }] };
       f.vagas.push({ peca: p.peca, ...por(f.livres, usa, "alto") });
       folhas.push(f);
     });

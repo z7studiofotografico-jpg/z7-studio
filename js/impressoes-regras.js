@@ -47,10 +47,9 @@ const DO_PRODUTO = {
   foto_20x30: [{ id: "20x30", qtd: 1 }],
   foto_21x29_7: [{ id: "a4", qtd: 1 }],
   ...Object.fromEntries(
-    ["30x30", "30x40", "30x45", "40x50", "40x60", "50x60", "50x70", "60x80", "60x90", "60x120", "60x150"].map(t => [
-      "foto_" + t,
-      [{ id: "rolo" + t, qtd: 1 }]
-    ])
+    ["30x30", "30x40", "30x45", "40x50", "40x60", "50x60", "50x70", "60x80", "60x90", "60x120", "60x150", "60x200", "60x250", "60x300"].map(
+      t => ["foto_" + t, [{ id: "rolo" + t, qtd: 1 }]]
+    )
   )
 };
 // tamanho da impressora → o produto que guarda o preço dele em Produtos e estoque (um preço só para o app inteiro)
