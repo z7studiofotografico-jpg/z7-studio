@@ -190,9 +190,11 @@ function montarFiltro() {
     busca = i.value;
     pintar();
   });
-  const t = U.mkBtn("Marcar estes como impressos", "", marcarTodos);
+  const t = U.mkBtn("Marcar estes como impressos", "", marcarTodos),
+    e = U.mkBtn("Marcar estes como entregues", "", () => entregar(visiveis(aba)));
   t.id = "impTodos";
-  f.append(i, s, t);
+  e.id = "impEntregues";
+  f.append(i, s, t, e);
 }
 async function marcarTodos() {
   const l = visiveis("imprimir");
@@ -225,6 +227,7 @@ function pintar() {
   );
   const l = visiveis(aba);
   $("impTodos").hidden = aba !== "imprimir" || l.length < 2;
+  $("impEntregues").hidden = aba === "entregue" || l.length < 2;
   lista.replaceChildren();
   if (!vendas) return lista.append(el("p", "hint", "Lendo o que foi vendido..."));
   if (!l.length)
@@ -285,13 +288,18 @@ function linha(l) {
       l.g.frente
         ? U.mkBtn("Voltar ao lugar", "", () => guardar({ [l.k]: { frente: null } }))
         : U.mkBtn("Passar para a frente", "", () => guardar({ [l.k]: { frente: Date.now() } }, "Passou para a frente ✔")),
+      U.mkBtn("Já entreguei", "", () => entregar([l])),
       etiqueta
     );
   } else if (aba === "impresso") {
-    if (l.col !== "alugueis") ac.append(U.mkBtn("Já entreguei", "btn-primary", () => entregar(l)));
+    ac.append(U.mkBtn("Já entreguei", "btn-primary", () => entregar([l])));
     if (!l.feito) ac.append(U.mkBtn("Voltar para imprimir", "", () => guardar({ [l.k]: { impresso: null } }, "Voltou para imprimir")));
     ac.append(etiqueta);
-  } else ac.append(etiqueta);
+  } else {
+    // no aluguel e no cliente de fora a entrega fica só aqui na fila: dá para voltar
+    if (!muda(l)) ac.append(U.mkBtn("Voltar para impresso", "", () => guardar({ [l.k]: { entregue: null } }, "Voltou para impresso")));
+    ac.append(etiqueta);
+  }
   r.append(foto, quem, oque, pz, ac);
   return r;
 }
@@ -322,29 +330,57 @@ function montar(l) {
   );
 }
 
-// grava também na venda, igual ao botão "Entregue" do aluno: a Central de Entregas e o PR mudam junto
+// a entrega destes muda também a venda, igual ao botão "Entregue" do aluno: a Central de Entregas e o PR mudam junto.
+// No aluguel só a fila muda: a retirada e a devolução da beca continuam em Aluguel de becas.
+const muda = l => l.col !== "fora" && l.col !== "alugueis";
 async function entregar(l) {
   const { FS, db } = C,
-    hoje = U.todayStr();
-  if (l.col !== "fora") {
-    const ok = await confirmar(
-      "Já entregou?",
-      `${title(l.nome)}${l.codigo ? " (" + l.codigo + ")" : ""} fica como entregue em todo o app.`
-    );
-    if (!ok) return;
-    try {
-      await FS.updateDoc(
-        FS.doc(db, l.col, l.id),
-        l.col === "formandos"
-          ? { entregueEm: hoje, atualizadoEm: new Date().toISOString() }
-          : { etapa: "ENTREGUE", entregueEm: hoje, followup: U.addDays(2) }
+    hoje = U.todayStr(),
+    vende = l.filter(muda),
+    n = l.length;
+  const ok = await confirmar(
+    n > 1 ? `Marcar ${n} como entregues?` : "Já entregou?",
+    [
+      n > 1
+        ? "Vale para todos os que estão aparecendo agora na lista."
+        : `${title(l[0].nome)}${l[0].codigo ? " (" + l[0].codigo + ")" : ""}`,
+      vende.length &&
+        (vende.length === n
+          ? `${n > 1 ? "Todos ficam entregues" : "Fica como entregue"} em todo o app.`
+          : `${vende.length} de venda ${vende.length > 1 ? "ficam entregues" : "fica entregue"} em todo o app.`),
+      l.some(x => x.col === "alugueis") && "No aluguel muda só esta fila: a retirada da beca continua em Aluguel de becas."
+    ]
+      .filter(Boolean)
+      .join(" ")
+  );
+  if (!ok) return;
+  // de 400 em 400 (limite do banco); se a internet cair no meio, os que já foram gravados ficam certos na fila
+  for (let i = 0; i < n; i += 400) {
+    const parte = l.slice(i, i + 400),
+      b = FS.writeBatch(db);
+    parte
+      .filter(muda)
+      .forEach(x =>
+        b.update(
+          FS.doc(db, x.col, x.id),
+          x.col === "formandos"
+            ? { entregueEm: hoje, atualizadoEm: new Date().toISOString() }
+            : { etapa: "ENTREGUE", entregueEm: hoje, followup: U.addDays(2) }
+        )
       );
+    try {
+      if (parte.some(muda)) await b.commit();
     } catch (e) {
       return C.handleErr(e);
     }
-    vendas.linhas = vendas.linhas.filter(x => x.k !== l.k);
+    const foi = new Set(parte.filter(muda).map(x => x.k));
+    if (foi.size) vendas.linhas = vendas.linhas.filter(x => !foi.has(x.k));
+    const gravou = await guardar(
+      Object.fromEntries(parte.map(x => [x.k, { ...retrato(x), entregue: hoje, frente: null }])),
+      n > 1 ? "Marcados como entregues ✔" : "Entrega registrada ✔"
+    );
+    if (!gravou) return;
   }
-  guardar({ [l.k]: { ...retrato(l), entregue: hoje } }, "Entrega registrada ✔");
 }
 
 async function abrirEtiqueta(l) {
