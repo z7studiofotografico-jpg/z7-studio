@@ -94,6 +94,7 @@ if ($numero) {
   if (!is_file($ht)) @file_put_contents($ht, "Require all denied\nOptions -Indexes\n");
   $linha = json_encode(['z7_conectado' => [
     'tel' => $tel,
+    'waba' => $waba, // a conta na Meta: o aviso de queda vem com ela, sem o telefone
     'email' => strtolower(trim((string) ($_POST['email'] ?? ''))),
     'nome' => mb_substr((string) ($_POST['nome'] ?? ''), 0, 80),
     'em' => gmdate('c'),
