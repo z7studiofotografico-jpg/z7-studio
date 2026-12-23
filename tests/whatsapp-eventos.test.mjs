@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lerAviso, juntarConversa, tel11, semMensagem, leadDoWhatsApp, falaDeEnsaio } from "../js/whatsapp-eventos.js";
+import { lerAviso, estadoDosNumeros, juntarConversa, tel11, semMensagem, leadDoWhatsApp, falaDeEnsaio } from "../js/whatsapp-eventos.js";
 
 const meta = { display_phone_number: "5521900000001", phone_number_id: "111" };
 const aviso = (field, value) => ({
@@ -205,4 +205,70 @@ test("lead automático: só quem fala de ensaio (ou veio de anúncio)", () => {
   assert.equal(leadDoWhatsApp("21955554444", depois).origem, "WhatsApp");
   const ad = [{ tel: "21955554444", de: "cliente", numero: "21998817771", txt: "Oi", anuncio: { id: "9" } }];
   assert.equal(leadDoWhatsApp("21955554444", ad).origem, "Meta Ads");
+});
+
+// (23/12/2026) o aviso de queda da Meta vem sem o telefone: acha o número pela conta (waba)
+const N = "21900000001";
+const conta = (event, time, { id = "777", ...value } = {}) => ({
+  entry: [{ id, time, changes: [{ field: "account_update", value: { event, ...value } }] }]
+});
+const juntar = (atual, ...avisos) => {
+  const r = avisos.map(lerAviso);
+  return estadoDosNumeros(atual, {
+    msgs: r.flatMap(x => x.msgs),
+    contas: r.flatMap(x => x.contas),
+    wabas: Object.assign({}, ...r.map(x => x.wabas))
+  });
+};
+const eco = ts => ({
+  entry: [
+    {
+      id: "777",
+      changes: [
+        {
+          field: "smb_message_echoes",
+          value: {
+            metadata: meta,
+            message_echoes: [
+              { from: "5521900000001", to: "5521988887777", id: "e" + ts, timestamp: String(ts), type: "text", text: { body: "oi" } }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+});
+const ligado = { [N]: { email: "r@x", nome: "R", conectado: true, waba: "777", eventoEm: "2026-11-01T00:00:00.000Z" } };
+test("queda: desconectar no celular (waba_info) e trocar de aparelho (entry.id) marcam o número certo", () => {
+  const removido = conta("PARTNER_REMOVED", 1795880000, { id: "999", waba_info: { waba_id: "777", owner_business_id: "5" } });
+  for (const a of [removido, conta("ACCOUNT_OFFBOARDED", 1795880000), conta("PARTNER_APP_UNINSTALLED", 1795880000)]) {
+    const n = juntar(ligado, a);
+    assert.deepEqual(Object.keys(n), [N]);
+    assert.equal(n[N].conectado, false);
+    assert.equal(n[N].email, "r@x");
+  }
+});
+test("queda: quem ligou antes da correção tem a conta aprendida na próxima mensagem", () => {
+  const antigo = { [N]: { email: "r@x", conectado: true } };
+  const depois = juntar(antigo, eco(1795880000));
+  assert.equal(depois[N].waba, "777");
+  assert.equal(juntar(depois, conta("ACCOUNT_OFFBOARDED", 1795880500))[N].conectado, false);
+  // sem conhecer a conta: fica em "?" e não mexe no número
+  const n = juntar(antigo, conta("ACCOUNT_OFFBOARDED", 1795880500));
+  assert.deepEqual(Object.keys(n), ["?"]);
+  assert.equal(n["?"].conectado, false);
+});
+test("queda e volta: vale o aviso mais novo, em qualquer ordem e lendo a fila de novo", () => {
+  const caiu = conta("ACCOUNT_OFFBOARDED", 1795880000),
+    voltou = conta("ACCOUNT_RECONNECTED", 1795880900);
+  assert.equal(juntar(ligado, voltou, caiu)[N].conectado, true);
+  assert.equal(juntar(juntar(ligado, caiu, voltou), caiu)[N].conectado, true);
+  // ligar de novo pelo app
+  const z = { z7_conectado: { tel: "5521900000001", waba: "777", em: new Date(1795880900e3).toISOString() } };
+  assert.equal(juntar(juntar(ligado, caiu), z)[N].conectado, true);
+  // mensagem de antes da queda não religa; de depois, religa
+  assert.equal(juntar(ligado, caiu, eco(1795879000))[N].conectado, false);
+  assert.equal(juntar(ligado, caiu, eco(1795880100))[N].conectado, true);
+  // aviso de outro assunto não religa
+  assert.equal(juntar(juntar(ligado, caiu), conta("VERIFIED_ACCOUNT", 1795881000))[N].conectado, false);
 });

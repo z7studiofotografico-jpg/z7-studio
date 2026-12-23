@@ -48,11 +48,13 @@ function mensagem(m, numero, deEstudio, nomes) {
     msg.anuncio = { tipo: String(r.source_type), id: String(r.source_id || ""), titulo: String(r.headline || "").slice(0, 120) };
   return msg;
 }
-// corpo = o JSON que a Meta mandou. Devolve { msgs: [...], contas: [...], contatos: [{ tel, nome, numero, apagado }] }
+// corpo = o JSON que a Meta mandou. Devolve { msgs: [...], contas: [...], contatos: [{ tel, nome, numero, apagado }],
+// wabas: { idDaConta: numero } } (wabas = de qual número é cada conta da Meta, aprendido em cada mensagem que chega)
 export function lerAviso(corpo) {
   const msgs = [],
     contas = [],
-    contatos = [];
+    contatos = [],
+    wabas = {};
   // o próprio site avisa quem ligou o número (wa-conectar.php): o dono do número no app
   if (corpo && corpo.z7_conectado) {
     const z = corpo.z7_conectado;
@@ -64,11 +66,13 @@ export function lerAviso(corpo) {
       nome: z.nome || "",
       pedidos: z.pedidos || null // a resposta da Meta ao pedido dos contatos e do histórico
     });
+    if (z.waba && z.tel) wabas[so(z.waba)] = tel11(z.tel);
   }
   for (const e of (corpo && corpo.entry) || []) {
     for (const ch of e.changes || []) {
       const v = ch.value || {};
       const numero = tel11((v.metadata && v.metadata.display_phone_number) || "");
+      if (numero && e.id) wabas[so(e.id)] = numero;
       const nomes = {};
       (v.contacts || []).forEach(c => c && c.wa_id && (nomes[so(c.wa_id)] = c.profile && c.profile.name));
       if (ch.field === "messages") (v.messages || []).forEach(m => msgs.push(mensagem(m, numero, false, nomes)));
@@ -82,7 +86,14 @@ export function lerAviso(corpo) {
             })
           )
         );
-      if (ch.field === "account_update" && v.event) contas.push({ evento: String(v.event), numero, em: quando(e.time) });
+      // (23/12/2026) este aviso vem SEM o número do telefone, só com o número da conta (waba): na queda pedida no celular
+      // ele está em waba_info; na troca de aparelho, em entry.id. Quem acha o telefone é o estadoDosNumeros.
+      if (ch.field === "account_update" && v.event) {
+        const c = { evento: String(v.event), numero, em: quando(e.time) };
+        const waba = so((v.waba_info && v.waba_info.waba_id) || e.id);
+        if (waba) c.waba = waba;
+        contas.push(c);
+      }
       // os contatos salvos na agenda do celular (Coexistência: a Meta manda quando liga e a cada mudança)
       if (ch.field === "smb_app_state_sync")
         (v.state_sync || []).forEach(x => {
@@ -93,7 +104,43 @@ export function lerAviso(corpo) {
         });
     }
   }
-  return { msgs: msgs.filter(Boolean), contas, contatos: contatos.filter(c => c.tel) };
+  return { msgs: msgs.filter(Boolean), contas, contatos: contatos.filter(c => c.tel), wabas };
+}
+// os avisos da Meta que dizem se a ligação caiu ou voltou (os outros, como revisão da conta, não mudam o estado)
+const CAIU = ["ACCOUNT_OFFBOARDED", "PARTNER_REMOVED", "PARTNER_APP_UNINSTALLED", "ACCOUNT_DELETED"];
+const VOLTOU = ["Z7_CONECTADO", "ACCOUNT_RECONNECTED", "PARTNER_ADDED", "PARTNER_APP_INSTALLED"];
+// O estado de cada número depois destes avisos: { "21900000001": { ultimaEnviada, conectado, evento, eventoEm, waba… } }.
+// atual = o que já está em config/whatsapp.numeros. Devolve só os números que apareceram agora, já juntados com o atual.
+// Aviso de uma conta que ninguém conhece ainda fica em "?" (o admin vê).
+export function estadoDosNumeros(atual, { msgs = [], contas = [], wabas = {} }) {
+  const novo = {};
+  const de = n => (novo[n] = novo[n] || Object.assign({}, (atual || {})[n]));
+  for (const [w, n] of Object.entries(wabas)) if (n) de(n).waba = w;
+  const donos = w => {
+    const todos = Object.assign({}, atual, novo);
+    return Object.keys(todos).filter(n => n !== "?" && w && todos[n].waba === w);
+  };
+  // na ordem em que aconteceram: a fila da hora é lida de novo a cada rodada, e um aviso velho não desfaz um mais novo
+  for (const c of [...contas].sort((a, b) => Date.parse(a.em) - Date.parse(b.em))) {
+    const achados = c.numero ? [c.numero] : donos(c.waba);
+    for (const n of achados.length ? achados : ["?"]) {
+      const e = de(n);
+      if (c.email) Object.assign(e, { email: c.email, nome: c.nome || "" });
+      if (c.pedidos) e.pedidos = c.pedidos;
+      const muda = CAIU.includes(c.evento) || VOLTOU.includes(c.evento);
+      if (!muda || (e.eventoEm && Date.parse(c.em) < Date.parse(e.eventoEm))) continue;
+      Object.assign(e, { evento: c.evento, eventoEm: c.em, conectado: !CAIU.includes(c.evento) });
+    }
+  }
+  for (const m of msgs) {
+    if (!m.numero) continue;
+    const e = de(m.numero);
+    if (m.de === "estudio" && (!e.ultimaEnviada || m.em > e.ultimaEnviada)) e.ultimaEnviada = m.em;
+    // chegou mensagem depois da queda: a ligação voltou
+    if (e.conectado === false && Date.parse(m.em) > Date.parse(e.eventoEm)) e.conectado = true;
+  }
+  for (const e of Object.values(novo)) e.ultimaEnviada = e.ultimaEnviada || null;
+  return novo;
 }
 // junta as novas na conversa do aluno (sem repetir) e mantém as últimas 200
 export function juntarConversa(atual, novas) {

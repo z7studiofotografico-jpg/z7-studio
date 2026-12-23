@@ -4,7 +4,16 @@
 // (última mensagem enviada e se a conexão caiu), que o app usa para os avisos (10 dias sem mensagem · desconectado).
 import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
-import { lerAviso, juntarConversa, tel11, leadDoWhatsApp, NUMERO_ESTUDIO, foneBonito, chaveNome } from "../js/whatsapp-eventos.js";
+import {
+  lerAviso,
+  estadoDosNumeros,
+  juntarConversa,
+  tel11,
+  leadDoWhatsApp,
+  NUMERO_ESTUDIO,
+  foneBonito,
+  chaveNome
+} from "../js/whatsapp-eventos.js";
 import { contarLeituras, sair } from "./leituras.mjs";
 
 const API = "https://z7studio.com.br/previas-api/wa-fila.php";
@@ -36,7 +45,8 @@ if (!nomes.length) await sair();
 
 const msgs = [],
   contas = [],
-  contatos = [];
+  contatos = [],
+  wabas = {};
 let historico = 0,
   semHistorico = 0; // a pessoa não aceitou compartilhar o histórico
 for (const n of nomes)
@@ -50,6 +60,7 @@ for (const n of nomes)
       msgs.push(...r.msgs);
       contas.push(...r.contas);
       contatos.push(...r.contatos);
+      Object.assign(wabas, r.wabas);
     } catch (e) {
       console.warn("aviso ilegível em", n);
     }
@@ -158,39 +169,18 @@ console.log(
 );
 
 // estado de cada número da equipe: a última mensagem que ela mandou e se a conexão caiu/voltou
-const estado = {};
-msgs
-  .filter(m => m.de === "estudio" && m.numero)
-  .forEach(m => {
-    const e = (estado[m.numero] = estado[m.numero] || {});
-    if (!e.ultimaEnviada || m.em > e.ultimaEnviada) e.ultimaEnviada = m.em;
-  });
-contas.forEach(c => {
-  const e = (estado[c.numero || "?"] = estado[c.numero || "?"] || {});
-  e.evento = c.evento;
-  e.eventoEm = c.em;
-  if (c.email) Object.assign(e, { email: c.email, nome: c.nome || "" });
-  if (c.pedidos) {
-    e.pedidos = c.pedidos;
-    for (const [t, p] of Object.entries(c.pedidos))
-      console.log(
-        `Pedido à Meta (${t === "history" ? "histórico" : "contatos"}): ${p.ok ? "aceito" : "RECUSADO, erro " + (p.erro || p.http)} em ${p.vezes} tentativa(s).`
-      );
-  }
-  e.conectado = !["ACCOUNT_OFFBOARDED", "PARTNER_REMOVED", "ACCOUNT_DELETED"].includes(c.evento);
-});
-if (Object.keys(estado).length) {
+for (const c of contas)
+  for (const [t, p] of Object.entries(c.pedidos || {}))
+    console.log(
+      `Pedido à Meta (${t === "history" ? "histórico" : "contatos"}): ${p.ok ? "aceito" : "RECUSADO, erro " + (p.erro || p.http)} em ${p.vezes} tentativa(s).`
+    );
+if (contas.length) console.log("Avisos da conta: " + contas.map(c => c.evento + " " + c.em).join(" | "));
+if (msgs.length || contas.length || Object.keys(wabas).length) {
   const ref = db.doc("config/whatsapp");
   const atual = ((await ref.get()).data() || {}).numeros || {};
+  const numeros = estadoDosNumeros(atual, { msgs, contas, wabas });
   // o número do estúdio (Cloud API, sem dono na equipe) aparece com nome nos avisos do admin
-  if (estado["21998817771"] && !(atual["21998817771"] || {}).nome) estado["21998817771"].nome = "Estúdio";
-  const numeros = {};
-  for (const [n, e] of Object.entries(estado)) {
-    const a = atual[n] || {};
-    numeros[n] = Object.assign({}, a, e, {
-      ultimaEnviada: [a.ultimaEnviada, e.ultimaEnviada].filter(Boolean).sort().pop() || null
-    });
-  }
+  if (numeros[NUMERO_ESTUDIO] && !numeros[NUMERO_ESTUDIO].nome) numeros[NUMERO_ESTUDIO].nome = "Estúdio";
   await ref.set({ numeros, atualizadoEm: FieldValue.serverTimestamp() }, { merge: true });
   // (22/12/2026) o registro do GitHub é público: só o final do número, sem nome nem e-mail
   for (const [n, e] of Object.entries(numeros))
