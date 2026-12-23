@@ -3940,7 +3940,10 @@ await cenario("Impressões: a fila vem do que foi vendido, cliente de fora, folh
   await calmo(pg);
   const ordem = await pg.locator(".tile:visible b").allTextContents();
   const pos = n => ordem.indexOf(n);
-  ok(pos("Impressões") > 0 && pos("Impressões") + 1 === pos("PR") && pos("Formaturas") + 1 === pos("Ensaios: funil de vendas"), "Início: Impressões, PR, Formaturas e o funil dos ensaios");
+  ok(
+    pos("Impressões") > 0 && ordem.slice(pos("Impressões")).join("|").startsWith("Impressões|Aluguel de becas|PR|Formaturas|Ensaios: funil de vendas"),
+    "Início: Impressões, Aluguel de becas, PR, Formaturas e o funil dos ensaios"
+  );
   ok(/em negociação, \d+ ensaios? marcados?/.test(await pg.textContent("#tFunil")), "o card do funil fala dos ensaios");
   if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/imp-inicio.png", fullPage: true });
   await ir(pg, "#impressoes");
