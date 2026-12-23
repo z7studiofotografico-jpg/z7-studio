@@ -1,0 +1,546 @@
+// 🎓 (23/12/2026) Tela "Diploma e calendário" (diploma.html): modelos com cor, textos, emblema, foto e ano ajustáveis.
+// Tudo é desenhado no navegador e baixado em 300 dpi. Sozinha, esta página não lê nem grava nada no banco; dentro do app,
+// js/diploma-abrir.js entrega o colégio, os alunos e o modelo fixado (self.z7Diploma) e guarda o que for fixado.
+import { LOGOS, BASE, CID, CORES, AH, ehCal } from "./diploma-modelos.js";
+import { cv, s, logoP, cxA, cxL, embl, imgs, mix, pinta, porAjustes, porAluno, porLogo, porCalendario } from "./diploma-arte.js";
+import { calend } from "./diploma-calendario.js";
+porCalendario(calend);
+document.querySelectorAll("[data-a]").forEach((b, i) => {
+  b.dataset.a = AH + i;
+  b.nextElementSibling.textContent = `${AH + i} (${i ? "próximo ano" : "ano atual"})`;
+});
+const poeAno = () => {
+  for (const k of ["corpo", "data", "sub", "abre"]) s[k] = s[k].replace(/\b20\d\d\b/g, s.ano);
+};
+const $ = i => document.getElementById(i);
+let alunos = [],
+  vez = 0,
+  volta = [];
+const BOOL = ["ondas", "moldura", "linhas"],
+  NUM = ["at", "lt", "tTit", "tTxt"];
+let fila = 0;
+const ver = () => {
+  cancelAnimationFrame(fila);
+  fila = requestAnimationFrame(() => pinta());
+};
+function pintaCor(c, d) {
+  s.escolhida = c;
+  const k = ehCal(s.modelo);
+  Object.assign(s, { cor: c, letra: mix(c, "#000000", 0.38), fundo: mix(c, "#ffffff", k ? 0.88 : 0.955) });
+  if (!k) s.detalhe = d || mix(c, "#ffffff", 0.55);
+}
+function mostra() {
+  $("qq").value = s.cor;
+  document.querySelectorAll("[data-c]").forEach(b => b.setAttribute("aria-pressed", CORES[b.dataset.c][1] == s.cor));
+  for (const k in s) {
+    const e = $(k);
+    if (e) e.value = BOOL.includes(k) ? (s[k] ? "1" : "") : s[k];
+  }
+  document.querySelectorAll("[data-m]").forEach(b => b.setAttribute("aria-pressed", b.dataset.m == s.modelo));
+  document.querySelectorAll("[data-a]").forEach(b => (b.checked = b.dataset.a == s.ano));
+  $("qual").textContent = alunos.length ? `${vez + 1} de ${alunos.length}` : "Sem foto";
+  ver();
+}
+const marca = () => {
+    volta.push(JSON.stringify(s));
+    if (volta.length > 60) volta.shift();
+  },
+  diz = t => ($("aviso").textContent = t);
+// o colégio aberto pelo app: { nome, cidade, alunos: [{ id, nome }], fixos: { diploma, calendario }, achar, guardar }
+let escola = null;
+const tipoDe = m => (ehCal(m) ? "calendario" : "diploma"),
+  fixo = m => escola?.fixos?.[tipoDe(m)];
+// o modelo fixado abre com o ano certo: ele vale também para os próximos anos
+function usaFixo(q) {
+  const ano = BASE[q.modelo].ano;
+  porAjustes({ ...BASE[q.modelo], ...q, nome: s.nome, colegio: s.colegio, ano });
+  poeAno();
+}
+function marcaFixos() {
+  document.querySelectorAll("[data-m]").forEach(b => {
+    b.textContent = b.textContent.replace("📌 ", "");
+    if (fixo(b.dataset.m)?.modelo == b.dataset.m) b.textContent = "📌 " + b.textContent;
+  });
+}
+const f = $("f");
+f.addEventListener("focusin", e => {
+  if (e.target.id in s) marca();
+});
+f.addEventListener("input", e => {
+  const k = e.target.id;
+  if (!(k in s)) return;
+  s[k] = BOOL.includes(k) ? !!e.target.value : NUM.includes(k) ? +e.target.value : e.target.value;
+  if (k == "nome") {
+    $("alu").value = "";
+    if (alunos[vez]) Object.assign(alunos[vez], { nome: s.nome, id: "" });
+  }
+  if (k == "cidade") {
+    s.logo = "cidade";
+    if (!ehCal(s.modelo) && s.cidade && s.cidade != "Governo do Estado")
+      s.data = /^[^,]+,/.test(s.data) ? s.data.replace(/^[^,]+/, () => s.cidade) : s.data;
+    mostra();
+  }
+  ver();
+  fontes();
+});
+f.addEventListener("change", e => {
+  const a = e.target.dataset.a;
+  if (a) {
+    marca();
+    s.ano = +a;
+    poeAno();
+    mostra();
+  }
+});
+const vai = n => {
+  if (!alunos.length) return;
+  vez = (n + alunos.length) % alunos.length;
+  porAluno(alunos[vez].img);
+  s.nome = alunos[vez].nome;
+  $("alu").value = alunos[vez].id || "";
+  mostra();
+  fontes();
+};
+f.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.id == "ant") return vai(vez - 1);
+  if (b.id == "prox") return vai(vez + 1);
+  marca();
+  if (b.dataset.m) {
+    const e = s.escolhida,
+      d = s.detalhe,
+      cal = ehCal(s.modelo);
+    const fx = fixo(b.dataset.m);
+    if (fx && fx.modelo == b.dataset.m) usaFixo(fx);
+    else {
+      const c = escola?.cidade ? { cidade: escola.cidade } : {};
+      porAjustes({ ...BASE[b.dataset.m], nome: s.nome, colegio: s.colegio, serie: s.serie, ...c });
+      if (c.cidade && s.data.startsWith("Rio de Janeiro,")) s.data = s.data.replace("Rio de Janeiro", () => c.cidade);
+      poeAno();
+      if (e) pintaCor(e, cal ? "" : d);
+    }
+  }
+  mostra();
+  fontes();
+});
+$("cores").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  marca();
+  const c = CORES[b.dataset.c];
+  pintaCor(c[1], c[2]);
+  mostra();
+});
+$("qq").addEventListener("focus", marca);
+$("qq").addEventListener("input", e => {
+  pintaCor(e.target.value);
+  mostra();
+});
+$("corOrig").onclick = () => {
+  marca();
+  const b = BASE[s.modelo];
+  for (const k of ["cor", "letra", "fundo", "detalhe", "ouro"]) s[k] = b[k];
+  s.escolhida = "";
+  mostra();
+};
+const le = (a, fn) => {
+  if (!a) return;
+  const u = URL.createObjectURL(a),
+    i = new Image();
+  i.onload = () => {
+    fn(i);
+    ver();
+  };
+  i.onerror = () => diz("Não consegui abrir essa imagem.");
+  i.src = u;
+};
+function corta(i) {
+  const c = document.createElement("canvas");
+  c.width = i.naturalWidth;
+  c.height = i.naturalHeight;
+  const q = c.getContext("2d", { willReadFrequently: true });
+  q.drawImage(i, 0, 0);
+  const d = q.getImageData(0, 0, c.width, c.height).data;
+  let a = c.width,
+    b = c.height,
+    x1 = 0,
+    y1 = 0,
+    vaz = 0;
+  for (let y = 0; y < c.height; y += 2)
+    for (let x = 0; x < c.width; x += 2) {
+      if (d[(y * c.width + x) * 4 + 3] > 20) {
+        a = Math.min(a, x);
+        b = Math.min(b, y);
+        x1 = Math.max(x1, x);
+        y1 = Math.max(y1, y);
+      } else vaz++;
+    }
+  if (!vaz || x1 <= a) {
+    c.op = true;
+    return c;
+  }
+  const o = document.createElement("canvas");
+  o.width = x1 - a + 2;
+  o.height = y1 - b + 2;
+  o.getContext("2d").drawImage(c, -a, -b);
+  return o;
+}
+const nomeDe = n => {
+  const m = n
+    .replace(/\.\w+$/, "")
+    .replace(/\s*\(\d+\)\s*$/, "")
+    .match(/-\s*\d+\s*-\s*(.+)$/);
+  return m
+    ? m[1]
+        .trim()
+        .toLowerCase()
+        .replace(/(^|\s)(?!(?:de|da|do|dos|das|e)\s)\p{L}/gu, c => c.toUpperCase())
+    : "";
+};
+$("png").addEventListener("change", async e => {
+  const L = [];
+  for (const a of e.target.files)
+    await new Promise(r => {
+      const i = new Image(),
+        u = URL.createObjectURL(a);
+      i.onload = () => {
+        const al = escola?.achar(a.name);
+        L.push({ img: corta(i), nome: al ? al.nome : nomeDe(a.name), id: al ? al.id : "" });
+        URL.revokeObjectURL(u);
+        r();
+      };
+      i.onerror = r;
+      i.src = u;
+    });
+  if (!L.length) return diz("Não consegui abrir essa imagem.");
+  alunos = L;
+  vai(0);
+  const q = L.filter(x => x.img.op).length,
+    sem = escola?.alunos.length ? L.filter(x => !x.id).length : 0;
+  diz(
+    q && !ehCal(s.modelo)
+      ? q + " foto(s) sem o fundo recortado. Use o PNG recortado."
+      : sem
+        ? `${L.length} foto(s) colocada(s). ${sem} sem aluno no cadastro: escolha o nome na lista "Aluno do cadastro".`
+        : L.length + " foto(s) colocada(s). " + (escola ? "Os nomes vieram do cadastro." : "Confira os nomes antes de baixar.")
+  );
+});
+$("lg").addEventListener("change", e =>
+  le(e.target.files[0], i => {
+    if (s.logo == "cidade" && s.cidade) {
+      const c = document.createElement("canvas"),
+        z = Math.min(1, 900 / i.width);
+      c.width = i.width * z;
+      c.height = i.height * z;
+      c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
+      embl[s.cidade] = c;
+      try {
+        localStorage.setItem("z7-emblema-" + s.cidade, c.toDataURL());
+        diz("Emblema de " + s.cidade + " guardado neste navegador.");
+      } catch {
+        diz("Emblema colocado, mas não ficou guardado.");
+      }
+    } else {
+      porLogo(null);
+      const c = document.createElement("canvas"),
+        z = Math.min(1, 900 / i.width);
+      c.width = i.width * z;
+      c.height = i.height * z;
+      c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
+      s.logo = "escola";
+      $("logo").value = "escola";
+      const k = "#" + s.colegio.trim();
+      if (k == "#") porLogo(c);
+      else {
+        embl[k] = c;
+        try {
+          localStorage.setItem("z7-emblema-" + k, c.toDataURL());
+          diz("Logo de " + s.colegio + " guardado neste navegador.");
+        } catch {
+          diz("Logo colocado, mas não ficou guardado.");
+        }
+      }
+    }
+  })
+);
+let pega = null;
+const pt = e => {
+    const r = cv.getBoundingClientRect();
+    return [((e.clientX - r.left) * 3508) / r.width, ((e.clientY - r.top) * 2480) / r.height];
+  },
+  den = (b, [x, y]) => b && x > b[0] && x < b[0] + b[2] && y > b[1] && y < b[1] + b[3];
+cv.addEventListener("pointerdown", e => {
+  const p = pt(e),
+    q = den(cxL, p) ? ["lx", "ly"] : den(cxA, p) ? ["ax", "ay"] : null;
+  if (!q) return;
+  marca();
+  pega = { q, p, a: [s[q[0]], s[q[1]]] };
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener("pointermove", e => {
+  if (!pega) return;
+  const p = pt(e);
+  pega.q.forEach((k, i) => (s[k] = pega.a[i] + p[i] - pega.p[i]));
+  ver();
+});
+for (const n of ["pointerup", "pointercancel"]) cv.addEventListener(n, () => (pega = null));
+$("desfaz").onclick = () => {
+  let v;
+  while ((v = volta.pop()) && v == JSON.stringify(s));
+  if (v) {
+    porAjustes(JSON.parse(v));
+    mostra();
+  } else diz("Não há mais nada para desfazer.");
+};
+$("alu").addEventListener("change", e => {
+  const a = escola?.alunos.find(x => x.id == e.target.value);
+  if (!a) return;
+  marca();
+  s.nome = a.nome;
+  if (alunos[vez]) Object.assign(alunos[vez], { nome: a.nome, id: a.id });
+  mostra();
+  fontes();
+});
+// só o que é do modelo: o nome do aluno e o ano mudam sempre
+const doModelo = () => {
+  const q = { ...s, escolhida: s.escolhida || "" };
+  delete q.nome;
+  delete q.ano;
+  return q;
+};
+$("guardar").onclick = async () => {
+  if (escola) {
+    const t = tipoDe(s.modelo),
+      q = doModelo(),
+      lg = embl["#" + s.colegio.trim()] || logoP,
+      em = embl[s.cidade];
+    diz("Guardando...");
+    try {
+      await escola.guardar(t, q, { logo: lg ? imagem(lg) : "", emblema: em ? imagem(em) : "" });
+      (escola.fixos ??= {})[t] = q;
+      marcaFixos();
+      diz(
+        `Modelo de ${t == "diploma" ? "diploma" : "calendário"} fixado para ${escola.nome}. Vale também para os próximos anos. Para trocar, escolha outro e clique em "Fixar para este colégio".`
+      );
+    } catch (e) {
+      diz("Não consegui guardar: " + (e?.message || e));
+    }
+    return;
+  }
+  try {
+    localStorage.setItem("z7-diploma", JSON.stringify({ ...s, nome: "" }));
+    diz("Modelo guardado neste navegador (cores, textos e posições).");
+  } catch {
+    diz("Este navegador não deixou guardar.");
+  }
+};
+$("abrir").onclick = () => {
+  if (escola) {
+    const q = fixo(s.modelo);
+    if (!q) return diz("Este colégio ainda não tem modelo fixado.");
+    marca();
+    usaFixo(q);
+    mostra();
+    fontes();
+    return diz("Modelo fixado aberto.");
+  }
+  let v;
+  try {
+    v = localStorage.getItem("z7-diploma");
+  } catch {}
+  if (v) {
+    marca();
+    const q = JSON.parse(v);
+    porAjustes({ ...(BASE[q.modelo] || s), ...q, nome: s.nome });
+    mostra();
+    fontes();
+    diz("Modelo guardado aberto.");
+  } else diz("Ainda não há modelo guardado neste navegador.");
+};
+async function jpg(c) {
+  const b = await new Promise(r => c.toBlob(r, "image/jpeg", 0.96)),
+    u = new Uint8Array(await b.arrayBuffer());
+  if (u[2] == 255 && u[3] == 224) {
+    u[13] = 1;
+    u[14] = 1;
+    u[15] = 44;
+    u[16] = 1;
+    u[17] = 44;
+  }
+  return new Blob([u], { type: "image/jpeg" });
+}
+async function arquivos(t = $("tam").value) {
+  await fontes();
+  const de = vez,
+    nm = s.nome,
+    R = [],
+    n = t == "A3-4" ? 4 : t == "A3-2" ? 2 : 1,
+    L = n == 1 ? [vez] : alunos.length > 1 ? alunos.map((_, i) => i) : Array(n).fill(vez),
+    por = i => {
+      if (alunos[i]) {
+        porAluno(alunos[i].img);
+        s.nome = alunos[i].nome;
+      }
+      pinta(true);
+    };
+  const base = ehCal(s.modelo) ? "CALENDÁRIO " + s.ano : s.titulo + " " + s.ano;
+  if (n == 1) {
+    por(vez);
+    let c = cv;
+    if (t == "A5") {
+      c = document.createElement("canvas");
+      c.width = 2480;
+      c.height = 1754;
+      const q = c.getContext("2d");
+      q.imageSmoothingQuality = "high";
+      q.drawImage(cv, 0, 0, 2480, 1754);
+    }
+    R.push([base + (nm ? " - " + nm : ""), await jpg(c)]);
+  } else
+    for (let k = 0; k < L.length; k += n) {
+      const c = document.createElement("canvas");
+      c.width = 4961;
+      c.height = 3508;
+      const q = c.getContext("2d");
+      q.imageSmoothingQuality = "high";
+      q.fillStyle = "#fff";
+      q.fillRect(0, 0, 4961, 3508);
+      L.slice(k, k + n).forEach((i, j) => {
+        por(i);
+        if (n == 4) q.drawImage(cv, 30 + (j % 2) * 2471, 16 + (j >> 1) * 1758, 2430, 1718);
+        else {
+          q.save();
+          q.translate(2480 + j * 2481, 0);
+          q.rotate(Math.PI / 2);
+          q.drawImage(cv, 0, 0, 3508, 2480);
+          q.restore();
+        }
+      });
+      R.push([`FOLHA A3 - ${base} - ${k / n + 1}`, await jpg(c)]);
+    }
+  vez = de;
+  porAluno(alunos[de]?.img || null);
+  s.nome = nm;
+  pinta();
+  return R;
+}
+self.arquivosZ7 = arquivos;
+// a imagem do logo para guardar no cadastro (até 600 px; o fundo transparente continua)
+function imagem(i) {
+  const c = document.createElement("canvas"),
+    z = Math.min(1, 600 / i.width, 600 / i.height);
+  c.width = Math.max(1, i.width * z);
+  c.height = Math.max(1, i.height * z);
+  c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
+  return c.toDataURL("image/webp", 0.9);
+}
+// o app chama aqui ao escolher o colégio e a turma
+self.z7Diploma = e => {
+  escola = e;
+  alunos = [];
+  vez = 0;
+  volta = [];
+  porAluno(null);
+  porLogo(null);
+  $("doApp").hidden = false;
+  document.querySelector("h1").hidden = true;
+  $("guardar").textContent = "Fixar para este colégio";
+  $("abrir").textContent = "Abrir o fixado";
+  $("alu").replaceChildren(
+    new Option(e.alunos.length ? "Escolha" : "Nenhum aluno nesta turma", ""),
+    ...e.alunos.map(a => new Option(a.nome, a.id))
+  );
+  Object.assign(s, { colegio: e.nome, nome: "" });
+  const cid = CID.includes(e.cidade) ? e.cidade : "";
+  escola.cidade = cid;
+  for (const [k, v] of [
+    ["#" + e.nome.trim(), e.logo],
+    [e.fixos?.diploma?.cidade || e.fixos?.calendario?.cidade || cid, e.emblema]
+  ])
+    if (k && v) {
+      const i = new Image();
+      i.onload = () => {
+        embl[k] = i;
+        ver();
+      };
+      i.src = v;
+    }
+  const q = e.fixos?.diploma || e.fixos?.calendario;
+  if (q) usaFixo(q);
+  else {
+    porAjustes({
+      ...BASE.particular,
+      colegio: e.nome,
+      serie: s.serie,
+      ...(e.publico ? { ...BASE.publico, colegio: e.nome, serie: s.serie, ...(cid ? { cidade: cid } : {}) } : {})
+    });
+    if (cid) s.data = s.data.replace(/^Rio de Janeiro,/, () => cid + ",");
+  }
+  marcaFixos();
+  mostra();
+  fontes();
+  diz(
+    q ? "Este colégio já tem modelo fixado. Ele abriu com o ano certo." : 'Escolha o modelo, ajuste e clique em "Fixar para este colégio".'
+  );
+};
+$("baixar").onclick = async () => {
+  const fal = [];
+  if (!s.colegio.trim()) fal.push("o nome do colégio");
+  if (s.logo == "cidade" && !embl[s.cidade] && !imgs[s.cidade]) fal.push("o emblema de " + (s.cidade || "um município"));
+  if (s.logo == "escola" && !embl["#" + s.colegio.trim()] && !logoP) fal.push("o logo do colégio");
+  if (fal.length && !$("baixar").dataset.sem) {
+    $("baixar").dataset.sem = 1;
+    return diz("Falta " + fal.join(" e ") + ". Preencha ou clique de novo para baixar assim mesmo.");
+  }
+  delete $("baixar").dataset.sem;
+  diz("Preparando o arquivo...");
+  for (const [t, b] of await arquivos()) {
+    const n = t.replace(/[\\/:*?"<>|]/g, "") + ".jpg";
+    {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(b);
+      a.download = n;
+      a.click();
+      diz("Arquivo pronto: " + n);
+    }
+  }
+};
+async function fontes() {
+  try {
+    await Promise.all(
+      [s.fTit, s.fTxt, s.fNome, "Cinzel"].flatMap(x => [400, 700].map(p => document.fonts.load(`${p} 40px "${x}"`, "Aãç")))
+    );
+  } catch {}
+  ver();
+}
+for (const k in LOGOS) {
+  const i = new Image();
+  i.onload = () => {
+    imgs[k] = i;
+    ver();
+  };
+  i.src = LOGOS[k];
+}
+let SAL = [];
+try {
+  SAL = Object.keys(localStorage)
+    .filter(k => k.startsWith("z7-emblema-#"))
+    .map(k => k.slice(11));
+} catch {}
+for (const c of [...CID, ...SAL]) {
+  let v;
+  try {
+    v = localStorage.getItem("z7-emblema-" + c);
+  } catch {}
+  if (v) {
+    const i = new Image();
+    i.onload = () => {
+      embl[c] = i;
+      ver();
+    };
+    i.src = v;
+  }
+}
+mostra();
+fontes();

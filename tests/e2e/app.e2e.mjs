@@ -3857,6 +3857,105 @@ await cenario("Agendamento · Importação: folha da turma (20 por página, nome
   );
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
+await cenario("Cadastro automático: diploma e calendário ajustáveis (23/12/2026)", async () => {
+  const Y = new Date().getFullYear();
+  const al = (n, nome) => ({ escola: "COLEGIO ALFA", ano: Y, codigo: `26ALFA-${n}`, nome, etapa: "SEPARADO", historico: [], respEmail: "" });
+  const { pg, erros, store } = await abrir(
+    ADRIANO,
+    migrar(
+      Object.assign({}, base, {
+        "repasse/dp1": al("32", "MARIA DE EXEMPLO"),
+        "repasse/dp2": al("33", "JOAO DE EXEMPLO"),
+        "formaturaAlunos/dp1": al("32", "MARIA DE EXEMPLO"),
+        "config/repasse_meta": { escolasAno: { [`COLEGIO ALFA|${Y}`]: 2 } },
+        "config/formatura_meta": { escolasAno: { [`COLEGIO ALFA|${Y}`]: 1 } }
+      })
+    )
+  );
+  await ir(pg, "#home");
+  await pg.locator("#tileCadastrar").click();
+  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "🤖 Cadastro automático" }).click();
+  const ca = pg.locator(".sheet").filter({ hasText: "🤖 Cadastro automático" }).last();
+  const bt = ca.getByRole("button", { name: "🎓 Diploma e calendário" });
+  await bt.waitFor();
+  if (process.env.FOTO) await pg.screenshot({ path: process.env.FOTO + "-app.png" });
+  const abrirColegio = async () => {
+    await bt.click();
+    const jan = pg.locator(".dip-janela");
+    await jan.waitFor();
+    await jan.locator('select[aria-label="Colégio"]').selectOption("i1");
+    await jan.getByText(/aluno\(s\) do cadastro nesta turma/).waitFor({ timeout: 15000 });
+    return [jan, pg.frameLocator(".dip-quadro")];
+  };
+  let [jan, dp] = await abrirColegio();
+  const op = await dp.locator("#alu option").allTextContents();
+  ok(op.filter(x => /de Exemplo$/.test(x)).join("|") === "Joao de Exemplo|Maria de Exemplo", "os alunos vêm do cadastro, cada um uma vez");
+  // a foto traz o código 32 e um nome escrito errado: vale o nome do sistema
+  const png = await pg.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 300;
+    c.height = 600;
+    c.getContext("2d").fillRect(80, 60, 140, 540);
+    return c.toDataURL("image/png").split(",")[1];
+  });
+  await dp.locator("#png").setInputFiles({ name: "26-ALFA-32- MARYA EZENPLO (4).png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await dp.getByText("Os nomes vieram do cadastro.").waitFor();
+  ok((await dp.locator("#nome").inputValue()) === "Maria de Exemplo", "o nome sai como está no sistema, pelo código da foto");
+  await dp.locator("#alu").selectOption({ label: "Joao de Exemplo" });
+  ok((await dp.locator("#nome").inputValue()) === "Joao de Exemplo", "dá para trocar pelo aluno do cadastro");
+  await dp.locator('[data-m="publico"]').click();
+  await dp.locator("#cidade").selectOption("Nova Iguaçu");
+  await dp.locator("#a1").check();
+  const data = await dp.locator("#data").inputValue();
+  ok(data.startsWith("Nova Iguaçu,") && data.endsWith(`de ${Y + 1}.`), "a cidade e o ano mudam na data");
+  await dp.locator('[data-c="3"]').click();
+  await dp.locator('[data-m="moderno"]').click();
+  ok((await dp.locator("#cor").inputValue()) === "#7d1f36", "a cor escolhida continua ao trocar de modelo");
+  await dp.locator("#guardar").click();
+  await dp.getByText(/Modelo de diploma fixado/).waitFor();
+  await dp.locator('[data-m="calOndas"]').click();
+  const anoCal = new Date().getMonth() >= 8 ? "#a1" : "#a0";
+  ok(await dp.locator(anoCal).isChecked(), "o calendário abre no ano certo (a partir de setembro, no próximo)");
+  await dp.locator("#corOrig").click();
+  ok((await dp.locator("#cor").inputValue()) === "#1f6b75", "“Cor original” volta a cor do modelo");
+  await dp.locator("#guardar").click();
+  await dp.getByText(/Modelo de calendário fixado/).waitFor();
+  const g = (await store())["config/diploma_i1"];
+  ok(
+    g && g.fixos.diploma.modelo === "moderno" && g.fixos.calendario.modelo === "calOndas" && !("nome" in g.fixos.diploma) && !("ano" in g.fixos.diploma),
+    "o colégio guarda um modelo de diploma e um de calendário, sem aluno e sem ano"
+  );
+  if (process.env.FOTO) {
+    await pg.setViewportSize({ width: 1440, height: 900 });
+    if (process.env.PNG) await dp.locator("#png").setInputFiles(process.env.PNG);
+    await dp.locator("h1").scrollIntoViewIfNeeded();
+    await pg.waitForTimeout(1200);
+    await pg.screenshot({ path: process.env.FOTO + "-tela.png" });
+  }
+  await jan.getByRole("button", { name: "Fechar" }).click();
+  [jan, dp] = await abrirColegio();
+  ok(
+    (await dp.locator('[data-m="moderno"]').getAttribute("aria-pressed")) === "true" && (await dp.locator("#cor").inputValue()) === "#7d1f36",
+    "ao abrir de novo, o modelo fixado volta com a cor"
+  );
+  ok(/📌/.test(await dp.locator('[data-m="calOndas"]').textContent()), "o modelo fixado fica marcado");
+  await dp.locator('[data-m="particular"]').click();
+  await dp.locator("#guardar").click();
+  await dp.getByText(/Modelo de diploma fixado/).waitFor();
+  ok((await store())["config/diploma_i1"].fixos.diploma.modelo === "particular", "dá para trocar o modelo fixado");
+  await dp.locator("#baixar").click();
+  ok(/Falta o logo do colégio/.test(await dp.locator("#aviso").textContent()), "sem o logo do colégio, avisa antes de baixar");
+  await dp.locator('[data-m="calInfantil"]').click();
+  await dp.locator("#tam").selectOption("A3-4");
+  await pg.waitForTimeout(500);
+  await dp.locator("#logo").selectOption("");
+  const [arq] = await Promise.all([pg.waitForEvent("download"), dp.locator("#baixar").click()]);
+  ok(/^FOLHA A3 - CALENDÁRIO \d{4} - 1\.jpg$/.test(arq.suggestedFilename()), "baixa a folha A3: " + arq.suggestedFilename());
+  const b = fs.readFileSync(await arq.path());
+  ok(b.length > 500000 && b[13] === 1 && b.readUInt16BE(14) === 300, "o arquivo sai em 300 dpi");
+  ok(!erros.length, "sem erros no console: " + erros.join(" | "));
+});
+
 await cenario("Cadastro automático: um toque manda as fichas para o Claude ler (25/11/2026)", async () => {
   const Y = new Date().getFullYear();
   const d = Object.assign({}, migrar(base), {

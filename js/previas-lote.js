@@ -31,7 +31,7 @@ export function pastasDeQuemComprou(pastas, alunosApp, pularSemTel = false) {
   return fora;
 }
 // alunos do app daquele colégio e ano (lista de escolas da importação: todos os jeitos de escrever o nome)
-async function alunosDoColegio(C, colNome, col) {
+export async function alunosDoColegio(C, colNome, col) {
   const { FS, db } = C;
   const metaNome = { repasse: "repasse_meta", paspatur: "paspatur_meta", formaturaAlunos: "formatura_meta" }[colNome];
   const meta = (await FS.getDoc(FS.doc(db, "config", metaNome))).data() || {};

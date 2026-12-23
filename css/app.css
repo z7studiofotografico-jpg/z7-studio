@@ -4334,3 +4334,29 @@ button.cad-op {
     grid-auto-columns: auto;
   }
 }
+
+/* 🎓 Diploma e calendário (23/12/2026): a tela inteira dentro do app */
+.panel.dip-janela {
+  max-width: min(1500px, 98vw);
+  height: 96vh;
+  max-height: 96vh;
+  overflow: hidden;
+  gap: 8px;
+}
+.dip-topo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.dip-topo select {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.dip-quadro {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 200px;
+  border: 0;
+  border-radius: 10px;
+}
