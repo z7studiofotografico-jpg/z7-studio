@@ -400,13 +400,16 @@ function emblemas(x, y, h, alinha, u) {
   const lh = (cx * lg.height) / lg.width;
   x += h * 0.13;
   // no fundo escuro o emblema vai numa plaquinha branca, para as letras aparecerem
-  if (s.escuro || s.tit === "claro") {
+  const placa = s.escuro || s.tit === "claro" || ["madeira", "concreto", "pincel"].includes(s.cena);
+  if (placa) {
     g.fillStyle = "#fffffff2";
     g.beginPath();
     g.roundRect(x - h * 0.13, y + h / 2 - lh / 2 - h * 0.09, cx + h * 0.27, lh + h * 0.18, 18 * u);
     g.fill();
   }
+  if (!placa) g.globalCompositeOperation = "multiply"; // no fundo claro, o quadrado branco do arquivo some
   g.drawImage(lg, x, y + h / 2 - lh / 2, cx, lh);
+  g.globalCompositeOperation = "source-over";
 }
 function textos(W, H, u, A) {
   const k = s.tTxt / 100,

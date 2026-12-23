@@ -2,7 +2,8 @@
 // Tudo é desenhado no navegador e baixado em 300 dpi. Sozinha, esta página não lê nem grava nada no banco; dentro do app,
 // js/diploma-abrir.js entrega o colégio, os alunos e o modelo fixado (self.z7Diploma) e guarda o que for fixado.
 import { LOGOS, BASE, CID, CORES, AH, ehCal, ehTurma } from "./diploma-modelos.js";
-import { cv, s, logoP, cxA, cxL, embl, imgs, mix, pinta, porAjustes, porAluno, porLogo, porCalendario, porTurma } from "./diploma-arte.js";
+import { cv, s, cxA, cxL, imgs, mix, pinta, porAjustes, porAluno, porLogo, porCalendario, porTurma } from "./diploma-arte.js";
+import { iniciaLogo, mostraLogo, cliqueLogo, abreColegio, carregaLogos, logoEscolhido } from "./diploma-logo.js";
 import { calend } from "./diploma-calendario.js";
 import { desenhaTurma, TAMANHOS, ehGrande } from "./diploma-turma.js";
 porCalendario(calend);
@@ -48,6 +49,7 @@ function mostra() {
   document.querySelectorAll("[data-m]").forEach(b => b.setAttribute("aria-pressed", b.dataset.m == s.modelo));
   document.querySelectorAll("[data-a]").forEach(b => (b.checked = b.dataset.a == s.ano));
   modo();
+  mostraLogo();
   $("qual").textContent = alunos.length ? `${vez + 1} de ${alunos.length}` : "Sem foto";
   ver();
 }
@@ -121,12 +123,7 @@ f.addEventListener("input", e => {
     $("alu").value = "";
     if (alunos[vez]) Object.assign(alunos[vez], { nome: s.nome, id: "" });
   }
-  if (k == "cidade") {
-    s.logo = "cidade";
-    if (!ehCal(s.modelo) && s.cidade && s.cidade != "Governo do Estado")
-      s.data = /^[^,]+,/.test(s.data) ? s.data.replace(/^[^,]+/, () => s.cidade) : s.data;
-    mostra();
-  }
+  if (k == "colegio") mostraLogo();
   if (k == "pe") mostra(); // deitado ou em pé: a prévia muda de proporção
   ver();
   fontes();
@@ -156,6 +153,7 @@ f.addEventListener("click", e => {
   if (b.id == "ant") return vai(vez - 1);
   if (b.id == "prox") return vai(vez + 1);
   marca();
+  if (cliqueLogo(b)) return mostra();
   // trocar de "Diploma" para "Calendário" ou "Quadro": abre o modelo fixado do colégio ou o primeiro da lista
   const m = b.dataset.tipo
     ? b.dataset.tipo == tipoDe(s.modelo)
@@ -169,7 +167,7 @@ f.addEventListener("click", e => {
     const fx = fixo(m);
     if (fx && fx.modelo == m) usaFixo(fx);
     else {
-      const c = escola?.cidade && BASE[m].cidade ? { cidade: escola.cidade } : {};
+      const c = logoEscolhido() || (escola?.cidade && BASE[m].cidade ? { cidade: escola.cidade } : {});
       // trocar só o visual do quadro: o que já foi escolhido e escrito continua
       const fica =
         ehTurma(m) && ehTurma(s.modelo)
@@ -177,7 +175,8 @@ f.addEventListener("click", e => {
           : [];
       const igual = Object.fromEntries(fica.map(k => [k, s[k]]));
       porAjustes({ ...BASE[m], nome: s.nome, colegio: s.colegio, serie: s.serie, ...c, ...igual });
-      if (c.cidade && s.data.startsWith("Rio de Janeiro,")) s.data = s.data.replace("Rio de Janeiro", () => c.cidade);
+      if (c.cidade && c.cidade != "Governo do Estado" && s.data.startsWith("Rio de Janeiro,"))
+        s.data = s.data.replace("Rio de Janeiro", () => c.cidade);
       poeAno();
       if (e) pintaCor(e, cal ? "" : d);
     }
@@ -306,44 +305,6 @@ $("png").addEventListener("change", async e => {
         : L.length + " foto(s) colocada(s). " + (escola ? "Os nomes vieram do cadastro." : "Confira os nomes antes de baixar.")
   );
 });
-$("lg").addEventListener("change", e =>
-  le(e.target.files[0], i => {
-    if (s.logo == "cidade" && s.cidade) {
-      const c = document.createElement("canvas"),
-        z = Math.min(1, 900 / i.width);
-      c.width = i.width * z;
-      c.height = i.height * z;
-      c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
-      embl[s.cidade] = c;
-      try {
-        localStorage.setItem("z7-emblema-" + s.cidade, c.toDataURL());
-        diz("Emblema de " + s.cidade + " guardado neste navegador.");
-      } catch {
-        diz("Emblema colocado, mas não ficou guardado.");
-      }
-    } else {
-      porLogo(null);
-      const c = document.createElement("canvas"),
-        z = Math.min(1, 900 / i.width);
-      c.width = i.width * z;
-      c.height = i.height * z;
-      c.getContext("2d").drawImage(i, 0, 0, c.width, c.height);
-      s.logo = "escola";
-      $("logo").value = "escola";
-      const k = "#" + s.colegio.trim();
-      if (k == "#") porLogo(c);
-      else {
-        embl[k] = c;
-        try {
-          localStorage.setItem("z7-emblema-" + k, c.toDataURL());
-          diz("Logo de " + s.colegio + " guardado neste navegador.");
-        } catch {
-          diz("Logo colocado, mas não ficou guardado.");
-        }
-      }
-    }
-  })
-);
 $("fundoTurma").addEventListener("change", e => le(e.target.files[0], i => (fundoFoto = i)));
 $("semFundo").onclick = () => {
   fundoFoto = null;
@@ -409,14 +370,10 @@ const doModelo = () => {
 $("guardar").onclick = async () => {
   if (escola) {
     const t = tipoDe(s.modelo),
-      q = doModelo(),
-      lg = embl["#" + s.colegio.trim()] || logoP,
-      em = embl[s.cidade];
+      q = doModelo();
     diz("Guardando...");
     try {
       await escola.guardar(t, q, {
-        logo: lg ? imagem(lg) : "",
-        emblema: em ? imagem(em) : "",
         fundo: t == "turma" && fundoFoto ? imagem(fundoFoto, 1800, 0.8) : ""
       });
       (escola.fixos ??= {})[t] = q;
@@ -580,18 +537,8 @@ self.z7Diploma = e => {
   Object.assign(s, { colegio: e.nome, nome: "" });
   const cid = CID.includes(e.cidade) ? e.cidade : "";
   escola.cidade = cid;
-  for (const [k, v] of [
-    ["#" + e.nome.trim(), e.logo],
-    [e.fixos?.diploma?.cidade || e.fixos?.calendario?.cidade || cid, e.emblema]
-  ])
-    if (k && v) {
-      const i = new Image();
-      i.onload = () => {
-        embl[k] = i;
-        ver();
-      };
-      i.src = v;
-    }
+  abreColegio(e);
+  carregaLogos({ ...e.emblemas, ["#" + e.nome.trim()]: e.logo });
   // continua no que a pessoa já estava fazendo (diploma, calendário ou quadro)
   const tp = tipoDe(s.modelo),
     q = e.fixos?.[tp];
@@ -645,26 +592,7 @@ for (const k in LOGOS) {
   };
   i.src = LOGOS[k];
 }
-let SAL = [];
-try {
-  SAL = Object.keys(localStorage)
-    .filter(k => k.startsWith("z7-emblema-#"))
-    .map(k => k.slice(11));
-} catch {}
-for (const c of [...CID, ...SAL]) {
-  let v;
-  try {
-    v = localStorage.getItem("z7-emblema-" + c);
-  } catch {}
-  if (v) {
-    const i = new Image();
-    i.onload = () => {
-      embl[c] = i;
-      ver();
-    };
-    i.src = v;
-  }
-}
+iniciaLogo({ le, diz, mostra, marca, ver, imagem, escola: () => escola });
 // o app abre direto no que foi pedido (diploma.html#turma)
 const pedido = PRIMEIRO[location.hash.slice(1)];
 if (pedido) porAjustes({ ...BASE[pedido] });

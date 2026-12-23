@@ -72,7 +72,10 @@ export async function abrirDiploma(C, tipo = "") {
       fr.title = "Artes para imprimir";
       const pronta = new Promise(r => fr.addEventListener("load", r, { once: true }));
       fr.src = "diploma.html" + (tipo ? "#" + tipo : "");
-      let vez = 0;
+      let vez = 0,
+        emblemas = null; // os emblemas que a equipe enviou (lidos uma vez só)
+      const refEmblemas = FS.doc(db, "config", "diploma_emblemas");
+      const lerEmblemas = async () => (emblemas ??= (await FS.getDoc(refEmblemas)).data()?.emblemas || {});
       const abrir = async () => {
         const c = colegios.find(x => x.id === sC.value);
         if (!c) return;
@@ -80,7 +83,7 @@ export async function abrirDiploma(C, tipo = "") {
         diz.textContent = "Lendo os alunos da turma...";
         try {
           const ref = FS.doc(db, "config", "diploma_" + c.id);
-          const [alunos, d] = await Promise.all([alunosDaTurma(C, c, Number(sA.value)), FS.getDoc(ref), pronta]);
+          const [alunos, d, em] = await Promise.all([alunosDaTurma(C, c, Number(sA.value)), FS.getDoc(ref), lerEmblemas(), pronta]);
           if (eu !== vez) return;
           const g = (d.exists() && d.data()) || {};
           fr.contentWindow.z7Diploma({
@@ -90,16 +93,20 @@ export async function abrirDiploma(C, tipo = "") {
             alunos,
             fixos: Object.assign({}, g.fixos),
             logo: g.logo || "",
-            emblema: g.emblema || "",
+            emblemas: { ...em, ...(g.emblema && g.fixos?.diploma?.cidade ? { [g.fixos.diploma.cidade]: g.emblema } : {}) },
             fundo: g.fundo || "",
             achar: arquivo => alunoDaFoto(arquivo, alunos),
+            // o logo fica no colégio; o emblema do município serve para todos os colégios de lá
+            guardarLogo: async (municipio, img) => {
+              const o = municipio ? { emblemas: { [municipio]: img } } : { colegio: c.nome, logo: img };
+              await FS.setDoc(municipio ? refEmblemas : ref, o, { merge: true });
+              if (municipio) emblemas = { ...emblemas, [municipio]: img };
+            },
             guardar: (qual, modelo, img) =>
               FS.setDoc(
                 ref,
                 Object.assign(
                   { colegio: c.nome, fixos: { [qual]: modelo }, em: new Date().toISOString(), por: C.me || "" },
-                  img.logo ? { logo: img.logo } : {},
-                  img.emblema ? { emblema: img.emblema } : {},
                   qual === "turma" ? { fundo: img.fundo } : {}
                 ),
                 { merge: true }

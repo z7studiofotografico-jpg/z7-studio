@@ -251,3 +251,36 @@ legend + p,
 .modelos h3:first-child {
   margin-top: 0;
 }
+/* público ou particular, e os municípios com o emblema no botão (fundo branco: os emblemas são coloridos) */
+.rede {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.rede button {
+  font-weight: 700;
+  font-size: 14px;
+  padding: 8px 6px;
+}
+.municipios {
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+}
+.municipios button {
+  justify-content: space-between;
+}
+.municipios img,
+.municipios i {
+  height: 46px;
+  aspect-ratio: auto;
+  object-fit: contain;
+  background: #fff;
+  padding: 4px;
+}
+.municipios i {
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  color: #4a5a4e;
+  border: 1px dashed #a9b8ac;
+  border-radius: 5px;
+}
