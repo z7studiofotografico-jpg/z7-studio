@@ -284,3 +284,9 @@ legend + p,
   border: 1px dashed #a9b8ac;
   border-radius: 5px;
 }
+.novo {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: end;
+}

@@ -1,7 +1,7 @@
 // 🏛️ (23/12/2026) O emblema do município ou o logo do colégio nas artes, com um clique: "Colégio público" mostra os municípios
 // que o app já tem; "Colégio particular" usa o logo do próprio colégio. O que a pessoa envia fica guardado e entra sozinho depois:
 // dentro do app, no cadastro (js/diploma-abrir.js); fora dele, neste navegador.
-import { LOGOS, CID } from "./diploma-modelos.js";
+import { LOGOS, CID, DISTRITO } from "./diploma-modelos.js";
 import { s, embl, logoP, porLogo } from "./diploma-arte.js";
 const $ = i => document.getElementById(i);
 const CHAVE = "z7-emblema-"; // no navegador: o nome do município ou "#" + o nome do colégio
@@ -10,6 +10,15 @@ let T = null, // o que a tela entrega: { le, diz, mostra, marca, ver, imagem, es
   mexeu = false, // a pessoa já escolheu público ou particular?
   escolha = null; // o que a pessoa clicou vale também quando ela troca de modelo
 export const logoEscolhido = () => escolha;
+const extras = new Set(); // municípios escritos pela pessoa
+const municipios = () => {
+  const mais = [...Object.keys(embl).filter(k => k[0] !== "#"), ...extras].filter(k => !CID.includes(k));
+  return [...CID.slice(0, -1), ...new Set(mais), CID.at(-1)]; // o Governo do Estado fica por último
+};
+const comDistrito = c => {
+  const d = Object.keys(DISTRITO).find(k => DISTRITO[k] === c);
+  return d ? `${c} (e ${d})` : c;
+};
 const chaveColegio = () => "#" + s.colegio.trim();
 const temEmblema = c => !!(embl[c] || LOGOS[c]);
 const logoDoColegio = () => embl[chaveColegio()] || logoP;
@@ -46,6 +55,14 @@ export function cliqueLogo(b) {
   } else if (d.salvo) {
     s.colegio = d.salvo;
     poe("escola");
+  } else if (b.id === "maisMunicipio") {
+    const t = $("outroMunicipio").value.trim(),
+      igual = municipios().find(c => c.localeCompare(t, "pt-BR", { sensitivity: "base" }) === 0),
+      c = igual || DISTRITO[t] || t;
+    if (!t) return T.diz("Escreva o nome do município."), true;
+    if (!igual && c === t) extras.add(c);
+    $("outroMunicipio").value = "";
+    return cliqueLogo({ dataset: { cid: c } });
   } else if (b.id === "semLogo") poe("");
   else return false;
   return true;
@@ -78,8 +95,8 @@ export function mostraLogo() {
   if (s.logo && s.logo !== aba && !mexeu && (s.logo === "escola" || s.cidade) && !T.escola()) aba = s.logo;
   document.querySelectorAll("[data-rede]").forEach(b => b.setAttribute("aria-pressed", b.dataset.rede === aba));
   const pub = aba === "cidade";
-  $("municipios").hidden = !pub;
-  if (pub) $("municipios").replaceChildren(...CID.map(c => botao(c, figura(c), { cid: c })));
+  $("municipios").hidden = $("novoMunicipio").hidden = !pub;
+  if (pub) $("municipios").replaceChildren(...municipios().map(c => botao(comDistrito(c), figura(c), { cid: c })));
   $("municipios")
     .querySelectorAll("[data-cid]")
     .forEach(b => b.setAttribute("aria-pressed", s.logo === "cidade" && b.dataset.cid === s.cidade));

@@ -1,7 +1,7 @@
 // 🎓 (23/12/2026) Tela "Artes para imprimir" (diploma.html): diploma, calendário e quadro da turma, com modelos com cor, textos, emblema, foto e ano ajustáveis.
 // Tudo é desenhado no navegador e baixado em 300 dpi. Sozinha, esta página não lê nem grava nada no banco; dentro do app,
 // js/diploma-abrir.js entrega o colégio, os alunos e o modelo fixado (self.z7Diploma) e guarda o que for fixado.
-import { LOGOS, BASE, CID, CORES, AH, ehCal, ehTurma } from "./diploma-modelos.js";
+import { LOGOS, BASE, CID, CORES, DISTRITO, AH, ehCal, ehTurma } from "./diploma-modelos.js";
 import { cv, s, cxA, cxL, imgs, mix, pinta, porAjustes, porAluno, porLogo, porCalendario, porTurma } from "./diploma-arte.js";
 import { iniciaLogo, mostraLogo, cliqueLogo, abreColegio, carregaLogos, logoEscolhido } from "./diploma-logo.js";
 import { calend } from "./diploma-calendario.js";
@@ -535,7 +535,8 @@ self.z7Diploma = e => {
     ...e.alunos.map(a => new Option(a.nome, a.id))
   );
   Object.assign(s, { colegio: e.nome, nome: "" });
-  const cid = CID.includes(e.cidade) ? e.cidade : "";
+  const da = DISTRITO[e.cidade] || e.cidade,
+    cid = CID.includes(da) ? da : "";
   escola.cidade = cid;
   abreColegio(e);
   carregaLogos({ ...e.emblemas, ["#" + e.nome.trim()]: e.logo });

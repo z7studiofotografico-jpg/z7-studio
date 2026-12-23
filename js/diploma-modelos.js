@@ -289,8 +289,14 @@ export const CID = [
   "Queimados",
   "Japeri",
   "Magé",
+  "Itaguaí",
+  "Niterói",
+  "Maricá",
+  "Itaboraí",
   "Governo do Estado"
 ];
+// bairros e distritos que os colégios usam como cidade: o emblema é o do município
+export const DISTRITO = { Itaipu: "Niterói", Itaipuaçu: "Maricá" };
 for (const k in BASE) BASE[k].nomes ??= true;
 for (const k in BASE) BASE[k].ano = ehCal(k) && HOJE.getMonth() >= 8 ? AH + 1 : AH;
 export const CORES = [

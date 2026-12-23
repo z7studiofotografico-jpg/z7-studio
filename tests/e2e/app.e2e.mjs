@@ -3905,7 +3905,13 @@ await cenario("Cadastro automático: diploma e calendário ajustáveis (23/12/20
   ok((await dp.locator("#nome").inputValue()) === "Joao de Exemplo", "dá para trocar pelo aluno do cadastro");
   await dp.locator('[data-m="publico"]').click();
   await dp.locator('[data-rede="cidade"]').click();
-  ok((await dp.locator("[data-cid]").count()) === 11, "Colégio público mostra os municípios em botões");
+  ok((await dp.locator("[data-cid]").count()) === 15, "Colégio público mostra os municípios em botões");
+  await dp.locator("#outroMunicipio").fill("Itaipuaçu");
+  await dp.locator("#maisMunicipio").click();
+  ok((await dp.locator('[data-cid="Maricá"]').getAttribute("aria-pressed")) === "true", "Itaipuaçu usa o emblema de Maricá");
+  await dp.locator("#outroMunicipio").fill("Seropédica");
+  await dp.locator("#maisMunicipio").click();
+  ok(await dp.locator("#enviaLogo").isVisible(), "dá para incluir outro município e enviar o emblema dele");
   await dp.locator('[data-cid="Nova Iguaçu"]').click();
   ok((await dp.locator('[data-cid="Nova Iguaçu"]').getAttribute("aria-pressed")) === "true", "um clique coloca o emblema do município");
   ok(await dp.locator("#enviaLogo").isHidden(), "com emblema, não pede arquivo");
