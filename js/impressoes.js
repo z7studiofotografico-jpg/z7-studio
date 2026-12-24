@@ -15,6 +15,8 @@ let C,
   busca = "",
   colegio = "",
   lendo = false;
+// quem está com a caixinha marcada, na aba aberta (continua marcado ao buscar outro nome ou trocar o colégio)
+const escolhidos = new Set();
 const $ = id => document.getElementById(id);
 const ref = () => C.FS.doc(C.db, "privado", "impressoes");
 export function init(ctx) {
@@ -71,7 +73,7 @@ export async function show() {
   filtro.id = "impFiltro";
   const lista = el("div", "imp-lista");
   lista.id = "impLista";
-  v.replaceChildren(topo, grade, cab, abas, filtro, lista);
+  v.replaceChildren(topo, grade, cab, abas, filtro, lista, barraDoLote());
   montarFiltro();
   pintar();
   await ler();
@@ -109,7 +111,7 @@ async function ler() {
       // o que foi pago na loja do site (não gasta leitura do banco). Site fora do ar: o resto da fila continua normal
       const loja = await import("./loja-site.js")
         .then(m => m.pedidosDaLoja(C))
-        .catch(e => (avisoErro(e, "pedidos da loja", U.toast), null));
+        .catch(e => (avisoErro(e, "ler os pedidos da loja", U.toast), null));
       vendas = { em: Date.now(), linhas: partes.flat().concat(loja || []), completo, loja: !!loja };
     }
   } catch (e) {
@@ -199,17 +201,54 @@ function montarFiltro() {
     busca = i.value;
     pintar();
   });
-  const t = U.mkBtn("Marcar estes como impressos", "", marcarTodos),
-    e = U.mkBtn("Marcar estes como entregues", "", () => entregar(visiveis(aba)));
-  t.id = "impTodos";
-  e.id = "impEntregues";
-  f.append(i, s, t, e);
+  f.append(i, s);
 }
-async function marcarTodos() {
-  const l = visiveis("imprimir");
+// a barra do lote fica embaixo da lista e acompanha a tela: só vale para quem está com a caixinha marcada
+function barraDoLote() {
+  const b = el("div", "imp-lote"),
+    rot = el("label"),
+    todos = el("input"),
+    n = el("span");
+  b.id = "impLote";
+  n.id = "impQuantos";
+  todos.type = "checkbox";
+  todos.id = "impTodos";
+  todos.addEventListener("change", () => {
+    visiveis(aba).forEach(l => (todos.checked ? escolhidos.add(l.k) : escolhidos.delete(l.k)));
+    pintarLote();
+  });
+  rot.append(todos, "Escolher todos");
+  const im = U.mkBtn("Marcar como impressos", "", imprimirEscolhidos),
+    en = U.mkBtn("Marcar como entregues", "", () => entregar(osEscolhidos()));
+  im.id = "impImpressos";
+  en.id = "impEntregues";
+  b.append(rot, n, im, en);
+  return b;
+}
+const osEscolhidos = () => fila[aba].filter(l => escolhidos.has(l.k));
+function pintarLote() {
+  const l = visiveis(aba),
+    n = escolhidos.size,
+    aqui = l.filter(x => escolhidos.has(x.k)).length;
+  $("impLote").hidden = aba === "entregue" || (!l.length && !n);
+  $("impTodos").checked = !!l.length && aqui === l.length;
+  $("impTodos").indeterminate = aqui > 0 && aqui < l.length;
+  $("impQuantos").textContent = n ? `${n} escolhido${n > 1 ? "s" : ""}` : "";
+  $("impImpressos").hidden = aba !== "imprimir";
+  $("impImpressos").disabled = $("impEntregues").disabled = !n;
+  document.querySelectorAll("#impLista .imp-marca input").forEach(i => (i.checked = escolhidos.has(i.value)));
+}
+// o que a pergunta diz antes de gravar o lote
+function quemVale(l) {
+  const v = new Set(visiveis(aba).map(x => x.k)),
+    fora = l.filter(x => !v.has(x.k)).length;
+  return `Vale só para quem você escolheu.${fora ? ` ${fora} não ${fora > 1 ? "aparecem" : "aparece"} na busca de agora.` : ""}`;
+}
+async function imprimirEscolhidos() {
+  const l = osEscolhidos();
   const ok = await confirmar(
     `Marcar ${l.length} como impresso${l.length > 1 ? "s" : ""}?`,
-    "Vale para todos os que estão aparecendo agora na lista. Dá para voltar um por um depois."
+    `${quemVale(l)} Dá para voltar um por um depois.`
   );
   if (ok)
     guardar(Object.fromEntries(l.map(x => [x.k, { ...retrato(x), impresso: U.todayStr(), frente: null }])), "Marcados como impressos ✔");
@@ -226,6 +265,7 @@ function pintar() {
       ["entregue", "Entregue"]
     ].map(([k, t]) => {
       const b = U.mkBtn(vendas ? `${t} ${visiveis(k).length}` : t, aba === k ? "btn-escuro" : "", () => {
+        if (aba !== k) escolhidos.clear();
         aba = k;
         pintar();
       });
@@ -235,9 +275,11 @@ function pintar() {
     })
   );
   const l = visiveis(aba);
-  $("impTodos").hidden = aba !== "imprimir" || l.length < 2;
-  $("impEntregues").hidden = aba === "entregue" || l.length < 2;
   lista.replaceChildren();
+  // quem já saiu desta aba sai também dos escolhidos
+  const nesta = new Set(fila[aba].map(x => x.k));
+  escolhidos.forEach(k => nesta.has(k) || escolhidos.delete(k));
+  pintarLote();
   if (!vendas) return lista.append(el("p", "hint", "Lendo o que foi vendido..."));
   if (!l.length)
     return lista.append(
@@ -269,8 +311,23 @@ function pintar() {
 function linha(l) {
   const r = el("div", "imp-linha"),
     hoje = U.todayStr();
-  const foto = el("div", "imp-foto");
+  const foto = el("div", "imp-foto"),
+    marca = el("label", "imp-marca");
   miniatura(l, foto);
+  if (aba !== "entregue") {
+    const cx = el("input");
+    cx.type = "checkbox";
+    cx.value = l.k;
+    cx.checked = escolhidos.has(l.k);
+    cx.setAttribute("aria-label", `Escolher ${title(l.nome || "sem nome")}${l.codigo ? ", " + l.codigo : ""}`);
+    cx.addEventListener("change", () => {
+      if (cx.checked) escolhidos.add(l.k);
+      else escolhidos.delete(l.k);
+      pintarLote();
+    });
+    marca.append(cx);
+  }
+  marca.append(foto);
   const quem = el("div", "imp-quem");
   if (l.codigo) quem.append(el("b", null, l.codigo));
   quem.append(el(l.codigo ? "span" : "b", null, title(l.nome || "Sem nome")));
@@ -318,7 +375,7 @@ function linha(l) {
       ac.append(U.mkBtn("Voltar para impresso", "", () => guardar({ [l.k]: { entregue: null } }, "Voltou para impresso")));
     ac.append(etiqueta);
   }
-  r.append(foto, quem, oque, pz, ac);
+  r.append(marca, quem, oque, pz, ac);
   return r;
 }
 
@@ -359,9 +416,7 @@ async function entregar(l) {
   const ok = await confirmar(
     n > 1 ? `Marcar ${n} como entregues?` : "Já entregou?",
     [
-      n > 1
-        ? "Vale para todos os que estão aparecendo agora na lista."
-        : `${title(l[0].nome)}${l[0].codigo ? " (" + l[0].codigo + ")" : ""}`,
+      n > 1 ? quemVale(l) : `${title(l[0].nome)}${l[0].codigo ? " (" + l[0].codigo + ")" : ""}`,
       vende.length &&
         (vende.length === n
           ? `${n > 1 ? "Todos ficam entregues" : "Fica como entregue"} em todo o app.`

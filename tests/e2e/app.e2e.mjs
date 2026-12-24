@@ -4169,7 +4169,29 @@ await cenario("Impressões: a fila vem do que foi vendido, cliente de fora, folh
   await da(`${A}-ALFA-003`).getByRole("button", { name: "Já imprimi" }).click();
   await aba("Impresso 2").click();
   if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/imp-impresso.png", fullPage: true });
-  await pg.getByRole("button", { name: "Marcar estes como entregues" }).click();
+  // as caixinhas: sem ninguém escolhido não marca nada; a escolha continua ao buscar outro nome
+  const lote = pg.locator("#impLote"),
+    entregues = lote.getByRole("button", { name: "Marcar como entregues" }),
+    pergunta = pg.locator(".sheet").last();
+  ok(await entregues.isDisabled(), "sem ninguém escolhido o botão fica apagado");
+  await da(`${A}-ALFA-003`).getByRole("checkbox").check();
+  ok(/1 escolhido/.test(await lote.innerText()) && (await lote.getByLabel("Escolher todos").evaluate(e => e.indeterminate)), "mostra quantos foram escolhidos");
+  await pg.getByLabel("Buscar na fila").fill("005");
+  await da(`${A}-ALFA-005`).getByRole("checkbox").check();
+  await entregues.click();
+  ok(/Marcar 2 como entregues/.test(await pergunta.innerText()) && /1 não aparece na busca/.test(await pergunta.innerText()), "avisa quem está fora da busca");
+  await pergunta.getByRole("button", { name: "Não" }).click();
+  await pg.getByLabel("Buscar na fila").fill("");
+  await lote.getByLabel("Escolher todos").check();
+  await lote.getByLabel("Escolher todos").uncheck();
+  ok((await pg.locator("#impLista input:checked").count()) === 0 && (await entregues.isDisabled()), "Escolher todos marca e desmarca a lista");
+  await da(`${A}-ALFA-005`).getByRole("checkbox").check();
+  if (process.env.FOTOS) {
+    await pg.waitForTimeout(3500);
+    await pg.screenshot({ path: process.env.FOTOS + "/imp-caixinha.png" });
+  }
+  await da(`${A}-ALFA-003`).getByRole("checkbox").check();
+  await entregues.click();
   const conf = pg.locator(".sheet").last();
   ok(/Marcar 2 como entregues/.test(await conf.innerText()) && /muda só esta fila/.test(await conf.innerText()), "pergunta antes, e diz o que muda: " + (await conf.innerText()).replace(/\s+/g, " "));
   if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/imp-lote.png" });
@@ -4181,6 +4203,17 @@ await cenario("Impressões: a fila vem do que foi vendido, cliente de fora, folh
   ok((await da(`${A}-ALFA-003`).getByRole("button", { name: "Voltar para impresso" }).count()) === 0, "a venda entregue não volta por aqui");
   await da(`${A}-ALFA-005`).getByRole("button", { name: "Voltar para impresso" }).click();
   await aba("Impresso 1").waitFor();
+  // só o escolhido muda, e trocar de aba limpa a escolha
+  await aba(/Para imprimir/).click();
+  const antesDoLote = await L.count();
+  ok(!/escolhido/.test(await lote.locator("#impQuantos").innerText()), "trocar de aba limpa a escolha");
+  await da(`001-IMP-${A}`).getByRole("checkbox").check();
+  await lote.getByRole("button", { name: "Marcar como impressos" }).click();
+  await pergunta.getByRole("button", { name: "Sim" }).click();
+  await aba("Impresso 2").waitFor();
+  ok((await L.count()) === antesDoLote - 1, "só o escolhido foi marcado como impresso");
+  await aba("Impresso 2").click();
+  await da(`001-IMP-${A}`).getByRole("button", { name: "Voltar para imprimir" }).click();
   // direto de "Para imprimir"
   await aba(/Para imprimir/).click();
   await da(`001-IMP-${A}`).getByRole("button", { name: "Já entreguei" }).click();
@@ -4196,6 +4229,10 @@ await cenario("Impressões: a fila vem do que foi vendido, cliente de fora, folh
     ok((await pg.evaluate(() => document.documentElement.scrollWidth)) <= 390, "cabe no celular");
     await pg.locator("#impAbas").getByRole("tab", { name: /Para imprimir/ }).click();
     await pg.screenshot({ path: process.env.FOTOS + "/imp-cel.png", fullPage: true });
+    await L.first().scrollIntoViewIfNeeded();
+    await L.first().getByRole("checkbox").check();
+    await pg.waitForTimeout(3500);
+    await pg.screenshot({ path: process.env.FOTOS + "/imp-cel-caixinha.png" });
     await da(`${A}-ALFA-001`).getByRole("button", { name: "Montar a folha" }).click();
     await jan.locator('input[aria-label="Fotos do aluno"]').setInputFiles(arquivos);
     await pg.waitForTimeout(3000);
