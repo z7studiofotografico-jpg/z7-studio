@@ -6549,20 +6549,24 @@ await cenario("Agenda ligada à Central de Entregas: baixou tudo, vira Entregue 
       })
     )
   );
-  await pg.context().route(/previas-api\/entrega\.php/, rt =>
-    rt.fulfill({
+  let naMao = "";
+  await pg.context().route(/previas-api\/entrega\.php/, rt => {
+    const acao = ((rt.request().postDataBuffer() || Buffer.from("")).toString("latin1").match(/name="acao"\r\n\r\n(\w+)/) || [])[1];
+    if (acao === "entregue" || acao === "naoEntregue") naMao = acao === "entregue" ? dia(0) : "";
+    return rt.fulfill({
       status: 200,
       contentType: "application/json",
       headers: { "access-control-allow-origin": "*" },
       body: JSON.stringify({
+        relatorio: { entregueEm: naMao },
         entregas: [
           { codigo: "cccc", ref: "repasse/lgpr", cliente: "PELO PR EXEMPLO", tel: "21900000002", tipo: "escola", criada: dia(-1), expira: dia(20), nFotos: 3 }
         ],
         lembrar: [],
         mudou: [{ codigo: "aaaa", ref: "ensaios/lg1", versao: 2, expira: dia(3), baixadas: [{ nome: "A.jpg" }], baixouTudoEm: dia(0) + "T10:00:00-03:00" }]
       })
-    })
-  );
+    });
+  });
   await ir(pg, "#agenda");
   const card = n => pg.locator("article.card", { hasText: n });
   await card("Espera Exemplo").first().waitFor({ timeout: 8000 });
@@ -6589,6 +6593,27 @@ await cenario("Agenda ligada à Central de Entregas: baixou tudo, vira Entregue 
   const pelo = central.locator(".lc-item", { hasText: "Pelo Pr Exemplo" });
   await pelo.waitFor({ timeout: 8000 });
   ok(/26ALFA-77/.test(await pelo.textContent()), "a entrega que está no site mostra o código do aluno");
+  // "Já entregue" (24/12/2026): marca à mão, sem abrir o cartão, e dá para desfazer
+  const tirar = async n => process.env.FOTOS && (await central.locator(".panel").screenshot({ path: process.env.FOTOS + "/" + n }));
+  const tela = pg.viewportSize();
+  await pg.setViewportSize({ width: 1100, height: 900 });
+  await tirar("ja-entregue.png");
+  await pg.setViewportSize({ width: 390, height: 844 });
+  await pelo.scrollIntoViewIfNeeded();
+  await tirar("ja-entregue-cel.png");
+  ok(await central.locator(".panel").evaluate(p => p.scrollWidth <= p.clientWidth + 1), "no celular o botão cabe na tela");
+  await pg.setViewportSize(tela);
+  await pelo.getByRole("button", { name: "Já entregue" }).click();
+  await pelo.waitFor({ state: "detached" });
+  await central.locator(".central-abas button", { hasText: "Entregues" }).click();
+  ok(/Marcada como entregue em/.test(await pelo.textContent()), "Já entregue: passa para a aba Entregues");
+  ok((await pelo.getByRole("button", { name: "Já entregue" }).count()) === 0, "em Entregues não tem mais o botão");
+  await tirar("ja-entregue-depois.png");
+  await pelo.locator(".lc-linha").click();
+  await pelo.getByRole("button", { name: "Voltar para aguardando" }).click();
+  await pelo.waitFor({ state: "detached" });
+  await central.locator(".central-abas button", { hasText: "Aguardando" }).click();
+  ok((await pelo.getByRole("button", { name: "Já entregue" }).count()) === 1, "Voltar para aguardando desfaz");
   ok(!erros.length, "sem erros no console: " + erros.join(" | "));
 });
 

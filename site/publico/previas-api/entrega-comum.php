@@ -251,6 +251,7 @@ function ze_registrar($e) {
     'baixadas' => $baixadas,
     'baixouTudoEm' => $e['baixouTudoEm'] ?? '',
     'recebidoEm' => $e['recebidoEm'] ?? '',
+    'entregueEm' => $e['entregueEm'] ?? '',
     'acessos' => (int) ($e['acessos'] ?? 0),
     'ultimoAcesso' => $e['ultimoAcesso'] ?? '',
     'expira' => $e['expira'] ?? '',

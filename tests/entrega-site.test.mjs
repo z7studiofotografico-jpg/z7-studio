@@ -92,7 +92,8 @@ test("o site diz que baixou: guarda o relatório e marca entregue (ensaio, PR pa
   );
 });
 
-import { itemEnsaio, itemPR, itemFormando, itemAvulsa, separarSite, contarPeriodo } from "../js/entregas-central.js";
+import { itemEnsaio, itemPR, itemFormando, itemAvulsa } from "../js/entregas-central.js";
+import { separarSite, contarPeriodo } from "../js/entregas-contas.js";
 import { conferirRegras } from "../js/entrega-regras.js";
 
 test("Central: cada aluno explica de onde são as fotos e o que comprou", () => {
@@ -159,6 +160,25 @@ test("Central: abas do site e relatório do período", () => {
   );
   const r = contarPeriodo(l, "2026-12-01", hoje);
   assert.deepEqual([r.enviadas, r.baixaram, r.pendentes, r.perdidas, r.fotosExtras, r.valorExtras, r.pix], [3, 1, 2, 0, 2, 20, 20]);
+  // "Já entregue" à mão: sai da espera, sem contar como baixada
+  l[0].entregueEm = "2026-12-15";
+  assert.deepEqual(
+    separarSite(l, hoje).site.map(h => h.codigo),
+    ["b"]
+  );
+  assert.deepEqual(separarSite(l, hoje).lembrar, []);
+  const m = contarPeriodo(l, "2026-12-01", hoje);
+  assert.deepEqual([m.baixaram, m.naMao, m.pendentes], [1, 1, 1]);
+});
+test("Já entregue à mão: o ensaio vira Entregue e dá para desfazer; a venda do kit não muda", () => {
+  const h = { codigo: "abc", expira: "2026-12-30", entregueEm: "2026-12-24" };
+  const ens = { entregaSite: { codigo: "abc" }, entrega: { etapa: "Pronto" } };
+  assert.equal(patchDoSite("ensaios", ens, h, "2026-12-24").entrega.etapa, "Entregue");
+  assert.equal(patchDoSite("repasse", { entregaSite: { codigo: "abc" }, etapa: "PAGO" }, h, "2026-12-24").etapa, undefined);
+  assert.equal(patchDoSite("formandos", { entregaSite: { codigo: "abc" } }, h, "2026-12-24").entregueEm, undefined);
+  const volta = Object.assign({}, h, { entregueEm: "" });
+  assert.equal(patchDoSite("ensaios", { entrega: { etapa: "Entregue", por: "Central" } }, volta, "2026-12-24").entrega.etapa, "Pronto");
+  assert.equal(patchDoSite("ensaios", { entrega: { etapa: "Entregue", por: "Adriano" } }, volta, "2026-12-24").entrega, undefined);
 });
 
 import { pessoasDoAluno, patchContatos, statusPessoa, situacao, faltamBaixar } from "../js/entrega-pessoas.js";

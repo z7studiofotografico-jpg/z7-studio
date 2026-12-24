@@ -128,6 +128,15 @@ $ok($alta[0] === 200 && getimagesizefromstring($alta[1])[0] === 4000, 'a foto em
 $ok($post('entrega', ['acao' => 'impressoFoto', 'nsu' => $nsu, 'foto' => $ids[0]])[0] === 401, 'e só o administrador baixa');
 $app(['acao' => 'impressoEntregue', 'nsu' => $nsu]);
 $ok(count($app(['acao' => 'impressos'])['pedidos']) === 1 && !glob("$d/entregas/_impressos/{$nsu}_*"), 'entregue: sai da lista e a cópia da foto é apagada');
+// "Já entregue" (Central de Entregas): sai do aviso de lembrar, o link do cliente continua e dá para desfazer
+$z = $entrega('ensaios/mao', ['dias' => 2], [[600, 800]]);
+$lembra = fn() => in_array($z['codigo'], array_column($app(['acao' => 'lista'])['lembrar'], 'codigo'), true);
+$antes = $lembra();
+$m = $app(['acao' => 'entregue', 'codigo' => $z['codigo']]);
+$ok($antes && !$lembra() && $m['relatorio']['entregueEm'] && $m['expira'] === $z['expira'], 'já entregue: sai do lembrar e o prazo não muda');
+$ok(count($entrar($z)['liberadas'] ?? []) === 1, 'o cliente ainda entra e baixa');
+$ok($app(['acao' => 'naoEntregue', 'codigo' => $z['codigo']])['relatorio']['entregueEm'] === '' && $lembra(), 'desfazer volta para a espera');
+$ok($post('entrega', ['acao' => 'entregue', 'codigo' => $z['codigo']])[0] === 401, 'só o administrador marca');
 $ruins = preg_grep('/PHP (Warning|Notice|Fatal|Deprecated)/', file("$d/erros.txt"));
 $ok(!$ruins, 'sem avisos do PHP ' . implode('', array_slice($ruins, 0, 3)));
 proc_terminate($srv);

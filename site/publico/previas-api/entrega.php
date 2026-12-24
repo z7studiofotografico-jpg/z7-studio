@@ -9,6 +9,7 @@
 // POST acao=tirar   codigo, id                     → tira uma foto
 // POST acao=renovar codigo                         → o prazo volta a contar a partir de hoje
 // POST acao=destravar codigo                       → o cliente pode escolher as fotos grátis de novo
+// POST acao=entregue | naoEntregue codigo          → o admin marca (ou desfaz) que já entregou; o link continua valendo
 // POST acao=apagar  codigo                         → apaga as fotos (o relatório fica)
 // POST acao=historico codigo                       → o relatório, mesmo depois de apagada
 // POST acao=lista                                  → o que mudou desde a última vez que o app olhou + quem lembrar hoje
@@ -70,7 +71,7 @@ if ($acao === 'lista') {
     $visto = (int) @file_get_contents(substr($f, 0, -5) . '.app');
     if ((int) ($h['versao'] ?? 0) > $visto) $mudou[] = $h;
     // lembrar: ainda no site, não baixou nem disse que recebeu, e sai em até 3 dias
-    if (empty($h['apagadaEm']) && empty($h['baixouTudoEm']) && empty($h['recebidoEm']) && $h['expira'] <= ze_mais_dias(3) && $h['expira'] >= ze_hoje())
+    if (empty($h['apagadaEm']) && empty($h['baixouTudoEm']) && empty($h['recebidoEm']) && empty($h['entregueEm']) && $h['expira'] <= ze_mais_dias(3) && $h['expira'] >= ze_hoje())
       $lembrar[] = ['codigo' => $h['codigo'], 'ref' => $h['ref'], 'cliente' => $h['cliente'], 'tel' => $h['tel'], 'tipo' => $h['tipo'], 'expira' => $h['expira'], 'acessos' => $h['acessos']];
   }
   z7_resposta(200, ['mudou' => $mudou, 'lembrar' => $lembrar]);
@@ -212,6 +213,11 @@ if ($acao === 'renovar') {
     $j['expira'] = ze_mais_dias(empty($j['baixouTudoEm']) ? $j['dias'] ?? 15 : $j['depois'] ?? 3);
     return $j;
   });
+  z7_resposta(200, ze_resumo($e));
+}
+
+if ($acao === 'entregue' || $acao === 'naoEntregue') {
+  $e = ze_mudar($codigo, fn($j) => ['entregueEm' => $acao === 'entregue' ? date('c') : ''] + $j);
   z7_resposta(200, ze_resumo($e));
 }
 

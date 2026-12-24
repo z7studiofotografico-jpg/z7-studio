@@ -98,7 +98,12 @@ export function linhaGenerica(o) {
   if (o.sub) nome.append(el("small", null, o.sub));
   if (o.passo) nome.append(el("small", "lc-passo" + (o.passoCls ? " " + o.passoCls : ""), o.passo));
   l.append(nome, el("span", "lc-selo", o.selo || ""));
-  box.append(l);
+  // um botão do lado da linha (o.acao), sem precisar abrir o cartão
+  if (o.acao) {
+    const par = el("div", "lc-par");
+    par.append(l, o.acao);
+    box.append(par);
+  } else box.append(l);
   // modo seleção (excluir em massa): a linha vira uma caixa de marcar; tocar marca/desmarca, não abre o cartão
   if (o.selecao && o.selecao.ativo) {
     const marcar = () => {

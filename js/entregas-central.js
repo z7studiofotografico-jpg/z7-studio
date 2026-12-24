@@ -5,7 +5,7 @@
 //   Para enviar  → vendido e pago, ainda sem fotos no site (ensaios dos últimos 3 meses)
 //   Aguardando baixar → o link já foi; ainda não baixou (com os dias que faltam)
 //   ⏰ Lembrar    → sai do site em até 3 dias e não baixou
-//   Entregues    → baixou ou disse "Recebi" (e as que saíram sem baixar)
+//   Entregues    → baixou, disse "Recebi" ou foi marcada em "Já entregue" (e as que saíram sem baixar)
 //   🛒 Avulsas    → não comprou kit: as fotos com marca d'água, ele escolhe e paga cada uma (sem preço até você pôr)
 //   📄 Relatório → o período: enviadas, baixadas, pendentes, fotos extras vendidas e quanto entrou
 // Leituras do banco: só ao abrir (uma consulta por tipo, sem ficar ouvindo); as entregas vêm do site, sem banco.
@@ -32,6 +32,7 @@ import { regrasDe, textoRegras, tipoPorKit } from "./entrega-regras.js";
 import { kitDe, NOME_KIT } from "./kits.js";
 import { quitado, pagasDe, nParcelas } from "./regras.js";
 import { sincronizarEntregas } from "./entrega-sync.js";
+import { separarSite, contarPeriodo, saiuDaEspera, naMao, marcarEntregue } from "./entregas-contas.js";
 
 export const DIAS_ENSAIOS = 90;
 let cacheEnsaios = null;
@@ -146,41 +147,6 @@ export function itemAvulsa(it, col, P) {
     ]
   });
 }
-// as entregas do site separadas nas abas
-export function separarSite(lista, dia) {
-  const lim = U.addDays(3);
-  const ab = { site: [], lembrar: [], entregues: [] };
-  (lista || []).forEach(h => {
-    const baixou = !!(h.baixouTudoEm || h.recebidoEm);
-    if (baixou || h.apagadaEm) ab.entregues.push(h);
-    else {
-      ab.site.push(h);
-      if (h.expira <= lim && h.expira >= dia) ab.lembrar.push(h);
-    }
-  });
-  return ab;
-}
-// o resumo do relatório num período (puro)
-export function contarPeriodo(lista, de, ate) {
-  const no = (lista || []).filter(h => {
-    const d = String(h.criada || "").slice(0, 10);
-    return d >= de && d <= ate;
-  });
-  const r = { enviadas: no.length, baixaram: 0, pendentes: 0, perdidas: 0, fotosExtras: 0, valorExtras: 0, pix: 0, cartao: 0, lista: no };
-  no.forEach(h => {
-    if (h.baixouTudoEm || h.recebidoEm) r.baixaram++;
-    else if (h.apagadaEm) r.perdidas++;
-    else r.pendentes++;
-    (h.compras || []).forEach(c => {
-      r.fotosExtras += (c.fotos || []).length;
-      r.valorExtras += (c.valor || 0) / 100;
-      if (c.forma === "pix") r.pix += (c.valor || 0) / 100;
-      else r.cartao += (c.valor || 0) / 100;
-    });
-  });
-  return r;
-}
-
 export async function abrirCentral(C, ctx) {
   const { FS, db } = ctx;
   let aba = ctx.aba || "enviar",
@@ -348,11 +314,13 @@ export async function abrirCentral(C, ctx) {
       ? h.recebidoEm
         ? "RECEBEU"
         : "BAIXOU"
-      : h.apagadaEm
-        ? "SAIU SEM BAIXAR"
-        : falta <= 3
-          ? "LEMBRAR"
-          : "AGUARDANDO BAIXAR";
+      : naMao(h)
+        ? "ENTREGUE"
+        : h.apagadaEm
+          ? "SAIU SEM BAIXAR"
+          : falta <= 3
+            ? "LEMBRAR"
+            : "AGUARDANDO BAIXAR";
     return {
       id: "site:" + h.codigo,
       col,
@@ -363,15 +331,27 @@ export async function abrirCentral(C, ctx) {
       codigo: codigoDaEntrega(h),
       colegio: "",
       selo,
-      cor: baixou ? "verde" : h.apagadaEm ? "vermelho" : falta <= 3 ? "amarelo" : "azul",
+      cor: baixou || naMao(h) ? "verde" : h.apagadaEm ? "vermelho" : falta <= 3 ? "amarelo" : "azul",
       sub: `${ROTULO_COL[col] || "📷"} · fotos ${h.tipo || ""} · enviada em ${dataBR(h.criada)}`,
       passo: baixou
         ? resumoRelatorio(rel)
-        : h.apagadaEm
-          ? `Saiu do site em ${dataBR(h.apagadaEm)} sem baixar`
-          : `Fica até ${dataBR(h.expira)} (${falta <= 0 ? "último dia" : falta === 1 ? "falta 1 dia" : "faltam " + falta + " dias"}) · ${h.acessos ? "abriu " + h.acessos + "x" : "ainda não abriu"}${resumoRelatorio(rel) ? " · " + resumoRelatorio(rel) : ""}`,
+        : naMao(h)
+          ? `Marcada como entregue em ${dataBR(h.entregueEm)}${h.apagadaEm ? "" : " · o link vale até " + dataBR(h.expira)}`
+          : h.apagadaEm
+            ? `Saiu do site em ${dataBR(h.apagadaEm)} sem baixar`
+            : `Fica até ${dataBR(h.expira)} (${falta <= 0 ? "último dia" : falta === 1 ? "falta 1 dia" : "faltam " + falta + " dias"}) · ${h.acessos ? "abriu " + h.acessos + "x" : "ainda não abriu"}${resumoRelatorio(rel) ? " · " + resumoRelatorio(rel) : ""}`,
       rel
     };
+  }
+  async function mudarEntregue(h, sim) {
+    try {
+      await marcarEntregue(C, h, sim);
+    } catch (e) {
+      return U.toast("Não consegui marcar: " + e.message);
+    }
+    U.toast(sim ? "Marcada como entregue ✔ Está na aba Entregues" : "Voltou para Aguardando baixar");
+    desenhar();
+    await sincronizarEntregas(C, FS, db, true); // o ensaio muda também na Agenda
   }
   function cardSite(i) {
     const h = i.h;
@@ -434,7 +414,7 @@ export async function abrirCentral(C, ctx) {
           })
         )
       );
-    if (!h.apagadaEm && !(h.baixouTudoEm || h.recebidoEm))
+    if (!h.apagadaEm && !saiuDaEspera(h))
       faltamBaixar(h).forEach(p =>
         act.append(
           U.mkBtn(
@@ -453,6 +433,7 @@ export async function abrirCentral(C, ctx) {
         )
       );
     act.append(U.mkBtn("📄 Relatório", "btn-azul", () => abrirRelatorio(h.cliente, i.rel, i.codigo)));
+    if (naMao(h) && !h.apagadaEm) act.append(U.mkBtn("Voltar para aguardando", "", () => mudarEntregue(h, false)));
     act.append(btnRemover(i));
     e.append(act);
     return e;
@@ -716,6 +697,7 @@ export async function abrirCentral(C, ctx) {
             sub: i.sub,
             passo: i.passo,
             selo: i.selo,
+            acao: i.h && !i.h.apagadaEm && !saiuDaEspera(i.h) && U.mkBtn("Já entregue", "btn-ok", () => mudarEntregue(i.h, true)),
             card: () => (i.h ? cardSite(i) : cardEnviar(i))
           })
         )
@@ -765,6 +747,7 @@ export async function abrirCentral(C, ctx) {
     [
       ["Enviadas", r.enviadas],
       ["Baixaram", r.baixaram],
+      ["Marcadas como entregues", r.naMao],
       ["Aguardando baixar", r.pendentes],
       ["Saíram sem baixar", r.perdidas],
       ["Fotos extras", r.fotosExtras],
@@ -800,9 +783,11 @@ export async function abrirCentral(C, ctx) {
         ? "Recebeu"
         : h.baixouTudoEm
           ? "Baixou"
-          : h.apagadaEm
-            ? "Saiu sem baixar"
-            : "Aguardando baixar, até " + dataBR(h.expira);
+          : naMao(h)
+            ? "Marcada como entregue"
+            : h.apagadaEm
+              ? "Saiu sem baixar"
+              : "Aguardando baixar, até " + dataBR(h.expira);
       const cel = [
         dataBR(h.criada).slice(0, 5),
         codigoDaEntrega(h) || "—",
@@ -832,7 +817,7 @@ export async function abrirCentral(C, ctx) {
         const w = window.open("", "_blank");
         if (!w) return U.toast("Libere as janelas do navegador para imprimir");
         w.document.write(
-          `<html><head><meta charset="utf-8"><title>Relatório de entregas</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%;font-size:12px}td,th{border:1px solid #ccc;padding:4px 6px;text-align:left}</style></head><body><h2>Relatório de entregas · ${PER[periodo][0]}</h2><p>Enviadas ${r.enviadas} · Baixaram ${r.baixaram} · Aguardando baixar ${r.pendentes} · Saíram sem baixar ${r.perdidas} · Fotos extras ${r.fotosExtras} (${reais(r.valorExtras)})</p>${t.outerHTML}</body></html>`
+          `<html><head><meta charset="utf-8"><title>Relatório de entregas</title><style>body{font-family:sans-serif;padding:16px}table{border-collapse:collapse;width:100%;font-size:12px}td,th{border:1px solid #ccc;padding:4px 6px;text-align:left}</style></head><body><h2>Relatório de entregas · ${PER[periodo][0]}</h2><p>Enviadas ${r.enviadas} · Baixaram ${r.baixaram} · Marcadas como entregues ${r.naMao} · Aguardando baixar ${r.pendentes} · Saíram sem baixar ${r.perdidas} · Fotos extras ${r.fotosExtras} (${reais(r.valorExtras)})</p>${t.outerHTML}</body></html>`
         );
         w.document.close();
         w.print();

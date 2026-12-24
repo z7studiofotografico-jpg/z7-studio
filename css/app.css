@@ -2479,6 +2479,24 @@ details.tamtipo .estgrid {
   padding: 8px 12px;
   min-height: 52px;
 }
+.lc-par {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lc-par .lc-linha {
+  flex: 1;
+  min-width: 0;
+}
+.lc-par > .btn {
+  flex: none;
+  white-space: nowrap;
+}
+@media (max-width: 560px) {
+  .lc-par .lc-selo {
+    display: none;
+  }
+}
 button.lc-linha {
   cursor: pointer;
 }

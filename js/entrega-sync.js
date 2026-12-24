@@ -35,6 +35,12 @@ export function patchDoSite(col, doc, h, hoje) {
       Object.assign(p, { etapa: "ENTREGUE", entregueEm: hoje, followup: U.addDays(2) });
     if (col === "formandos" && !doc.entregueEm) Object.assign(p, { entregueEm: hoje, atualizadoEm: new Date().toISOString() });
   }
+  // "Já entregue" marcado à mão na Central: só a etapa do ensaio (a venda do kit pode ter impressão por fazer)
+  else if (col === "ensaios") {
+    const et = doc.entrega || {};
+    if (h.entregueEm && et.etapa !== "Entregue") p.entrega = { etapa: "Entregue", em: hoje, por: "Central" };
+    if (!h.entregueEm && et.etapa === "Entregue" && et.por === "Central") p.entrega = { etapa: "Pronto", em: hoje, por: "Central" };
+  }
   return p;
 }
 
