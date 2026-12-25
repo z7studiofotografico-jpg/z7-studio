@@ -8450,6 +8450,8 @@ await cenario("🎓 Colégio novo de Formatura sem ajuda: da pasta EDITADA até 
   Object.keys(d).forEach(k => k.startsWith("fichas/") && delete d[k]);
   const { pg, erros, store, ctx } = await abrir(ADRIANO, d, { agora: Y + "-12-26T12:00:00-03:00" });
   await pg.evaluate(y => window.__store.set("config/formatura_meta", { escolas: { "COLEGIO BETA": 3 }, escolasAno: { ["COLEGIO BETA|" + y]: 3 } }), Y + 1);
+  // sem o motor de rosto (no GitHub ele baixa de verdade): aqui se testa a separação só pela ficha
+  await ctx.route(/onnxruntime-web/, r => r.abort());
   const envios = [];
   await ctx.route(/z7studio\.com\.br\/previas-api\//, async rt => {
     const q = rt.request();
