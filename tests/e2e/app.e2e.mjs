@@ -6007,6 +6007,10 @@ await cenario("Formaturas · abas Linha de Frente / Repasse / Venda Antecipada, 
     .getByRole("button", { name: /Todas do mês/ })
     .click();
   await pg.locator("#fmCorpo .lc-linha", { hasText: "Lucas" }).click();
+  // (03/12/2026) as três formas de pagar, nesta ordem, com baixa automática (antes de pagar: depois, a próxima pode vencer só no outro mês)
+  const nomes = await pg.locator("#fmCorpo .card").filter({ hasText: "Colegio Alfa" }).locator(".actions button").allTextContents();
+  const i = ["Pix", "Boleto", "Cartão"].map(t => nomes.findIndex(n => n.includes(t)));
+  ok(i.every(x => x >= 0) && i[0] < i[1] && i[1] < i[2], "cobrança: botões Pix · Boleto · Cartão, nesta ordem (" + nomes.join(" | ") + ")");
   await pg.locator("#fmCorpo .card").filter({ hasText: "Colegio Alfa" }).getByRole("button", { name: "✅ Parcela paga" }).click();
   // (03/12/2026) Parcela paga pergunta de quais parcelas, o valor e a data
   const spp = pg.locator(".sheet:visible", { hasText: "Referente a" }).last();
@@ -6017,10 +6021,6 @@ await cenario("Formaturas · abas Linha de Frente / Repasse / Venda Antecipada, 
   st = await store();
   const pgs = st["formandos/f1"].pagamentos || [];
   ok(pgs.length && pgs[pgs.length - 1].data === dia(-2), "Parcela paga (por fora): grava a data escolhida");
-  // (03/12/2026) as três formas de pagar, nesta ordem, com baixa automática
-  const nomes = await pg.locator("#fmCorpo .card").filter({ hasText: "Colegio Alfa" }).locator(".actions button").allTextContents();
-  const i = ["Pix", "Boleto", "Cartão"].map(t => nomes.findIndex(n => n.includes(t)));
-  ok(i.every(x => x >= 0) && i[0] < i[1] && i[1] < i[2], "cobrança: botões Pix · Boleto · Cartão, nesta ordem (" + nomes.join(" | ") + ")");
   ok(!erros.length, "sem erros no console: " + erros.join(" | "));
 });
 await cenario("Venda Antecipada · Cobranças e mandar a turma para a Linha de Frente", async () => {
