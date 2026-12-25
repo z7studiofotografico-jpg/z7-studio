@@ -7909,6 +7909,8 @@ await cenario("📂 Separar os alunos: nomes, pastas e aluno que faltou (23/12/2
     window.__pastaTeste = raiz;
     window.showDirectoryPicker = async () => raiz;
   });
+  // o motor de rosto não abre neste teste, com ou sem internet na máquina
+  await pg.route(/onnxruntime-web/, r => r.abort());
   await ir(pg, "#home");
   await pg.locator("#tileCadastrar").click();
   await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "📷 Do ensaio até a pasta do aluno" }).click();
@@ -7921,7 +7923,7 @@ await cenario("📂 Separar os alunos: nomes, pastas e aluno que faltou (23/12/2
   await sp.getByText("Fotos soltas nesta pasta · 5 fotos").waitFor();
   if (process.env.FOTOS) await sp.locator(".panel").screenshot({ path: process.env.FOTOS + "/separar.png" });
   await sp.locator(".actions").getByRole("button", { name: "Separar" }).click();
-  // (o motor de rosto não baixa aqui: o app avisa e separa pela ficha) os nomes, um aluno por vez
+  // (sem o motor de rosto, o app avisa e separa pela ficha) os nomes, um aluno por vez
   await pg.getByRole("button", { name: "Separar só pela ficha" }).click();
   const cf = pg.locator(".sheet").filter({ hasText: "Qual é o nome deste aluno?" });
   await cf.getByText("Aluno 1 de 2, 3 fotos").waitFor({ timeout: 60000 });
