@@ -235,8 +235,8 @@ export async function abrirNomear(C, g, depois) {
           (x.contatos || []).forEach(c => {
             if (!c || !c.tel) return;
             if (c.tipo === "Formando") pre("celAluno", c.tel);
-            else if (c.tipo === "Mãe") (pre("mae", c.nome), pre("celMae", c.tel));
-            else if (c.tipo === "Pai") (pre("pai", c.nome), pre("celPai", c.tel));
+            else if (c.tipo === "Mãe") pre("mae", c.nome), pre("celMae", c.tel);
+            else if (c.tipo === "Pai") pre("pai", c.nome), pre("celPai", c.tel);
           });
         };
         const cartao = (x, marcado) => {
@@ -378,7 +378,7 @@ export async function abrirNomear(C, g, depois) {
             minis: [...(ant.minis || []), ...(f.minis || [])],
             duasFichas: false
           };
-          if (!ant.img && f.img) ((j.img = f.img), (j.arquivo = f.arquivo || ""));
+          if (!ant.img && f.img) (j.img = f.img), (j.arquivo = f.arquivo || "");
           await FS.updateDoc(FS.doc(db, "fichas", ant.id), j);
           Object.assign(ant, j);
         }

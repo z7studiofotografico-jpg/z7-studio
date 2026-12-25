@@ -100,7 +100,7 @@ export function fotosDoEventoJunto(pastas) {
     .filter(a => a.caminho.length > 1 && /^evento$/i.test(a.nome))
     .forEach(e => {
       const a = porCaminho.get(chave(e.caminho.slice(0, -1)));
-      if (a) ((a.arquivos = [...a.arquivos, ...e.arquivos]), (a.evento = e.arquivos));
+      if (a) (a.arquivos = [...a.arquivos, ...e.arquivos]), (a.evento = e.arquivos);
     });
   // a pessoa escolheu a pasta de um aluno só (fotos direto nela): continua valendo
   return out.length ? out : pastas;
