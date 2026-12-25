@@ -4,6 +4,7 @@
 // Colégio sem preço = bloqueio: a equipe não manda mensagem com valor nem registra venda até o preço ser cadastrado.
 import { el, sheet, field, title, clicavel } from "./ui.js";
 import * as U from "./util.js";
+import { lerReais } from "./regras.js";
 import { temPreco } from "./contrato-colegio-regras.js";
 
 // Linha de Frente e Repasse são precificados separados: o Repasse só depois da virada (o Adriano ajusta o preço lá).
@@ -156,7 +157,7 @@ export function abrirPrecoColegio(C, escola, ano, tipo, nomeTipo, seg, aoSalvar)
     const err = el("p", "err");
     err.hidden = true;
     const salvar = U.mkBtn("Salvar preço", "btn-primary", async () => {
-      const vals = Object.fromEntries(ins.map(([c, i]) => [c, Number(String(i.value).replace(/\./g, "").replace(",", ".")) || 0]));
+      const vals = Object.fromEntries(ins.map(([c, i]) => [c, lerReais(i.value)]));
       if (!temValor(vals, sg)) {
         err.textContent = "Coloque pelo menos um valor.";
         err.hidden = false;

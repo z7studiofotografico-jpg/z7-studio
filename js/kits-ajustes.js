@@ -2,6 +2,7 @@
 // colégios. Cada linha: Pix, cartão (total, já com a taxa do link), parcelas sem juros e frete grátis pelos Correios.
 // Campo em branco = o valor padrão (kits.js). Mostra ao lado como fica a parcela ("3x de R$ 99,90").
 import { KITS, KITS_PADRAO, NOME_KIT, ICONE_KIT, parcelaTxt } from "./kits.js";
+import { lerReais } from "./regras.js";
 
 const mk = (tag, cls, txt) => {
   const e = document.createElement(tag);
@@ -10,14 +11,7 @@ const mk = (tag, cls, txt) => {
   return e;
 };
 const br = v => (v ? String(v).replace(".", ",") : "");
-const num = v => {
-  const n = Number(
-    String(v || "")
-      .replace(/\./g, "")
-      .replace(",", ".")
-  );
-  return isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : 0;
-};
+const num = v => Math.max(0, lerReais(v));
 
 export function montarKits(box, P, travado) {
   if (!box) return;

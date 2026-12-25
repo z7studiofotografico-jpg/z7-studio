@@ -238,8 +238,9 @@ export function criarInicio(ctx, Funil) {
                 .filter(
                   e =>
                     e.kind !== "pessoal" &&
-                    e.status !== "faltou" &&
-                    e.status !== "remarcar" &&
+                    !e.excluido &&
+                    !e.entregaSite &&
+                    !["cancelado", "faltou", "remarcar"].includes(e.status) &&
                     e.data <= addDays(-prz) &&
                     !(e.entrega && e.entrega.etapa === "Entregue")
                 ).length
@@ -257,7 +258,7 @@ export function criarInicio(ctx, Funil) {
       const p = [];
       if (eu && n + a) p.push(`${n + a} para analisar`);
       else if (n) p.push(`${n} aguardando a Luciana`);
-      const lem = amanha.filter(e => e.status !== "remarcar" && !e.lembrado && e.tel).length;
+      const lem = amanha.filter(e => !["cancelado", "faltou", "remarcar"].includes(e.status) && !e.excluido && !e.lembrado && e.tel).length;
       if (lem) p.push(`${lem} lembrete${lem > 1 ? "s" : ""} para amanhã`);
       if (at) p.push(`⚠️ ${at} entrega${at > 1 ? "s" : ""} atrasada${at > 1 ? "s" : ""}`);
       const texto = p.join(" · ") || "Abrir";

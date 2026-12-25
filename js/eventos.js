@@ -1,7 +1,7 @@
 // Formatura e dia de fotos dos colégios: reserva na agenda, aprovação, avisos (WhatsApp e e-mail) e preços mínimos.
 // Antes ficava dentro de instituicoes.js; agora o card Formaturas é quem marca as datas e cuida dos preços,
 // e o Agendamento usa as mesmas funções.
-import { perguntarSeEnviou } from "./confirmar.js";
+import { confirmar, perguntarSeEnviou } from "./confirmar.js";
 import { feriado } from "./feriados.js";
 import { ASSINATURA_EMAIL, ESTUDIO, assuntoDatas } from "./mensagens.js";
 import { el, title, field, inp, sel, sheet, botoes as actions, avisoErro, wa, parseTel } from "./ui.js";
@@ -647,6 +647,8 @@ export function openEvento(it, kind, dia) {
       );
       lib.type = "button";
       lib.onclick = async () => {
+        const quais = comFotos && !extra && fot && fot.data ? "A formatura e o dia de fotos saem" : "O compromisso sai";
+        if (!(await confirmar("Desmarcar?", `${quais} da agenda e o dia fica livre.`, { perigo: true }))) return;
         try {
           await liberar(it, kind);
           if (comFotos && !extra) await liberar(it, "fotos");

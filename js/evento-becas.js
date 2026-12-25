@@ -371,7 +371,7 @@ export function blocoColegio(C, it, campo, fechar) {
       tx.append(
         el("span", null, `${ICO[base] || "📅"} ${x.obs || (base === "formatura" ? "Formatura" + (x.local ? " · " + x.local : "") : base)}`),
         nb
-          ? el("small", null, `👘 ${nb} becas até ${U.fmtDate(x.becas.devolucao)}`)
+          ? el("small", null, `👘 ${nb} becas${x.becas.devolucao ? " até " + U.fmtDate(x.becas.devolucao) : ""}`)
           : base === "diaBecas"
             ? el("small", "wait", "⚠️ sem as quantidades de becas")
             : el("small")

@@ -91,7 +91,7 @@ export function rodape(corpo, resumo) {
       el(
         "p",
         "hint",
-        `Números de ${quando.toLocaleDateString("pt-BR")} às ${U.hhmm(resumo.geradoEm)}. Atualizam sozinhos de madrugada e ao abrir o Dashboard (quando têm mais de 1 hora).`
+        `Números de ${quando.toLocaleDateString("pt-BR")} às ${U.hhmm(resumo.geradoEm)}. Atualizam sozinhos de madrugada e ao abrir o Dashboard (quando têm mais de 6 horas).`
       )
     );
 }

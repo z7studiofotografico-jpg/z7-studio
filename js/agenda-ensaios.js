@@ -158,7 +158,7 @@ export function cardRemarcar(x) {
 export function msgLembrete(x) {
   const q = quando(x.data);
   const dia = q ? `${q} (${diaTxt(x.data)})` : diaTxt(x.data);
-  return `Olá, ${U.first(title(x.cliente))}! Aqui é do ${ESTUDIO.nome} 📸\nPassando para lembrar do seu ensaio ${dia}${x.hora ? " às " + x.hora : ""}, aqui no estúdio: ${ENDERECO}.\nSe tiver algum imprevisto, é só me avisar por aqui. Até lá! 😊`;
+  return `Olá, ${U.first(title(x.cliente))}! Aqui é do ${ESTUDIO.nome} 📸\nPassando para lembrar do seu ensaio ${dia}${x.hora ? " às " + x.hora : ""}${x.local === "externo" ? ", no local que combinamos" : `, aqui no estúdio: ${ENDERECO}`}.\nSe tiver algum imprevisto, é só me avisar por aqui. Até lá! 😊`;
 }
 export async function lembrar(x) {
   const tel = U.digits(x.tel);

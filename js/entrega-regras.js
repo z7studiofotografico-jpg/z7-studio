@@ -6,6 +6,7 @@
 // Preço em branco (null) = sem preço: não vende foto a mais; se nada for incluído, não dá para enviar.
 // Os padrões mudam em ⚙️ Ajustes (P.entregaSite); na hora de subir, o admin ainda muda em cada entrega.
 // incluidas: -1 = todas grátis; 0 = nenhuma (só comprando). preco em reais.
+import { lerReais } from "./regras.js";
 export const TIPOS_ENTREGA = [
   ["ensaio", "📸 Ensaio"],
   ["pr", "🖼️ Kit PR"],
@@ -119,7 +120,7 @@ export function lerRegrasEntrega(box) {
     const inc = v("incluidas");
     out[l.dataset.tipo] = {
       incluidas: inc === "" ? -1 : inteiro(inc, 0, 9999, -1),
-      preco: v("preco") === "" ? null : Math.max(0, Number(v("preco").replace(/\./g, "").replace(",", ".")) || 0),
+      preco: v("preco") === "" ? null : Math.max(0, lerReais(v("preco"))),
       dias: inteiro(v("dias") || 15, 1, 120, 15),
       depois: inteiro(v("depois") || 3, 1, 60, 3)
     };

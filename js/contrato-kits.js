@@ -4,17 +4,11 @@
 // Comissão: % do total, para quem fechou (ex.: 20%); vazia = as taxas por item dos Ajustes.
 import { el, field, sheet, botoes } from "./ui.js";
 import * as U from "./util.js";
+import { lerReais } from "./regras.js";
 import { ITENS_PACOTE, kitsDo, nomeKit, textoPacote, precoAluno } from "./contrato-colegio-regras.js";
 import { chipItem, qtdDe as qtdDaCaixa, lerQtd, porQtd } from "./itens-qtd.js";
 
-const reais = v => {
-  const n = Number(
-    String(v || "")
-      .replace(/\./g, "")
-      .replace(",", ".")
-  );
-  return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
-};
+const reais = lerReais;
 
 // o bloco do formulário: comissão + kits. Devolve { box, ler() → { comissaoPct, kits } }
 export function editorKits(x, admin, o = {}) {

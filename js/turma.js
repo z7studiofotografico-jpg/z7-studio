@@ -69,7 +69,7 @@ export async function registrarPagamento(ctx, f, o = {}) {
   const ref = FS.doc(db, "formandos", f.id);
   const r = await FS.runTransaction(db, async tx => {
     const s = await tx.get(ref);
-    if (!s.exists()) throw new Error("não encontrado");
+    if (!s.exists()) throw new Error("Este aluno não está mais no app (foi excluído).");
     const atual = Object.assign({ id: f.id }, s.data());
     // (03/12/2026) várias parcelas de uma vez e/ou outro valor (negociação); (22/12/2026) ou um mês fora da ordem (o.vs)
     const reg = registrarParcelas(atual, {
@@ -262,7 +262,7 @@ export function openTurma(ctx, inst, kits, aoFechar, opcoes) {
       p.append(bar);
       p.append(T.selBar);
       if (!C.isAdmin) p.append(el("p", "hint", "Você cadastra os alunos. Pagamentos e valores são lançados pelo Adriano ou pela Luciana."));
-      T.chips = el("div", "T.chips");
+      T.chips = el("div", "chips");
       p.append(T.chips);
       const q = inp("", "Buscar nome ou telefone");
       q.type = "search";

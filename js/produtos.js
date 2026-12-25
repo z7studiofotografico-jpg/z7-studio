@@ -17,12 +17,12 @@ let C,
 const $ = id => document.getElementById(id);
 const n0 = v => Number(v) || 0;
 const qtd = v => String(Math.round(n0(v) * 100) / 100).replace(".", ",");
-const lerNum = v =>
-  n0(
-    String(v || "")
-      .replace(/\./g, "")
-      .replace(",", ".")
-  );
+// "1,5" e "1.5" = um e meio; "1.500" = mil e quinhentos (24/12/2026: o ponto do teclado do celular virava 15)
+const lerNum = v => {
+  const s = String(v || "").trim();
+  if (s.includes(",")) return n0(s.replace(/\./g, "").replace(",", "."));
+  return n0(/^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, "") : s);
+};
 
 export function init(ctx) {
   C = ctx;

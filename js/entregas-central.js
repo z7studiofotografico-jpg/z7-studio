@@ -157,6 +157,7 @@ export async function abrirCentral(C, ctx) {
   let site = [],
     enviar = [],
     avulsas = null,
+    nAvulsas = "…",
     ocultos = {}, // cards escondidos da Central (id → { nome, em, por }); não apaga o cadastro
     carregando = true,
     erroSite = "";
@@ -176,25 +177,27 @@ export async function abrirCentral(C, ctx) {
       ocultos = {};
     }
   }
-  async function gravarOcultos() {
+  // grava só o card mexido: gravar a lista inteira apagava o que o outro aparelho escondeu
+  async function gravarOculto(id, valor) {
     try {
-      await FS.setDoc(refOcultos(), { ids: ocultos }, { merge: false });
+      await FS.setDoc(refOcultos(), { ids: { [id]: valor } }, { merge: true });
     } catch (e) {
       U.toast("Não consegui salvar: " + e.message);
     }
   }
   async function ocultar(id, nome) {
     if (!id) return;
-    ocultos = Object.assign({}, ocultos, { [id]: { nome: nome || "", em: hoje(), por: C.me || "" } });
+    const o = { nome: nome || "", em: hoje(), por: C.me || "" };
+    ocultos = Object.assign({}, ocultos, { [id]: o });
     desenhar();
-    gravarOcultos();
+    gravarOculto(id, o);
   }
   async function restaurar(id) {
     const o = Object.assign({}, ocultos);
     delete o[id];
     ocultos = o;
     desenhar();
-    gravarOcultos();
+    gravarOculto(id, FS.deleteField());
   }
   const btnRemover = i =>
     U.mkBtn("✕ Remover da lista", "btn-off", async () => {
@@ -252,8 +255,18 @@ export async function abrirCentral(C, ctx) {
     const lidos = lista.concat((cacheEnsaios ? cacheEnsaios.lista : []).map(x => ({ id: "ensaios/" + x.id, codigo: x.codigo })));
     buscarCodigos(C, FS, db, site, lidos).then(novo => novo && desenhar());
     sincronizarEntregas(C, FS, db, true);
-    // já traz o número das Avulsas assim que a Central abre (uma consulta só, em segundo plano)
-    if (!avulsas) carregarAvulsas();
+    // o número das Avulsas já aparece ao abrir, contado no servidor; a lista (todos os caídos) só é lida ao tocar na aba
+    if (aba === "avulsas" && !avulsas) carregarAvulsas();
+    else if (nAvulsas === "…") contarAvulsas();
+  }
+  async function contarAvulsas() {
+    const conta = async (col, campo, v) =>
+      (await FS.getCountFromServer(FS.query(FS.collection(db, col), FS.where(campo, "==", v)))).data().count;
+    try {
+      const caidos = (await conta("repasse", "etapa", "CAÍDO")) + (await conta("formaturaAlunos", "etapa", "CAÍDO"));
+      nAvulsas = caidos + (await conta("formandos", "status", "semkit"));
+      if (!avulsas) desenhar();
+    } catch (e) {} // sem o número a aba continua funcionando
   }
   async function carregarAvulsas() {
     avulsas = [];
@@ -598,7 +611,7 @@ export async function abrirCentral(C, ctx) {
     const abas = [
       ["enviar", "Para enviar", enviar.length],
       ["site", "Aguardando baixar", ab.site.length],
-      ["avulsas", "🛒 Avulsas", avulsas ? avulsas.length : "…"],
+      ["avulsas", "🛒 Avulsas", avulsas ? avulsas.length : nAvulsas],
       ["entregues", "Entregues", ab.entregues.length],
       ["lembrar", "⏰ Lembrar", ab.lembrar.length],
       ["relatorio", "📄 Relatório", ""]

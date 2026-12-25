@@ -12,6 +12,7 @@ import * as U from "./util.js";
 import { confirmar } from "./confirmar.js";
 import { waPelo, quadroEntrega } from "./numeros-celular.js";
 import { API_SITE } from "./site-previas.js";
+import { lerReais } from "./regras.js";
 import {
   PESSOAS,
   rotulo,
@@ -470,7 +471,7 @@ export function abrirEntregaSite(C, alvo) {
         const v = k => campos[k].value.trim();
         return {
           incluidas: v("incluidas") === "" ? -1 : Math.max(0, Math.round(Number(v("incluidas")) || 0)),
-          preco: v("preco") === "" ? null : Math.max(0, Number(v("preco").replace(/\./g, "").replace(",", ".")) || 0),
+          preco: v("preco") === "" ? null : Math.max(0, lerReais(v("preco"))),
           dias: Math.max(1, Math.min(120, Math.round(Number(v("dias")) || 15))),
           depois: Math.max(1, Math.min(60, Math.round(Number(v("depois")) || 3)))
         };

@@ -55,3 +55,27 @@ test("a mensagem de erro diz a verdade: internet, permissão, aviso do app ou de
   assert.match(d.texto, /erro no app, não é a internet/);
   assert.equal(avisoDoErro({ code: "ver-como" }).texto, "");
 });
+
+test("preço digitado com ponto (teclado do celular): 10.50 é dez e cinquenta, não mil e cinquenta", async () => {
+  const { lerReais } = await import("../js/regras.js");
+  assert.equal(lerReais("10.50"), 10.5);
+  assert.equal(lerReais("10,50"), 10.5);
+  assert.equal(lerReais("1.350,50"), 1350.5);
+  assert.equal(lerReais("1.350"), 1350);
+  const fs = await import("node:fs");
+  for (const f of ["entrega-regras", "entrega-site", "precos-colegio", "contrato-kits", "kits-ajustes"]) {
+    const s = fs.readFileSync(new URL(`../js/${f}.js`, import.meta.url), "utf8");
+    assert.match(s, /lerReais\(|= lerReais/, f);
+  }
+});
+
+test("lembrete de ensaio externo não manda a pessoa para o endereço do estúdio", async () => {
+  // sem "document", as telas não ligam os relógios delas (o teste não terminaria)
+  const doc = globalThis.document;
+  delete globalThis.document;
+  const { msgLembrete } = await import("../js/agenda-ensaios.js");
+  globalThis.document = doc;
+  const x = { cliente: "Ana Teste", data: "2027-01-10", hora: "10:00" };
+  assert.match(msgLembrete(x), /aqui no estúdio/);
+  assert.doesNotMatch(msgLembrete({ ...x, local: "externo" }), /aqui no estúdio/);
+});

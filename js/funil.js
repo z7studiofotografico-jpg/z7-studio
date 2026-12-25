@@ -10,6 +10,7 @@ import { botaoRelatorio, contar } from "./relatorio.js";
 import { contatoRel } from "./aluno-id.js";
 import { pintarSeletor } from "./numeros-tela.js";
 import { darCodigoEnsaio, precisaCodigo } from "./ensaio-id.js";
+import { registrarLote } from "./confirmar.js";
 let C,
   leads = [],
   filter = "ABERTOS",
@@ -704,6 +705,7 @@ function ligar() {
     if (!editing) return;
     try {
       await deleteDoc(doc(db, "leads", editing.id));
+      await registrarLote(C, "leads", [{ id: editing.id }], `Lead ${editing.nome || ""} (${editing.etapa || ""})`);
       toast("Lead apagado");
       closeForm();
     } catch (e) {

@@ -7,7 +7,7 @@ import { textoRecepcionista } from "./recepcionista.js";
 import { el, title, field, inp, inpReais, sel, sheet, botoes, blocosDesde } from "./ui.js";
 import * as U from "./util.js";
 import { lerReais, brl } from "./regras.js";
-import { confirmar } from "./confirmar.js";
+import { confirmar, registrarLote } from "./confirmar.js";
 import { abrirRelatorio } from "./relatorio.js";
 import { contatoRel, ordemCodigo } from "./aluno-id.js";
 import * as R from "./contrato-colegio-regras.js";
@@ -526,6 +526,12 @@ function formPagamento(pg, st, ref, pre = {}) {
           return;
         try {
           await FS.deleteDoc(FS.doc(db, "contratosColegio", c.id, "pagamentos", pg.id));
+          await registrarLote(
+            C,
+            "contratosColegio",
+            [{ id: c.id }],
+            `Pagamento de ${brl(pg.valor)} (${dataBR(pg.data)}), ${title(c.instNome || "")}`
+          );
           U.toast("Pagamento apagado");
           close();
         } catch (e) {
@@ -566,7 +572,8 @@ function formPagamento(pg, st, ref, pre = {}) {
       };
       // (09/12/2026) baixa automática: recebido no estúdio por forma eletrônica (Pix, Boleto, Link, Cartão) cai na conta
       // ("se caiu, recebemos") → já nasce conferido e entra na comissão, igual ao PR. Dinheiro e repasse seguem manuais.
-      const autoConf = body.recebidoPor === "estudio" && body.forma !== "Dinheiro";
+      // (só o admin confere: lançado pela equipe, o banco exige "a conferir"; antes o Pix lançado por ela era recusado)
+      const autoConf = C.isAdmin && body.recebidoPor === "estudio" && body.forma !== "Dinheiro";
       try {
         if (pg) {
           if (pg.recebidoPor !== body.recebidoPor) Object.assign(body, { repassadoEm: "", repasseAvisadoEm: "", repassadoPor: "" });
@@ -718,7 +725,7 @@ function janelaAluno(id, st, ref, pode) {
           const ac = el("div", "actions");
           if (a.tel) {
             const w = el("a", "btn btn-sm btn-primary", "Abrir no WhatsApp");
-            w.href = "https://wa.me/55" + U.digits(a.tel);
+            w.href = "https://wa.me/" + U.digits(a.tel);
             w.target = "_blank";
             w.rel = "noopener";
             ac.append(w);

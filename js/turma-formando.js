@@ -1,6 +1,7 @@
 // Turma: o formulário do formando (novo, editar, venda depois das fotos) e o ID do aluno na turma.
 // T = a turma aberta (inst, lista de formandos, opções), montada em turma.js.
 import { comAlteracao } from "./alteracoes.js";
+import { excluir } from "./confirmar.js";
 import {
   numeroDa,
   vencsDe,
@@ -18,7 +19,7 @@ import {
   FORMAS
 } from "./regras.js";
 import { kitsDe, plano, ehAdesao, anoDaTurma, vendaSugerida, proximoVenc, devolucao, DEVOLVE_DESISTENCIA } from "./contrato.js";
-import { el, title, field, inp, inpReais, sel, sheet, botoes, blocosDesde } from "./ui.js";
+import { el, title, comId, field, inp, inpReais, sel, sheet, botoes, blocosDesde } from "./ui.js";
 import { PESSOAS, soTel, pessoasDoAluno, contatosEditados } from "./entrega-pessoas.js";
 import * as U from "./util.js";
 import { siglaDe, siglaUsada, reservarCodigo, comAno, avisoTel, codigoBusca } from "./aluno-id.js";
@@ -486,18 +487,14 @@ export function formFormando(ctx, T, f, preset) {
       const del = el("button", "btn btn-danger", "Excluir");
       del.type = "button";
       del.onclick = async () => {
-        if (!fp._del) {
-          fp._del = true;
-          del.textContent = "Toque de novo";
-          return;
-        }
-        try {
-          await FS.deleteDoc(FS.doc(db, "formandos", f.id));
-          fechar();
-          U.toast("Excluído");
-        } catch (er) {
-          C.handleErr(er);
-        }
+        const n = pagasDe(f);
+        const ok = await excluir(C, {
+          col: "formandos",
+          id: f.id,
+          rotulo: `${comId(f)} (${title(T.inst.nome)}${f.kit ? " · " + f.kit : ""})`,
+          resumo: n ? `o aluno e ${n} pagamento${n > 1 ? "s" : ""} já lançado${n > 1 ? "s" : ""} (${brl(recebido(f))})` : ""
+        });
+        if (ok) fechar();
       };
       a.prepend(del);
     }
@@ -622,22 +619,31 @@ export function formFormando(ctx, T, f, preset) {
         if (f && f.status === "semkit") body.vendidoEm = hoje();
         if (base) body.compraDe = base.id; // compra a mais de quem já tinha o Kit 01
         if (f) {
-          // os pagamentos não mudam aqui; recalcula só o próximo vencimento
-          const pags = pagamentosDe(f);
-          if (Array.isArray(f.vencs) && (body.primeiroVenc !== (f.primeiroVenc || "") || P !== nParcelas(f)))
-            Object.assign(body, { vencs: vencsAoMudar(f, body.primeiroVenc, P), vencsAntes: null });
-          await FS.updateDoc(
-            FS.doc(db, "formandos", f.id),
-            comAlteracao(
-              f,
-              Object.assign(body, {
-                pagamentos: pags,
-                pagas: pags.length,
-                proxVenc: proxVenc(Object.assign({}, f, body, { pagamentos: pags }))
-              }),
-              C.me
-            )
-          );
+          // os pagamentos não mudam aqui. (24/12/2026) lidos de novo na hora de salvar: se uma parcela foi paga (Pix, boleto
+          // ou outro aparelho) com esta janela aberta, ela continua registrada
+          const ref = FS.doc(db, "formandos", f.id);
+          const pagasAgora = await FS.runTransaction(db, async tx => {
+            const s = await tx.get(ref);
+            if (!s.exists()) throw new Error("Este aluno foi excluído enquanto a janela estava aberta.");
+            const atual = Object.assign({ id: f.id }, s.data()),
+              pags = pagamentosDe(atual);
+            if (P < pags.length) return pags.length;
+            const muda = Object.assign({}, body);
+            if (Array.isArray(atual.vencs) && (body.primeiroVenc !== (atual.primeiroVenc || "") || P !== nParcelas(atual)))
+              Object.assign(muda, { vencs: vencsAoMudar(atual, body.primeiroVenc, P), vencsAntes: null });
+            Object.assign(muda, {
+              pagamentos: pags,
+              pagas: pags.length,
+              proxVenc: proxVenc(Object.assign({}, atual, muda, { pagamentos: pags }))
+            });
+            tx.update(ref, comAlteracao(atual, muda, C.me));
+            return 0;
+          });
+          if (pagasAgora) {
+            err.textContent = `Já tem ${pagasAgora} parcelas pagas; o número de parcelas não pode ser menor.`;
+            err.hidden = false;
+            return;
+          }
           await (await import("./nome-aluno.js")).espalharNome(C, "formandos", f, body.nome);
           // ID trocado: os outros kits do mesmo aluno ficam com o mesmo ID
           if (adm && codigo !== (f.codigo || "")) {
@@ -665,7 +671,7 @@ export function formFormando(ctx, T, f, preset) {
             instId: T.inst.id,
             instNome: T.inst.nome,
             instTipo: T.inst.tipo || "",
-            ano: Number(hoje().slice(0, 4)),
+            ano: anoTurma(T), // o ano da formatura (a turma do ano que vem vende desde agora)
             resp: T.inst.resp || C.me || "",
             respEmail: T.inst.respEmail || (adm ? "" : C.email || ""),
             vendidoEm: hoje(),

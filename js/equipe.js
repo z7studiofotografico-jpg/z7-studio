@@ -1,5 +1,6 @@
 // Equipe: cadastro das pessoas, papel, módulos e WhatsApp de trabalho de cada uma (só administradores).
 import { campoNumeros } from "./numeros-tela.js";
+import { confirmar } from "./confirmar.js";
 import { fmtTel, numerosDe, numerosEmpresa, conferirNumeros, numerosDosOutros } from "./numeros.js";
 let D,
   numCampo = null;
@@ -44,20 +45,33 @@ export function render() {
     if (D.isDono(em)) pill.textContent = "Dono";
     if (!D.isDono(em) && em !== (D.user().email || "").toLowerCase()) {
       acts.appendChild(
-        D.mkBtn(u.papel === "admin" ? "Tornar equipe" : "Tornar admin", "", () =>
+        D.mkBtn(u.papel === "admin" ? "Tornar equipe" : "Tornar admin", "", async () => {
+          const vira = u.papel === "admin" ? "equipe" : "administrador";
+          const texto =
+            vira === "equipe"
+              ? "Deixa de ver o que é só do administrador e fica com os módulos marcados."
+              : "Passa a ver e mudar tudo: valores, comissões, contratos, alunos de todos e a equipe.";
+          if (!(await confirmar(`${u.nome || em} vira ${vira}?`, texto, { perigo: vira !== "equipe" }))) return;
           updUser(
             em,
             u.papel === "admin"
               ? // quem vira equipe não fica com número da empresa (cada um trabalha com o próprio)
                 { papel: "equipe", numeros: numerosDe(u).filter(n => !numerosEmpresa(D.ctx.P).includes(n)) }
               : { papel: "admin" }
-          )
-        )
+          );
+        })
       );
       acts.appendChild(
-        D.mkBtn(u.ativo === false ? "Reativar" : "Desativar", u.ativo === false ? "btn-ok" : "btn-danger", () =>
-          updUser(em, { ativo: u.ativo === false })
-        )
+        D.mkBtn(u.ativo === false ? "Reativar" : "Desativar", u.ativo === false ? "btn-ok" : "btn-danger", async () => {
+          if (
+            u.ativo !== false &&
+            !(await confirmar(`Desativar ${u.nome || em}?`, "A pessoa não entra mais no app. O que ela fez continua guardado.", {
+              perigo: true
+            }))
+          )
+            return;
+          updUser(em, { ativo: u.ativo === false });
+        })
       );
     }
     if (u.ativo !== false)

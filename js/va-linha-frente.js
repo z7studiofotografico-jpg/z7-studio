@@ -69,17 +69,33 @@ export function mandarParaLF(C, inst, candidatos, depois = () => {}) {
         const agora = new Date().toISOString();
         const { docId } = await import("./repasse-dados.js");
         const ano = Number((l.find(f => f.ano) || {}).ano) || new Date().getFullYear();
+        // (24/12/2026) quem já está na lista da Formatura (cadastrado lá, ou que até já comprou) fica como está: antes
+        // voltava para "Na fila" ou ficava duas vezes
+        const escola = inst.nome || (l[0] || {}).instNome || "";
+        const s = await FS.getDocs(
+          FS.query(FS.collection(db, "formaturaAlunos"), FS.where("escola", "==", escola), FS.where("ano", "==", ano))
+        );
+        const la = s.docs.map(d => d.data());
+        // mesmo ID, ou mesmo nome (com IDs diferentes são dois alunos de verdade com o mesmo nome)
+        const cod = x => codigoBusca(x.codigo || "");
+        const jaEsta = f => la.some(x => (cod(x) && cod(f) ? cod(x) === cod(f) : U.chave(x.nome) === U.chave(f.nome)));
+        const novos = l.filter(f => !jaEsta(f)).length;
         for (let i = 0; i < l.length; i += 200) {
           const b = FS.writeBatch(db);
           l.slice(i, i + 200).forEach((f, k) => {
+            b.update(FS.doc(db, "formandos", f.id), { lfEnviadoEm: agora, atualizadoEm: agora });
+            if (jaEsta(f)) return;
             const d = Object.assign(docLinhaDeFrente(f, inst, ano, agora), { incluidoPor: C.email || "" });
             b.set(FS.doc(db, "formaturaAlunos", docId(d, i + k)), d, { merge: true });
-            b.update(FS.doc(db, "formandos", f.id), { lfEnviadoEm: agora, atualizadoEm: agora });
           });
           await b.commit();
         }
+        // o colégio entra (ou soma) na lista de colégios da Formatura
+        if (novos) await (await import("./juntar-colegio.js")).somarNaLista(C, "formaturaAlunos", escola, ano, novos);
         close();
-        U.toast(`${l.length} na Linha de Frente`);
+        U.toast(
+          `${novos} na Linha de Frente` + (l.length > novos ? ` · ${l.length - novos} já estava${l.length - novos > 1 ? "m" : ""} lá` : "")
+        );
         depois();
       } catch (e) {
         a.ok.disabled = false;

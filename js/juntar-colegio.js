@@ -108,13 +108,13 @@ export function abrirJuntar(C, { grupos, de, colNome, metaNome, aoTerminar }) {
 export const META_DE = { repasse: "repasse_meta", paspatur: "paspatur_meta", formaturaAlunos: "formatura_meta" };
 // (26/11/2026) aluno novo (Cadastro automático, ➕ Cadastrar aluno): o colégio entra (ou soma) na lista de colégios do
 // PR/Formatura. Antes o colégio novo não aparecia na lista (nem no relatório nem no "Procurar colégio").
-export async function somarNaLista(C, colNome, escola, ano) {
+export async function somarNaLista(C, colNome, escola, ano, n = 1) {
   if (!C.isAdmin || !META_DE[colNome] || !escola || !ano) return;
   const { FS, db } = C;
   try {
     const ref = FS.doc(db, "config", META_DE[colNome]);
     const m = (await FS.getDoc(ref)).data() || {};
-    const mais = (o, k) => Object.assign({}, o, { [k]: (Number((o || {})[k]) || 0) + 1 });
+    const mais = (o, k) => Object.assign({}, o, { [k]: (Number((o || {})[k]) || 0) + n });
     await FS.setDoc(
       ref,
       { escolasAno: mais(m.escolasAno, escola + "|" + ano), escolas: mais(m.escolas, escola), anos: mais(m.anos, String(ano)) },

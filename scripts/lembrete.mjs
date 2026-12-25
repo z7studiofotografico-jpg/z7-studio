@@ -53,13 +53,13 @@ const pedidosPR = pendPR.length,
 const amanha = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(Date.now() + 864e5));
 const ensAmanha = (await db.collection("ensaios").where("data", "==", amanha).get()).docs
   .map(d => d.data())
-  .filter(e => e.kind !== "pessoal" && e.status !== "remarcar" && !e.lembrado);
+  .filter(e => e.kind !== "pessoal" && !["cancelado", "faltou", "remarcar"].includes(e.status) && !e.excluido && !e.lembrado);
 const ensAnalisar = (await db.collection("ensaios").where("status", "==", "analisar").get()).size;
 // Entregas de fotos atrasadas e avaliações para pedir (ensaios dos últimos 90 dias)
 const cfg = (await db.collection("config").doc("app").get()).data() || {};
 const recentes = (await db.collection("ensaios").where("data", ">=", somaDias(hoje, -90)).get()).docs
   .map(d => d.data())
-  .filter(e => e.kind !== "pessoal" && e.data < hoje && e.status !== "faltou" && e.status !== "remarcar");
+  .filter(e => e.kind !== "pessoal" && e.data < hoje && !e.excluido && !["cancelado", "faltou", "remarcar"].includes(e.status));
 const entAtrasadas = recentes.filter(
   // (com as fotos no site, a espera é do cliente: não conta como atraso)
   e => !(e.entrega && e.entrega.etapa === "Entregue") && !e.entregaSite && somaDias(e.data, Number(cfg.prazo) || 15) < hoje
