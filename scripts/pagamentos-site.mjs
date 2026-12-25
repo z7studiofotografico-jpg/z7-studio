@@ -7,6 +7,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { DONOS } from "./config.mjs";
 import { patchPago, patchSinal, patchParcela, parcelasPagas, patchBecasSite, ONDE, atividadeDoPagamento } from "../js/pagamentos-site.js";
+import { pagoDeNovo } from "../js/inter-regras.js";
 import { contarLeituras } from "./leituras.mjs";
 
 const API = "https://z7studio.com.br/previas-api/pagamentos.php";
@@ -54,7 +55,14 @@ for (const p of pagamentos) {
       console.warn("Pagamento sem aluno com o link", p.codigo, "(fica na lista do site)");
       continue;
     }
-    if (achou.col === "becas") {
+    if (pagoDeNovo(achou.col, achou.it, p.transaction_nsu)) {
+      avisos.push({
+        para: DONOS,
+        title: `⚠️ ${primeiro(achou.it.nome || achou.it.cliente)}: chegou outro pagamento (${p.forma === "pix" ? "Pix" : "cartão"} ${brl(Number(p.valor) / 100)})`,
+        body: "Já estava como pago no app. Pode ter pago duas vezes: confira na InfinitePay."
+      });
+      console.log("Pago de novo:", achou.col, achou.ref.id);
+    } else if (achou.col === "becas") {
       const r = await db.runTransaction(async tx => {
         const s = await tx.get(achou.ref);
         const patch = patchBecasSite(s.data() || {}, p, hoje);

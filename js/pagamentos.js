@@ -16,7 +16,8 @@ let C, FS, db;
 let aba = "receb",
   periodo = "mes",
   resumo = null,
-  recs = null, // recebimentos já coletados (sessão)
+  recs = null, // recebimentos já coletados (valem 10 minutos: com o app aberto o dia todo, os pagamentos novos aparecem)
+  recsEm = 0,
   aReceber = null, // boletos emitidos e em aberto (sessão)
   filtroForma = "tudo",
   busca = "",
@@ -209,13 +210,14 @@ function desenharComissoes(corpo) {
 async function carregarRecebimentos() {
   const { fontesDoResumo } = await import("./resumo-gerar.js");
   const fontes = await fontesDoResumo(C);
+  recsEm = Date.now();
   recs = coletarRecebimentos(fontes, U.todayStr());
   aReceber = coletarAReceber(fontes.forms || [], U.todayStr());
 }
 
 async function desenharRecebimentos(corpo) {
   const nomeP = PERIODOS.find(p => p[0] === periodo)[1];
-  if (!recs) {
+  if (!recs || Date.now() - recsEm > 10 * 60 * 1000) {
     corpo.append(el("div", "empty", "Carregando os recebimentos…"));
     try {
       await carregarRecebimentos();

@@ -41,7 +41,10 @@ export const COLECOES = [
   "historico",
   "pastasFotos",
   // (28/11/2026) as medidas que o cliente manda pela página medidas.html
-  "medidasBeca"
+  "medidasBeca",
+  // (24/12/2026) as comissões pagas à equipe e as cobranças do Inter
+  "comissoesPagas",
+  "interCobrancas"
 ];
 // subcoleções: os pagamentos de cada contrato do colégio (Aluguel de becas) ficam dentro do contrato
 export const SUBCOLECOES = { contratosColegio: ["pagamentos"] };

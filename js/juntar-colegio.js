@@ -3,7 +3,7 @@
 // para o colégio certo e acerta a lista de escolas. Nada é apagado.
 import { el, sheet } from "./ui.js";
 import * as U from "./util.js";
-import { confirmar } from "./confirmar.js";
+import { confirmar, registrarLote } from "./confirmar.js";
 
 // a lista de escolas (meta) depois de juntar: os nomes de "de" (naquele ano) passam a contar em "para"
 export function metaJuntada(meta, de, para) {
@@ -143,7 +143,7 @@ export function metaMenos(meta, menos) {
   });
   return m;
 }
-async function atualizarMeta(C, colNome, menos) {
+export async function atualizarMeta(C, colNome, menos) {
   const nome = META_DE[colNome];
   if (!nome || !menos.length) return;
   const ref = C.FS.doc(C.db, "config", nome);
@@ -220,6 +220,12 @@ export async function excluirColegio(C, { de, colNome, aoTerminar }) {
   );
   de.nomes.forEach(n => delete nova.escolasAno[n + "|" + de.ano]);
   await FS.setDoc(ref, Object.assign({}, m, nova));
+  await registrarLote(
+    C,
+    colNome,
+    docs.map(d => Object.assign({ id: d.id }, d.data())),
+    `Colégio inteiro: ${de.rotulo} (${feitos} alunos)`
+  );
   U.toast(`${feitos} aluno${feitos === 1 ? "" : "s"} de ${de.rotulo} excluído${feitos === 1 ? "" : "s"} ✅`);
   if (aoTerminar) aoTerminar();
   return true;

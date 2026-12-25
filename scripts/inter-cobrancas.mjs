@@ -22,6 +22,8 @@ import {
   formaInter,
   aberta,
   patchPagoInter,
+  pagoDeNovo,
+  diaDoPagamento,
   JANELA_DIAS,
   registrarParcelas,
   vencsDaCobranca,
@@ -137,9 +139,18 @@ async function baixaVenda(c, forma, valor, data) {
     const it = s.data();
     const patch = patchPagoInter(c.col, it, pg);
     if (patch) tx.update(ref, Object.assign(patch, { atualizadoEm: agora() }));
-    return patch ? it : null;
+    return patch ? it : pagoDeNovo(c.col, it, c.ref) ? { dobro: true, nome: it.nome || it.cliente } : null;
   });
   if (!r) return;
+  if (r.dobro) {
+    avisos.push({
+      para: DONOS,
+      title: `⚠️ ${primeiro(r.nome)}: chegou outro pagamento no Inter (${forma} ${brl(valor)})`,
+      body: "Já estava como pago no app. Pode ter pago duas vezes: confira no extrato."
+    });
+    console.log("Pago de novo:", c.col, c.id);
+    return;
+  }
   const nome = primeiro(r.nome || r.cliente);
   const oque = c.col === "leads" ? "o sinal do ensaio" : c.col === "becas" ? "o aluguel de becas" : "o kit";
   avisos.push({
@@ -252,7 +263,7 @@ try {
     if (!doSite.has(txid)) continue; // não é do app, ou já teve baixa
     const pago = (p.pix && p.pix[0]) || {};
     try {
-      await baixa(txid, "Pix", Number(pago.valor || (p.valor && p.valor.original)) || 0, String(pago.horario || hoje).slice(0, 10));
+      await baixa(txid, "Pix", Number(pago.valor || (p.valor && p.valor.original)) || 0, diaDoPagamento(pago.horario, hoje));
     } catch (e) {
       console.error("Baixa Pix", txid, e.message);
       resumo.erros.push("baixa pix " + txid + ": " + e.message);

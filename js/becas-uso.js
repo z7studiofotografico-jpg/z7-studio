@@ -99,6 +99,8 @@ export async function espelhar(C, tipo, id, d) {
     if (u) await C.FS.setDoc(ref, u);
     else await C.FS.deleteDoc(ref);
   } catch (e) {
+    // a equipe apagando uma cópia que não existe: o banco recusa, e não há nada para apagar
+    if (!u && e && e.code === "permission-denied") return;
     console.warn("[Z7] cópia do estoque de becas", e);
   }
 }

@@ -7,28 +7,26 @@ import { anoDaTurma } from "./contrato.js";
 import { chaveColegio } from "./historico-dados.js";
 import { gruposEscolas } from "./escolas-pr.js";
 import { liberar, KINDS_FORMATURA } from "./eventos.js";
-import { confirmar, decidir } from "./confirmar.js";
+import { confirmar, decidir, registrarLote } from "./confirmar.js";
+import { USO, idUso } from "./becas-uso.js";
 
 // tudo o que é deste colégio, por módulo e ano: { formandos: [refs], pr: { ano: [refs] }, alugueis: [refs] }
 async function levantar(C, it) {
   const { FS, db } = C;
   const out = { formandos: [], pr: {}, alugueis: [], anoTurma: anoDaTurma(it) };
   const q = (col, ...f) => FS.getDocs(FS.query(FS.collection(db, col), ...f, FS.limit(3000)));
-  out.formandos = (await q("formandos", FS.where("instId", "==", it.id))).docs;
-  try {
-    out.alugueis = (
-      await q("alugueis", FS.where("instId", "==", it.id), ...(C.isAdmin ? [] : [FS.where("respEmail", "in", ["", C.email])]))
-    ).docs;
-  } catch (_) {
-    out.alugueis = [];
-  }
+  // a equipe só lê os próprios alunos (as regras do banco recusam a procura sem este filtro)
+  const meus = C.isAdmin ? [] : [FS.where("respEmail", "==", C.email)];
+  const pode = m => C.isAdmin || C.pode(m);
+  if (pode("colegios") || pode("formaturas")) out.formandos = (await q("formandos", FS.where("instId", "==", it.id), ...meus)).docs;
+  if (pode("becas")) out.alugueis = (await q("alugueis", FS.where("instId", "==", it.id), ...meus)).docs;
   // PR: alunos ligados pelo nome do colégio (os jeitos de escrever das planilhas viram uma chave só)
-  if (C.isAdmin || C.pode("rep")) {
+  if (pode("rep") || pode("lf")) {
     const m = await FS.getDoc(FS.doc(db, "config", "repasse_meta"));
     const k = chaveColegio(it.nome || "");
     const gr = gruposEscolas(m.exists() ? m.data() : {}).filter(g => g.chave === k);
     for (const g of gr)
-      out.pr[g.ano] = (await q("repasse", FS.where("escola", "in", g.nomes.slice(0, 30)), FS.where("ano", "==", g.ano))).docs;
+      out.pr[g.ano] = (await q("repasse", FS.where("escola", "in", g.nomes.slice(0, 30)), FS.where("ano", "==", g.ano), ...meus)).docs;
   }
   return out;
 }
@@ -66,13 +64,46 @@ export async function apagarInstituicao(C, it, escopo) {
     await liberar(it, "fotos");
     refs.push(FS.doc(db, "instituicoes", it.id));
   }
+  const n = refs.length;
+  s.alu.forEach(d => refs.push(FS.doc(db, USO, idUso("aluno", d.id)))); // a cópia no estoque de becas
   for (let i = 0; i < refs.length; i += 400) {
     const b = FS.writeBatch(db);
     refs.slice(i, i + 400).forEach(r => b.delete(r));
     await b.commit();
   }
+  await acertarListas(C, s);
   if (ano) await FS.updateDoc(FS.doc(db, "instituicoes", it.id), { excluido: FS.deleteField() }).catch(() => {});
-  return refs.length;
+  return n;
+}
+
+// depois de apagar os alunos: a lista de colégios do PR, os telefones da busca e os produtos reservados do aluguel
+async function acertarListas(C, s) {
+  const { FS, db } = C;
+  try {
+    if (s.pr.length) {
+      const [{ entradasFones }, { atualizarMeta }] = await Promise.all([import("./pedidos.js"), import("./juntar-colegio.js")]);
+      for (let i = 0; i < s.pr.length; i += 100) {
+        const b = FS.writeBatch(db);
+        s.pr
+          .slice(i, i + 100)
+          .forEach(d =>
+            entradasFones(d.id, d.data()).forEach(([t]) =>
+              b.set(FS.doc(db, "fones", t), { alunos: { [d.id]: FS.deleteField() } }, { merge: true })
+            )
+          );
+        await b.commit();
+      }
+      await atualizarMeta(
+        C,
+        "repasse",
+        s.pr.map(d => ({ escola: d.data().escola, ano: d.data().ano }))
+      );
+    }
+    const { soltarProdutos } = await import("./aluguel-lote.js");
+    for (const d of s.alu) await soltarProdutos(C, Object.assign({ id: d.id }, d.data()));
+  } catch (e) {
+    console.warn("[Z7] listas depois de excluir o colégio", e);
+  }
 }
 
 export function abrirExcluirInst(C, it) {
@@ -85,7 +116,8 @@ export function abrirExcluirInst(C, it) {
       try {
         L = await levantar(C, it);
       } catch (e) {
-        info.textContent = "Não foi possível contar agora: " + ((e && e.message) || e);
+        console.warn("[Z7] contar o colégio", e);
+        info.textContent = "Não foi possível contar os alunos agora. Verifique a internet, feche e abra de novo.";
         return;
       }
       const anos = anosDe(L);
@@ -101,7 +133,7 @@ export function abrirExcluirInst(C, it) {
       pinta();
       info.textContent = C.isAdmin
         ? "Confira antes. Se for só para tirar da lista, use “Arquivar”: nada é apagado e dá para trazer de volta."
-        : "O pedido vai para o Adriano, que confirma ou devolve. Se for só para tirar da lista, use “Arquivar”.";
+        : "Aqui aparecem só os seus alunos; o Adriano vê o total. O pedido vai para ele, que confirma ou devolve. Se for só para tirar da lista, use “Arquivar”.";
       const a = el("div", "panel-actions");
       const arq = U.mkBtn(it.arquivado ? "Desarquivar" : "📦 Arquivar", "", async () => {
         try {
@@ -131,6 +163,7 @@ export function abrirExcluirInst(C, it) {
         try {
           if (C.isAdmin) {
             const n = await apagarInstituicao(C, it, { ano });
+            await registrarLote(C, "instituicoes", [it], `${rot}: ${resumo(s, !ano)}`);
             U.toast(`Excluído (${n} registro${n === 1 ? "" : "s"})`);
           } else {
             const pedido = {

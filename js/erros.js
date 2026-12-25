@@ -57,6 +57,23 @@ export function ehDeRede(e) {
   );
 }
 
+// O que dizer quando uma ação falhou, e se é defeito do app (para registrar em "erros"). Antes, todo erro virava
+// "Verifique a internet", mesmo quando era a regra do app ou um defeito, e ninguém ficava sabendo.
+export function avisoDoErro(e) {
+  const cod = String((e && e.code) || "");
+  if (cod === "ver-como") return { texto: "", defeito: false }; // o aviso já apareceu
+  if (/permission-denied/.test(cod)) return { texto: "Você não tem permissão para fazer isso. Fale com o Adriano.", defeito: false };
+  if (ehCota(e))
+    return { texto: "O limite gratuito de hoje do banco de dados acabou. Volta sozinho de madrugada. Avise o Adriano.", defeito: false };
+  if (ehDeRede(e) || (cod === "failed-precondition" && /offline/i.test((e && e.message) || "")))
+    return { texto: "Sem internet agora. Isso precisa de conexão: tente de novo quando voltar o sinal.", defeito: false };
+  // mensagem escrita pelo próprio app (ex.: "O Inter não gerou o Pix agora. Tente de novo.")
+  if (e && e.name === "Error" && e.message) return { texto: String(e.message).slice(0, 200), defeito: false };
+  if (/^(TypeError|ReferenceError|SyntaxError|RangeError)$/.test((e && e.name) || ""))
+    return { texto: "Não deu certo: é um erro no app, não é a internet. Já ficou registrado para o Adriano ver.", defeito: true };
+  return { texto: "Não salvou. Tente de novo; se repetir, avise o Adriano.", defeito: true };
+}
+
 // Texto curto e sem dados pessoais (só a mensagem e as 4 primeiras linhas da pilha)
 export function resumoErro(onde, e) {
   const msg = String((e && e.message) || e || "erro desconhecido").slice(0, 300);

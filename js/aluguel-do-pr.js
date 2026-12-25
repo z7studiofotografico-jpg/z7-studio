@@ -71,7 +71,14 @@ export async function alunosDoPR(C, inst, ano, jaNoAluguel) {
   const achados = new Map();
   for (const n of nomes) {
     try {
-      const s = await FS.getDocs(FS.query(FS.collection(db, "repasse"), FS.where("escola", "==", n), FS.limit(1500)));
+      const s = await FS.getDocs(
+        FS.query(
+          FS.collection(db, "repasse"),
+          FS.where("escola", "==", n),
+          ...(C.isAdmin ? [] : [FS.where("respEmail", "==", C.email)]),
+          FS.limit(1500)
+        )
+      );
       s.docs.forEach(d => achados.set(d.id, Object.assign({ id: d.id }, d.data())));
     } catch (e) {
       console.warn("[Z7] alunos do PR", e);

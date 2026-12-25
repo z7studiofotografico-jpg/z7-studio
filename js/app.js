@@ -39,7 +39,7 @@ import { ligarTrava, entrou } from "./trava.js";
 import { first, toast, showNotice, mkBtn } from "./util.js";
 ligarCamposReais();
 import * as Funil from "./funil.js";
-import { ligarErros, telaFalhou } from "./erros.js";
+import { ligarErros, telaFalhou, avisoDoErro, ehVersaoMisturada, recarregarNovo, reportarErro } from "./erros.js";
 import { fecharRelatorio } from "./relatorio.js";
 import { lerVerComo, faixaVerComo, escolherVerComo } from "./vercomo.js";
 import { criarNotificacoes } from "./notificacoes.js";
@@ -154,11 +154,10 @@ function applyProfile() {
 
 function handleErr(e) {
   console.warn("[Z7]", e);
-  if (e && e.code === "ver-como") return; // o aviso já apareceu
-  if (!navigator.onLine || (e && (e.code === "unavailable" || (e.code === "failed-precondition" && /offline/i.test(e.message || "")))))
-    toast("Sem internet agora. Isso precisa de conexão: tente de novo quando voltar o sinal.");
-  else if (e && e.code === "permission-denied") toast("Você não tem permissão para fazer isso. Fale com o Adriano.");
-  else toast("Não salvou. Verifique a internet e tente de novo.");
+  if (ehVersaoMisturada(e) && recarregarNovo()) return;
+  const { texto, defeito } = avisoDoErro(e);
+  if (defeito) reportarErro("acao", e);
+  if (texto) toast(texto);
 }
 
 // ---------- desenho da tela ----------

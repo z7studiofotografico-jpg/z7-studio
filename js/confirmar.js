@@ -94,25 +94,38 @@ export async function excluir(C, o) {
     }))
   )
     return false;
-  const agora = new Date().toISOString();
-  if (C.isAdmin) {
-    await (o.apagar ? o.apagar() : FS.deleteDoc(ref));
-    await registrar(C, o, "excluido", agora);
-    U.toast("Excluído");
+  try {
+    const agora = new Date().toISOString();
+    if (C.isAdmin) {
+      await (o.apagar ? o.apagar() : FS.deleteDoc(ref));
+      await registrar(C, o, "excluido", agora);
+      U.toast("Excluído");
+      return true;
+    }
+    const pedido = { por: C.me || "", porEmail: C.email || "", em: agora };
+    await FS.updateDoc(ref, { excluido: pedido });
+    await FS.setDoc(FS.doc(db, "exclusoes", `${o.col}_${o.id}`), {
+      col: o.col,
+      docId: o.id,
+      rotulo: o.rotulo || "",
+      resumo: o.resumo || "",
+      status: "pendente",
+      ...pedido
+    });
+    U.toast("Pedido de exclusão enviado ao Adriano");
     return true;
+  } catch (e) {
+    // sem isto, a recusa do banco (ou a falta de internet) não mostrava nada na tela
+    C.handleErr(e);
+    return false;
   }
-  const pedido = { por: C.me || "", porEmail: C.email || "", em: agora };
-  await FS.updateDoc(ref, { excluido: pedido });
-  await FS.setDoc(FS.doc(db, "exclusoes", `${o.col}_${o.id}`), {
-    col: o.col,
-    docId: o.id,
-    rotulo: o.rotulo || "",
-    resumo: o.resumo || "",
-    status: "pendente",
-    ...pedido
-  });
-  U.toast("Pedido de exclusão enviado ao Adriano");
-  return true;
+}
+// exclusão de vários de uma vez (lote ou colégio inteiro): um registro só, com quem apagou, quando e os IDs
+export function registrarLote(C, col, itens, rotulo) {
+  if (!itens.length) return Promise.resolve();
+  const agora = new Date().toISOString();
+  const quais = itens.map(x => x.codigo || x.id).join(", ");
+  return registrar(C, { col, id: "lote_" + agora.replace(/\D/g, ""), rotulo, resumo: quais.slice(0, 20000) }, "excluido", agora);
 }
 async function registrar(C, o, status, agora) {
   try {

@@ -334,6 +334,26 @@ export function textoPagarInter(c, o = {}) {
 // pg = { forma: "Pix" | "Boleto", valor (reais), ref (txid ou seuNumero), data (AAAA-MM-DD) }
 // Devolve o que gravar no documento, ou null se já estava pago (o robô pode ver o mesmo pagamento duas vezes).
 const COMPROU = ["PAGO", "ENTREGUE"];
+// (24/12/2026) chegou OUTRO pagamento de algo que já estava pago (a família pode ter pago duas vezes)? O mesmo pagamento
+// visto de novo (o app e o robô leem a mesma lista) não conta.
+export function pagoDeNovo(col, it, ref) {
+  const r = String(ref || "");
+  if (!r) return false;
+  if (["repasse", "paspatur", "formaturaAlunos"].includes(col))
+    return COMPROU.includes(it.etapa) && (it.pagoPeloSite || {}).transacao !== r && !String(it.comprovante || "").includes(r.slice(0, 40));
+  if (col === "leads") return !!it.sinalPago && it.sinalPago.transacao !== r;
+  if (col === "becas") return Number(it.pago) > 0 && Number(it.pago) >= Number(it.valor) && it.refPag !== r;
+  if (col === "formandos") return quitado(it) && !pagamentosDe(it).some(x => x.transacao === r);
+  return false;
+}
+// o dia de Brasília de uma hora do banco (o Pix vem na hora de Londres: às 21h daqui já é o dia seguinte lá)
+export function diaDoPagamento(quando, hoje) {
+  const s = String(quando || "");
+  if (!s) return hoje;
+  const d = new Date(s);
+  if (!s.includes("T") || isNaN(d)) return s.slice(0, 10);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(d);
+}
 export function patchPagoInter(col, it, pg) {
   const conf = { conferido: true, conferidoPor: "Banco Inter (automático)", conferidoEm: pg.data };
   if (["repasse", "paspatur", "formaturaAlunos"].includes(col)) {
@@ -363,9 +383,9 @@ export function patchPagoInter(col, it, pg) {
   if (col === "becas") {
     const valor = Number(it.valor) || 0,
       pago = Number(it.pago) || 0;
-    if (valor && pago >= valor) return null;
+    if ((valor && pago >= valor) || (pg.ref && it.refPag === pg.ref)) return null; // já pago, ou este mesmo pagamento de novo
     const novo = Math.round((pago + Number(pg.valor)) * 100) / 100;
-    return { pago: valor ? Math.min(valor, novo) : novo, formaPag: pg.forma, "cobInter.situacao": "PAGO" };
+    return { pago: valor ? Math.min(valor, novo) : novo, formaPag: pg.forma, refPag: pg.ref || "", "cobInter.situacao": "PAGO" };
   }
   return null;
 }

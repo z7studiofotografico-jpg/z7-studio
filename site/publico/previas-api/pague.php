@@ -62,6 +62,7 @@ $nome = mb_substr(preg_replace('/[^\p{L} ]/u', '', (string) ($_GET['n'] ?? '')),
 $h = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES);
 $brl = $valor ? 'R$ ' . number_format($valor / 100, 2, ',', '.') : '';
 $vencBr = $venc ? implode('/', array_reverse(explode('-', $venc))) : '';
+$hoje = (new DateTime('now', new DateTimeZone('America/Sao_Paulo')))->format('Y-m-d');
 $linhaFmt = $linha ? preg_replace('/^(\d{5})(\d{5})(\d{5})(\d{6})(\d{5})(\d{6})(\d)(\d{14})$/', '$1.$2 $3.$4 $5.$6 $7 $8', $linha) : '';
 header('Cache-Control: no-store');
 header('X-Robots-Tag: noindex');
@@ -97,7 +98,7 @@ header('X-Robots-Tag: noindex');
   <p class="cinza"><?= $nome ? 'Olá, ' . $h($nome) . '! ' : '' ?><?= $tipo === 'pix' ? 'Pagamento por Pix' : 'Boleto' ?></p>
   <?php if ($brl): ?><p class="valor"><?= $brl ?></p><?php endif; ?>
   <?php if ($tipo === 'boleto' && $vencBr): ?><p class="cinza">Vence em <?= $vencBr ?></p><?php endif; ?>
-  <?php if ($tipo === 'pix'): ?><p class="cinza">Este Pix vale por 24 horas.</p><?php endif; ?>
+  <?php if ($tipo === 'pix'): ?><p class="cinza"><?= $venc > $hoje ? 'Este Pix vale até o dia ' . $vencBr . '.' : 'Este Pix vale por até 24 horas.' ?></p><?php endif; ?>
   <?php if ($ref): ?><div class="ref"><small>📌 Este pagamento é referente a</small><b><?= $h($ref) ?></b></div><?php endif; ?>
 </div>
 

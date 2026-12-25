@@ -31,7 +31,6 @@ import {
   semTamanho,
   ligarTamanhoUnico
 } from "./becas-estoque.js";
-import { reservar, baixar, estornar } from "./estoque.js";
 import { ESTUDIO, ENDERECO } from "./mensagens.js";
 import { botaoRelatorio } from "./relatorio.js";
 import { relatorioAluguel, atrasadoAluguel } from "./aluguel-relatorio.js";
@@ -442,7 +441,8 @@ function card(a) {
   const at = atrasadoAluguel(a, hoje);
   const st = a.status || "Cadastrado";
   const e = el("article", "card " + (at ? "late" : st === "Devolvida" ? "won" : st === "Pronto para retirada" ? "today" : ""));
-  const fx = faixaExclusao(C, "alugueis", a);
+  const apagar = () => import("./aluguel-lote.js").then(m => m.apagarAluguel(C, a));
+  const fx = faixaExclusao(C, "alugueis", a, apagar);
   if (fx) e.append(fx);
   const top = el("div", "card-top");
   const bx = el("button", "btn-excluir", "🗑️");
@@ -450,10 +450,16 @@ function card(a) {
   bx.title = "Excluir aluno";
   bx.setAttribute("aria-label", "Excluir aluno");
   bx.onclick = () =>
-    excluir(C, { col: "alugueis", id: a.id, rotulo: `Aluguel de ${title(a.nome)} (${title(a.instNome || "")} ${a.ano || ""})` }).then(
+    excluir(C, {
+      col: "alugueis",
+      id: a.id,
+      apagar,
+      rotulo: `Aluguel de ${title(a.nome)} (${title(a.instNome || "")} ${a.ano || ""})`
+    }).then(
       ok => ok && espelhar(C, "aluno", a.id, null) // não conta mais no estoque
     );
-  top.append(el("h3", "name", title(a.nome || "")), el("span", "stage", at ? "ATRASADO NA DEVOLUÇÃO" : st.toUpperCase()), bx);
+  top.append(el("h3", "name", title(a.nome || "")), el("span", "stage", at ? "ATRASADO NA DEVOLUÇÃO" : st.toUpperCase()));
+  if (equipePode(C, a.status)) top.append(bx); // depois da reserva, a equipe não mexe (nem pede para excluir)
   avisoPrecoAluguel(C, a).then(av => av && e.insertBefore(av, e.firstChild));
   e.append(top);
   const meta = el("div", "meta");
@@ -526,7 +532,8 @@ function card(a) {
     if (prox && equipePode(C, a.status, prox)) base.append(U.mkBtn("Avançar: " + nomeEtapa(a, prox), "btn-ok", () => mudarStatus(a, prox)));
     if (ant && equipePode(C, a.status, ant)) base.append(U.mkBtn("Voltar: " + nomeEtapa(a, ant), "", () => mudarStatus(a, ant)));
   }
-  if (iStatus(a) < STATUS_ALUGUEL.indexOf("Retirou a beca") && equipePode(C, a.status)) {
+  // só o admin: muda o valor do contrato (as regras do banco recusam para a equipe)
+  if (C.isAdmin && iStatus(a) < STATUS_ALUGUEL.indexOf("Retirou a beca")) {
     if (!a.naoParticipa) base.append(U.mkBtn("🚫 Não vai participar", "btn-sm", () => marcar("nao")));
     if (!a.soPaspatur || a.naoParticipa) base.append(U.mkBtn("📒 Só o Paspatur", "btn-sm", () => marcar("paspatur")));
     if (a.naoParticipa || a.soPaspatur) base.append(U.mkBtn("↩️ Vai participar (aluga a beca)", "btn-sm", () => marcar("vai")));
@@ -548,7 +555,6 @@ async function salvar(a, patch, msg) {
     return false;
   }
 }
-const itensProd = a => (a.produtos || []).filter(p => p.estado === "reservado").map(p => ({ produto: p.produto, qtd: p.qtd }));
 
 // Mudar o status (com a pergunta "Mudar de X para Y?") e o que isso faz no estoque
 // lote = true (o colégio inteiro de uma vez): não pergunta nada; devolve "ok" ou o motivo de ter pulado o aluno
@@ -601,28 +607,8 @@ export async function mudarStatus(a, para, lote = false) {
     historico: [...(a.historico || []), { de, para, em: new Date().toISOString(), por: C.me || "" }].slice(-30)
   };
   try {
-    if (para === "Retirou a beca") {
-      const it = itensProd(a);
-      if (it.length) await baixar(C, it, { ref: "alugueis/" + a.id, modulo: "aluguel" });
-      patch.produtos = (a.produtos || []).map(p => (p.estado === "reservado" ? Object.assign({}, p, { estado: "baixado" }) : p));
-      patch.retiradoEm = U.todayStr();
-    }
-    if (voltaBaixa) {
-      const it = (a.produtos || []).filter(p => p.estado === "baixado").map(p => ({ produto: p.produto, qtd: p.qtd }));
-      await estornar(C, it, { ref: "alugueis/" + a.id, modulo: "aluguel", motivo });
-      // volta a ficar reservado (a venda continua)
-      await reservar(C, it, { ref: "alugueis/" + a.id, modulo: "aluguel" }).catch(() => {});
-      patch.produtos = (a.produtos || []).map(p => (p.estado === "baixado" ? Object.assign({}, p, { estado: "reservado" }) : p));
-    }
-    if (para === "Devolvida") patch.devolvidoEm = U.todayStr();
-    // a transação confere que ninguém mudou o status ao mesmo tempo (beca devolvida duas vezes não conta duas vezes)
-    const ref = FS.doc(db, "alugueis", a.id);
-    await FS.runTransaction(db, async tx => {
-      const s = await tx.get(ref);
-      if (!s.exists() || (s.data().status || "Cadastrado") !== de)
-        throw Object.assign(new Error("O status deste aluno acabou de mudar. Confira e tente de novo."), { code: "mudou" });
-      tx.update(ref, Object.assign({ atualizadoEm: new Date().toISOString() }, patch));
-    });
+    const { gravarStatus } = await import("./aluguel-lote.js");
+    await gravarStatus(C, a, { de, para, patch, voltaBaixa, motivo });
     espelhar(C, "aluno", a.id, Object.assign({}, a, patch, { status: para }));
     // no lote o aluno da lista já fica com o novo status (o próximo confere o estoque contando com ele)
     if (lote) {

@@ -7,7 +7,7 @@
 //   • Ensaio do estúdio: o valor do ensaio feito
 // A forma é agrupada em Boleto / Pix / Cartão / Dinheiro / Outro (Link e Recorrente contam como Cartão).
 // Não mexe no cálculo do Dashboard: lê as fontes e monta a lista na hora, só para o admin.
-import { numeroDa, centavos, pagamentosDe, formaDe, esperadas, pagasDe, nParcelas, ativo, quitado } from "./regras.js";
+import { numeroDa, centavos, pagamentosDe, formaDe, esperadas, pagasDe, nParcelas, ativo, quitado, ENSAIO } from "./regras.js";
 import { formaForm } from "./calc.js";
 import { ondeEsta } from "./contrato-colegio-regras.js";
 
@@ -98,7 +98,7 @@ export function coletarRecebimentos(fontes, hoje) {
   });
 
   ens.forEach(e => {
-    if (e.kind === "pessoal" || e.leadId || e.status === "FALTOU") return;
+    if (e.kind === "pessoal" || e.leadId || e.status === ENSAIO.FALTOU) return;
     add(e.data, e.valor, e.formaPag, "Ensaio", e.cliente || e.nome, "", { como: "Recebido no ensaio" });
   });
 

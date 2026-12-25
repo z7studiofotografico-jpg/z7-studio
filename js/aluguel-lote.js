@@ -6,6 +6,7 @@ import * as U from "./util.js";
 import { confirmar } from "./confirmar.js";
 import { USO, idUso } from "./becas-uso.js";
 import { STATUS_ALUGUEL, proximoStatus, anteriorStatus, faltaNoDia } from "./aluguel-alunos.js";
+import { desfazerReserva, reservar, baixar, estornar } from "./estoque.js";
 import { precoAluno } from "./contrato-colegio-regras.js";
 
 // as etapas que têm alunos no colégio: [de, para, alunos]
@@ -45,7 +46,8 @@ export function avancarColegio(C, alunos, mudarStatus, voltar = false, abrirEsto
     const msg = el("div");
     // 17/11/2026: Cadastrado → Só o Paspatur (o colégio inteiro, ou quem ainda está em Cadastrado); avançando de
     // novo, eles vão para a produção
-    const paraPas = voltar ? [] : alunos.filter(a => !a.naoParticipa && !a.soPaspatur && (a.status || "Cadastrado") === "Cadastrado");
+    const paraPas =
+      voltar || !C.isAdmin ? [] : alunos.filter(a => !a.naoParticipa && !a.soPaspatur && (a.status || "Cadastrado") === "Cadastrado");
     if (paraPas.length) {
       const b = U.mkBtn(`Cadastrado (${paraPas.length}) → Só o Paspatur`, "btn-amarelo", async () => {
         const ok = await confirmar(
@@ -199,7 +201,11 @@ export async function participacao(C, a, modo, salvar) {
   const [titulo, texto] = MODOS[modo];
   if (!(await confirmar(titulo, `${comId(a)} ${texto}`, { sim: "Sim", nao: "Não" }))) return;
   const nome = { nao: "Não vai participar", paspatur: "Só o Paspatur", vai: "Vai participar" }[modo];
-  return salvar(a, await patchParticipacao(C, a, modo), "Marcado: " + nome);
+  try {
+    return await salvar(a, await patchParticipacao(C, a, modo), "Marcado: " + nome);
+  } catch (e) {
+    C.handleErr(e);
+  }
 }
 // o contrato do colégio (guardado enquanto o app está aberto: o lote não lê de novo para cada aluno)
 const precosContrato = new Map();
@@ -210,7 +216,11 @@ async function precosDe(C, a) {
       k,
       C.FS.getDoc(C.FS.doc(C.db, "contratosColegio", k))
         .then(c => (c.exists() && c.data()) || {})
-        .catch(() => ({}))
+        .catch(e => {
+          // sem o contrato não dá para saber o preço: não grava R$ 0,00 no lugar, e lê de novo na próxima vez
+          precosContrato.delete(k);
+          throw e;
+        })
     );
   return precosContrato.get(k);
 }
@@ -230,10 +240,63 @@ export async function patchParticipacao(C, a, modo) {
   patch.historico = [...(a.historico || []), { de, para: nome, em: new Date().toISOString(), por: C.me || "" }].slice(-30);
   return patch;
 }
-// apaga um aluno do aluguel e a cópia dele no uso do estoque (🗑️ Excluir alunos em lote)
-export async function apagarAluguel({ FS, db }, a) {
+// apaga um aluno do aluguel, a cópia dele no uso do estoque e devolve os produtos que estavam reservados para ele
+export async function apagarAluguel(C, a) {
+  const { FS, db } = C;
   const b = FS.writeBatch(db);
   b.delete(FS.doc(db, "alugueis", a.id));
   b.delete(FS.doc(db, USO, idUso("aluno", a.id)));
   await b.commit();
+  await soltarProdutos(C, a);
+}
+export async function soltarProdutos(C, a) {
+  const it = dosProdutos(a, "reservado");
+  if (!it.length) return;
+  await desfazerReserva(C, it, { ref: "alugueis/" + a.id, modulo: "aluguel", motivo: "aluno excluído" }).catch(e =>
+    console.warn("[Z7] produtos reservados do aluno excluído", e)
+  );
+}
+
+const dosProdutos = (a, estado) => (a.produtos || []).filter(p => p.estado === estado).map(p => ({ produto: p.produto, qtd: p.qtd }));
+// grava a mudança de status e o que ela faz no estoque de produtos (completa o patch)
+export async function gravarStatus(C, a, { de, para, patch, voltaBaixa, motivo }) {
+  const { FS, db } = C;
+  // (24/12/2026) primeiro o status, numa transação (dois aparelhos ao mesmo tempo: só um consegue), e só depois o
+  // estoque. Antes era o contrário, e os dois davam baixa nos mesmos produtos.
+  let mexer = null;
+  const doAluguel = { ref: "alugueis/" + a.id, modulo: "aluguel" };
+  if (para === "Retirou a beca") {
+    const it = dosProdutos(a, "reservado");
+    if (it.length) mexer = () => baixar(C, it, doAluguel);
+    patch.produtos = (a.produtos || []).map(p => (p.estado === "reservado" ? Object.assign({}, p, { estado: "baixado" }) : p));
+    patch.retiradoEm = U.todayStr();
+  }
+  if (voltaBaixa) {
+    const it = dosProdutos(a, "baixado");
+    mexer = async () => {
+      await estornar(C, it, Object.assign({ motivo }, doAluguel));
+      // volta a ficar reservado (a venda continua)
+      await reservar(C, it, doAluguel).catch(e => console.warn("[Z7] reserva depois do estorno", e));
+    };
+    patch.produtos = (a.produtos || []).map(p => (p.estado === "baixado" ? Object.assign({}, p, { estado: "reservado" }) : p));
+  }
+  if (para === "Devolvida") patch.devolvidoEm = U.todayStr();
+  // a transação confere que ninguém mudou o status ao mesmo tempo (beca devolvida duas vezes não conta duas vezes)
+  const ref = FS.doc(db, "alugueis", a.id);
+  const trocar = (esperado, novo) =>
+    FS.runTransaction(db, async tx => {
+      const s = await tx.get(ref);
+      if (!s.exists() || (s.data().status || "Cadastrado") !== esperado)
+        throw Object.assign(new Error("O status deste aluno acabou de mudar. Confira e tente de novo."), { code: "mudou" });
+      tx.update(ref, Object.assign({ atualizadoEm: new Date().toISOString() }, novo));
+    });
+  await trocar(de, patch);
+  if (mexer)
+    try {
+      await mexer();
+    } catch (e) {
+      // o estoque recusou (ex.: não tem o produto): o aluno volta para onde estava
+      await trocar(para, { status: de, produtos: a.produtos || [], historico: a.historico || [], retiradoEm: a.retiradoEm || "" });
+      throw e;
+    }
 }

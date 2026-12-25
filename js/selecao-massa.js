@@ -3,7 +3,7 @@
 // produto no estoque é protegido: fica de fora da exclusão (use o ✏️ Editar para mudar, ou apague um por um).
 import { el, title } from "./ui.js";
 import * as U from "./util.js";
-import { confirmar } from "./confirmar.js";
+import { confirmar, registrarLote } from "./confirmar.js";
 
 // Desenha a barra da seleção dentro de `box`. Devolve atualizar() para refazer só a contagem ao marcar/desmarcar.
 // o = { sel:Set, idsVisiveis:[id], onExcluir(), onMarcarTodos(todos), onSair() }
@@ -58,6 +58,7 @@ export async function excluirEmMassa(C, col, itens, o = {}) {
   );
   if (!ok) return false;
   const { FS, db } = C;
+  const registrar = quais => registrarLote(C, col, quais, `${quais.length} aluno${quais.length === 1 ? "" : "s"} excluídos em lote`);
   // (22/12/2026) PR e Formatura: apaga como o 🗑️ do cartão, com as fotos da prévia, o link e os telefones do índice
   if (o.apagar) {
     let n = 0;
@@ -69,6 +70,7 @@ export async function excluirEmMassa(C, col, itens, o = {}) {
       }
     } catch (e) {
       console.warn("[Z7] exclusão em lote", e);
+      await registrar(vai.slice(0, n));
       U.toast(`Parou em ${n} de ${vai.length}. Confira a internet e exclua os que faltam.`);
       return n > 0;
     }
@@ -78,6 +80,7 @@ export async function excluirEmMassa(C, col, itens, o = {}) {
       vai.slice(i, i + 400).forEach(x => b.delete(FS.doc(db, col, x.id)));
       await b.commit();
     }
+  await registrar(vai);
   U.toast(
     `${vai.length} excluído${vai.length === 1 ? "" : "s"}` +
       (presos.length ? ` · ${presos.length} protegido${presos.length === 1 ? "" : "s"} ficaram` : "")

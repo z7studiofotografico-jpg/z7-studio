@@ -5,7 +5,7 @@
 import * as U from "./util.js";
 import { API_SITE } from "./site-previas.js";
 import { pagamentosDe, pagasDe, quitado, valorParcela } from "./regras.js";
-import { patchPagoInter, parcelasDoCartao, registrarParcelas, numerosRef } from "./inter-regras.js";
+import { patchPagoInter, pagoDeNovo, parcelasDoCartao, registrarParcelas, numerosRef } from "./inter-regras.js";
 
 const LISTAS = ["repasse", "paspatur"];
 const COMPROU = ["PAGO", "ENTREGUE"];
@@ -121,6 +121,7 @@ export function atividadeDoPagamento(it, col, p, hoje) {
     em: new Date().toISOString()
   };
 }
+const repetidos = new Set(); // os avisados nesta sessão
 export async function registrarPagamentos(C) {
   if (!C.isAdmin) return 0;
   const { pagamentos = [] } = await chamar(C, "/pagamentos.php");
@@ -131,6 +132,13 @@ export async function registrarPagamentos(C) {
       if (!a) {
         console.warn("[Z7] pagamento do site sem aluno com o link", p.codigo);
         continue; // fica na lista do site até o link aparecer em um aluno
+      }
+      // já estava pago por outro pagamento: fica na lista para o robô avisar os donos no celular (uma vez só)
+      if (pagoDeNovo(a.col, a.it, p.transaction_nsu)) {
+        if (!repetidos.has(p.transaction_nsu))
+          U.toast(`⚠️ ${U.first(a.it.nome || a.it.cliente || "")} já estava pago e chegou outro pagamento: confira se pagou duas vezes`);
+        repetidos.add(p.transaction_nsu);
+        continue;
       }
       if (a.col === "becas") {
         const patch = patchBecasSite(a.it, p);
