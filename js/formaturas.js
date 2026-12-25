@@ -150,10 +150,9 @@ export function show() {
   if (!C.pode("formaturas")) return corpo.append(el("div", "empty", "Sem acesso à Formatura."));
   import("./repasse.js")
     .then(m => {
-      if (!corpo.isConnected) return; // trocou de aba antes de carregar: esta tela já saiu
       prMod = m;
       m.init(C);
-      m.mostrarEm(corpo, parte);
+      if (corpo.isConnected) m.mostrarEm(corpo, parte); // senão, trocou de aba antes de carregar
     })
     .catch(e => C.handleErr(e));
 }
