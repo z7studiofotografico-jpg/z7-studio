@@ -3597,7 +3597,7 @@ await cenario("Prévias do colégio inteiro direto no site (janela do colégio)"
     await pg
       .locator(".sheet:visible")
       .last()
-      .getByLabel(/A 1ª foto de cada aluno é a ficha/)
+      .getByLabel(/A foto da ficha nunca vai para a prévia/)
       .isDisabled(),
     "a ficha sempre sai da prévia (opção travada)"
   );
@@ -8421,6 +8421,132 @@ await cenario("Menos leituras do banco: a mesma lista não é lida de novo em ca
   if (process.env.FOTO) await pg.screenshot({ path: process.env.FOTO });
   await store();
   ok(!erros.length, "sem erros no console: " + erros.join(" | "));
+});
+
+await cenario("🎓 Colégio novo de Formatura sem ajuda: da pasta EDITADA até a prévia e o evento (25/12/2026)", async () => {
+  const Y = new Date().getFullYear();
+  const d = migrar(base);
+  Object.keys(d).forEach(k => k.startsWith("fichas/") && delete d[k]);
+  const { pg, erros, store, ctx } = await abrir(ADRIANO, d, { agora: Y + "-12-26T12:00:00-03:00" });
+  await pg.evaluate(y => window.__store.set("config/formatura_meta", { escolas: { "COLEGIO BETA": 3 }, escolasAno: { ["COLEGIO BETA|" + y]: 3 } }), Y + 1);
+  const envios = [];
+  await ctx.route(/z7studio\.com\.br\/previas-api\//, async rt => {
+    const q = rt.request();
+    const h = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+    if (/enviar\.php/.test(q.url()) && q.method() === "POST") {
+      const corpo = q.postDataBuffer().toString("latin1");
+      const campo = k => (corpo.match(new RegExp('name="' + k + '"\\r\\n\\r\\n([^\\r]*)')) || [])[1] || "";
+      envios.push(campo("chave") + ":" + campo("tipo"));
+      return rt.fulfill({ contentType: "application/json", headers: h, body: JSON.stringify({ url: "https://z7studio.com.br/x.jpg" }) });
+    }
+    return rt.fulfill({ contentType: "application/json", headers: h, body: JSON.stringify({ alunos: {} }) });
+  });
+  // pastas de verdade do navegador: as originais soltas e a EDITADA do Lightroom, com 7 fotos (a 1ª solta na frente)
+  await pg.evaluate(async () => {
+    const foto = async (ficha, cor) => {
+      const c = document.createElement("canvas");
+      c.width = 400;
+      c.height = 600;
+      const x = c.getContext("2d");
+      x.fillStyle = cor;
+      x.fillRect(0, 0, 400, 600);
+      if (ficha) {
+        x.fillStyle = "#fbfbfb";
+        x.fillRect(110, 300, 180, 240);
+        x.fillStyle = "#333";
+        for (let y = 320; y < 520; y += 18) x.fillRect(125, y, 150, 3);
+      }
+      return new Promise(ok => c.toBlob(ok, "image/jpeg", 0.9));
+    };
+    const por = async (dir, nome, blob) => {
+      const w = await (await dir.getFileHandle(nome, { create: true })).createWritable();
+      await w.write(blob);
+      await w.close();
+    };
+    const opfs = await navigator.storage.getDirectory();
+    const raiz = await opfs.getDirectoryHandle("JPG ESCOLA", { create: true });
+    const ed = await raiz.getDirectoryHandle("EDITADA", { create: true });
+    // o aluno 1 segura a ficha em duas fotos seguidas
+    const fichas = [0, 1, 1, 0, 0, 1, 0];
+    for (let i = 0; i < 7; i++) {
+      const b = await foto(fichas[i], "hsl(" + i * 50 + " 60% 30%)");
+      await por(raiz, `_MG_000${i}.JPG`, b);
+      await por(ed, `_MG_000${i}.JPG`, b);
+    }
+    window.__raiz = raiz;
+    window.__listar = async (h = raiz) => {
+      const out = [];
+      for await (const [n, x] of h.entries()) x.kind === "file" ? out.push(n) : out.push([n, (await window.__listar(x)).sort()]);
+      return out.sort((a, b) => String(a).localeCompare(String(b)));
+    };
+    window.showDirectoryPicker = async () => raiz;
+  });
+  await ir(pg, "#home");
+  await pg.locator("#tileCadastrar").click();
+  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "📷 Do ensaio até a pasta do aluno" }).click();
+  const ca = pg.locator(".sheet").filter({ hasText: "Quatro passos, na ordem" });
+  await ca.getByRole("button", { name: "Separar", exact: true }).click();
+  const sp = pg.locator(".sheet").filter({ hasText: "O app junta as fotos de cada aluno pelo rosto" });
+  await sp.getByLabel("Colégio").selectOption({ label: "Colegio Alfa" });
+  await sp.locator(".cad-op").nth(1).click(); // Formatura
+  await sp.getByText("como os outros colégios de Formatura desta temporada").waitFor();
+  ok((await sp.getByLabel("Ano").inputValue()) === String(Y + 1), "Formatura em dezembro: o ano já vem o da temporada");
+  await sp.locator(".cad-op").nth(2).click();
+  ok((await sp.getByLabel("Ano").inputValue()) === String(Y), "trocou para PR: volta o ano de agora");
+  await sp.locator(".cad-op").nth(1).click();
+  await sp.getByRole("button", { name: "📁 Escolher a pasta das fotos" }).click();
+  await sp.getByText("Pasta EDITADA · 7 fotos").waitFor();
+  if (process.env.FOTOS) await sp.locator(".panel").screenshot({ path: process.env.FOTOS + "/ano.png" });
+  await sp.locator(".actions").getByRole("button", { name: "Separar" }).click();
+  await pg.getByRole("button", { name: "Separar só pela ficha" }).click();
+  const cf = pg.locator(".sheet").filter({ hasText: "Qual é o nome deste aluno?" });
+  for (const [i, nome] of ["Bia Exemplo Um", "Caio Exemplo Dois"].entries()) {
+    await cf.getByText(`Aluno ${i + 1} de 2`).waitFor({ timeout: 60000 });
+    await cf.getByLabel("Nome do aluno").fill(nome);
+    await cf.getByRole("button", { name: "Confirmar e ir para o próximo" }).click();
+  }
+  const criou = cf.getByText("2 pastas de aluno criadas, com 6 fotos");
+  await criou.waitFor({ timeout: 10000 });
+  const p1 = `${String(Y + 1).slice(2)} -CA- 01 - BIA EXEMPLO UM`;
+  const l = JSON.stringify(await pg.evaluate(() => window.__listar()));
+  ok(l.includes(p1 + " (4).JPG") && l.includes('["EDITADA",["_MG_0000.JPG"]]') && l.includes('"_MG_0006.JPG"'), "pastas criadas com as editadas; originais e a sobra no lugar");
+  await cf.getByRole("button", { name: "Fechar" }).click();
+  // a foto sem dono aparece em Conferir e vai para o aluno
+  await ca.getByRole("button", { name: "Conferir", exact: true }).click();
+  const cp = pg.locator(".sheet").filter({ hasText: "Conferir as pastas dos alunos" }).last();
+  await cp.getByRole("button", { name: "📁 Escolher a pasta do colégio" }).click();
+  await cp.locator("h3", { hasText: "Fotos sem dono" }).waitFor();
+  ok((await cp.locator("figure").count()) === 1, "só a foto que sobrou aparece, sem as originais");
+  if (process.env.FOTOS) await cp.locator(".panel").screenshot({ path: process.env.FOTOS + "/sem-dono.png" });
+  await cp.locator("figure select").selectOption(p1);
+  await pg.getByRole("button", { name: "Confirmar" }).or(pg.getByRole("button", { name: "Sim" })).last().click();
+  await cp.getByText("Tudo certo nas pastas").waitFor();
+  await cp.getByRole("button", { name: "Fechar" }).click();
+  // uma foto do evento na pasta do aluno, e a prévia para o site
+  await pg.evaluate(async p => {
+    const al = await window.__raiz.getDirectoryHandle(p);
+    const ev = await al.getDirectoryHandle("evento", { create: true });
+    const b = await (await window.__raiz.getFileHandle("_MG_0003.JPG")).getFile();
+    const w = await (await ev.getFileHandle(p + " - evento (1).JPG", { create: true })).createWritable();
+    await w.write(b);
+    await w.close();
+  }, p1);
+  await ca.getByRole("button", { name: "Fechar" }).click();
+  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "📤 Enviar prévias em lote" }).click();
+  const ep = pg.locator(".sheet").filter({ hasText: "Escolha o colégio e o ano" }).last();
+  const op = ep.getByLabel("Colégio e ano").locator("option", { hasText: new RegExp(`^${Y + 1} · Colegio Alfa · Formatura`, "i") });
+  await ep.getByLabel("Colégio e ano").selectOption(await op.getAttribute("value"));
+  await ep.getByRole("button", { name: "Continuar" }).click();
+  const pl = pg.locator(".sheet").filter({ hasText: "Prévias para o site" }).last();
+  await pl.getByRole("button", { name: "Escolher a pasta do colégio" }).click();
+  await pl.getByText("2 prévias gravadas no site").waitFor({ timeout: 30000 });
+  const n = (c, t) => envios.filter(x => x === `${String(Y + 1).slice(2)}CA-0${c}:${t}`).length;
+  ok(n(1, "foto") === 4 && n(2, "foto") === 1, "as duas fotos com a ficha ficam fora da prévia, e a do evento entra: " + envios.join());
+  ok(!/sem aluno no app/.test(await pl.textContent()), "EDITADA, soltas e evento não viram aluno sem cadastro");
+  const s = await store();
+  ok(!Object.keys(s).some(k => k.startsWith("fichas/")), "depois da prévia, ninguém volta para a fila de dar nome");
+  ok(Object.keys(s).filter(k => k.startsWith("formaturaAlunos/") && s[k].nome === "BIA EXEMPLO UM").length === 1, "aluno sem repetição");
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 
 await browser.close();

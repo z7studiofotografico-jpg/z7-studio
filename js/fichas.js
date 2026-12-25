@@ -165,6 +165,14 @@ export async function fotoDaFicha(file) {
   c.getContext("2d").drawImage(img, box[0], box[1], box[2], box[3], 0, 0, c.width, c.height);
   return { img: paraTexto(c), achou: !!p };
 }
+// o aluno já está no app: a ficha não precisa ser guardada, só não pode ir para a prévia (tem telefone e endereço).
+// Devolve as fotos com a ficha entre as 3 primeiras; se o app não achar o papel, a 1ª (como sempre foi)
+export async function fotosComFicha(arquivos, ler = fotoDaFicha) {
+  const ordem = ordemFicha(arquivos.map(h => h.name)).slice(0, 3);
+  const com = [];
+  for (const i of ordem) if ((await ler(await arquivos[i].getFile())).achou) com.push(arquivos[i]);
+  return com.length ? com : [arquivos[ordem[0]]];
+}
 // guarda a ficha do aluno: procura o papel nas 3 primeiras fotos (pela ordem dos nomes); devolve o arquivo usado
 export async function guardarFicha(C, { escola, ano, colNome, pasta, arquivos }) {
   const { FS, db } = C;

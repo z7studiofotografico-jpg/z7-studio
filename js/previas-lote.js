@@ -89,6 +89,22 @@ export async function pastasComFotos(dir, caminho = []) {
     });
   return out;
 }
+// no site: as fotos de "aluno/evento" vão junto com as do aluno, e saem as fotos soltas, a EDITADA e a _conferir (puro)
+export function fotosDoEventoJunto(pastas) {
+  const chave = c => c.join("/");
+  const out = pastas
+    .filter(a => a.caminho.length && !/^evento$/i.test(a.nome) && !a.caminho.some(x => /^(_|editada)/i.test(x)))
+    .map(a => ({ ...a }));
+  const porCaminho = new Map(out.map(a => [chave(a.caminho), a]));
+  pastas
+    .filter(a => a.caminho.length > 1 && /^evento$/i.test(a.nome))
+    .forEach(e => {
+      const a = porCaminho.get(chave(e.caminho.slice(0, -1)));
+      if (a) ((a.arquivos = [...a.arquivos, ...e.arquivos]), (a.evento = e.arquivos));
+    });
+  // a pessoa escolheu a pasta de um aluno só (fotos direto nela): continua valendo
+  return out.length ? out : pastas;
+}
 // nome do arquivo de saída: o da pasta do aluno (com a pasta de cima, se dois alunos tiverem o mesmo nome)
 // exato = true (importação livre): o nome fica como está (só sai o que o Windows não aceita em nome de arquivo)
 export function nomesDeSaida(alunos, exato = false) {
@@ -306,7 +322,7 @@ export function abrirPreviasLote(C, o = {}) {
     lFicha.append(
       ficha,
       document.createTextNode(
-        " A 1ª foto de cada aluno é a ficha: sempre sai da prévia (e fica guardada para o passo 2 de “Do ensaio até a pasta do aluno”)"
+        " A foto da ficha nunca vai para a prévia (o app procura o papel nas 3 primeiras fotos; sem achar, tira a 1ª)"
       )
     );
     // só as fichas (sem gerar as prévias de novo): para guardar as fichas de um colégio que já tem as prévias prontas
@@ -497,6 +513,7 @@ export function abrirPreviasLote(C, o = {}) {
         if (!alunos.length) return (info.textContent = "Não achei fotos nessa pasta (nem nas pastas de dentro).");
         const titulo = tituloImp();
         if (livre) alunos = montarImportacao(alunos, { individuais: porFoto.checked, titulo });
+        if (site) alunos = fotosDoEventoJunto(alunos);
         const col = site ? site.col : nomeDoColegio(origem.name);
         let resumoFora = "";
         if (!livre && (soTrabalho.checked || semTel.checked)) {
@@ -600,7 +617,14 @@ export function abrirPreviasLote(C, o = {}) {
         const fazerAluno = async (a, i) => {
           if (pasta.novaVez) pasta.novaVez(nomes[i]);
           // a ficha (o app acha o papel nas primeiras fotos) sai da prévia e vai para o Cadastro automático
-          if (!livre && ficha.checked && !a.fichaOk && a.arquivos.length > 1)
+          // (25/12/2026) no site, a pasta já é de um aluno do app: a ficha só sai da prévia, sem voltar para "dar nome"
+          if (site && !a.fichaOk && a.arquivos.length > 1) {
+            const { fotosComFicha } = await import("./fichas.js");
+            const doEnsaio = a.arquivos.filter(h => !(a.evento || []).includes(h));
+            const tira = doEnsaio.length ? await fotosComFicha(doEnsaio) : [];
+            a.arquivos = a.arquivos.filter(h => !tira.includes(h));
+            a.fichaOk = true;
+          } else if (!livre && ficha.checked && !a.fichaOk && a.arquivos.length > 1)
             try {
               const { guardarFicha } = await import("./fichas.js");
               const usada = await guardarFicha(C, { escola: escolaApp, ano: col.ano, colNome, pasta: a.nome, arquivos: a.arquivos });

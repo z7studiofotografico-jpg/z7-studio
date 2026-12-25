@@ -39,7 +39,7 @@ async function rostoPrincipal(file) {
 async function subpastasDeAlunos(dir) {
   const out = [];
   for await (const [nome, h] of dir.entries())
-    if (h.kind === "directory" && !nome.startsWith("_") && nome !== "evento") out.push({ nome, h });
+    if (h.kind === "directory" && !nome.startsWith("_") && !/^(evento|editada.*|professores)$/i.test(nome)) out.push({ nome, h });
   out.sort((a, b) => a.nome.localeCompare(b.nome, "pt"));
   return out;
 }
@@ -86,6 +86,11 @@ async function gravarCopiadas(dir, set) {
   await w.write([...set].join("\n"));
   await w.close();
 }
+const temArquivo = (dir, nome) =>
+  dir.getFileHandle(nome).then(
+    () => true,
+    () => false
+  );
 async function copiarPara(destinoDir, nomeNovo, file) {
   const nh = await destinoDir.getFileHandle(nomeNovo, { create: true });
   const w = await nh.createWritable();
@@ -319,7 +324,10 @@ export function abrirReconhecimento(C, inst) {
             const ja = await lerCopiadas(conf);
             for (const r of conferir)
               if (!ja.has(chaveCopia(r.file))) {
-                await copiarPara(conf, r.file.name, r.file);
+                // dois fotógrafos podem ter fotos com o mesmo nome: a segunda não apaga a primeira
+                let nome = r.file.name;
+                for (let k = 2; await temArquivo(conf, nome); k++) nome = r.file.name.replace(/(\.[^.]+)$/, ` (${k})$1`);
+                await copiarPara(conf, nome, r.file);
                 ja.add(chaveCopia(r.file));
               }
             await gravarCopiadas(conf, ja);
