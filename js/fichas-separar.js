@@ -66,11 +66,12 @@ export function nomePasta(codigo, nome) {
   if (!c) return curto;
   return `${c.aa != null ? p2(c.aa) + " " : ""}-${c.sigla}- ${p2(c.n)} - ${curto}`;
 }
-// os novos nomes das fotos (na ordem das fotos; a 1ª é a ficha): "<pasta> (1).JPG", "<pasta> (2).JPG"…
-// (a ficha, quando se sabe qual é, vai na frente)
-export function nomesDasFotos(pasta, fotos, ficha = "") {
+// os novos nomes das fotos (na ordem das fotos; as primeiras são as da ficha): "<pasta> (1).JPG", "<pasta> (2).JPG"…
+// (a ficha, quando se sabe qual é, vai na frente; fichas = as outras fotos em que ele segura o papel, logo depois)
+export function nomesDasFotos(pasta, fotos, ficha = "", fichas = []) {
+  const vem = n => (n === ficha ? 2 : fichas.includes(n) ? 1 : 0);
   return [...fotos]
-    .sort((a, b) => (b === ficha) - (a === ficha) || natural(a, b))
+    .sort((a, b) => vem(b) - vem(a) || natural(a, b))
     .map((n, i) => {
       const ext = (String(n).match(/\.[^.]+$/) || [".JPG"])[0];
       return [n, `${pasta} (${i + 1})${ext}`];
@@ -121,7 +122,10 @@ export async function guardarPastaPendente(C, f, aluno) {
     .find(x => x.status === "a criar" && x.origem === (f.origem || ""));
   if (ja && ja.id !== f.id) {
     f.pastaId = ja.id;
-    return FS.updateDoc(FS.doc(db, COLECAO, ja.id), { fotos: [...new Set([...(ja.fotos || []), ...f.fotos])] });
+    return FS.updateDoc(FS.doc(db, COLECAO, ja.id), {
+      fotos: [...new Set([...(ja.fotos || []), ...f.fotos])],
+      fichas: [...new Set([...(ja.fichas || []), ...(f.fichas || [])])]
+    });
   }
   f.pastaId = f.id;
   await FS.setDoc(FS.doc(db, COLECAO, f.id), {
@@ -133,6 +137,7 @@ export async function guardarPastaPendente(C, f, aluno) {
     nome: aluno.nome || "",
     fotos: f.fotos,
     ficha: f.arquivo || "",
+    fichas: f.fichas || [],
     origem: f.origem || "",
     n: f.n || null, // o lugar dele na ordem das fotos (para "é o mesmo do anterior")
     status: "a criar",
@@ -221,7 +226,7 @@ export async function criarPastas(C, depois, aviso, so = () => true) {
       const pasta = nomePasta(x.codigo, x.nome);
       try {
         const destino = await dir.getDirectoryHandle(pasta, { create: true });
-        const nomes = nomesDasFotos(pasta, x.fotos, x.ficha);
+        const nomes = nomesDasFotos(pasta, x.fotos, x.ficha, x.fichas);
         let livre = nomes.length;
         for (const par of nomes) {
           const [antigo, novo] = par;

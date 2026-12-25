@@ -127,3 +127,31 @@ test("o mesmo aluno em dois grupos vira uma pasta só", async () => {
   assert.equal(banco.size, 1);
   assert.equal(f.pastaId, "f1");
 });
+
+test("25/12/2026: ano da Formatura, todas as fichas na frente e fora da prévia, evento junto do aluno", async () => {
+  const { anoDaFormatura } = await import("../js/separar-alunos.js");
+  const { nomesDasFotos } = await import("../js/fichas-separar.js");
+  const { fotosComFicha } = await import("../js/fichas.js");
+  const { fotosDoEventoJunto } = await import("../js/previas-lote.js");
+  const meta = { escolasAno: { "C.E. A|2027": 62, "C.E. B|2028": 0 } };
+  assert.equal(anoDaFormatura(meta, 2026, 12), 2027);
+  assert.equal(anoDaFormatura(meta, 2026, 5), 2026);
+  assert.equal(anoDaFormatura(meta, 2027, 12), 2027);
+  assert.equal(anoDaFormatura(null, 2026, 12), 2026);
+  assert.deepEqual(
+    nomesDasFotos("P", ["1.JPG", "2.JPG", "3.JPG"], "3.JPG", ["2.JPG", "3.JPG"]).map(x => x[0]),
+    ["3.JPG", "2.JPG", "1.JPG"]
+  );
+  const arq = n => ({ name: n, getFile: async () => n });
+  const l = ["a (1).JPG", "a (2).JPG", "a (3).JPG", "a (4).JPG"].map(arq);
+  assert.deepEqual(await fotosComFicha(l, async f => ({ achou: /\((1|2)\)/.test(f) })), [l[0], l[1]]);
+  assert.deepEqual(await fotosComFicha(l, async () => ({ achou: false })), [l[0]]);
+  const j = fotosDoEventoJunto([
+    { nome: "JPG", caminho: [], arquivos: [1] },
+    { nome: "EDITADA", caminho: ["EDITADA"], arquivos: [2] },
+    { nome: "01 - ANA", caminho: ["01 - ANA"], arquivos: [3] },
+    { nome: "evento", caminho: ["01 - ANA", "evento"], arquivos: [4] }
+  ]);
+  assert.equal(j.length, 1);
+  assert.deepEqual([j[0].arquivos, j[0].evento], [[3, 4], [4]]);
+});

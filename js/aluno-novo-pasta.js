@@ -11,9 +11,10 @@ import { escolhaDoColegio } from "./separar-alunos.js";
 async function colegioDaPasta(C, origem) {
   try {
     const { FS, db } = C;
-    const s = await FS.getDocs(FS.query(FS.collection(db, COLECAO), FS.where("origem", "==", origem), FS.limit(1)));
+    const s = await FS.getDocs(FS.query(FS.collection(db, COLECAO), FS.where("origem", "==", origem), FS.limit(400)));
     const x = s.docs[0] && s.docs[0].data();
-    if (!x) return null;
+    // duas pastas com o mesmo nome ("JPG") em colégios ou anos diferentes: a pessoa escolhe o colégio
+    if (!x || s.docs.some(d => ["escola", "ano", "colNome"].some(k => d.data()[k] !== x[k]))) return null;
     const { lerColegios } = await import("./leitura-unica.js");
     const inst = (await lerColegios(C)).find(i => U.chave(i.nome || "") === U.chave(x.escola));
     return { escola: x.escola, ano: x.ano, colNome: x.colNome, instId: (inst && inst.id) || "" };

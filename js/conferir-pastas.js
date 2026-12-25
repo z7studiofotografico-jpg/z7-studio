@@ -11,7 +11,7 @@ import * as U from "./util.js";
 import { confirmar } from "./confirmar.js";
 import { liberar } from "./fichas-separar.js";
 import { rostosDaFoto, abrirImagem } from "./rostos-motor.js";
-import { centro, parecido } from "./rostos-separar.js";
+import { centro, parecido, maisParecido } from "./rostos-separar.js";
 
 const FOTO = /\.(jpe?g|png|webp)$/i;
 export const LIMIAR = 0.42; // abaixo disso: não parece o aluno
@@ -108,6 +108,7 @@ export function abrirConferirPastas(C) {
       acoes.append(bPasta, bRostos);
       p.append(acoes, diz, resumo, soProblemas, lista, U.mkBtn("Fechar", "", close));
       soProblemas.hidden = true;
+      const SOBRA = "📷 Fotos sem dono";
       const E = { dir: null, alunos: [], rep: new Map(), estranhas: new Map(), ok: new Set(), rostosFeitos: false };
 
       async function escolher() {
@@ -124,8 +125,10 @@ export function abrirConferirPastas(C) {
         E.estranhas = new Map();
         E.rostosFeitos = false;
         const subs = [];
+        let editada = null;
         for await (const [nome, h] of dir.entries())
-          if (h.kind === "directory" && !nome.startsWith("_") && !/^professores$/i.test(nome)) subs.push({ nome, h });
+          if (h.kind === "directory" && !nome.startsWith("_") && !/^(professores|evento)$/i.test(nome))
+            /^editada/i.test(nome) ? (editada = editada || h) : subs.push({ nome, h });
         subs.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
         if (!subs.length)
           return (diz.textContent = "Não achei pastas de alunos aqui. Escolha a pasta do colégio, a que tem uma pasta por aluno.");
@@ -138,6 +141,10 @@ export function abrirConferirPastas(C) {
           E.alunos.push(a);
           acharRepetidas(fotos).forEach(r => E.rep.set(a.nome + "|" + r.nome, r));
         }
+        // o que sobrou depois de separar (na EDITADA ou solto na pasta) aparece aqui para ir para o aluno certo
+        // (com a EDITADA, as fotos soltas são as originais da câmera: ficam de fora)
+        const sobra = await fotosDoAluno(editada || dir);
+        if (sobra.length) E.alunos.unshift({ nome: SOBRA, h: editada || dir, fotos: sobra, sobra: true });
         diz.textContent = "";
         bRostos.hidden = false;
         soProblemas.hidden = false;
@@ -163,7 +170,7 @@ export function abrirConferirPastas(C) {
             // a foto do evento (com outros alunos) não entra na média do aluno
             if (f.emb && !f.nome.startsWith("evento/")) embs.push(f.emb);
           }
-          a.centro = rostoDoAluno(embs);
+          a.centro = a.sobra ? null : rostoDoAluno(embs);
         }
         compararRostos();
         E.rostosFeitos = true;
@@ -175,11 +182,29 @@ export function abrirConferirPastas(C) {
       function compararRostos() {
         E.estranhas = new Map(
           acharEstranhas(
-            E.alunos.map(a => ({ nome: a.nome, centro: a.centro, fotos: a.fotos.filter(f => !f.nome.startsWith("evento/")) }))
+            E.alunos
+              .filter(a => !a.sobra)
+              .map(a => ({ nome: a.nome, centro: a.centro, fotos: a.fotos.filter(f => !f.nome.startsWith("evento/")) }))
           ).map(x => [x.aluno + "|" + x.foto, x])
         );
+        const com = E.alunos.filter(a => a.centro);
+        E.alunos
+          .filter(a => a.sobra)
+          .forEach(a =>
+            a.fotos.forEach(f => {
+              const m = f.emb
+                ? maisParecido(
+                    f.emb,
+                    com.map(b => b.centro)
+                  )
+                : { qual: -1 };
+              if (m.qual >= 0 && m.nota >= LIMIAR)
+                E.estranhas.set(a.nome + "|" + f.nome, { aluno: a.nome, foto: f.nome, nota: 0, pareceCom: com[m.qual].nome });
+            })
+          );
       }
       function problemas(a) {
+        if (a.sobra) return a.fotos.filter(f => !E.ok.has(a.nome + "|" + f.nome));
         return a.fotos.filter(
           f => !E.ok.has(a.nome + "|" + f.nome) && (E.rep.has(a.nome + "|" + f.nome) || E.estranhas.has(a.nome + "|" + f.nome))
         );
@@ -191,7 +216,7 @@ export function abrirConferirPastas(C) {
           nEst = [...E.estranhas.keys()].filter(k => !E.ok.has(k)).length;
         const k = el("div", "stats central-kpis");
         [
-          ["Alunos", E.alunos.length],
+          ["Alunos", E.alunos.filter(a => !a.sobra).length],
           ["Fotos", E.alunos.reduce((t, a) => t + a.fotos.length, 0)],
           ["Repetidas", nRep],
           ["Não parecem o aluno", E.rostosFeitos ? nEst : "—"]
@@ -266,9 +291,9 @@ export function abrirConferirPastas(C) {
             )
           );
         // (vendo todas as fotos, qualquer uma pode mudar de aluno)
-        if (rep || est || !cx.checked) {
+        if (rep || est || a.sobra || !cx.checked) {
           const bts = el("div", "cp-bts");
-          if (rep || est)
+          if (rep || est || a.sobra)
             bts.append(
               U.mkBtn("✅ Certo", "btn-sm", () => {
                 E.ok.add(k);
@@ -278,7 +303,7 @@ export function abrirConferirPastas(C) {
           const destino = el("select");
           destino.setAttribute("aria-label", "Mover para");
           destino.append(new Option("➡ Mover para…", ""), new Option("➕ Aluno novo…", "_novo"), new Option("📂 _conferir", "_conferir"));
-          E.alunos.filter(b => b !== a).forEach(b => destino.append(new Option(b.nome, b.nome)));
+          E.alunos.filter(b => b !== a && !b.sobra).forEach(b => destino.append(new Option(b.nome, b.nome)));
           if (est && est.pareceCom) {
             destino.value = est.pareceCom;
             bts.append(U.mkBtn("➡ Mover para este aluno", "btn-sm", () => void levar(est.pareceCom)));

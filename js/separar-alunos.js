@@ -174,6 +174,14 @@ const DESTINOS = [
   ["repasse", "🖼️ PR", "Paspatur, Kit PR e Kit Completo (a família escolhe)"]
 ];
 
+// o ano que a Formatura usa agora: de outubro em diante, o ano que vem, se já houver colégio cadastrado nele (puro)
+export function anoDaFormatura(meta, ano, mes = new Date().getMonth() + 1) {
+  const anos = Object.keys((meta && meta.escolasAno) || {})
+    .filter(k => Number(meta.escolasAno[k]) > 0)
+    .map(k => Number(k.slice(k.lastIndexOf("|") + 1)));
+  return mes >= 10 && anos.includes(ano + 1) ? ano + 1 : ano;
+}
+
 // os campos "de que colégio, de que ano e para onde vão" → { box, ler() } (ler avisa o que falta e devolve null)
 export async function escolhaDoColegio(C) {
   let insts = (await lerColegios(C)).slice();
@@ -196,6 +204,30 @@ export async function escolhaDoColegio(C) {
   ano.value = String(new Date().getFullYear());
   const r = el("div", "row2");
   r.append(field("Colégio", sInst), field("Ano", ano));
+  // Formatura no fim do ano: a turma entra no ano que vem, como os outros colégios desta temporada (25/12/2026)
+  const dicaAno = el("p", "notice");
+  dicaAno.hidden = true;
+  let anoMexido = false;
+  let metaForm = null;
+  const sugerirAno = async () => {
+    if (anoMexido) return;
+    const Y = new Date().getFullYear();
+    if (destino === "formaturaAlunos" && !metaForm) {
+      const s = await C.FS.getDoc(C.FS.doc(C.db, "config", "formatura_meta")).catch(() => null);
+      metaForm = (s && s.exists() && s.data()) || {};
+      if (anoMexido) return;
+    }
+    const novo = destino === "formaturaAlunos" ? anoDaFormatura(metaForm, Y) : Y;
+    dicaAno.hidden = novo === Y;
+    dicaAno.textContent = `O ano ficou em ${novo}, como os outros colégios de Formatura desta temporada. Se este for de ${Y}, troque aqui em cima.`;
+    if (String(novo) === ano.value) return;
+    ano.value = String(novo);
+    sugerir();
+  };
+  ano.addEventListener("input", () => {
+    anoMexido = true;
+    dicaAno.hidden = true;
+  });
   let destino = "";
   const dest = el("div", "cad-ops");
   const bts = DESTINOS.map(([k, t, sub]) => {
@@ -207,6 +239,7 @@ export async function escolhaDoColegio(C) {
     b.onclick = () => {
       destino = k;
       bts.forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+      void sugerirAno();
     };
     dest.append(b);
     return b;
@@ -229,7 +262,7 @@ export async function escolhaDoColegio(C) {
   const fDest = el("div", "field");
   fDest.append(el("label", null, "Para onde vão esses alunos?"), dest, dica);
   const box = el("div");
-  box.append(r, fDest);
+  box.append(r, dicaAno, fDest);
   return {
     box,
     ler: () => {
@@ -306,6 +339,11 @@ export function abrirSepararAlunos(C, aoGuardar) {
         if (rodando) return;
         rodando = true;
         bIr.disabled = bPasta.disabled = true;
+        // colégio grande demora: o computador não dorme no meio, e fechar a aba pede confirmação
+        const acordado = navigator.wakeLock ? await navigator.wakeLock.request("screen").catch(() => null) : null;
+        const segurar = ev => ev.preventDefault();
+        window.addEventListener("beforeunload", segurar);
+        const inicio = Date.now();
         try {
           const comRosto = await motorPronto(t => (prog.textContent = t));
           if (comRosto === null) return;
@@ -313,7 +351,11 @@ export function abrirSepararAlunos(C, aoGuardar) {
           const fotos = [];
           for (const f of arqs) {
             if (parar) return;
-            prog.textContent = `Lendo as fotos: ${fotos.length + 1} de ${arqs.length}`;
+            const k = fotos.length;
+            const min = k > 9 ? Math.ceil((((Date.now() - inicio) / k) * (arqs.length - k)) / 60000) : 0;
+            prog.textContent =
+              `Lendo as fotos: ${k + 1} de ${arqs.length}.` +
+              (min ? ` Falta${min > 1 ? "m" : ""} cerca de ${min} min. Deixe esta janela aberta.` : "");
             fotos.push(await lerFoto(f, comRosto));
           }
           const { grupos, sobras } = juntarAlunos(fotos);
@@ -331,6 +373,8 @@ export function abrirSepararAlunos(C, aoGuardar) {
           prog.textContent = "";
           C.handleErr(e);
         } finally {
+          window.removeEventListener("beforeunload", segurar);
+          if (acordado) acordado.release().catch(() => {});
           rodando = false;
           bIr.disabled = bPasta.disabled = false;
         }
@@ -384,7 +428,7 @@ export function abrirSepararAlunos(C, aoGuardar) {
           };
           // o documento do Firebase cabe até 1 MB
           if (doc.img.length + doc.rosto.length + doc.minis.join("").length > 1000000) doc.minis = [];
-          const id = idFicha(inst.nome, a, pasta + (alu ? " ALU" : ""));
+          const id = idFicha(inst.nome, a, `${pasta}${alu ? " ALU" : ""} ${dir.name}`);
           await FS.setDoc(FS.doc(db, "fichas", id), doc);
           docs.push({ id, ...doc });
         }
