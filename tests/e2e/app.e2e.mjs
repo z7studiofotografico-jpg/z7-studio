@@ -36,7 +36,8 @@ const srv = http
 const URLAPP = `http://localhost:${Number(process.env.PORTA) || 8790}/index.html`;
 // No GitHub usa o Chromium que o Playwright instala; aqui, o que já vem na máquina (se houver)
 const exe = process.env.CHROMIUM || (fs.existsSync("/opt/pw-browsers/chromium") ? "/opt/pw-browsers/chromium" : undefined);
-const browser = await chromium.launch({ executablePath: exe, args: ["--headless=new"], headless: false });
+// (sem o idioma, o navegador troca o nome de arquivo com acento por "download")
+const browser = await chromium.launch({ executablePath: exe, args: ["--headless=new"], headless: false, env: { ...process.env, LANG: "C.UTF-8", LC_ALL: "C.UTF-8" } });
 let falhas = 0;
 const ok = (cond, msg) => {
   console.log((cond ? "  ✓ " : "  ✗ ") + msg);
@@ -690,7 +691,8 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
       s["ensaios/c1"].titulo === "" && s["privado/c1"] && s["privado/c1"].titulo === "Consulta médica",
       "assunto particular foi para 'privado'"
     );
-    ok((await visiveis(pg)).length === 10, "admin vê os 10 cards (com ➕ Cadastrar aluno e 💰 Comissões)");
+    const cardsAdm = await visiveis(pg);
+    ok(cardsAdm.length === 11, "admin vê os 11 cards: " + cardsAdm.join(", "));
     ok(/1 para hoje/.test(await pg.textContent("#tFunil")), "card do Funil conta o contato de hoje");
     ok(/atrasad/.test(await pg.textContent("#tFormaturas")), "card Formaturas mostra parcela atrasada");
     // Ajustes: 9.5 não pode virar 95
@@ -979,7 +981,7 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
     await pg.locator("#fmCorpo .lc-item").filter({ hasText: "Caio" }).getByText("Abrir turma").click();
     await calmo(pg);
     if (process.env.FOTOS) await pg.locator(".panel.wide").screenshot({ path: process.env.FOTOS + "/turma.png" });
-    await pg.locator(".panel.wide .card").filter({ hasText: "Caio" }).getByText("🛒 Comprou kit").click();
+    await pg.locator(".panel.wide .card").filter({ hasText: "Caio" }).getByText("➕ Outro kit").click();
     await calmo(pg);
     fk = pg.locator(".sheet").last();
     ok(
@@ -1044,7 +1046,7 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
     );
     await pg.locator("#fmCorpo .lc-item").filter({ hasText: "Lia" }).getByText("Abrir turma").click();
     await calmo(pg);
-    await pg.locator(".panel.wide .card").filter({ hasText: "Lia" }).getByText("🛒 Comprou kit").click();
+    await pg.locator(".panel.wide .card").filter({ hasText: "Lia" }).getByText("➕ Outro kit").click();
     await calmo(pg);
     fk = pg.locator(".sheet").last();
     ok(
@@ -1088,8 +1090,8 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
     await calmo(pg);
     const tab = await pg.textContent(".vdtab");
     ok(
-      (tab.match(/Pedro/g) || []).length === 1 && /R\$ 82,75/.test(tab),
-      "Pedro aparece uma vez, comissão R$ 70 (PR Pix 20%) + R$ 12,75 (parcela 85 × 15%): " + tab.replace(/\s+/g, " ").slice(0, 160)
+      (tab.match(/Pedro/g) || []).length === 1 && /R\$ 87,00/.test(tab),
+      "Pedro aparece uma vez, comissão R$ 70 (PR Pix 20%) + R$ 17,00 (parcela antecipada 85 × 20%): " + tab.replace(/\s+/g, " ").slice(0, 160)
     );
     // 💰 Comissões: todas as comissões da equipe numa tela
     // (02/12/2026) as Comissões saíram do Dashboard e foram para o card 💳 Pagamentos
@@ -1102,7 +1104,7 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
     ok(
       /Comissão de cada pessoa/.test(ct) &&
         /Pedro/.test(ct) &&
-        /R\$ 82,75/.test(ct) &&
+        /R\$ 87,00/.test(ct) &&
         /Saldo a pagar/.test(ct) &&
         /💸 Pagar/.test(ct) &&
         !/Ana Admin/.test(ct),
@@ -1131,8 +1133,11 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
       /[^\d,]/g,
       ""
     );
+    // um campo por modalidade (PR, Formatura, Aluguel): juntos, dão o saldo
+    const campos = await jp.getByLabel("Pagar agora (R$)").evaluateAll(l => l.map(i => Number(i.value.replace(/\./g, "").replace(",", "."))));
+    const somaPagar = campos.reduce((t, n) => t + n, 0).toFixed(2).replace(".", ",");
     ok(
-      !!saldoPedro && (await jp.getByLabel("Valor pago (R$)").inputValue()) === saldoPedro,
+      !!saldoPedro && somaPagar === saldoPedro,
       "Pagar já vem com o saldo a pagar (" + saldoPedro + ")"
     );
     await jp.getByLabel("Observação").fill("comissão de teste");
@@ -1174,22 +1179,27 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
         .last()
         .screenshot({ path: process.env.FOTOS + "/comissao-extrato.png" });
     ok(
-      /Extrato · Pedro/.test(ext) && /Pagamento · Tudo junto/.test(ext) && /saldo R\$\s*0,00/.test(ext),
+      /Extrato · Pedro/.test(ext) && /Pagamento · /.test(ext) && /saldo R\$\s*0,00/.test(ext),
       "Extrato: comissões e pagamentos com o saldo correndo"
     );
     await pg.locator(".sheet").last().getByRole("button", { name: "Fechar" }).click();
     await calmo(pg);
-    await pg.locator(".comhist .vdrow", { hasText: "comissão de teste" }).getByRole("button", { name: "🖨 Recibo" }).click();
+    await pg.locator(".comhist .vdrow", { hasText: "comissão de teste" }).first().getByRole("button", { name: "🖨 Recibo" }).click();
     await pg.waitForSelector("#relatorio");
     const rec = await pg.textContent("#relatorio");
     if (process.env.FOTOS) await pg.locator("#relatorio .rel-folha").screenshot({ path: process.env.FOTOS + "/comissao-recibo.png" });
     ok(/Recibo de pagamento de comissão/.test(rec) && /recebi do Z7 Studio/.test(rec), "Recibo do pagamento da comissão para assinar");
     await pg.locator("#relatorio").getByRole("button", { name: "Fechar" }).click();
     await calmo(pg);
-    await pg.locator(".comhist .vdrow", { hasText: "comissão de teste" }).getByRole("button", { name: "Desfazer" }).click();
-    await pg.locator(".sheet").last().getByRole("button", { name: "Sim" }).click();
-    await calmo(pg);
-    await pg.waitForTimeout(600);
+    // um pagamento por modalidade (PR e Formatura): desfaz os dois
+    const dePagos = pg.locator(".comhist .vdrow", { hasText: "comissão de teste" });
+    ok((await dePagos.count()) === 2, "um pagamento guardado para cada modalidade");
+    for (let i = 0; i < 2; i++) {
+      await dePagos.first().getByRole("button", { name: "Desfazer" }).click();
+      await pg.locator(".sheet").last().getByRole("button", { name: "Sim" }).click();
+      await calmo(pg);
+      await pg.waitForTimeout(600);
+    }
     ok(!/comissão de teste/.test(await pg.textContent("#pgCorpo")), "Desfazer tira o pagamento e o saldo volta");
     // de volta ao Dashboard
     await ir(pg, "#vendas");
@@ -1353,8 +1363,8 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
     ok(
       (await pz.count()) === 1 &&
         /Entregar até .* faltam 20 dias/.test(await pz.textContent()) &&
-        /verde/.test(await pz.getAttribute("class")),
-      "venda paga mostra o prazo de entrega em verde (20 dias)"
+        /vermelho/.test(await pz.getAttribute("class")),
+      "venda paga mostra o prazo de entrega (20 dias), em vermelho enquanto a entrega não foi combinada"
     );
     // total do mês (quantidade e valor) no topo de Vendidos
     await pg.locator("#rChips").getByText("Entregues", { exact: true }).click();
@@ -4763,7 +4773,7 @@ await cenario("Prévias antigas: o X exclui uma foto só e ela não volta para a
   }
   await jan.getByRole("button", { name: "Excluir a foto 2" }).click();
   const conf = pg.locator(".sheet").last();
-  await conf.getByText("Excluir a foto 2 de Aluno?").waitFor();
+  await conf.getByText(/^Excluir a foto 2 de .*Aluno.*\?$/).waitFor();
   if (process.env.FOTOS) await conf.locator(".panel").screenshot({ path: process.env.FOTOS + "/x-confirma.png" });
   await conf.getByRole("button", { name: "Sim, excluir" }).click();
   await miniaturas(2);
@@ -8046,14 +8056,17 @@ await cenario("Venda Antecipada · Pix, Boleto e Cartão pelo Inter (03/12/2026)
     }
   });
   f.proxVenc = (await import("../../js/regras.js")).proxVenc(f);
+  // vence ainda neste mês (a lista mostra as cobranças do mês)
+  const fimMes = iso(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0)),
+    noMes = dia(12) < fimMes ? dia(12) : fimMes;
   const f2 = Object.assign({}, base["formandos/f1"], {
     nome: "TAIANE SANTOS FIDELIS",
     tel: "21988887766",
     cpf: "",
     pagas: 0,
     pagamentos: [],
-    primeiroVenc: dia(12),
-    proxVenc: dia(12)
+    primeiroVenc: noMes,
+    proxVenc: noMes
   });
   const dados = Object.assign({}, base, {
     "formandos/f1": f,
@@ -8295,7 +8308,7 @@ await cenario("Venda Antecipada · cobrar o aluno, a mãe e o pai (22/12/2026)",
 });
 
 await cenario("Venda Antecipada · parcelas atrasadas juntas no boleto do Inter (03/12/2026)", async () => {
-  // 10 x R$ 41 a partir de ~6 meses atrás, pagou 2: 4 atrasadas
+  // 10 x R$ 41, pagou 2; a 7ª vence amanhã: 4 atrasadas em qualquer dia do mês
   const regras = await import("../../js/regras.js");
   const f = Object.assign({}, base["formandos/f1"], {
     instNome: "CIEP 156 - DOUTOR ALBERT SABIN",
@@ -8308,7 +8321,7 @@ await cenario("Venda Antecipada · parcelas atrasadas juntas no boleto do Inter 
     parcelas: 10,
     pagas: 2,
     pagamentos: [1, 2].map(i => ({ data: dia(-190 + i * 30), valor: 41 })),
-    primeiroVenc: regras.somaMeses(dia(0), -6).slice(0, 8) + "05",
+    primeiroVenc: regras.somaMeses(dia(1), -6),
     formaPag: "Boleto"
   });
   delete f.cobInter;
@@ -8365,9 +8378,15 @@ await cenario("Venda Antecipada · parcelas atrasadas juntas no boleto do Inter 
   await calmo(pg);
   await pg.locator(".sheet:visible textarea").last().waitFor();
   const ped = pedidos[pedidos.length - 1] || "";
+  // 4 x R$ 41, com a multa e os juros do atraso de cada parcela
+  const comMulta = [3, 4, 5, 6].reduce((t, n) => {
+    const m = regras.multaJuros(41, regras.vencDa(f, n), dia(0));
+    return t + 41 + m.multa + m.juros;
+  }, 0);
+  const pediu = Number((ped.match(/name="valor"\r\n\r\n(\d+)/) || [])[1]);
   ok(
-    /name="q"\r\n\r\n4/.test(ped) && /name="valor"\r\n\r\n16400/.test(ped) && /name="n"\r\n\r\n3/.test(ped),
-    "pede ao Inter 1 boleto das parcelas 3 a 6 (R$ 164)"
+    /name="q"\r\n\r\n4/.test(ped) && comMulta > 164 && Math.abs(pediu - comMulta * 100) <= 1 && /name="n"\r\n\r\n3/.test(ped),
+    "pede ao Inter 1 boleto das parcelas 3 a 6, com multa e juros: " + pediu / 100
   );
   ok(new RegExp('name="venc"\\r\\n\\r\\n' + dia(0)).test(ped), "com o vencimento escolhido (hoje)");
   const sb = pg.locator(".sheet:visible").last();

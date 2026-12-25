@@ -125,11 +125,12 @@ function imprimir(d) {
   const win = window.open("", "_blank");
   if (!win) return U.toast("Libere o pop-up para imprimir a etiqueta.");
   win.document.write(
-    `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Etiqueta ${d.nome || ""}</title>` +
+    `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Etiqueta</title>` +
       `<style>@page{size:100mm 150mm;margin:0}body{margin:0;padding:0}${CSS_ETIQUETA}` +
       `.etq{border:1px solid #000}@media print{.etq{border:none}}</style></head><body>${etq.outerHTML}</body></html>`
   );
   win.document.close();
+  win.document.title = "Etiqueta " + (d.nome || ""); // fora do HTML: o nome entra como texto
   win.focus();
   setTimeout(() => {
     win.print();
@@ -210,8 +211,9 @@ export function abrirEtiquetaEntrega(C, it, salvar) {
       const act = el("div", "actions");
       act.append(
         U.mkBtn("🖨️ Imprimir etiqueta", "btn-primary", async () => {
-          await salvarCampos("Etiqueta gerada");
+          // a janela abre antes de gravar: depois da espera, o navegador do celular bloqueia
           imprimir(dados());
+          await salvarCampos("Etiqueta gerada");
         }),
         U.mkBtn("💬 Enviar rastreio no WhatsApp", "btn-ok", async () => {
           const cod = rast.value.trim().toUpperCase();

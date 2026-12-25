@@ -181,6 +181,12 @@ export function codigoDeFora(guardado, ano) {
   const n = Object.values(guardado || {}).map(x => (String(x.codigo || "").endsWith(fim) ? parseInt(x.codigo, 10) || 0 : 0));
   return String(Math.max(0, ...n) + 1).padStart(3, "0") + fim;
 }
-// o que já foi entregue há mais de 4 meses sai do documento (ele não cresce para sempre)
-export const antigas = (guardado, hoje) =>
-  Object.keys(guardado || {}).filter(k => guardado[k].entregue && guardado[k].entregue < somaDias(hoje, -120));
+// o que já foi entregue há mais de 4 meses sai do documento (ele não cresce para sempre).
+// O último cliente de fora do ano fica: é por ele que o próximo código continua a contagem, sem repetir
+export function antigas(guardado, hoje) {
+  const g = guardado || {},
+    ultimo = parseInt(codigoDeFora(g, hoje.slice(0, 4)), 10) - 1,
+    fim = "-IMP-" + hoje.slice(2, 4);
+  const conta = x => String(x.codigo || "").endsWith(fim) && parseInt(x.codigo, 10) === ultimo;
+  return Object.keys(g).filter(k => g[k].entregue && g[k].entregue < somaDias(hoje, -120) && !conta(g[k]));
+}

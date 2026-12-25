@@ -29,10 +29,10 @@ const leadsSnap = await db.collection("leads").where("etapa", "in", OPEN).get();
 const vencidos = leadsSnap.docs.map(d => d.data()).filter(l => l.followup && l.followup <= hoje);
 // Repasse: contatos com data vencida (só as etapas em andamento).
 const REP_ABERTAS = ["SEPARADO", "CONTATADO", "INTERESSADO"];
-const repSnap = await db.collection("repasse").where("followup", "<=", hoje).get();
+const repSnap = await db.collection("repasse").where("followup", ">", "").where("followup", "<=", hoje).get();
 const repVencidos = repSnap.docs.map(d => d.data()).filter(r => REP_ABERTAS.includes(r.etapa));
 // Instituições: retornos vencidos (colégios, cursos e faculdades)
-const instSnap = await db.collection("instituicoes").where("followup", "<=", hoje).get();
+const instSnap = await db.collection("instituicoes").where("followup", ">", "").where("followup", "<=", hoje).get();
 const instVencidos = instSnap.docs.map(d => d.data()).filter(x => x.etapa !== "FECHADO");
 // Pendência: formatura marcada sem o dia de medir beca + ensaio
 const comFormatura = await db.collection("instituicoes").where("formatura.status", "in", ["pendente", "confirmado"]).get();

@@ -22,7 +22,7 @@ function pagamentosDe(C, id) {
   if (c && Date.now() - c.em < 3 * 60 * 1000) return c.p;
   const p = C.FS.getDocs(C.FS.collection(C.db, "contratosColegio", id, "pagamentos"))
     .then(s => s.docs.map(d => d.data()))
-    .catch(() => []);
+    .catch(() => (cache.delete(id), [])); // não deu para ler: tenta de novo na próxima vez
   cache.set(id, { em: Date.now(), p });
   return p;
 }
@@ -34,7 +34,7 @@ function contratoDe(C, id) {
   if (c && Date.now() - c.em < 3 * 60 * 1000) return c.p;
   const p = C.FS.getDoc(C.FS.doc(C.db, "contratosColegio", id))
     .then(s => (s.exists() ? s.data() : null))
-    .catch(() => null);
+    .catch(() => (cacheC.delete(id), null));
   cacheC.set(id, { em: Date.now(), p });
   return p;
 }

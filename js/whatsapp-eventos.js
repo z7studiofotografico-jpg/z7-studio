@@ -6,7 +6,9 @@
 const so = v => String(v || "").replace(/\D/g, "");
 export const tel11 = v => {
   const d = so(v);
-  return d.length >= 12 && d.startsWith("55") ? d.slice(2) : d.slice(-11);
+  const n = d.length >= 12 && d.startsWith("55") ? d.slice(2) : d.slice(-11);
+  // fora do Rio e de São Paulo o WhatsApp manda o celular antigo, sem o 9 (o cadastro tem os 11 números)
+  return /^\d\d[6-9]\d{7}$/.test(n) ? n.slice(0, 2) + "9" + n.slice(2) : n;
 };
 const quando = ts => {
   const n = Number(ts);

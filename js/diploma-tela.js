@@ -564,6 +564,7 @@ self.z7Diploma = e => {
   if (e.fundo) {
     const i = new Image();
     i.onload = () => {
+      if (escola !== e) return; // já trocou de colégio
       fundoFoto = i;
       ver();
     };
@@ -625,6 +626,7 @@ $("baixar").onclick = async () => {
       a.href = URL.createObjectURL(b);
       a.download = n;
       a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       diz("Arquivo pronto: " + n);
     }
   }

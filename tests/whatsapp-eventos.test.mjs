@@ -70,6 +70,8 @@ test("juntar na conversa sem repetir; telefone com e sem 55; 10 dias sem mensage
   );
   assert.equal(tel11("+55 (21) 98888-7777"), "21988887777");
   assert.equal(tel11("21988887777"), "21988887777");
+  assert.equal(tel11("553188887777"), "31988887777"); // celular sem o 9, como o WhatsApp manda fora do Rio e de SP
+  assert.equal(tel11("552126914000"), "2126914000"); // telefone fixo continua com 10
   assert.equal(semMensagem("2026-11-18T12:00:00Z", "2026-11-28T12:00:00Z"), true);
   assert.equal(semMensagem("2026-11-20T12:00:00Z", "2026-11-28T12:00:00Z"), false);
 });

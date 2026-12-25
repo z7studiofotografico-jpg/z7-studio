@@ -103,6 +103,10 @@ test("fila: quem foi passado para a frente, depois o prazo; impresso e entregue"
   assert.equal(codigoDeFora(g, 2026), "002-IMP-26");
   assert.equal(codigoDeFora(g, 2027), "001-IMP-27");
   assert.deepEqual(antigas({ a: { entregue: "2026-01-01" }, b: { entregue: "2026-12-01" }, c: {} }, "2026-12-23"), ["a"]);
+  // o último código de cliente de fora do ano não sai: senão o próximo repetiria o número
+  const deFora = { f1: { codigo: "001-IMP-26", entregue: "2026-01-05" }, f2: { codigo: "002-IMP-26", entregue: "2026-01-06" } };
+  assert.deepEqual(antigas(deFora, "2026-12-23"), ["f1"]);
+  assert.deepEqual(antigas(deFora, "2027-06-01"), ["f1", "f2"]);
 });
 test("porta-retrato e quadro: com a borda branca da folha 13 (23/12/2026)", () => {
   for (const n of [8, 2]) {

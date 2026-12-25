@@ -603,8 +603,8 @@ function renderPosFoto(corpo) {
       "p",
       "hint",
       seg === "rep"
-        ? "Repasse: quem ficou só com o Kit 01 nas turmas de anos anteriores. Mande a prévia e os kits no preço de repasse. Quando comprar, toque em “Abrir turma” → 🛒 Comprou kit."
-        : "Quem tem só o Kit 01, nas turmas com as fotos prontas: mande a prévia e os kits no preço depois das fotos. Quando comprar, toque em “Abrir turma” → 🛒 Comprou kit."
+        ? "Repasse: quem ficou só com o Kit 01 nas turmas de anos anteriores. Mande a prévia e os kits no preço de repasse. Quando comprar, toque em “Abrir turma” → ➕ Outro kit."
+        : "Quem tem só o Kit 01, nas turmas com as fotos prontas: mande a prévia e os kits no preço depois das fotos. Quando comprar, toque em “Abrir turma” → ➕ Outro kit."
     )
   );
   const lst = semKit().sort((a, b) => (a.instNome || "").localeCompare(b.instNome || "") || (a.nome || "").localeCompare(b.nome || ""));

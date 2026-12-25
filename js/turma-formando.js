@@ -559,11 +559,11 @@ export function formFormando(ctx, T, f, preset) {
           U.toast("Salvo");
           return;
         }
-        // formando repetido na turma: não cadastra de novo (para outro kit, use "🛒 Comprou kit" no cartão dele)
+        // formando repetido na turma: não cadastra de novo (para outro kit, use o botão de kit no cartão dele)
         if (!f && !preset.base) {
           const igual = T.lista.find(x => ativo(x) && U.chave(x.nome) === U.chave(nome.value));
           if (igual) {
-            err.textContent = `${title(igual.nome)} já está cadastrado nesta turma. Para vender outro kit, use “🛒 Comprou kit” no cartão dele.`;
+            err.textContent = `${title(igual.nome)} já está cadastrado nesta turma. Para vender outro kit, use “${igual.status === "semkit" ? "🛒 Comprou kit" : "➕ Outro kit"}” no cartão dele.`;
             err.hidden = false;
             return;
           }

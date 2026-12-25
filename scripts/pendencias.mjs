@@ -28,10 +28,10 @@ if (!equipe.length) {
 }
 const [instPend, instRet, instOk, rep, leads] = await Promise.all([
   db.collection("instituicoes").where("cadastroPendente", "==", true).get(),
-  db.collection("instituicoes").where("followup", "<", hoje).get(),
+  db.collection("instituicoes").where("followup", ">", "").where("followup", "<", hoje).get(),
   db.collection("instituicoes").where("cadastroOkEm", ">=", hoje).get(),
-  db.collection("repasse").where("followup", "<", hoje).get(),
-  db.collection("leads").where("followup", "<", hoje).get()
+  db.collection("repasse").where("followup", ">", "").where("followup", "<", hoje).get(),
+  db.collection("leads").where("followup", ">", "").where("followup", "<", hoje).get()
 ]);
 const vistos = new Set();
 const inst = [...instPend.docs, ...instRet.docs, ...instOk.docs].filter(d => !vistos.has(d.id) && vistos.add(d.id)).map(d => d.data());
