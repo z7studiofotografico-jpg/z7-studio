@@ -6827,7 +6827,9 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   });
   await ed.getByText("Lightroom ligado neste computador").waitFor();
   ok(!(await ed.locator("select").count()), "sem a lista do Lightroom: a pasta é escolhida no computador");
-  ok(await ed.getByRole("button", { name: "▶ Editar todas" }).isDisabled(), "sem escolher a pasta, não edita");
+  // tela em passos: um botão vermelho por vez
+  const vermelhos = async () => (await ed.locator(".btn-primary:visible").allTextContents()).join(" | ");
+  ok((await vermelhos()) === "📁 Escolher a pasta do colégio", "passo 1: só o botão da pasta");
   await foto("2-escolher");
   await bPasta.click();
   await diz("Achando a pasta no computador");
@@ -6837,6 +6839,7 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await foto("2b-duas-iguais");
   await ed.getByRole("button", { name: "E:\\Fotos\\Colegio Exemplo\\FORMATURA", exact: true }).click();
   await ed.getByText("Quais fotos você quer editar?").waitFor();
+  ok((await vermelhos()) === "" && (await ed.locator("[aria-current=step]").textContent()) === "Fotos", "passo 2: só escolher quais fotos");
   ok(await ed.getByRole("button", { name: "Todas as pastas juntas · 2 fotos" }).isVisible(), "dá para juntar todas as pastas");
   await foto("2b2-quais-fotos");
   await ed.getByRole("button", { name: "LUCIANA · 1 foto" }).click();
@@ -6847,6 +6850,14 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await diz("Contando as fotos da pasta");
   await ed.getByText("30 fotos para editar").waitFor();
   ok(!(await barra.count()), "parado, a barra some");
+  ok((await vermelhos()) === "Testar em 12 fotos", "passo 3: primeiro só o teste");
+  await foto("2d-testar");
+  await ed.getByRole("button", { name: "Testar em 12 fotos" }).click();
+  await ed.getByText("Teste pronto.").waitFor({ timeout: 60000 });
+  await ed.getByText("18 fotos para editar").waitFor();
+  ok((await vermelhos()) === "▶ Editar todas", "depois do teste: só o editar todas");
+  await foto("2e-teste-pronto");
+  await pg.evaluate(() => (window.__disse.length = 0));
   await ed.getByRole("button", { name: "▶ Editar todas" }).click();
   const vistos = [];
   const olhar = setInterval(() => barra.first().getAttribute("aria-valuenow", { timeout: 500 }).then(v => v && vistos.push(Number(v)), () => {}), 150);
@@ -6858,6 +6869,7 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   // uma volta só para o zero: quando termina de editar e começa a salvar em alta
   ok(vistos.filter((v, i) => i && v < vistos[i - 1]).length <= 1, "a barra só anda para a frente: " + [...new Set(vistos)].join(" "));
   await ed.getByText("30 já editadas").waitFor();
+  ok((await vermelhos()) === "Escolher outra pasta", "no fim, só sobra escolher outra pasta");
   ok(!(await barra.count()), "no fim, a barra some e fica o Pronto");
   await foto("4-pronto");
   await pg.setViewportSize({ width: 420, height: 900 });

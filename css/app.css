@@ -4636,8 +4636,7 @@ button.cad-op {
   background: var(--lr-palco);
 }
 .lr-palco > .lr-agora,
-.lr-palco > .lr-pares,
-.lr-palco > .lr-ensinar {
+.lr-palco > .lr-pares {
   width: 100%;
   box-sizing: border-box;
 }
@@ -4740,8 +4739,8 @@ button.cad-op {
 }
 .lr-bts {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
-  margin-top: 16px;
 }
 .lr-bts .btn,
 .lr-par .btn {
@@ -4809,14 +4808,71 @@ button.cad-op {
   min-height: 48px;
   justify-content: center;
 }
-/* com a pasta escolhida, o botão vermelho passa a ser só o de editar */
-.lr-lado:has(> .lr-nome:not(:empty)) > .lr-pasta {
-  background: var(--surface);
+/* os passos: um botão grande por vez */
+.lr-trilha {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+  counter-reset: passo;
+}
+.lr-trilha li {
+  padding-top: 8px;
+  border-top: 4px solid var(--line);
+  color: var(--muted);
+  counter-increment: passo;
+}
+.lr-trilha li::before {
+  content: counter(passo) ". ";
+}
+.lr-trilha .feito {
+  border-color: var(--ok);
+}
+.lr-trilha .agora {
+  border-color: var(--accent);
+  color: var(--fg);
+  font-weight: 600;
+}
+.panel .lr-corpo .lr-passo {
+  margin: 0;
+  font-size: 1.75rem;
+}
+.lr-passo-txt {
+  margin: 6px 0 16px;
+  font-size: 1.1rem;
+}
+.lr-lado > .btn:not(.btn-primary),
+.lr-bts .btn:not(.btn-primary) {
+  background: transparent;
+}
+.lr-lado > .lr-pasta,
+.lr-lado > .lr-quais .btn {
+  font-size: 1.05rem;
+}
+.lr-lado > .lr-quais .btn {
+  min-height: 48px;
   border-color: var(--line);
+  background: var(--surface);
   color: var(--fg);
 }
+.lr-lado > .lr-pasta {
+  margin-top: 10px;
+}
+.lr-mais {
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.lr-mais summary {
+  padding: 14px 0;
+  color: var(--muted);
+  cursor: pointer;
+}
 .lr-bts .btn {
+  flex: 1 1 100%;
   min-height: 48px;
+  font-size: 1.05rem;
 }
 .lr-nome {
   margin: 10px 0 0;
@@ -4852,7 +4908,7 @@ button.cad-op {
 }
 .lr-pares {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
   gap: 12px;
   margin-top: 12px;
 }
@@ -4883,10 +4939,10 @@ button.cad-op {
   flex: none;
 }
 .lr-ensinar {
-  margin-top: 16px;
+  margin: 8px 0 16px;
   padding: 20px;
   border-radius: 10px;
-  background: var(--surface);
+  background: var(--chip);
 }
 .lr-ensinar p {
   margin: 6px 0 14px;
