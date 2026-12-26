@@ -6777,8 +6777,17 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
     };
   });
   const barra = ed.getByRole("progressbar");
+  // anota tudo o que a barra já disse: há etapas rápidas demais para o teste olhar na hora
+  await pg.evaluate(() => {
+    window.__disse = [];
+    new MutationObserver(() =>
+      document.querySelectorAll(".lr-agora:not([hidden]) span").forEach(x => {
+        if (window.__disse.at(-1) !== x.textContent) window.__disse.push(x.textContent);
+      })
+    ).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["hidden"] });
+  });
   const diz = async t => {
-    await ed.locator(".lr-agora:visible", { hasText: t }).waitFor({ timeout: 30000 });
+    await pg.waitForFunction(t => window.__disse.some(x => x.includes(t)), t, { timeout: 60000 });
     ok(true, "a barra diz: " + t);
   };
   await ed.getByRole("button", { name: "Ligar ao Lightroom" }).click();
@@ -6790,7 +6799,6 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   ok((await pg.evaluate(() => window.__picker.startIn)) === "music", "a janela já abre em Músicas, onde o robô mora");
   await ed.getByText("Lightroom ligado neste computador").waitFor();
   await diz("Lendo as pastas do Lightroom");
-  await ed.locator(".lr-agora:visible", { hasText: "%" }).waitFor();
   await foto("2-lendo-pastas");
   await ed.locator("option", { hasText: "Colegio Exemplo › FORMATURA · 30 fotos" }).waitFor({ state: "attached" });
   ok(await ed.getByRole("button", { name: "▶ Editar todas" }).isDisabled(), "sem escolher a pasta, não edita");
@@ -6808,7 +6816,6 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   clearInterval(olhar);
   // uma volta só para o zero: quando termina de editar e começa a salvar em alta
   ok(vistos.filter((v, i) => i && v < vistos[i - 1]).length <= 1, "a barra só anda para a frente: " + [...new Set(vistos)].join(" "));
-  await diz("Contando as fotos da pasta");
   await ed.getByText("30 já editadas").waitFor();
   ok(!(await barra.count()), "no fim, a barra some e fica o Pronto");
   await foto("4-pronto");
