@@ -4590,19 +4590,113 @@ button.cad-op {
   border-radius: 10px;
 }
 
-/* 1️⃣ Editar no Lightroom (23/12/2026) */
+/* 1️⃣ Editar no Lightroom (23/12/2026); no visual do site desde 26/12/2026 */
+.panel:has(> .lr-corpo) {
+  --accent: #c8101e;
+  --lr-palco: #e4e4e6;
+}
+.panel.wide:has(> .lr-corpo .lr-grade) {
+  max-width: 1120px;
+}
+.panel:has(> .lr-corpo) > h2 {
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 1.9rem;
+  font-weight: 600;
+}
+.panel .lr-corpo h3 {
+  margin-bottom: 6px;
+  color: var(--fg);
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+@media (prefers-color-scheme: dark) {
+  .panel:has(> .lr-corpo) {
+    --accent: #e0525b;
+    --lr-palco: #29272b;
+  }
+}
 .lr-grade {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
-  align-items: start;
+}
+@media (min-width: 820px) {
+  .lr-grade {
+    grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+    gap: 32px;
+  }
+}
+.lr-palco {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 24px;
+  border-radius: 14px;
+  background: var(--lr-palco);
+}
+.lr-palco > .lr-agora,
+.lr-palco > .lr-pares,
+.lr-palco > .lr-ensinar {
+  width: 100%;
+  box-sizing: border-box;
+}
+.lr-palco .hint,
+.lr-palco small {
+  color: var(--fg);
+}
+.lr-palco .lr-barra {
+  background: var(--surface);
+}
+.lr-vazio {
+  margin: auto;
+  padding: 16px 0;
+  max-width: 340px;
+  text-align: center;
+}
+.lr-lado > h3:not([hidden]) ~ .lr-vazio {
+  display: none;
+}
+.lr-vazio b {
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+.lr-vazio p {
+  margin: 8px 0 0;
+  text-wrap: balance;
+}
+.lr-quadros {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  width: 280px;
+  max-width: 100%;
+  margin: 0 auto 24px;
+}
+.lr-quadros span {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  aspect-ratio: 2 / 3;
+  padding-bottom: 12px;
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.lr-quadros span + span {
+  box-shadow: inset 0 -4px 0 var(--accent);
+}
+.lr-corpo + .panel-actions {
+  margin-top: 20px;
 }
 .lr-lig {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 11px 14px;
-  margin-bottom: 14px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
   border-radius: var(--r);
   background: var(--warn-soft);
   color: var(--warn);
@@ -4621,20 +4715,27 @@ button.cad-op {
 }
 .lr-op {
   display: grid;
-  grid-template-columns: 22px 1fr;
-  gap: 2px 10px;
-  padding: 10px 0;
+  grid-template-columns: 24px 1fr;
+  gap: 2px 12px;
+  padding: 12px 0;
   border-bottom: 1px solid var(--line);
   cursor: pointer;
 }
+.lr-ops {
+  margin-top: 8px;
+}
+.lr-op:last-child {
+  border-bottom: 0;
+}
 .lr-op input {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   margin: 1px 0 0;
+  accent-color: var(--accent);
 }
 .lr-op span {
   grid-column: 2;
-  font-size: 0.85rem;
+  font-size: 0.95rem;
   color: var(--muted);
 }
 .lr-bts {
@@ -4705,7 +4806,17 @@ button.cad-op {
 }
 .lr-lado > .lr-pasta {
   width: 100%;
+  min-height: 48px;
   justify-content: center;
+}
+/* com a pasta escolhida, o botão vermelho passa a ser só o de editar */
+.lr-lado:has(> .lr-nome:not(:empty)) > .lr-pasta {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--fg);
+}
+.lr-bts .btn {
+  min-height: 48px;
 }
 .lr-nome {
   margin: 10px 0 0;
@@ -4748,9 +4859,9 @@ button.cad-op {
 .lr-par {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  padding: 9px;
+  border-radius: 10px;
+  padding: 10px;
+  background: var(--surface);
 }
 .lr-fs {
   display: grid;
@@ -4773,13 +4884,13 @@ button.cad-op {
 }
 .lr-ensinar {
   margin-top: 16px;
-  padding: 13px 14px;
-  border-radius: var(--r);
-  background: var(--warn-soft);
+  padding: 20px;
+  border-radius: 10px;
+  background: var(--surface);
 }
 .lr-ensinar p {
-  margin: 5px 0 11px;
-  font-size: 0.9rem;
+  margin: 6px 0 14px;
+  font-size: 1rem;
 }
 .lr-ensinar p:last-child {
   margin: 10px 0 0;

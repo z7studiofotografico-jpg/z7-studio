@@ -176,8 +176,7 @@ export function abrirEditarLightroom() {
       // ---- a tela de sempre ----
       function painel(d) {
         const esq = el("div", "lr-lado");
-        const dir = el("div", "lr-lado");
-        dir.hidden = true;
+        const dir = el("div", "lr-lado lr-palco");
         const grade = el("div", "lr-grade");
         grade.append(esq, dir);
         corpo.replaceChildren(grade);
@@ -192,6 +191,7 @@ export function abrirEditarLightroom() {
         const conta = el("p", "hint");
         const agora = barraDe();
         const caixas = {};
+        const ops = el("div", "lr-ops");
         const opcao = (k, t, sub) => {
           const l = el("label", "lr-op");
           const c = el("input");
@@ -205,18 +205,12 @@ export function abrirEditarLightroom() {
         const bTudo = U.mkBtn("▶ Editar todas", "btn-primary", () => void trabalhar(false));
         const bts = el("div", "lr-bts");
         bts.append(bTeste, bTudo);
-        esq.append(
-          lig,
-          agora.no,
-          bPasta,
-          nome,
-          quais,
-          conta,
+        esq.append(lig, agora.no, bPasta, nome, quais, conta, ops, bts);
+        ops.append(
           opcao("reto", "Endireitar e centralizar a pessoa", "Sem cortar o capelo, as mãos nem os pés."),
           opcao("rosto", "Corrigir rosto claro demais", "Só nas fotos que precisam."),
           opcao("pele", "Pele natural", "Não deixa a pele laranja nem vermelha."),
-          opcao("alta", "Salvar em alta na pasta EDITADA", "Os originais nunca são alterados."),
-          bts
+          opcao("alta", "Salvar em alta na pasta EDITADA", "Os originais nunca são alterados.")
         );
 
         // o andamento e o antes e depois
@@ -238,12 +232,20 @@ export function abrirEditarLightroom() {
           el(
             "p",
             "",
-            "Corrija pelo menos 3 fotos no Lightroom do seu jeito e toque aqui. Ele compara com o que fez e usa o seu jeito nas próximas."
+            "No Lightroom, corrija do seu jeito pelo menos 3 fotos que ele já editou e toque aqui. Ele compara e usa o seu jeito nas próximas."
           ),
           bEns,
           resp
         );
-        dir.append(tit, quantas, barra.no, aviso, bParar, pares, ens);
+        // antes de começar, o lado direito diz o que vai aparecer ali
+        const vazio = el("div", "lr-vazio");
+        const quadros = el("div", "lr-quadros");
+        quadros.setAttribute("aria-hidden", "true");
+        quadros.append(el("span", "", "Antes"), el("span", "", "Depois"));
+        const dica = el("p", "", "Escolha a pasta e teste em 12 fotos. Se gostar, edite todas.");
+        vazio.append(quadros, el("b", "", "O antes e depois aparece aqui"), dica);
+        [tit, quantas, aviso, ens].forEach(x => (x.hidden = true));
+        dir.append(tit, quantas, barra.no, aviso, bParar, vazio, pares, ens);
 
         let fotos = { novas: [], prontas: [], semOriginal: 0 };
         let editadas = {};
@@ -286,7 +288,12 @@ export function abrirEditarLightroom() {
           if (fotos.prontas.length) t.push(plural(fotos.prontas.length, "já editada", "já editadas"));
           if (fotos.semOriginal) t.push(plural(fotos.semOriginal, "sem o arquivo original", "sem o arquivo original"));
           conta.textContent = t.join(" · ");
-          dir.hidden = !fotos.prontas.length && !pares.childElementCount;
+          ens.hidden = !fotos.prontas.length;
+          dica.textContent = fotos.novas.length
+            ? "Teste em 12 fotos. Se gostar, edite todas."
+            : fotos.prontas.length
+              ? "As fotos desta pasta já estão editadas. Falta só salvar em alta."
+              : "Não há fotos para editar nesta pasta.";
           if (!pares.childElementCount) [tit, quantas, barra.no, aviso].forEach(x => (x.hidden = true));
         }
         // a janela do Windows escolhe a pasta; o robô acha onde ela fica e coloca no Lightroom as fotos que faltam
@@ -475,7 +482,6 @@ export function abrirEditarLightroom() {
           const op = Object.fromEntries(Object.entries(caixas).map(([k, c]) => [k, c.checked]));
           const l = teste ? espalhadas(fotos.novas, 12) : fotos.novas;
           parar = false;
-          dir.hidden = false;
           [tit, quantas, aviso].forEach(x => (x.hidden = false));
           tit.textContent = teste ? "Testando em 12 fotos" : "Editando as fotos";
           return travar(async () => {
