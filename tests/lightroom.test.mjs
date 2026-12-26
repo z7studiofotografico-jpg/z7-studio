@@ -99,8 +99,8 @@ test("a pasta escolhida: conta as fotos (sem a EDITADA) e manda provas com o tam
   const arq = size => ({ kind: "file", getFile: async () => ({ size }) });
   const dir = o => ({ kind: "directory", entries: async function* () { yield* Object.entries(o); } });
   const d = dir({ "a.JPG": arq(10), "ficha.pdf": arq(1), LUCIANA: dir({ "b.jpg": arq(20), EDITADA: dir({ "b.jpg": arq(5) }) }) });
-  assert.deepEqual(await olharPasta(d), { total: 2, provas: ["a.JPG\t10", "LUCIANA\\b.jpg\t20"] });
-  assert.deepEqual(await olharPasta(dir({})), { total: 0, provas: [] });
+  assert.deepEqual(await olharPasta(d), { total: 2, provas: ["a.JPG\t10", "LUCIANA\\b.jpg\t20"], partes: [["", 1], ["LUCIANA", 1]] });
+  assert.deepEqual(await olharPasta(dir({})), { total: 0, provas: [], partes: [] });
 });
 
 test("fotos: não edita duas vezes, nem cópia, nem sem original; pedido só com o que foi marcado", () => {

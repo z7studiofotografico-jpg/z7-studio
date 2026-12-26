@@ -112,7 +112,7 @@ export async function pedir(d, linhas, aoAndar) {
       else aoAndar(0, 0, qual);
     }
     parado = (await vivo(d)) ? 0 : parado + 1;
-    if (parado > 60) throw new Error("O Lightroom parou de responder. Confira se ele está aberto neste computador e continue daqui.");
+    if (parado > 120) throw new Error("O Lightroom parou de responder. Confira se ele está aberto neste computador e continue daqui.");
   }
 }
 
@@ -134,7 +134,8 @@ export const versao = async d => parseFloat((await ler(d, "vivo.txt")) || "0") |
 
 const FOTO = /\.(jpe?g|cr[23]|nef|arw|dng|raf|orf|rw2)$/i;
 export const MUITAS = 5000;
-// Olha a pasta que a pessoa escolheu: quantas fotos tem (sem a EDITADA) e 5 delas, espalhadas, com o tamanho.
+// Olha a pasta que a pessoa escolheu: quantas fotos tem (sem a EDITADA), quantas em cada pasta de dentro
+// ("" = soltas) e 5 delas, espalhadas, com o tamanho.
 // O navegador não conta onde a pasta fica; é por essas fotos que o robô a reconhece no disco.
 export async function olharPasta(dir) {
   const l = [];
@@ -151,5 +152,10 @@ export async function olharPasta(dir) {
     const [caminho, x] = l[Math.floor((i * l.length) / Math.min(5, l.length))];
     provas.push(caminho + "\t" + (await x.getFile()).size);
   }
-  return { total: l.length, provas };
+  const partes = new Map();
+  for (const [c] of l) {
+    const p = c.includes("\\") ? c.split("\\")[0] : "";
+    partes.set(p, (partes.get(p) || 0) + 1);
+  }
+  return { total: l.length, provas, partes: [...partes] };
 }

@@ -305,7 +305,7 @@ export function abrirEditarLightroom() {
           nome.textContent = dir.name;
           travar(async () => {
             agora.mostrar("Olhando a pasta escolhida…");
-            const { total, provas } = await R.olharPasta(dir);
+            const { total, provas, partes } = await R.olharPasta(dir);
             if (!total) throw new Error("Não achei fotos nesta pasta. Escolha a pasta onde estão as fotos do colégio.");
             if (total > R.MUITAS) throw new Error("Esta pasta tem fotos demais. Escolha a pasta de um colégio só.");
             await R.escrever(d, "app-achar.txt", [dir.name, ...provas].join("\n") + "\n");
@@ -314,20 +314,36 @@ export function abrirEditarLightroom() {
             await R.pedir(d, [["ACHAR", "app-achar.txt", "app-achada.txt"]], () => agora.mostrar(t));
             const l = ((await R.ler(d, "app-achada.txt")) || "").split(/\r?\n/).filter(Boolean);
             if (!l.length) throw new Error("O robô não achou esta pasta nos discos deste computador.");
-            if (l.length === 1) return abrirPasta(l[0]);
+            const qual = c => (partes.length > 1 ? perguntarParte(c, partes, total) : abrirPasta(c));
+            if (l.length === 1) return qual(l[0]);
             // duas pastas iguais (uma é cópia da outra): só a pessoa sabe qual é
             quais.append(
               el("b", "", "Há mais de uma pasta igual a esta. Qual é a certa?"),
-              ...l.map(c => U.mkBtn(c, "", () => void travar(() => abrirPasta(c)).catch(erro)))
+              ...l.map(c => U.mkBtn(c, "", () => void travar(async () => qual(c)).catch(erro)))
             );
           }).catch(erro);
+        }
+        // a pasta do colégio tem várias dentro: só entram no Lightroom as fotos que a pessoa quer editar
+        function perguntarParte(c, partes, total) {
+          nome.textContent = c;
+          const bt = (t, n, onde) =>
+            U.mkBtn(`${t} · ${plural(n, "foto", "fotos")}`, "", () => void travar(() => abrirPasta(onde)).catch(erro));
+          quais.replaceChildren(
+            el("b", "", "Quais fotos você quer editar?"),
+            ...partes.filter(([p]) => p).map(([p, n]) => bt(`📁 ${p}`, n, `${c}\\${p}`)),
+            bt("Todas as pastas juntas", total, c)
+          );
         }
         async function abrirPasta(c) {
           quais.replaceChildren();
           nome.textContent = c;
           const t = "Colocando as fotos no Lightroom…";
           agora.mostrar(t);
-          const [r] = await R.pedir(d, [["IMPORTAR", c]], (a, b) => agora.mostrar(t, a, b));
+          const inicio = Date.now();
+          const [r] = await R.pedir(d, [["IMPORTAR", c]], (a, b) => {
+            const falta = quantoFalta(b ? a / b : 0, Date.now() - inicio);
+            agora.mostrar(falta ? `${t} ${a} de ${b}, ${falta}` : t, a, b);
+          });
           pasta = c;
           await listar();
           const ruins = Number((r.match(/(\d+) com erro/) || [])[1] || 0);
@@ -335,7 +351,7 @@ export function abrirEditarLightroom() {
         }
         const olharVida = async () => {
           ligado = await R.vivo(d);
-          velho = ligado && (await R.versao(d)) < 1.6;
+          velho = ligado && (await R.versao(d)) < 1.7;
           lig.className = "lr-lig" + (ligado && !velho ? " on" : "");
           ligTxt.textContent = velho
             ? "Feche e abra o Lightroom uma vez, para o robô se atualizar"

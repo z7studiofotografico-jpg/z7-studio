@@ -6745,7 +6745,7 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
       const h = "2026-12-26 11:00:00 ";
       let reg = h + "Robo ligado\n";
       await por(d, "registro.txt", reg);
-      await por(d, "vivo.txt", window.__versao || "1.6");
+      await por(d, "vivo.txt", window.__versao || "1.7");
       const jpg = await new Promise(r => Object.assign(document.createElement("canvas"), { width: 90, height: 60 }).toBlob(r, "image/jpeg"));
       const ids = Array.from({ length: 30 }, (_, i) => "u" + i);
       window.__pedidos = [];
@@ -6754,7 +6754,7 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
         const t = await ler("pedido.txt").catch(() => "");
         if (!t) continue;
         await d.removeEntry("pedido.txt");
-        await por(d, "vivo.txt", window.__versao || "1.6");
+        await por(d, "vivo.txt", window.__versao || "1.7");
         for (const l of t.trim().split("\n")) {
           const p = l.split("\t");
           window.__pedidos.push(p[0]);
@@ -6812,16 +6812,17 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   const bPasta = ed.getByRole("button", { name: "Escolher a pasta do colégio" });
   ok(await bPasta.isDisabled(), "robô antigo: pede para reabrir o Lightroom antes de escolher");
   await pg.evaluate(async () => {
-    window.__versao = "1.6";
+    window.__versao = "1.7";
     const raiz = await navigator.storage.getDirectory();
     const por = async (p, n, t) => {
       const w = await (await p.getFileHandle(n, { create: true })).createWritable();
       await w.write(t);
       await w.close();
     };
-    await por(await (await raiz.getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo"), "vivo.txt", "1.6");
+    await por(await (await raiz.getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo"), "vivo.txt", "1.7");
     const f = await raiz.getDirectoryHandle("FORMATURA", { create: true });
-    await por(f, "a.JPG", "12345");
+    await por(await f.getDirectoryHandle("LUCIANA", { create: true }), "a.JPG", "12345");
+    await por(await f.getDirectoryHandle("ROBERTO", { create: true }), "b.JPG", "123");
     window.showDirectoryPicker = async () => f;
   });
   await ed.getByText("Lightroom ligado neste computador").waitFor();
@@ -6831,9 +6832,15 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await bPasta.click();
   await diz("Achando a pasta no computador");
   await ed.getByText("Há mais de uma pasta igual a esta").waitFor();
-  ok((await pg.evaluate(() => window.__provas)) === "FORMATURA\na.JPG\t5\n", "manda ao robô o nome e uma prova");
+  const provas = await pg.evaluate(() => window.__provas);
+  ok(provas.startsWith("FORMATURA\n") && provas.includes("\nLUCIANA\\a.JPG\t5\n") && provas.includes("\nROBERTO\\b.JPG\t3\n"), "manda ao robô o nome e as provas: " + JSON.stringify(provas));
   await foto("2b-duas-iguais");
   await ed.getByRole("button", { name: "E:\\Fotos\\Colegio Exemplo\\FORMATURA", exact: true }).click();
+  await ed.getByText("Quais fotos você quer editar?").waitFor();
+  ok(await ed.getByRole("button", { name: "Todas as pastas juntas · 2 fotos" }).isVisible(), "dá para juntar todas as pastas");
+  await foto("2b2-quais-fotos");
+  await ed.getByRole("button", { name: "LUCIANA · 1 foto" }).click();
+  await ed.getByText("Colegio Exemplo\\FORMATURA\\LUCIANA").waitFor();
   await diz("Colocando as fotos no Lightroom");
   await ed.locator(".lr-agora:visible", { hasText: "%" }).waitFor();
   await foto("2c-colocando");
