@@ -2,7 +2,7 @@
 // Um clique: o app escolhe a pasta, o robô dentro do Lightroom aplica o estilo do estúdio, o app olha cada foto
 // (rosto, corpo e parede), faz a conta (lr-conta.js) e devolve cor, corte e alinhamento para o Lightroom gravar.
 // Os originais nunca mudam, e cada foto guarda no Lightroom um retrato de "Antes do robo Z7" para poder desfazer.
-import { el, sheet, field, sel } from "./ui.js";
+import { el, sheet } from "./ui.js";
 import * as U from "./util.js";
 import * as R from "./lr-robo.js";
 import { ajusteCor, corte, geometria, linhaPedido, aprender, SEM_CORTE } from "./lr-conta.js";
@@ -33,7 +33,7 @@ const plural = (n, um, varios) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um :
 export function separarFotos(lista, editadas) {
   const r = { novas: [], prontas: [], semOriginal: 0 };
   for (const f of lista) {
-    if (f.copia === "true") continue;
+    if (f.copia === "true" || /[\\/]EDITADA[^\\/]*[\\/]/i.test(f.arquivo || "")) continue;
     if (f.existe !== "sim") r.semOriginal++;
     else (editadas[f.uuid] ? r.prontas : r.novas).push(f);
   }
@@ -185,8 +185,10 @@ export function abrirEditarLightroom() {
         const lig = el("div", "lr-lig");
         const ligTxt = el("span", "", "Procurando o Lightroom…");
         lig.append(el("i"), ligTxt);
-        const pasta = sel([], "", "Carregando as pastas…");
-        pasta.disabled = true;
+        let pasta = ""; // o endereço no computador, como o robô achou
+        const bPasta = U.mkBtn("📁 Escolher a pasta do colégio", "btn-primary lr-pasta", () => void escolher());
+        const nome = el("p", "lr-nome");
+        const quais = el("div", "lr-quais");
         const conta = el("p", "hint");
         const agora = barraDe();
         const caixas = {};
@@ -206,7 +208,9 @@ export function abrirEditarLightroom() {
         esq.append(
           lig,
           agora.no,
-          field("Pasta do colégio", pasta),
+          bPasta,
+          nome,
+          quais,
           conta,
           opcao("reto", "Endireitar e centralizar a pessoa", "Sem cortar o capelo, as mãos nem os pés."),
           opcao("rosto", "Corrigir rosto claro demais", "Só nas fotos que precisam."),
@@ -244,9 +248,9 @@ export function abrirEditarLightroom() {
         let fotos = { novas: [], prontas: [], semOriginal: 0 };
         let editadas = {};
         let ligado = false;
-        let carregou = false;
+        let velho = false;
         const botoes = () => {
-          const pode = ligado && !ocupado && !!pasta.value;
+          const pode = ligado && !ocupado && !!pasta;
           bTeste.disabled = !pode || !fotos.novas.length;
           bTudo.disabled = !pode || !(fotos.novas.length || (caixas.alta.checked && fotos.prontas.length));
           bTudo.textContent =
@@ -254,7 +258,7 @@ export function abrirEditarLightroom() {
               ? "▶ Editar todas"
               : `Salvar em alta (${fotos.prontas.length.toLocaleString("pt-BR")})`;
           bEns.disabled = !pode || !fotos.prontas.length;
-          pasta.disabled = ocupado || !carregou;
+          bPasta.disabled = ocupado || !ligado || velho;
           bParar.hidden = !ocupado;
           Object.values(caixas).forEach(c => (c.disabled = ocupado));
         };
@@ -272,10 +276,10 @@ export function abrirEditarLightroom() {
           }
         };
         async function listar() {
-          if (!pasta.value) return;
+          if (!pasta) return;
           conta.textContent = "";
           agora.mostrar("Contando as fotos da pasta…");
-          await R.pedir(d, [["LISTAR", "app-lista.tsv", pasta.value]], (a, b) => agora.mostrar("Contando as fotos da pasta…", a, b));
+          await R.pedir(d, [["LISTAR", "app-lista.tsv", pasta]], (a, b) => agora.mostrar("Contando as fotos da pasta…", a, b));
           editadas = await R.lerJson(d, "editadas.json");
           fotos = separarFotos(R.tabela(await R.ler(d, "app-lista.tsv")), editadas);
           const t = [plural(fotos.novas.length, "foto para editar", "fotos para editar")];
@@ -285,42 +289,63 @@ export function abrirEditarLightroom() {
           dir.hidden = !fotos.prontas.length && !pares.childElementCount;
           if (!pares.childElementCount) [tit, quantas, barra.no, aviso].forEach(x => (x.hidden = true));
         }
-        async function carregarPastas() {
-          agora.mostrar("Lendo as pastas do Lightroom…");
-          await R.pedir(d, [["PASTAS", "app-pastas.tsv"]], (a, b) => agora.mostrar("Lendo as pastas do Lightroom…", a, b));
-          const l = R.pastasDoLightroom(await R.ler(d, "app-pastas.tsv"));
-          pasta.replaceChildren(
-            ...sel(
-              l.map(x => [x.caminho, `${x.nome} · ${plural(x.total, "foto", "fotos")}`]),
-              "",
-              "Escolha a pasta"
-            ).childNodes
-          );
-          pasta.value = "";
-          carregou = true;
-        }
-        pasta.onchange = () => {
+        // a janela do Windows escolhe a pasta; o robô acha onde ela fica e coloca no Lightroom as fotos que faltam
+        async function escolher() {
+          let dir;
+          try {
+            dir = await window.showDirectoryPicker({ id: "z7-ensaio", mode: "read" });
+          } catch (e) {
+            return erro(e);
+          }
+          pasta = "";
           fotos = { novas: [], prontas: [], semOriginal: 0 };
           pares.replaceChildren();
+          quais.replaceChildren();
           conta.textContent = "";
-          travar(listar).catch(e => {
-            conta.textContent = "";
-            erro(e);
-          });
-        };
+          nome.textContent = dir.name;
+          travar(async () => {
+            agora.mostrar("Olhando a pasta escolhida…");
+            const { total, provas } = await R.olharPasta(dir);
+            if (!total) throw new Error("Não achei fotos nesta pasta. Escolha a pasta onde estão as fotos do colégio.");
+            if (total > R.MUITAS) throw new Error("Esta pasta tem fotos demais. Escolha a pasta de um colégio só.");
+            await R.escrever(d, "app-achar.txt", [dir.name, ...provas].join("\n") + "\n");
+            const t = "Achando a pasta no computador…";
+            agora.mostrar(t);
+            await R.pedir(d, [["ACHAR", "app-achar.txt", "app-achada.txt"]], () => agora.mostrar(t));
+            const l = ((await R.ler(d, "app-achada.txt")) || "").split(/\r?\n/).filter(Boolean);
+            if (!l.length) throw new Error("O robô não achou esta pasta nos discos deste computador.");
+            if (l.length === 1) return abrirPasta(l[0]);
+            // duas pastas iguais (uma é cópia da outra): só a pessoa sabe qual é
+            quais.append(
+              el("b", "", "Há mais de uma pasta igual a esta. Qual é a certa?"),
+              ...l.map(c => U.mkBtn(c, "", () => void travar(() => abrirPasta(c)).catch(erro)))
+            );
+          }).catch(erro);
+        }
+        async function abrirPasta(c) {
+          quais.replaceChildren();
+          nome.textContent = c;
+          const t = "Colocando as fotos no Lightroom…";
+          agora.mostrar(t);
+          const [r] = await R.pedir(d, [["IMPORTAR", c]], (a, b) => agora.mostrar(t, a, b));
+          pasta = c;
+          await listar();
+          const ruins = Number((r.match(/(\d+) com erro/) || [])[1] || 0);
+          if (ruins) conta.textContent += ` · ${plural(ruins, "o Lightroom não aceitou", "o Lightroom não aceitou")}`;
+        }
         const olharVida = async () => {
           ligado = await R.vivo(d);
-          lig.className = "lr-lig" + (ligado ? " on" : "");
-          ligTxt.textContent = ligado ? "Lightroom ligado neste computador" : "Abra o Lightroom neste computador";
+          velho = ligado && (await R.versao(d)) < 1.6;
+          lig.className = "lr-lig" + (ligado && !velho ? " on" : "");
+          ligTxt.textContent = velho
+            ? "Feche e abra o Lightroom uma vez, para o robô se atualizar"
+            : ligado
+              ? "Lightroom ligado neste computador"
+              : "Abra o Lightroom neste computador";
           if (!ocupado) {
             if (ligado) agora.esconder();
             else agora.mostrar("Esperando o Lightroom abrir…");
           }
-          if (ligado && !carregou && !ocupado)
-            await travar(carregarPastas).catch(e => {
-              clearInterval(vigia);
-              erro(e);
-            });
           botoes();
         };
         vigia = setInterval(() => olharVida().catch(() => {}), 4000);
@@ -386,7 +411,7 @@ export function abrirEditarLightroom() {
             [["EXPORTAR", "app-amostra.txt", "app-antes", 900, 85], 0, 0.05, "Guardando como as fotos estavam"],
             [["ESTILO", "app-grupo.txt", ESTILO], 0.05, 0.25, "Aplicando o estilo do estúdio"],
             ...(op.reto ? [[["AJUSTAR", "app-inteira.txt", "Robo Z7"], 0.25, 0.28, "Abrindo as fotos inteiras"]] : []),
-            [["LISTAR", "app-lista.tsv", pasta.value], 0.28, 0.3, "Lendo os ajustes das fotos"],
+            [["LISTAR", "app-lista.tsv", pasta], 0.28, 0.3, "Lendo os ajustes das fotos"],
             [["EXPORTAR", "app-grupo.txt", "app-previa", 1400, 88], 0.3, 0.7, "Preparando as fotos para olhar"]
           ];
           aoAndar(0, passos[0][3]);

@@ -4703,6 +4703,29 @@ button.cad-op {
 .lr-corpo > p:empty {
   display: none;
 }
+.lr-lado > .lr-pasta {
+  width: 100%;
+  justify-content: center;
+}
+.lr-nome {
+  margin: 10px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.lr-nome:empty,
+.lr-quais:empty {
+  display: none;
+}
+.lr-quais {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+.lr-quais .btn {
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .lr-cliques {
   display: flex;
   flex-wrap: wrap;

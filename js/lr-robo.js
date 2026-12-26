@@ -129,25 +129,27 @@ export async function exportadas(d, sub) {
 }
 export const limpar = (d, sub) => d.removeEntry(sub, { recursive: true }).catch(() => {});
 
-// As pastas do Lightroom para escolher: soma as fotos das pastas de dentro e esconde as de saída.
-export function pastasDoLightroom(texto) {
-  const l = (texto || "")
-    .split(/\r?\n/)
-    .filter(Boolean)
-    .map(x => {
-      const i = x.indexOf("\t");
-      return { n: Number(x.slice(0, i)), caminho: x.slice(i + 1).replace(/[\\/]+$/, "") };
-    })
-    .filter(x => !/[\\/]EDITADA( LR)?([\\/]|$)/i.test(x.caminho));
-  return l
-    .map(x => ({
-      ...x,
-      total: l.reduce(
-        (s, y) => s + (y === x || y.caminho.startsWith(x.caminho + "\\") || y.caminho.startsWith(x.caminho + "/") ? y.n : 0),
-        0
-      ),
-      nome: x.caminho.split(/[\\/]/).slice(-2).join(" › ")
-    }))
-    .filter(x => x.n > 0)
-    .reverse();
+// a versão do robô que está rodando ("1.6" → 1.6); 0 quando ele nunca ligou
+export const versao = async d => parseFloat((await ler(d, "vivo.txt")) || "0") || 0;
+
+const FOTO = /\.(jpe?g|cr[23]|nef|arw|dng|raf|orf|rw2)$/i;
+export const MUITAS = 5000;
+// Olha a pasta que a pessoa escolheu: quantas fotos tem (sem a EDITADA) e 5 delas, espalhadas, com o tamanho.
+// O navegador não conta onde a pasta fica; é por essas fotos que o robô a reconhece no disco.
+export async function olharPasta(dir) {
+  const l = [];
+  async function ver(h, antes) {
+    for await (const [nome, x] of h.entries()) {
+      if (l.length > MUITAS) return;
+      if (x.kind === "file") FOTO.test(nome) && l.push([antes + nome, x]);
+      else if (!/^EDITADA/i.test(nome)) await ver(x, antes + nome + "\\");
+    }
+  }
+  await ver(dir, "");
+  const provas = [];
+  for (let i = 0; i < Math.min(5, l.length); i++) {
+    const [caminho, x] = l[Math.floor((i * l.length) / Math.min(5, l.length))];
+    provas.push(caminho + "\t" + (await x.getFile()).size);
+  }
+  return { total: l.length, provas };
 }

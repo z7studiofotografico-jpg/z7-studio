@@ -6745,7 +6745,7 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
       const h = "2026-12-26 11:00:00 ";
       let reg = h + "Robo ligado\n";
       await por(d, "registro.txt", reg);
-      await por(d, "vivo.txt", "1.4");
+      await por(d, "vivo.txt", window.__versao || "1.6");
       const jpg = await new Promise(r => Object.assign(document.createElement("canvas"), { width: 90, height: 60 }).toBlob(r, "image/jpeg"));
       const ids = Array.from({ length: 30 }, (_, i) => "u" + i);
       window.__pedidos = [];
@@ -6754,7 +6754,7 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
         const t = await ler("pedido.txt").catch(() => "");
         if (!t) continue;
         await d.removeEntry("pedido.txt");
-        await por(d, "vivo.txt", "1.4");
+        await por(d, "vivo.txt", window.__versao || "1.6");
         for (const l of t.trim().split("\n")) {
           const p = l.split("\t");
           window.__pedidos.push(p[0]);
@@ -6762,7 +6762,10 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
             await por(d, "andamento.txt", `${p[0]}\t${k}\t3\n`);
             await new Promise(r => setTimeout(r, window.__passo || 1100));
           }
-          if (p[0] === "PASTAS") await por(d, p[1], "30\tE:\\Fotos\\Colegio Exemplo\\FORMATURA\\\n");
+          if (p[0] === "ACHAR") {
+            window.__provas = await ler(p[1]);
+            await por(d, p[2], "E:\\Fotos\\Colegio Exemplo\\FORMATURA\nE:\\Fotos\\Colegio Exemplo - Copia\\FORMATURA\n");
+          }
           if (p[0] === "LISTAR") await por(d, p[1], "n\tuuid\tarquivo\texiste\tcopia\n" + ids.map((u, i) => `${i}\t${u}\tE:\\F\\${u}.JPG\tsim\tfalse`).join("\n") + "\n");
           if (p[0] === "EXPORTAR") {
             const us = (await ler(p[1])).trim().split("\n");
@@ -6798,11 +6801,42 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await ed.getByRole("button", { name: "Ligar ao Lightroom" }).click();
   ok((await pg.evaluate(() => window.__picker.startIn)) === "music", "a janela já abre em Músicas, onde o robô mora");
   await ed.getByText("Lightroom ligado neste computador").waitFor();
-  await diz("Lendo as pastas do Lightroom");
-  await foto("2-lendo-pastas");
-  await ed.locator("option", { hasText: "Colegio Exemplo › FORMATURA · 30 fotos" }).waitFor({ state: "attached" });
+  await pg.evaluate(() => (window.__versao = "1.5"));
+  await pg.evaluate(async () => {
+    const m = await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas");
+    const w = await (await (await m.getDirectoryHandle("Z7 Robo")).getFileHandle("vivo.txt")).createWritable();
+    await w.write("1.5");
+    await w.close();
+  });
+  await ed.getByText("Feche e abra o Lightroom uma vez").waitFor();
+  const bPasta = ed.getByRole("button", { name: "Escolher a pasta do colégio" });
+  ok(await bPasta.isDisabled(), "robô antigo: pede para reabrir o Lightroom antes de escolher");
+  await pg.evaluate(async () => {
+    window.__versao = "1.6";
+    const raiz = await navigator.storage.getDirectory();
+    const por = async (p, n, t) => {
+      const w = await (await p.getFileHandle(n, { create: true })).createWritable();
+      await w.write(t);
+      await w.close();
+    };
+    await por(await (await raiz.getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo"), "vivo.txt", "1.6");
+    const f = await raiz.getDirectoryHandle("FORMATURA", { create: true });
+    await por(f, "a.JPG", "12345");
+    window.showDirectoryPicker = async () => f;
+  });
+  await ed.getByText("Lightroom ligado neste computador").waitFor();
+  ok(!(await ed.locator("select").count()), "sem a lista do Lightroom: a pasta é escolhida no computador");
   ok(await ed.getByRole("button", { name: "▶ Editar todas" }).isDisabled(), "sem escolher a pasta, não edita");
-  await ed.locator("select").selectOption({ index: 1 });
+  await foto("2-escolher");
+  await bPasta.click();
+  await diz("Achando a pasta no computador");
+  await ed.getByText("Há mais de uma pasta igual a esta").waitFor();
+  ok((await pg.evaluate(() => window.__provas)) === "FORMATURA\na.JPG\t5\n", "manda ao robô o nome e uma prova");
+  await foto("2b-duas-iguais");
+  await ed.getByRole("button", { name: "E:\\Fotos\\Colegio Exemplo\\FORMATURA", exact: true }).click();
+  await diz("Colocando as fotos no Lightroom");
+  await ed.locator(".lr-agora:visible", { hasText: "%" }).waitFor();
+  await foto("2c-colocando");
   await diz("Contando as fotos da pasta");
   await ed.getByText("30 fotos para editar").waitFor();
   ok(!(await barra.count()), "parado, a barra some");

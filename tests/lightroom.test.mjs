@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ajusteCor, corte, soNivel, geometria, linhaPedido, aprender, SEM_CORTE } from "../js/lr-conta.js";
 import { tracos, lerParede } from "../js/lr-linhas.js";
-import { prontos, respostas, tabela, pastasDoLightroom } from "../js/lr-robo.js";
+import { prontos, respostas, tabela, olharPasta } from "../js/lr-robo.js";
 import { separarFotos, espalhadas, contaDaFoto, corteDeAntes, quantoFalta } from "../js/editar-lightroom.js";
 
 const rosto = o => ({ h: 200, cx: 400, cy: 400, olho: 0, ...o });
@@ -95,22 +95,17 @@ test("conversa com o robô: espera todas as respostas e conta o erro", () => {
   assert.deepEqual(tabela("a\tb\n1\t2\n"), [{ a: "1", b: "2" }]);
 });
 
-test("pastas: soma as de dentro e esconde a EDITADA", () => {
-  const l = pastasDoLightroom(
-    "0\tE:\\F\\Colegio\\\n5\tE:\\F\\Colegio\\FORMATURA\\\n2\tE:\\F\\Colegio\\FORMATURA\\Turma A\\\n9\tE:\\F\\Colegio\\FORMATURA\\EDITADA\\\n"
-  );
-  assert.deepEqual(
-    l.map(x => [x.nome, x.total]),
-    [
-      ["FORMATURA › Turma A", 2],
-      ["Colegio › FORMATURA", 7]
-    ]
-  );
+test("a pasta escolhida: conta as fotos (sem a EDITADA) e manda provas com o tamanho", async () => {
+  const arq = size => ({ kind: "file", getFile: async () => ({ size }) });
+  const dir = o => ({ kind: "directory", entries: async function* () { yield* Object.entries(o); } });
+  const d = dir({ "a.JPG": arq(10), "ficha.pdf": arq(1), LUCIANA: dir({ "b.jpg": arq(20), EDITADA: dir({ "b.jpg": arq(5) }) }) });
+  assert.deepEqual(await olharPasta(d), { total: 2, provas: ["a.JPG\t10", "LUCIANA\\b.jpg\t20"] });
+  assert.deepEqual(await olharPasta(dir({})), { total: 0, provas: [] });
 });
 
 test("fotos: não edita duas vezes, nem cópia, nem sem original; pedido só com o que foi marcado", () => {
   const f = (uuid, o) => ({ uuid, existe: "sim", copia: "false", ...o });
-  const r = separarFotos([f("a"), f("b"), f("c", { copia: "true" }), f("d", { existe: "nao" })], { b: {} });
+  const r = separarFotos([f("a"), f("e", { arquivo: "E:\\F\\EDITADA\\e.jpg" }), f("b"), f("c", { copia: "true" }), f("d", { existe: "nao" })], { b: {} });
   assert.deepEqual([r.novas.map(x => x.uuid), r.prontas.map(x => x.uuid), r.semOriginal], [["a"], ["b"], 1]);
   assert.equal(espalhadas([...Array(100).keys()], 12).length, 12);
   const visto = { W: 800, H: 1200, rostos: [], corpos: [], parede: null, fundo: null, pele: [] };
