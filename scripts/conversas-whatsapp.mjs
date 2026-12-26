@@ -6,6 +6,7 @@ import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import {
   lerAviso,
+  textoDe,
   estadoDosNumeros,
   juntarConversa,
   tel11,
@@ -49,10 +50,23 @@ const msgs = [],
   wabas = {};
 let historico = 0,
   semHistorico = 0; // a pessoa não aceitou compartilhar o histórico
+// (26/12/2026) o que a Meta mandou, por tipo, e as mensagens que não deu para ler (só contagem: o registro é público)
+const tipos = {},
+  perdidas = {};
+const somar = (o, k) => (o[k] = (o[k] || 0) + 1);
 for (const n of nomes)
   for (const l of arquivos[n]) {
     try {
       const aviso = JSON.parse(l);
+      for (const c of (aviso.entry || []).flatMap(e => e.changes || [])) {
+        const v = c.value || {};
+        somar(tipos, c.field + (v.statuses ? " (entrega)" : ""));
+        const eco = c.field === "smb_message_echoes";
+        for (const m of (eco ? v.message_echoes : c.field === "messages" ? v.messages : null) || []) {
+          if (!(eco ? m.to : m.from)) somar(perdidas, "sem telefone");
+          else if (!textoDe(m)) somar(perdidas, "tipo " + (m.type || "?"));
+        }
+      }
       const r = lerAviso(aviso);
       const hist = (aviso.entry || []).flatMap(e => e.changes || []).filter(c => c.field === "history");
       if (hist.length) historico += r.msgs.length;
@@ -68,6 +82,12 @@ for (const n of nomes)
 console.log(
   `${msgs.length} mensagem(ns), ${contas.length} evento(s) da conta. Do histórico antigo: ${historico}${semHistorico ? " (não aceitou compartilhar)" : ""}.`
 );
+
+const contagem = o =>
+  Object.entries(o)
+    .map(([k, n]) => `${k}: ${n}`)
+    .join(" · ") || "nada";
+console.log(`Avisos da Meta por tipo: ${contagem(tipos)}. Mensagens que não deu para ler: ${contagem(perdidas)}.`);
 
 // aluno pelo telefone (11 dígitos, como o app guarda em "telefones")
 const cacheAluno = new Map();
