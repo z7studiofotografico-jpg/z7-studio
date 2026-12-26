@@ -4672,6 +4672,50 @@ button.cad-op {
   background: var(--ok);
   transition: width 0.4s;
 }
+.lr-agora {
+  margin: 0 0 14px;
+}
+.lr-agora-cab {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lr-agora-cab b {
+  font-variant-numeric: tabular-nums;
+}
+.lr-barra.sem-fim i {
+  width: 35%;
+  animation: lr-corre 1.4s ease-in-out infinite alternate;
+}
+@keyframes lr-corre {
+  from {
+    margin-left: 0;
+  }
+  to {
+    margin-left: 65%;
+  }
+}
+.lr-corpo > .btn {
+  width: 100%;
+  justify-content: center;
+  margin: 4px 0 14px;
+}
+.lr-corpo > p:empty {
+  display: none;
+}
+.lr-cliques {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 12px;
+}
+.lr-cliques b {
+  padding: 7px 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--chip);
+}
 .lr-pares {
   display: grid;
   grid-template-columns: 1fr 1fr;

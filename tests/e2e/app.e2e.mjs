@@ -6719,34 +6719,100 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await ca.getByRole("button", { name: "Editar no Lightroom" }).waitFor();
   ok((await ca.getByRole("button", { name: "Conferir", exact: true }).count()) === 1, "tem o Conferir as pastas");
   if (process.env.FOTOS) await ca.locator(".panel").screenshot({ path: process.env.FOTOS + "/cadastro-auto.png" });
+  // o olhar (rosto e corpo) usa um modelo da internet: aqui ele só responde que não achou ninguém
+  await pg.route("**/js/lr-olhar.js", r =>
+    r.fulfill({ contentType: "text/javascript", body: "export const olharFoto = async () => { await new Promise(r => setTimeout(r, 30)); return { W: 90, H: 60, rostos: [], corpos: [], parede: null, fundo: null, pele: [] }; };" })
+  );
   await ca.getByRole("button", { name: "Editar no Lightroom" }).click();
-  // a pasta do robô de mentira (o Lightroom não abre aqui): o app mostra se ele está ligado e lista as pastas
-  await pg.evaluate(async () => {
-    const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("Z7 Robo", { create: true });
-    const por = async (n, t) => {
-      const w = await (await d.getFileHandle(n, { create: true })).createWritable();
-      await w.write(t);
-      await w.close();
-    };
-    const h = "2026-12-23 14:00:00 ";
-    await por("registro.txt", h + "Robo ligado\n");
-    await por("vivo.txt", "1.3");
-    window.showDirectoryPicker = async () => d;
-    const t = setInterval(async () => {
-      const p = await d.getFileHandle("pedido.txt").catch(() => null);
-      if (!p) return;
-      clearInterval(t);
-      await por("app-pastas.tsv", "949\tE:\\Fotos\\Colegio Exemplo\\FORMATURA\\\n");
-      await d.removeEntry("pedido.txt");
-      await por("registro.txt", h + "Robo ligado\n" + h + "FIM PASTAS: 1 pastas\n");
-    }, 200);
-  });
   const ed = pg.locator(".sheet:visible").filter({ hasText: "1️⃣ Editar no Lightroom" }).last();
-  await ed.getByRole("button", { name: "Escolher a pasta" }).click();
+  await pg.setViewportSize({ width: 1100, height: 900 });
+  const foto = async n => process.env.FOTOS && (await ed.locator(".panel").screenshot({ path: process.env.FOTOS + `/lightroom-${n}.png` }));
+  await ed.getByRole("button", { name: "Ligar ao Lightroom" }).waitFor();
+  ok(!(await ed.getByText("Copiar o endereço").count()), "a primeira vez não pede mais para copiar endereço");
+  await foto("1-primeira-vez");
+  // o robô de mentira (o Lightroom não abre aqui) mora em Músicas › Z7 Robo e responde a cada pedido, com o andamento
+  await pg.evaluate(async () => {
+    const musicas = await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas", { create: true });
+    window.showDirectoryPicker = async o => ((window.__picker = o), musicas);
+    window.__ligaRobo = async () => {
+      const d = await musicas.getDirectoryHandle("Z7 Robo", { create: true });
+      const por = async (p, n, t) => {
+        const w = await (await p.getFileHandle(n, { create: true })).createWritable();
+        await w.write(t);
+        await w.close();
+      };
+      const ler = async n => (await (await d.getFileHandle(n)).getFile()).text();
+      const h = "2026-12-26 11:00:00 ";
+      let reg = h + "Robo ligado\n";
+      await por(d, "registro.txt", reg);
+      await por(d, "vivo.txt", "1.4");
+      const jpg = await new Promise(r => Object.assign(document.createElement("canvas"), { width: 90, height: 60 }).toBlob(r, "image/jpeg"));
+      const ids = Array.from({ length: 30 }, (_, i) => "u" + i);
+      window.__pedidos = [];
+      for (;;) {
+        await new Promise(r => setTimeout(r, 100));
+        const t = await ler("pedido.txt").catch(() => "");
+        if (!t) continue;
+        await d.removeEntry("pedido.txt");
+        await por(d, "vivo.txt", "1.4");
+        for (const l of t.trim().split("\n")) {
+          const p = l.split("\t");
+          window.__pedidos.push(p[0]);
+          for (let k = 1; k <= 2; k++) {
+            await por(d, "andamento.txt", `${p[0]}\t${k}\t3\n`);
+            await new Promise(r => setTimeout(r, window.__passo || 1100));
+          }
+          if (p[0] === "PASTAS") await por(d, p[1], "30\tE:\\Fotos\\Colegio Exemplo\\FORMATURA\\\n");
+          if (p[0] === "LISTAR") await por(d, p[1], "n\tuuid\tarquivo\texiste\tcopia\n" + ids.map((u, i) => `${i}\t${u}\tE:\\F\\${u}.JPG\tsim\tfalse`).join("\n") + "\n");
+          if (p[0] === "EXPORTAR") {
+            const us = (await ler(p[1])).trim().split("\n");
+            const s = await d.getDirectoryHandle(p[2], { create: true });
+            for (const u of us) await por(s, u + ".jpg", jpg);
+            await por(d, p[2] + ".tsv", us.map(u => `${u}\tok\tC:\\x\\${u}.jpg`).join("\n") + "\n");
+          }
+          reg += `${h}INICIO ${l}\n${h}FIM ${p[0]}: 30 exportadas, 0 com erro\n`;
+          await por(d, "registro.txt", reg);
+        }
+      }
+    };
+  });
+  const barra = ed.getByRole("progressbar");
+  const diz = async t => {
+    await ed.locator(".lr-agora:visible", { hasText: t }).waitFor({ timeout: 30000 });
+    ok(true, "a barra diz: " + t);
+  };
+  await ed.getByRole("button", { name: "Ligar ao Lightroom" }).click();
+  await ed.getByText("Não achei o robô.").waitFor();
+  ok(await ed.getByRole("button", { name: "Ligar ao Lightroom" }).isEnabled(), "sem o robô, explica e deixa tentar de novo");
+  await pg.evaluate(() => void window.__ligaRobo());
+  await pg.waitForFunction(() => window.__pedidos);
+  await ed.getByRole("button", { name: "Ligar ao Lightroom" }).click();
+  ok((await pg.evaluate(() => window.__picker.startIn)) === "music", "a janela já abre em Músicas, onde o robô mora");
   await ed.getByText("Lightroom ligado neste computador").waitFor();
-  await ed.locator("option", { hasText: "Colegio Exemplo › FORMATURA · 949 fotos" }).waitFor({ state: "attached" });
+  await diz("Lendo as pastas do Lightroom");
+  await ed.locator(".lr-agora:visible", { hasText: "%" }).waitFor();
+  await foto("2-lendo-pastas");
+  await ed.locator("option", { hasText: "Colegio Exemplo › FORMATURA · 30 fotos" }).waitFor({ state: "attached" });
   ok(await ed.getByRole("button", { name: "▶ Editar todas" }).isDisabled(), "sem escolher a pasta, não edita");
-  if (process.env.FOTOS) await ed.locator(".panel").screenshot({ path: process.env.FOTOS + "/editar-lightroom.png" });
+  await ed.locator("select").selectOption({ index: 1 });
+  await diz("Contando as fotos da pasta");
+  await ed.getByText("30 fotos para editar").waitFor();
+  ok(!(await barra.count()), "parado, a barra some");
+  await ed.getByRole("button", { name: "▶ Editar todas" }).click();
+  const vistos = [];
+  const olhar = setInterval(() => barra.first().getAttribute("aria-valuenow", { timeout: 500 }).then(v => v && vistos.push(Number(v)), () => {}), 150);
+  for (const t of ["Guardando como as fotos estavam", "Aplicando o estilo do estúdio", "Preparando as fotos para olhar"]) await diz(t);
+  await foto("3-editando");
+  for (const t of ["Olhando o rosto", "Gravando a cor e o corte", "Salvando em alta na pasta EDITADA"]) await diz(t);
+  await ed.getByText("Pronto. As fotos em alta estão na pasta EDITADA").waitFor({ timeout: 60000 });
+  clearInterval(olhar);
+  // uma volta só para o zero: quando termina de editar e começa a salvar em alta
+  ok(vistos.filter((v, i) => i && v < vistos[i - 1]).length <= 1, "a barra só anda para a frente: " + [...new Set(vistos)].join(" "));
+  await diz("Contando as fotos da pasta");
+  await ed.getByText("30 já editadas").waitFor();
+  ok(!(await barra.count()), "no fim, a barra some e fica o Pronto");
+  await foto("4-pronto");
+  await pg.setViewportSize({ width: 420, height: 900 });
   await ed.getByRole("button", { name: "Fechar" }).click();
   await ca.getByRole("button", { name: "Conferir", exact: true }).click();
   const cp = pg.locator(".sheet:visible").filter({ hasText: "Conferir as pastas dos alunos" }).last();

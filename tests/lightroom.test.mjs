@@ -3,8 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ajusteCor, corte, soNivel, geometria, linhaPedido, aprender, SEM_CORTE } from "../js/lr-conta.js";
 import { tracos, lerParede } from "../js/lr-linhas.js";
-import { respostas, tabela, pastasDoLightroom } from "../js/lr-robo.js";
-import { separarFotos, espalhadas, contaDaFoto, corteDeAntes } from "../js/editar-lightroom.js";
+import { prontos, respostas, tabela, pastasDoLightroom } from "../js/lr-robo.js";
+import { separarFotos, espalhadas, contaDaFoto, corteDeAntes, quantoFalta } from "../js/editar-lightroom.js";
 
 const rosto = o => ({ h: 200, cx: 400, cy: 400, olho: 0, ...o });
 
@@ -130,4 +130,17 @@ test("foto que já tinha corte: a conta parte da foto inteira e, sem rosto, o co
   const f = { CropLeft: "0.1", CropTop: "0", CropRight: "0.9", CropBottom: "0.8", CropAngle: "1.5" };
   assert.deepEqual(corteDeAntes(f), { CropLeft: 0.1, CropTop: 0, CropRight: 0.9, CropBottom: 0.8, CropAngle: 1.5 });
   assert.deepEqual(corteDeAntes({}), { CropLeft: 0, CropTop: 0, CropRight: 1, CropBottom: 1, CropAngle: 0 });
+});
+
+test("a barra sabe qual pedido o robô está fazendo e quanto falta", () => {
+  const h = "2026-12-26 11:00:00 ";
+  assert.equal(prontos(""), 0);
+  assert.equal(prontos(`${h}INICIO ESTILO\n${h}FIM ESTILO: 3 fotos\n${h}INICIO LISTAR\n`), 1);
+  assert.equal(quantoFalta(0.01, 60000), "", "cedo demais para calcular");
+  assert.equal(quantoFalta(0.5, 5000), "");
+  assert.equal(quantoFalta(0.5, 600000), "faltam cerca de 10 minutos");
+  assert.equal(quantoFalta(0.5, 60000), "falta cerca de 1 minuto");
+  assert.equal(quantoFalta(0.9, 60000), "falta menos de 1 minuto");
+  assert.equal(quantoFalta(0.25, 1800000), "faltam cerca de 1 h 30 min");
+  assert.equal(quantoFalta(1, 600000), "");
 });

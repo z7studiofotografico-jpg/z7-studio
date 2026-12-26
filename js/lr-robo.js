@@ -1,7 +1,8 @@
 // 🤖 (23/12/2026) A conversa do app com o robô que mora dentro do Lightroom deste computador.
-// Os dois usam a mesma pasta ("Z7 Robo", em Documentos): o app deixa um pedido.txt e o robô responde no registro.txt.
-// Nada passa pela internet. O Chrome/Edge pede para escolher a pasta uma vez e lembra dela depois.
+// Os dois usam a mesma pasta ("Z7 Robo", em Músicas: é onde a janela do navegador já abre): o app deixa um pedido.txt e o robô responde no registro.txt.
+// Nada passa pela internet. O Chrome/Edge pede para confirmar a pasta uma vez e lembra dela depois.
 const BANCO = "z7-robo-lightroom";
+const NOME = "Z7 Robo";
 const VIVO_MS = 20000; // o robô dá sinal a cada 5 s
 
 function guarda(modo, f) {
@@ -22,11 +23,14 @@ function guarda(modo, f) {
 }
 
 export const esperar = ms => new Promise(r => setTimeout(r, ms));
-export const lembrarPasta = () => guarda("readonly", s => s.get("robo")).catch(() => null);
+export const lembrarPasta = () => guarda("readonly", s => s.get(NOME)).catch(() => null);
 export async function escolherPasta() {
-  const d = await window.showDirectoryPicker({ id: "z7-robo", mode: "readwrite", startIn: "documents" });
-  await guarda("readwrite", s => s.put(d, "robo")).catch(() => {});
-  return d;
+  const d = await window.showDirectoryPicker({ id: "z7-robo-musicas", mode: "readwrite", startIn: "music" });
+  // a janela abre em Músicas: tanto faz confirmar ali mesmo ou entrar na pasta do robô
+  const robo = d.name === NOME ? d : await d.getDirectoryHandle(NOME).catch(() => null);
+  if (!robo || (await ler(robo, "registro.txt")) === null) return null;
+  await guarda("readwrite", s => s.put(robo, NOME)).catch(() => {});
+  return robo;
 }
 export async function podeUsar(d, pedir) {
   const o = { mode: "readwrite" };
@@ -83,22 +87,29 @@ export function respostas(texto, n) {
   return f.length >= n ? f.map(x => x.slice(4)) : null;
 }
 
-// Manda um pedido e espera o robô terminar. aoAndar(feitas, total) enquanto trabalha.
+// quantos pedidos já terminaram
+export const prontos = texto => texto.split(/\r?\n/).filter(x => x.slice(20).startsWith("FIM ")).length;
+
+// Manda os pedidos e espera o robô terminar. aoAndar(feitas, total, qual) enquanto trabalha: qual é o pedido da vez (0 = o 1º).
 export async function pedir(d, linhas, aoAndar) {
   for (let i = 0; (await ler(d, "pedido.txt")) !== null; i++) {
     if (i > 60) throw new Error("O robô está ocupado com outro pedido. Espere ele terminar e tente de novo.");
     await esperar(1000);
   }
   const antes = ((await ler(d, "registro.txt")) || "").length;
+  await limpar(d, "andamento.txt"); // o andamento do pedido passado não vale para este
   await escrever(d, "pedido.txt", linhas.map(l => l.join("\t")).join("\n") + "\n");
   let parado = 0;
   for (;;) {
     await esperar(1000);
-    const r = respostas(((await ler(d, "registro.txt")) || "").slice(antes), linhas.length);
+    const novo = ((await ler(d, "registro.txt")) || "").slice(antes);
+    const r = respostas(novo, linhas.length);
     if (r) return r;
     if (aoAndar) {
-      const [, a, b] = ((await ler(d, "andamento.txt")) || "").trim().split("\t");
-      if (b) aoAndar(Number(a), Number(b));
+      const qual = prontos(novo);
+      const [nome, a, b] = ((await ler(d, "andamento.txt")) || "").trim().split("\t");
+      if (nome === linhas[qual][0] && Number(b)) aoAndar(Number(a), Number(b), qual);
+      else aoAndar(0, 0, qual);
     }
     parado = (await vivo(d)) ? 0 : parado + 1;
     if (parado > 60) throw new Error("O Lightroom parou de responder. Confira se ele está aberto neste computador e continue daqui.");
