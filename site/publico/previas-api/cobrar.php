@@ -12,12 +12,14 @@ if (!preg_match('/^[a-z0-9]{10,16}$/', $codigo)) z7_resposta(400, ['erro' => 'C�
 $valor = (int) ($_POST['valor'] ?? 0);
 if ($valor < 100 || $valor > 500000) z7_resposta(400, ['erro' => 'Valor inválido.']);
 $desc = mb_substr(trim(preg_replace('/\s+/', ' ', (string) ($_POST['desc'] ?? 'Sinal do ensaio'))), 0, 120) ?: 'Sinal do ensaio';
-$nsu = $codigo . '-' . base_convert((string) time(), 10, 36);
+$nsu = z7_nsu_novo($codigo, '');
+// (27/12/2026) o pedido fica anotado: o pagamento só dá baixa sozinho se for deste pedido e do valor dele
+if (!z7_pedido_guardar($nsu, ['tipo' => 'cobranca', 'codigo' => $codigo, 'valor' => $valor])) z7_resposta(500, ['erro' => 'O site não conseguiu guardar o pedido. Tente de novo em instantes.']);
 $base = [
   'handle' => Z7_INFINITE_TAG,
   'order_nsu' => $nsu,
   'redirect_url' => 'https://z7studio.com.br/',
-  'webhook_url' => 'https://z7studio.com.br/previas-api/pago.php?c=' . $codigo,
+  'webhook_url' => 'https://z7studio.com.br/previas-api/pago.php?c=' . $codigo . '&p=' . $nsu,
   'items' => [['quantity' => 1, 'price' => $valor, 'description' => $desc]],
 ];
 $r = null;

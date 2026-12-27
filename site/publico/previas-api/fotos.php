@@ -106,9 +106,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     if (!$ids) z7_resposta(400, ['erro' => 'Escolha as fotos que quer comprar.']);
     $forma = ($_POST['forma'] ?? '') === 'cartao' ? 'cartao' : 'pix';
     $valor = count($ids) * (int) $e['preco'];
-    $nsu = $c . '-f' . ($forma === 'pix' ? 'px' : '') . base_convert((string) time(), 10, 36);
+    $nsu = z7_nsu_novo($c, 'f' . ($forma === 'pix' ? 'px' : ''));
     $desc = count($ids) . ' foto' . (count($ids) > 1 ? 's' : '') . ' a mais · ' . ($e['cliente'] ?? '');
-    $url = z7_link_infinite($nsu, $valor, $desc, $forma, $volta, $aviso);
+    $url = z7_link_infinite($nsu, $valor, $desc, $forma, "$volta&p=$nsu", "$aviso&p=$nsu");
     if ($url === '') z7_resposta(502, ['erro' => 'Não consegui abrir o pagamento agora. Tente de novo em instantes ou chame a gente no WhatsApp.']);
     ze_mudar($c, function ($j) use ($nsu, $ids, $valor, $forma) {
       $j['pedidos'][] = ['nsu' => $nsu, 'ids' => $ids, 'valor' => $valor, 'forma' => $forma, 'criado' => date('c')];
@@ -132,7 +132,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     if (!$p) z7_resposta(500, ['erro' => 'O site não conseguiu guardar o pedido. Tente de novo em instantes.']);
     $n = array_sum(array_column($itens, 'qtd'));
     $desc = $n . ' foto' . ($n > 1 ? 's impressas' : ' impressa') . ' · ' . ($e['cliente'] ?? '');
-    $url = z7_link_infinite($nsu, $p['valor'], $desc, $forma, $volta, $aviso);
+    $url = z7_link_infinite($nsu, $p['valor'], $desc, $forma, "$volta&p=$nsu", "$aviso&p=$nsu");
     if ($url === '') {
       zl_apagar_fotos($p);
       @unlink(zl_pasta() . "/$nsu.json");

@@ -31,3 +31,19 @@ test("pagou no cartão pelo link do botão do Pix: fica a conferir, com o aviso"
   const c = patchPago({ valor: 37700, forma: "cartao", order_nsu: "abcdefghjk-tbc12" }, "2026-11-26");
   assert.equal(c.conferido, true);
 });
+
+test("(27/12/2026) pagamento que não bate com o pedido não dá baixa sozinho", async () => {
+  const { motivoConferir } = await import("../js/pagamentos-site.js");
+  assert.equal(motivoConferir("repasse", {}, { valor: 35000 }), ""); // guardado antes da regra
+  assert.equal(motivoConferir("repasse", {}, { valor: 35000, tipo: "kit", conferir: "" }), "");
+  assert.match(motivoConferir("repasse", {}, { valor: 100, pedido: 35000, tipo: "kit", conferir: "valor" }), /menor.*350,00/);
+  assert.notEqual(motivoConferir("repasse", {}, { valor: 35000, conferir: "sem-pedido" }), "");
+  assert.notEqual(motivoConferir("repasse", {}, { valor: 100, tipo: "cobranca", conferir: "" }), ""); // cobrança da equipe não paga kit
+  assert.equal(motivoConferir("leads", {}, { valor: 10000, tipo: "cobranca", conferir: "" }), "");
+  assert.notEqual(motivoConferir("leads", {}, { valor: 10000, conferir: "sem-pedido" }), "");
+  // link do cartão criado antes da regra: vale se cobrir o que o app pediu
+  assert.equal(motivoConferir("formandos", { linkParcelaRef: { valor: 100.1 } }, { valor: 10010, conferir: "sem-pedido" }), "");
+  assert.notEqual(motivoConferir("formandos", { linkParcelaRef: { valor: 100 } }, { valor: 9900, conferir: "sem-pedido" }), "");
+  assert.notEqual(motivoConferir("formandos", {}, { valor: 9900, conferir: "sem-pedido" }), "");
+  assert.equal(motivoConferir("becas", { valor: 300, pago: 100 }, { valor: 20000, conferir: "sem-pedido" }), "");
+});

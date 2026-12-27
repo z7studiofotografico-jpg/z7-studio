@@ -18,6 +18,25 @@ const arquivos = [];
 // as partes comuns sobem primeiro: a página que precisa delas nunca fica no ar sem elas
 arquivos.sort((a, b) => /-?comum\.php$/.test(b) - /-?comum\.php$/.test(a));
 console.log("Arquivos:", arquivos.join(", "));
+// (27/12/2026) o acesso com que o site grava o contato do formulário e as medidas da beca (usuário "site-z7", que só cria
+// essas duas coisas). Se não sair, para aqui, antes de enviar qualquer coisa: o site continua como estava.
+let acessoDoSite = "";
+if (process.env.FIREBASE_SERVICE_ACCOUNT) {
+  const { initializeApp, cert } = await import("firebase-admin/app");
+  const { getAuth } = await import("firebase-admin/auth");
+  const { CFG } = await import("./config.mjs");
+  const cracha = await getAuth(initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) })).createCustomToken(
+    "site-z7"
+  );
+  const r = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key=" + CFG.firebase.apiKey, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token: cracha, returnSecureToken: true })
+  });
+  const j = await r.json().catch(() => ({}));
+  acessoDoSite = String(j.refreshToken || "");
+  if (!/^[\w.~+/=-]{50,}$/.test(acessoDoSite)) throw new Error("O Firebase não criou o acesso do site (HTTP " + r.status + ").");
+}
 const ftp = new Client(60000);
 // (23/12/2026) com criptografia (FTPS): a senha e as chaves não passam abertas. Se o certificado do servidor não conferir,
 // para aqui, antes de enviar qualquer coisa: o site continua como estava.
@@ -60,6 +79,7 @@ if (process.env.INTER_CLIENT_ID && process.env.INTER_CLIENT_SECRET) {
   const chavePix = String(process.env.INTER_PIX_CHAVE || "28336346000184").replace(/[^A-Za-z0-9@.+_-]/g, "");
   linhas.push(`const Z7_INTER_PIX_CHAVE = '${chavePix}';`);
 }
+if (acessoDoSite) linhas.push(`const Z7_SITE_ACESSO = '${acessoDoSite}';`);
 if (linhas.length) {
   const { Readable } = await import("node:stream");
   await ftp.cd(raizSite);

@@ -48,6 +48,20 @@ export function patchPago(p, hoje = U.todayStr()) {
 
 // (25/11/2026) o sinal do ensaio (Funil) também paga pelo site: o lead guarda o código em "linkSinal"
 export const ONDE = [...LISTAS.map(col => [col, "linkPrevia"]), ["leads", "linkSinal"], ["formandos", "linkParcela"], ["becas", "linkPag"]];
+// (27/12/2026) o pagamento que não dá baixa sozinho: o site não achou o pedido dele, o valor é menor que o do pedido, ou
+// o link é de outra coisa (link de cobrança não paga kit). Devolve o motivo ('' = pode dar baixa).
+// O link do cartão criado antes desta data não está anotado no site: vale se cobrir o que o app pediu.
+export function motivoConferir(col, it, p) {
+  const recebido = Number(p.valor) / 100;
+  if (p.conferir === "sem-pedido") {
+    const pedido = col === "formandos" ? (it.linkParcelaRef || {}).valor : col === "becas" ? Number(it.valor) - (Number(it.pago) || 0) : 0;
+    return Number(pedido) > 0 && recebido >= Number(pedido) - 0.005 ? "" : "O site não tem o pedido deste pagamento.";
+  }
+  if (p.conferir === "valor") return `O valor é menor que o do pedido (R$ ${(Number(p.pedido) / 100 || 0).toFixed(2).replace(".", ",")}).`;
+  if (p.conferir) return "O pedido já estava pago ou não foi achado.";
+  if (p.tipo && (p.tipo === "kit") !== LISTAS.includes(col)) return "O link não é deste tipo de venda.";
+  return "";
+}
 // (03/12/2026) aluguel de becas pago no cartão pelo link (💳 Cartão)
 export const patchBecasSite = (it, p, hoje = U.todayStr()) =>
   patchPagoInter("becas", it, {
@@ -128,12 +142,20 @@ export async function registrarPagamentos(C) {
   let n = 0;
   for (const p of pagamentos) {
     try {
+      if (p.tipo === "fotos") continue; // foto a mais que não bateu com o pedido: o robô avisa os donos
       const a = await alunoDoLink(C, p.codigo);
       if (!a) {
         console.warn("[Z7] pagamento do site sem aluno com o link", p.codigo);
         continue; // fica na lista do site até o link aparecer em um aluno
       }
       // já estava pago por outro pagamento: fica na lista para o robô avisar os donos no celular (uma vez só)
+      const conferir = motivoConferir(a.col, a.it, p);
+      if (conferir) {
+        if (!repetidos.has(p.transaction_nsu))
+          U.toast(`⚠️ Chegou um pagamento de ${U.first(a.it.nome || a.it.cliente || "")} para conferir. ${conferir}`);
+        repetidos.add(p.transaction_nsu);
+        continue;
+      }
       if (pagoDeNovo(a.col, a.it, p.transaction_nsu)) {
         if (!repetidos.has(p.transaction_nsu))
           U.toast(`⚠️ ${U.first(a.it.nome || a.it.cliente || "")} já estava pago e chegou outro pagamento: confira se pagou duas vezes`);

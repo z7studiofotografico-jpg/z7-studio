@@ -150,13 +150,13 @@ $("enviar").onclick = async () => {
   b.disabled = true;
   b.textContent = "Enviando…";
   try {
-    const A = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js");
-    const F = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js");
-    const app = A.getApps().length ? A.getApp() : A.initializeApp(self.Z7_CONFIG.firebase);
     const r = tamanhoIdeal(tipo, m, c, l);
-    await F.addDoc(F.collection(F.getFirestore(app), "medidasBeca"), {
-      aluguelId: ALUGUEL, nome: nome.slice(0, 80), tipo, manga: m, comp: c, larg: l, tamanho: r ? r[0] : "?", em: F.serverTimestamp()
+    // (27/12/2026) quem grava é o site, com limite de envios
+    const x = await fetch("https://z7studio.com.br/previas-api/medidas.php", {
+      method: "POST",
+      body: new URLSearchParams({ aluguelId: ALUGUEL, nome: nome.slice(0, 80), tipo, manga: m, comp: c, larg: l, tamanho: r ? r[0] : "?" })
     });
+    if (!x.ok) throw new Error(x.status);
     b.hidden = true;
     $("ok").hidden = false;
   } catch (e) {

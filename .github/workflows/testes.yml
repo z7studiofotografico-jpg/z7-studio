@@ -21,6 +21,10 @@ jobs:
         run: php tests/site-inter-aviso.php
       - name: Código do site (loja de fotos impressas)
         run: php tests/site-loja.php
+      - name: Código do site (pagamentos)
+        run: php tests/site-pagamento.php
+      - name: Código do site (formulários)
+        run: php tests/site-formularios.php
 
   estilo:
     runs-on: ubuntu-latest

@@ -705,7 +705,7 @@
             transaction_nsu: busca.get("transaction_nsu") || "",
             slug: busca.get("slug") || "",
             receipt_url: busca.get("receipt_url") || "",
-            k: busca.get("k") || ""
+            p: busca.get("p") || ""
           });
           fetch("/previas-api/pago.php", { method: "POST", body: corpo })
             .then(function (r) {

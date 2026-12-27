@@ -2,6 +2,7 @@
 // 📊 Leituras de hoje. O banco grátis aguenta 50 mil por dia e os robôs não apareciam na conta.
 // Uso: contarLeituras(db, "retornos") logo depois do getFirestore(); para sair antes do fim, "await sair()".
 import { FieldValue, Query, DocumentReference, Transaction } from "firebase-admin/firestore";
+import "./registro.mjs"; // o que sai no registro público passa por aqui
 import { diaDoLimite, LIMITE_AVISO } from "../js/leituras-dia.js";
 
 let db = null,

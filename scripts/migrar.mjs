@@ -3,7 +3,6 @@
 // SIMULAR=true mostra quantos registros mudariam, sem gravar nada. O que muda está em js/migracao.js.
 import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
-import fs from "node:fs";
 import { planejar, criarEmailDe, relatorioResponsaveis, VERSAO_DADOS } from "../js/migracao.js";
 import { CFG } from "./config.mjs";
 import { contarLeituras, podeLerMuito } from "./leituras.mjs";
@@ -29,46 +28,22 @@ const resp = relatorioResponsaveis(cols, emailDe, comoAchou);
 console.log(SIMULAR ? "SIMULAÇÃO (nada gravado):" : "Atualizando:", JSON.stringify(conta), "·", ops.length, "gravações");
 // aparece como aviso no resumo da execução no GitHub
 console.log(`::notice title=Atualizar dados::${SIMULAR ? "Simulação" : "Gravado"}: ${JSON.stringify(conta)} · ${ops.length} gravações`);
-// Responsáveis antigos: quem foi ligado a quem e quem não achou ninguém (aparece na página da execução no GitHub)
+// Responsáveis antigos: quem foi ligado a quem e quem não achou ninguém. O registro do GitHub é público, então aqui
+// sai só a quantidade; os nomes ficam no banco, em privado/responsaveisAntigos (só o admin lê).
 const semDono = resp.filter(r => !r.email);
-resp.forEach(r =>
-  console.log(
-    `${r.email ? "✓" : "✗"} ${r.nome} → ${r.email || "NÃO ACHOU"}${r.como ? " (" + r.como + ")" : ""} · ${r.registros} registro(s)`
-  )
-);
+console.log(`Responsáveis antigos: ${resp.length - semDono.length} ligados a alguém da Equipe · ${semDono.length} sem cadastro`);
+await db
+  .collection("privado")
+  .doc("responsaveisAntigos")
+  .set({
+    em: new Date().toISOString(),
+    simulado: SIMULAR,
+    lista: resp.map(r => ({ nome: r.nome, email: r.email || "", como: r.como || "", registros: r.registros, onde: r.onde }))
+  });
 if (semDono.length)
   console.log(
-    `::warning title=Responsáveis sem cadastro::${semDono.length} nome(s) não bate(m) com ninguém da Equipe: ${semDono.map(r => r.nome).join(", ")}. Veja a tabela no resumo.`
+    `::warning title=Responsáveis sem cadastro::${semDono.length} nome(s) não bate(m) com ninguém da Equipe. A lista está no banco, em privado/responsaveisAntigos.`
   );
-if (process.env.GITHUB_STEP_SUMMARY) {
-  const onde = o =>
-    Object.entries(o)
-      .map(([k, n]) => `${k}: ${n}`)
-      .join(", ");
-  const linhas = [
-    `## Atualizar dados (${SIMULAR ? "simulação, nada gravado" : "gravado"})`,
-    "",
-    `${ops.length} gravações · ${
-      Object.entries(conta)
-        .map(([k, n]) => `${k}: ${n}`)
-        .join(" · ") || "nada a mudar"
-    }`,
-    "",
-    "### Responsáveis dos registros antigos",
-    "",
-    resp.length ? "| Nome no registro | Ligado a | Como achou | Registros |" : "Nenhum registro antigo sem o e-mail do responsável.",
-    ...(resp.length ? ["|---|---|---|---|"] : []),
-    ...resp.map(r => `| ${r.nome} | ${r.email || "**não achou ninguém**"} | ${r.como || "—"} | ${r.registros} (${onde(r.onde)}) |`),
-    "",
-    semDono.length
-      ? "**Os que não acharam ninguém** ficam só para o admin (a equipe não vê). Para ligar: cadastre a pessoa em Equipe com esse nome (ou corrija o nome dela) e rode de novo; ou, no app, abra o contato e escolha o responsável."
-      : "",
-    resp.some(r => r.como === "primeiro nome")
-      ? "Confira os ligados pelo **primeiro nome**: se não for a mesma pessoa, cadastre o nome completo certo antes de rodar sem simular."
-      : ""
-  ];
-  fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, linhas.join("\n") + "\n");
-}
 if (!SIMULAR) {
   for (let i = 0; i < ops.length; i += 400) {
     const b = db.batch();

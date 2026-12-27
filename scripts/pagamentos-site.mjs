@@ -6,7 +6,16 @@ import { initializeApp, cert } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import { getMessaging } from "firebase-admin/messaging";
 import { DONOS } from "./config.mjs";
-import { patchPago, patchSinal, patchParcela, parcelasPagas, patchBecasSite, ONDE, atividadeDoPagamento } from "../js/pagamentos-site.js";
+import {
+  patchPago,
+  patchSinal,
+  patchParcela,
+  parcelasPagas,
+  patchBecasSite,
+  ONDE,
+  atividadeDoPagamento,
+  motivoConferir
+} from "../js/pagamentos-site.js";
 import { pagoDeNovo } from "../js/inter-regras.js";
 import { contarLeituras } from "./leituras.mjs";
 
@@ -41,8 +50,25 @@ const chamar = async (o = {}) => {
 const { pagamentos = [] } = await chamar();
 console.log(`${pagamentos.length} pagamento(s) do site para registrar.`);
 const avisos = [];
+const feito = p => {
+  const f = new FormData();
+  f.append("feito", p.transaction_nsu);
+  return chamar({ method: "POST", body: f });
+};
+// (27/12/2026) não dá baixa sozinho: os donos conferem na InfinitePay e registram à mão
+const paraConferir = (p, quem, motivo) =>
+  avisos.push({
+    para: DONOS,
+    title: `⚠️ Pagamento para conferir: ${primeiro(quem) || "sem nome"} (${p.forma === "pix" ? "Pix" : "cartão"} ${brl(Number(p.valor) / 100)})`,
+    body: `${motivo} Não dei baixa. Confira na InfinitePay e registre no app.`
+  });
 for (const p of pagamentos) {
   try {
+    if (p.tipo === "fotos") {
+      paraConferir(p, p.quem, "Foto a mais ou impressa: o pagamento não bate com o pedido.");
+      await feito(p);
+      continue;
+    }
     let achou = null;
     for (const [col, campo] of ONDE) {
       const s = await db.collection(col).where(campo, "==", p.codigo).limit(1).get();
@@ -52,16 +78,20 @@ for (const p of pagamentos) {
       }
     }
     if (!achou) {
-      console.warn("Pagamento sem aluno com o link", p.codigo, "(fica na lista do site)");
+      console.warn("Pagamento sem aluno com o link (fica na lista do site).");
       continue;
     }
-    if (pagoDeNovo(achou.col, achou.it, p.transaction_nsu)) {
+    const conferir = motivoConferir(achou.col, achou.it, p);
+    if (conferir) {
+      paraConferir(p, achou.it.nome || achou.it.cliente, conferir);
+      console.log("Para conferir:", achou.col);
+    } else if (pagoDeNovo(achou.col, achou.it, p.transaction_nsu)) {
       avisos.push({
         para: DONOS,
         title: `⚠️ ${primeiro(achou.it.nome || achou.it.cliente)}: chegou outro pagamento (${p.forma === "pix" ? "Pix" : "cartão"} ${brl(Number(p.valor) / 100)})`,
         body: "Já estava como pago no app. Pode ter pago duas vezes: confira na InfinitePay."
       });
-      console.log("Pago de novo:", achou.col, achou.ref.id);
+      console.log("Pago de novo:", achou.col);
     } else if (achou.col === "becas") {
       const r = await db.runTransaction(async tx => {
         const s = await tx.get(achou.ref);
@@ -89,7 +119,7 @@ for (const p of pagamentos) {
           title: `💳 ${primeiro(achou.it.nome)} pagou ${parcelasPagas(achou.it, r)} da formatura (${p.forma === "pix" ? "Pix" : "cartão"} ${brl(Number(p.valor) / 100)})`,
           body: `${achou.it.instNome || ""}. Já está registrada no app.`
         });
-      console.log("Parcela paga:", achou.ref.id, r ? "registrada" : "já estava");
+      console.log("Parcela paga:", r ? "registrada" : "já estava");
     } else if (achou.col === "leads") {
       if (!achou.it.sinalPago) {
         const patch = Object.assign(patchSinal(p, hoje, achou.it), { atualizadoEm: new Date().toISOString() });
@@ -99,7 +129,7 @@ for (const p of pagamentos) {
           title: `💳 ${primeiro(achou.it.nome)} pagou o sinal do ensaio (${p.forma === "pix" ? "Pix" : "cartão"} ${brl(patch.sinalPago.valor)})`,
           body: "A venda já está como Fechado no Funil. Falta marcar a data do ensaio."
         });
-        console.log("Sinal pago:", achou.ref.id);
+        console.log("Sinal pago.");
       }
     } else if (!COMPROU.includes(achou.it.etapa)) {
       const patch = Object.assign(patchPago(p, hoje), { atualizadoEm: new Date().toISOString() });
@@ -110,13 +140,11 @@ for (const p of pagamentos) {
         title: `💳 ${primeiro(achou.it.nome)} pagou o kit (${p.forma === "pix" ? "Pix" : "cartão"} ${brl(patch.valor)})`,
         body: `${achou.it.codigo ? achou.it.codigo + " · " : ""}${achou.it.escola || ""}. Já está como Vendido no app.`
       });
-      console.log("Pago:", achou.col, achou.ref.id);
+      console.log("Pago:", achou.col);
     }
-    const f = new FormData();
-    f.append("feito", p.transaction_nsu);
-    await chamar({ method: "POST", body: f });
+    await feito(p);
   } catch (e) {
-    console.error("Pagamento", p && p.transaction_nsu, e.message);
+    console.error("Pagamento não registrado:", e.message);
     process.exitCode = 1;
   }
 }

@@ -126,7 +126,7 @@ async function baixaParcela(id, c, valorPago, forma, data) {
     });
     resumo.baixas.push({ id, n, forma: res.forma, valor: res.valor });
   }
-  console.log("Baixa:", id, "parcela", n, res.forma || "(já registrada)");
+  console.log("Baixa: parcela", n, res.forma || "(já registrada)");
 }
 
 // PR, Paspatur, Formatura, sinal do ensaio e becas: marca como pago
@@ -148,7 +148,7 @@ async function baixaVenda(c, forma, valor, data) {
       title: `⚠️ ${primeiro(r.nome)}: chegou outro pagamento no Inter (${forma} ${brl(valor)})`,
       body: "Já estava como pago no app. Pode ter pago duas vezes: confira no extrato."
     });
-    console.log("Pago de novo:", c.col, c.id);
+    console.log("Pago de novo:", c.col);
     return;
   }
   const nome = primeiro(r.nome || r.cliente);
@@ -175,7 +175,7 @@ async function baixaVenda(c, forma, valor, data) {
       })
       .catch(() => {});
   resumo.baixas.push({ id: c.id, col: c.col, forma, valor });
-  console.log("Pago:", c.col, c.id, forma);
+  console.log("Pago:", c.col, forma);
 }
 
 // um pagamento que o Inter confirmou: acha de quem é e registra (uma vez só)
@@ -228,9 +228,9 @@ async function cancelarIrmas() {
       await feitoNoSite(c.ref);
       doSite.delete(c.ref);
       resumo.canceladas.push({ id: c.id, n: c.n, ref: c.ref, porque: "a outra forma foi paga" });
-      console.log("Cancelada (já pago de outro jeito):", c.col, c.id, "parcela", c.n, c.tipo);
+      console.log("Cancelada (já pago de outro jeito):", c.col, "parcela", c.n, c.tipo);
     } catch (e) {
-      console.warn("Cancelar", c.ref, e.message.slice(0, 200));
+      console.warn("Cancelar:", e.message.slice(0, 200));
     }
   }
 }
@@ -244,7 +244,7 @@ for (const r of recebidas) {
   try {
     await baixa(sn, formaInter(c.origemRecebimento), Number(c.valorTotalRecebido) || 0, String(c.dataSituacao || hoje).slice(0, 10));
   } catch (e) {
-    console.error("Baixa", sn, e.message);
+    console.error("Baixa:", e.message);
     resumo.erros.push("baixa " + sn + ": " + e.message);
     process.exitCode = 1;
   }
@@ -265,7 +265,7 @@ try {
     try {
       await baixa(txid, "Pix", Number(pago.valor || (p.valor && p.valor.original)) || 0, diaDoPagamento(pago.horario, hoje));
     } catch (e) {
-      console.error("Baixa Pix", txid, e.message);
+      console.error("Baixa Pix:", e.message);
       resumo.erros.push("baixa pix " + txid + ": " + e.message);
       process.exitCode = 1;
     }
@@ -290,9 +290,9 @@ for (const d of paraCancelar.docs) {
     await d.ref.update({ "cobInter.situacao": "CANCELADO", "cobInter.cancelar": FieldValue.delete(), atualizadoEm: agora() });
     if (c.seuNumero) await db.collection("interCobrancas").doc(c.seuNumero).set({ situacao: "CANCELADO" }, { merge: true });
     resumo.canceladas.push({ id: f.id, n: c.n });
-    console.log("Cancelada:", f.id, "parcela", c.n);
+    console.log("Cancelada: parcela", c.n);
   } catch (e) {
-    console.error("Cancelar", f.id, e.message);
+    console.error("Cancelar:", e.message);
     resumo.erros.push("cancelar " + f.id + ": " + e.message);
     process.exitCode = 1;
   }
@@ -402,9 +402,9 @@ for (const d of candidatos.values()) {
       .set({ col: "formandos", id: f.id, n: p.n, vs: [p.vencOriginal], codigo: cod, situacao: cob.situacao, baixado: false, em: agora() });
     await d.ref.update({ cobInter: cob, atualizadoEm: agora() });
     resumo.gerar.push({ id: f.id, nome: f.nome, codigo: f.codigo || "", inst: f.instNome || "", n: p.n, venc: p.venc, valor: p.valor });
-    console.log("Gerada:", f.id, "parcela", p.n, "vence", p.venc, cob.pix ? "com Pix" : "sem Pix ainda");
+    console.log("Gerada: parcela", p.n, "vence", p.venc, cob.pix ? "com Pix" : "sem Pix ainda");
   } catch (e) {
-    console.error("Gerar", f.id, e.message);
+    console.error("Gerar:", e.message);
     resumo.erros.push("gerar " + (f.nome || f.id) + ": " + e.message);
     if (f.cobInter && f.cobInter.pedido) await d.ref.update({ "cobInter.erro": e.message.slice(0, 200) }).catch(() => {});
     process.exitCode = 1;

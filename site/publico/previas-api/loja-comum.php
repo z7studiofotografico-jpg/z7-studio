@@ -157,17 +157,6 @@ function zl_criar($e, $q, $itens, $forma, $nsu) {
   ze_gravar_json(zl_pasta() . "/$nsu.json", $p);
   return $p;
 }
-// o pedido de um pagamento já conferido com a InfinitePay (null = não é da loja). Quando a InfinitePay troca o
-// nosso número pelo dela, procura pelo valor exato, em aberto, desta entrega
-function zl_do_pagamento($c, $nsu, $transacao, $valor) {
-  $p = zl_ler($nsu);
-  if ($p) return $p;
-  if (!ze_codigo_ok($c)) return null;
-  $todos = zl_todos($c);
-  foreach ($todos as $x) if (($x['transacao'] ?? '') === $transacao) return $x;
-  foreach ($todos as $x) if (empty($x['pagoEm']) && (int) $x['valor'] === $valor) return $x;
-  return null;
-}
 function zl_pagar($nsu, $transacao, $pago, $forma) {
   return zl_mudar($nsu, function ($j) use ($transacao, $pago, $forma) {
     if (!empty($j['pagoEm'])) return $j; // já registrado

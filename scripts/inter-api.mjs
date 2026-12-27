@@ -10,6 +10,7 @@
 // Diferenças em relação à Cora: o Inter pede client_secret e scope no token; o valor vai em REAIS (valorNominal:
 // 191.88), não em centavos; a emissão é assíncrona (devolve só o codigoSolicitacao e o boleto fica
 // EM_PROCESSAMENTO por alguns segundos até sair a linha digitável e o Pix).
+import "./registro.mjs"; // o que sai no registro público passa por aqui
 import https from "node:https";
 import crypto from "node:crypto";
 

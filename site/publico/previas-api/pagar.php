@@ -3,7 +3,7 @@
 // POST c=<código do link da prévia>&forma=pix|cartao[&kit=paspatur|pr|completo] → { url } (a tela de pagamento)
 // O valor vem do próprio link da prévia (o mesmo que a família vê), nunca do navegador.
 // (15/12/2026) PR e Paspatur numa venda só: o link do PR (kit "kits") tem as 3 opções, e a família escolhe o kit na
-// página. O kit escolhido vai no aviso da InfinitePay (&k=) para o app marcar no aluno.
+// página. O kit escolhido fica anotado no pedido, para o app marcar no aluno.
 require __DIR__ . '/pagamento-comum.php';
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') z7_resposta(405, ['erro' => 'Use POST.']);
 $codigo = strtolower(preg_replace('/[^a-z0-9]/i', '', (string) ($_POST['c'] ?? '')));
@@ -31,11 +31,15 @@ if ($pix < 100) z7_resposta(409, ['erro' => 'O valor deste kit ainda não foi in
 $desc = mb_substr($kit . ' · ' . ($d['nome'] ?? '') . ' · ' . ($d['escola'] ?? ''), 0, 120);
 // (26/11/2026) o link do botão do Pix leva "px" no número do pedido: se alguém pagar no cartão por ele (a tela da
 // InfinitePay não deixa desligar o cartão), o app marca a venda "a conferir" para o Adriano ver
-$nsu = $codigo . '-' . ($forma === 'pix' ? 'px' : '') . base_convert((string) time(), 10, 36);
-$volta = 'https://z7studio.com.br/previa/?c=' . $codigo . '&pago=1' . ($escolha ? '&k=' . $escolha : '');
+$nsu = z7_nsu_novo($codigo, $forma === 'pix' ? 'px' : '');
+// (27/12/2026) o pedido fica anotado com o kit e o valor: na hora de dar baixa vale o que está anotado
+if (z7_pedidos_do_dia($codigo) >= 40) z7_resposta(429, ['erro' => 'Muitas tentativas de pagamento hoje. Chame a gente no WhatsApp.']);
+if (!z7_pedido_guardar($nsu, ['tipo' => 'kit', 'codigo' => $codigo, 'kit' => $escolha, 'valor' => $forma === 'pix' ? $pix : $cartao]))
+  z7_resposta(500, ['erro' => 'Não consegui abrir o pagamento agora. Tente de novo em instantes ou chame a gente no WhatsApp.']);
+$volta = 'https://z7studio.com.br/previa/?c=' . $codigo . '&pago=1&p=' . $nsu;
 // o aviso da InfinitePay já leva o código da prévia no endereço: mesmo se a família fechar a tela antes de voltar
 // para a página, o site sabe de qual aluno é o pagamento
-$aviso = 'https://z7studio.com.br/previas-api/pago.php?c=' . $codigo . ($escolha ? '&k=' . $escolha : '');
+$aviso = 'https://z7studio.com.br/previas-api/pago.php?c=' . $codigo . '&p=' . $nsu;
 $base = ['handle' => Z7_INFINITE_TAG, 'order_nsu' => $nsu, 'redirect_url' => $volta, 'webhook_url' => $aviso];
 
 // parcelas sem juros que você escolheu no app para este colégio ("até 5x sem juros" no texto do cartão):

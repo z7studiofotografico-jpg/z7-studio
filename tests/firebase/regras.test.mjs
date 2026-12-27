@@ -483,16 +483,25 @@ test("formulário do site: sem login só cria lead novo do site, sem dono e com 
     tentativas: 0,
     valor: 0
   };
-  await assertSucceeds(setDoc(doc(anon, "leads", "site1"), lead));
-  await assertFails(setDoc(doc(anon, "leads", "site2"), { ...lead, etapa: "FECHADO", valor: 500 }));
-  await assertFails(setDoc(doc(anon, "leads", "site3"), { ...lead, respEmail: ANA, resp: "Ana" }));
-  await assertFails(setDoc(doc(anon, "leads", "site4"), { ...lead, origem: "WhatsApp" }));
-  await assertFails(setDoc(doc(anon, "leads", "site5"), { ...lead, conferido: true }));
-  await assertFails(setDoc(doc(anon, "leads", "site6"), { ...lead, notas: "x".repeat(1600) }));
+  const site = env.authenticatedContext("site-z7").firestore();
+  await assertFails(setDoc(doc(anon, "leads", "site0"), lead)); // (27/12/2026) sem login não grava mais
+  await assertFails(setDoc(doc(env.authenticatedContext("outra-conta").firestore(), "leads", "site0"), lead));
+  await assertSucceeds(setDoc(doc(site, "leads", "site1"), lead));
+  await assertFails(setDoc(doc(site, "leads", "site2"), { ...lead, etapa: "FECHADO", valor: 500 }));
+  await assertFails(setDoc(doc(site, "leads", "site3"), { ...lead, respEmail: ANA, resp: "Ana" }));
+  await assertFails(setDoc(doc(site, "leads", "site4"), { ...lead, origem: "WhatsApp" }));
+  await assertFails(setDoc(doc(site, "leads", "site5"), { ...lead, conferido: true }));
+  await assertFails(setDoc(doc(site, "leads", "site6"), { ...lead, notas: "x".repeat(1600) }));
   // sem login não lê, não muda e não apaga
   await assertFails(getDoc(doc(anon, "leads", "site1")));
   await assertFails(updateDoc(doc(anon, "leads", "site1"), { nome: "Outro" }));
   await assertFails(deleteDoc(doc(anon, "leads", "site1")));
+  // o acesso do site só cria: não lê, não muda, não apaga e não entra no resto do app
+  await assertFails(getDoc(doc(site, "leads", "site1")));
+  await assertFails(updateDoc(doc(site, "leads", "site1"), { nome: "Outro" }));
+  await assertFails(deleteDoc(doc(site, "leads", "site1")));
+  for (const c of ["repasse", "formandos", "usuarios", "config", "becas", "medidasBeca", "instituicoes"])
+    await assertFails(getDocs(query(collection(site, c), limit(1))));
   // a equipe do Funil vê o lead do site (livre) e pode assumir
   await assertSucceeds(getDoc(doc(como(ANA), "leads", "site1")));
 });
@@ -939,4 +948,17 @@ test("Cadastro automático: a foto da ficha (dados pessoais) só o admin lê e g
   await assertSucceeds(setDoc(doc(como(ADRIANO), "fichasPedidos", "X_2026"), { escola: "X", ano: 2026, status: "na fila" }));
   await assertFails(getDoc(doc(como(PEDRO), "fichas", "f1")));
   await assertFails(setDoc(doc(como(PEDRO), "fichasPedidos", "Y_2026"), { status: "na fila" }));
+});
+
+test("medidas da beca: só o site grava, e só para um aluguel que existe", async () => {
+  await semRegra(d => setDoc(doc(d, "becas", "alug1"), { cliente: "Cliente", status: "reservado", respEmail: "" }));
+  const m = { aluguelId: "alug1", nome: "Formando", tipo: "adulto", manga: 60, comp: 140, larg: 0, tamanho: "M", em: serverTimestamp() };
+  const site = env.authenticatedContext("site-z7").firestore();
+  await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(), "medidasBeca", "m1"), m));
+  await assertFails(setDoc(doc(como(ANA), "medidasBeca", "m1"), m));
+  await assertSucceeds(setDoc(doc(site, "medidasBeca", "m1"), m));
+  await assertFails(setDoc(doc(site, "medidasBeca", "m2"), { ...m, aluguelId: "nao-existe" }));
+  await assertFails(setDoc(doc(site, "medidasBeca", "m3"), { ...m, manga: 900 }));
+  await assertFails(getDoc(doc(site, "medidasBeca", "m1")));
+  await assertSucceeds(getDoc(doc(como(ADRIANO), "medidasBeca", "m1")));
 });

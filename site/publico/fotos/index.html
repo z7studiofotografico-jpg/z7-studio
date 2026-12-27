@@ -1304,7 +1304,8 @@
             c: c,
             order_nsu: busca.get("order_nsu") || "",
             transaction_nsu: busca.get("transaction_nsu") || "",
-            slug: busca.get("slug") || ""
+            slug: busca.get("slug") || "",
+            p: busca.get("p") || ""
           });
           main.innerHTML = '<p class="aviso">Conferindo o pagamento…</p>';
           fetch("/previas-api/fotos-pago.php", { method: "POST", body: corpo })

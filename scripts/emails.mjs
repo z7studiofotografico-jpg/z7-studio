@@ -50,7 +50,7 @@ for (const d of fila.docs) {
           : "";
   if (motivo) {
     await d.ref.update({ status: "descartado", motivo, descartadoEm: new Date().toISOString() });
-    console.log(`Descartado (${motivo}): ${d.id}`);
+    console.log(`Descartado (${motivo}).`);
   } else enviar.push(d);
 }
 if (!enviar.length) await sair();

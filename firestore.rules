@@ -55,10 +55,13 @@ service cloud.firestore {
       return instId != '' && get(/databases/$(database)/documents/instituicoes/$(instId)).data.get('respEmail', '') == email();
     }
     function meuPedido() { return resource.data.get('pedidoEmail', email()) == email(); }
-    // Formulário do site (WordPress, sem login): só cria um lead novo, sem dono, com estes campos e tamanhos
+    // (27/12/2026) O próprio site (site/publico/previas-api/site-comum.php) grava com um acesso só dele. Quem não tem login
+    // não grava mais nada aqui, e o pedido é recusado antes de ler o banco.
+    function site() { return request.auth != null && request.auth.uid == 'site-z7'; }
+    // Formulário do site (WordPress): só cria um lead novo, sem dono, com estes campos e tamanhos
     function doSite() {
       let d = request.resource.data;
-      return request.auth == null
+      return site()
         && d.keys().hasOnly(['nome', 'telefone', 'email', 'servico', 'origem', 'etapa', 'followup', 'notas', 'resp', 'respEmail', 'nomeBusca', 'criadoEm', 'atualizadoEm', 'tentativas', 'valor'])
         && d.origem == 'Site' && d.etapa == 'NOVO LEAD' && d.resp == '' && d.respEmail == '' && d.valor == 0 && d.tentativas == 0
         && d.nome is string && d.nome.size() > 0 && d.nome.size() <= 120 && d.nomeBusca is string && d.nomeBusca.size() <= 120
@@ -159,10 +162,10 @@ service cloud.firestore {
         && exclusaoOk());
       allow delete: if admin();
     }
-    // Medidas da beca (24/11/2026): o cliente manda pela página aberta medidas.html?a=<aluguel>, sem login.
+    // Medidas da beca (24/11/2026): o cliente manda pela página aberta medidas.html?a=<aluguel>, e o site grava.
     // Só cria, e só para um aluguel que existe; campos e tamanhos travados. Só a Luciana e o Adriano leem e apagam.
     match /medidasBeca/{id} {
-      allow create: if request.resource.data.keys().hasOnly(['aluguelId', 'nome', 'tipo', 'manga', 'comp', 'larg', 'tamanho', 'em'])
+      allow create: if site() && request.resource.data.keys().hasOnly(['aluguelId', 'nome', 'tipo', 'manga', 'comp', 'larg', 'tamanho', 'em'])
         && request.resource.data.aluguelId is string && request.resource.data.aluguelId.size() > 0 && request.resource.data.aluguelId.size() <= 40
         && exists(/databases/$(database)/documents/becas/$(request.resource.data.aluguelId))
         && request.resource.data.nome is string && request.resource.data.nome.size() > 0 && request.resource.data.nome.size() <= 80

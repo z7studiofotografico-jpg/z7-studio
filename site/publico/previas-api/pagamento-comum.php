@@ -77,3 +77,83 @@ function z7_link_infinite($nsu, $valor, $desc, $forma, $volta, $aviso) {
   if (!$r) [$st, $r] = z7_json_post(Z7_API_INFINITE . '/links', $base);
   return (string) ($r['url'] ?? '');
 }
+
+// ——— (27/12/2026) cada pagamento vale para um pedido só ———
+// Todo link de pagamento que o site cria fica anotado em previas/pagamentos/pedidos/<número>.json, com o código, o kit
+// e o valor. Quando o dinheiro chega, o que vale é o que está anotado aqui, e não o que veio no endereço.
+function z7_nsu_ok($nsu) {
+  return is_string($nsu) && preg_match('/^[a-z0-9]{10,16}-[a-z0-9]{4,30}$/', $nsu) === 1;
+}
+function z7_nsu_novo($codigo, $marca) {
+  return $codigo . '-' . $marca . base_convert((string) time(), 10, 36) . bin2hex(random_bytes(2));
+}
+function z7_pasta_pedidos() {
+  $p = z7_pasta_pagamentos() . '/pedidos';
+  if (!is_dir($p)) mkdir($p, 0755, true);
+  return $p;
+}
+// false = não deu para anotar (aí o link não pode sair)
+function z7_pedido_guardar($nsu, $d) {
+  return @file_put_contents(z7_pasta_pedidos() . "/$nsu.json", json_encode($d + ['nsu' => $nsu, 'criado' => gmdate('c')], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), LOCK_EX) !== false;
+}
+function z7_pedido_ler($nsu) {
+  if (!z7_nsu_ok($nsu)) return null;
+  $j = json_decode((string) @file_get_contents(z7_pasta_pedidos() . "/$nsu.json"), true);
+  return is_array($j) ? $j : null;
+}
+// quantos links este código já criou nas últimas 24 horas (o botão de pagar é aberto a qualquer pessoa com o link)
+function z7_pedidos_do_dia($codigo) {
+  $n = 0;
+  foreach (glob(z7_pasta_pedidos() . "/$codigo-*.json") ?: [] as $f) if (filemtime($f) > time() - 86400) $n++;
+  return $n;
+}
+// o valor recebido em centavos: o do link, ou o pago quando é maior (juros do parcelamento)
+function z7_recebido($r) {
+  return max((int) ($r['amount'] ?? 0), (int) ($r['paid_amount'] ?? 0));
+}
+function z7_transacao_chave($t) {
+  return substr(strtolower(preg_replace('/[^A-Za-z0-9]/', '', (string) $t)), 0, 60);
+}
+// os pagamentos de antes desta regra: para quem cada um já valeu ('' = nunca foi usado)
+function z7_transacao_antiga($chave) {
+  foreach (glob(z7_pasta_pagamentos() . '/*.json*') ?: [] as $f)
+    if (z7_transacao_chave(preg_replace('/\.json.*$/', '', basename($f))) === $chave)
+      return 'app:' . ((json_decode((string) file_get_contents($f), true) ?: [])['codigo'] ?? '?');
+  $e = dirname(__DIR__) . '/entregas';
+  foreach (array_merge(glob("$e/*/entrega.json") ?: [], glob("$e/_historico/*.json") ?: [], glob("$e/_impressos/*.json") ?: []) as $f) {
+    $j = json_decode((string) file_get_contents($f), true) ?: [];
+    foreach (array_merge($j['pedidos'] ?? [], [$j]) as $p)
+      if (is_array($p) && z7_transacao_chave($p['transacao'] ?? '') === $chave) return 'fotos:' . ($p['nsu'] ?? '?');
+  }
+  return '';
+}
+// prende o pagamento a um destino. true = é deste destino (agora ou de antes); false = já valeu para outro
+function z7_usar_transacao($transacao, $destino) {
+  $chave = z7_transacao_chave($transacao);
+  if ($chave === '') return false;
+  $p = z7_pasta_pagamentos() . '/usados';
+  if (!is_dir($p)) mkdir($p, 0755, true);
+  $fp = fopen("$p/$chave.txt", 'c+');
+  if (!$fp) return false;
+  flock($fp, LOCK_EX);
+  $dono = trim((string) stream_get_contents($fp));
+  if ($dono === '') {
+    $dono = z7_transacao_antiga($chave) ?: $destino;
+    rewind($fp);
+    fwrite($fp, $dono);
+    fflush($fp);
+  }
+  flock($fp, LOCK_UN);
+  fclose($fp);
+  return $dono === $destino;
+}
+// guarda o pagamento para o app e o robô (previas/pagamentos/<transação>.json). true = é novo
+function z7_pagamento_guardar($transacao, $d) {
+  $transacao = substr(preg_replace('/[^A-Za-z0-9-]/', '', $transacao), 0, 60);
+  $arq = z7_pasta_pagamentos() . '/' . $transacao . '.json';
+  // compara sem ligar para maiúscula ou hífen: escrito de outro jeito, continua sendo o mesmo pagamento
+  foreach (glob(z7_pasta_pagamentos() . '/*.json*') ?: [] as $f)
+    if (z7_transacao_chave(preg_replace('/\.json.*$/', '', basename($f))) === z7_transacao_chave($transacao)) return false;
+  file_put_contents($arq, json_encode($d + ['transaction_nsu' => $transacao, 'em' => gmdate('c')], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), LOCK_EX);
+  return true;
+}
