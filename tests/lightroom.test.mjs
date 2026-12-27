@@ -1,10 +1,10 @@
 // O robô do Lightroom (23/12/2026): as contas de cor, corte, alinhamento e o que ele aprende
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ajusteCor, corte, soNivel, geometria, linhaPedido, aprender, SEM_CORTE } from "../js/lr-conta.js";
+import { alturaDoCorte, oQueMudou, APRENDE_CORTE, ajusteCor, corte, soNivel, geometria, linhaPedido, aprender, SEM_CORTE } from "../js/lr-conta.js";
 import { tracos, lerParede } from "../js/lr-linhas.js";
 import { prontos, respostas, desdeAMarca, salvamentoCortado, tabela, olharPasta } from "../js/lr-robo.js";
-import { separarFotos, espalhadas, contaDaFoto, corteDeAntes, quantoFalta } from "../js/editar-lightroom.js";
+import { separarFotos, espalhadas, contaDaFoto, corteDeAntes, quantoFalta, comoEsta, corrigidaDepois } from "../js/editar-lightroom.js";
 
 const rosto = o => ({ h: 200, cx: 400, cy: 400, olho: 0, ...o });
 
@@ -153,4 +153,28 @@ test("queda de luz: separa a resposta deste pedido da de um pedido antigo e acha
   assert.equal(salvamentoCortado(cortado + outra), "E:\\A\\FORMATURA", "escolheu a pasta errada depois da queda");
   assert.equal(salvamentoCortado(`${cortado}${h}FIM EDITADA: 9 exportadas\n`), "");
   assert.equal(salvamentoCortado(""), "");
+});
+
+test("aprende o corte: a altura que a pessoa sempre muda, na foto em pé, sem misturar com a cor", () => {
+  const corteEm = (y, x = 0.5) => ({ CropLeft: 1 - y - 0.45, CropRight: 1 - y + 0.45, CropTop: x - 0.45, CropBottom: x + 0.45, CropAngle: 0 });
+  assert.equal(Math.round(alturaDoCorte(corteEm(0.48), "DA") * 100), 48);
+  const p = (de, para, x) => {
+    const [a, b] = [corteEm(de), corteEm(para, x)];
+    return { feito: { ...a, Exposure2012: 0, CorteY: alturaDoCorte(a, "DA") }, agora: { ...b, Exposure2012: 0, CorteY: alturaDoCorte(b, "DA") } };
+  };
+  const pares = [p(0.46, 0.5, 0.47), p(0.47, 0.51, 0.53), p(0.45, 0.49, 0.5), p(0.5, 0.5, 0.5)];
+  assert.deepEqual(aprender(pares), { fotos: 0, novo: {}, mudou: [] });
+  assert.deepEqual(aprender(pares, {}, APRENDE_CORTE), { fotos: 3, novo: { CorteY: 0.04 }, mudou: ["CorteY"] });
+  assert.deepEqual(oQueMudou(pares[0].feito, { ...pares[0].agora, manchas: 2 }), { cor: false, corte: true, manchas: true });
+  const f = { uuid: "a", Exposure2012: "0.3", manchas: "2" };
+  assert.equal(corrigidaDepois(f, { feito: { Exposure2012: 0.295 } }), true, "só tirou espinha");
+  assert.equal(corrigidaDepois(f, { feito: { Exposure2012: 0.295 }, alta: comoEsta(f) }), false, "já salva assim");
+});
+test("o corte aprendido desce sem passar do capelo nem sair da foto", () => {
+  const v = { W: 800, H: 1200, rostos: [rosto({ cx: 330 })], parede: null, fundo: null };
+  const topo = d => Math.min(...d.cantos.map(c => c[1]));
+  const [a, b] = [corte(v), corte(v, 0.04)];
+  assert.ok(topo(b) >= topo(a) && topo(b) <= topo(a) + 0.041, `${topo(a)} ${topo(b)}`);
+  assert.equal(a.escala, b.escala);
+  assert.ok(b.cantos.every(([x, y]) => x > -0.001 && x < 1.001 && y > -0.001 && y < 1.001));
 });

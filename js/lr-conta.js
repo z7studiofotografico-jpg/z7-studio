@@ -62,15 +62,39 @@ export const APRENDE = {
   SaturationAdjustmentOrange: [1, 20],
   Sharpness: [2, 40]
 };
+// Do corte ele só aprende a altura: centralizar e endireitar mudam de foto para foto.
+export const APRENDE_CORTE = { CorteY: [0.01, 0.12] };
+const CORTE = { CropLeft: 0.004, CropTop: 0.004, CropRight: 0.004, CropBottom: 0.004, CropAngle: 0.1 };
+export const CAMPOS_CORTE = Object.keys(CORTE);
+
+// a altura do meio do corte na foto como a pessoa vê (0 = em cima, 1 = embaixo); o Lightroom guarda antes do giro
+export function alturaDoCorte(f, orientacao) {
+  if (!("CropLeft" in f)) return undefined;
+  if (orientacao === "AB") return (f.CropTop + f.CropBottom) / 2;
+  const x = (f.CropLeft + f.CropRight) / 2;
+  return orientacao === "DA" ? 1 - x : orientacao === "BC" ? x : undefined;
+}
+
+// o que a pessoa corrigiu à mão entre um estado da foto e outro (campo → valor)
+export function oQueMudou(antes, agora) {
+  const mudou = (c, passo) => c in antes && c in agora && Math.abs(agora[c] - antes[c]) >= passo;
+  return {
+    cor: Object.entries(APRENDE).some(([c, [passo]]) => mudou(c, passo)),
+    corte: Object.entries(CORTE).some(([c, passo]) => mudou(c, passo)),
+    manchas: (agora.manchas || 0) !== (antes.manchas || 0)
+  };
+}
+
 // pares: [{feito, agora}] (campo → valor). Só entra o que mudou em pelo menos 3 fotos, sempre para o mesmo lado.
-export function aprender(pares, antes = {}) {
+// Cor e corte são contas separadas: quem só acertou o corte não opina na cor.
+export function aprender(pares, antes = {}, campos = APRENDE) {
   const novo = { ...antes };
   const mudou = [];
   const corrigidas = pares.filter(p =>
-    Object.entries(APRENDE).some(([c, [passo]]) => c in p.feito && c in p.agora && Math.abs(p.agora[c] - p.feito[c]) >= passo)
+    Object.entries(campos).some(([c, [passo]]) => c in p.feito && c in p.agora && Math.abs(p.agora[c] - p.feito[c]) >= passo)
   );
   if (corrigidas.length < 3) return { fotos: corrigidas.length, novo, mudou };
-  for (const [c, [passo, max]] of Object.entries(APRENDE)) {
+  for (const [c, [passo, max]] of Object.entries(campos)) {
     const d = corrigidas.filter(p => c in p.feito && c in p.agora).map(p => p.agora[c] - p.feito[c]);
     const m = meio(d);
     const mesmoLado = d.filter(x => Math.sign(x) === Math.sign(m) && Math.abs(x) >= passo).length;
@@ -143,7 +167,8 @@ export function soNivel(fundo, W, H) {
 }
 
 // rostos: [{h,cx,cy,olho}], corpos: [[{x,y,v}×33]] em pixels da foto como está; parede e fundo: de lr-linhas.js
-export function corte({ W, H, rostos, corpos = [], parede, fundo }, parte = 1) {
+// desce: quanto a pessoa costuma baixar o corte (aprendido.CorteY)
+export function corte({ W, H, rostos, corpos = [], parede, fundo }, desce = 0, parte = 1) {
   let p = 0;
   if (parede && Math.abs(parede.abre) > 0.6) p = ((-lim(parede.abre, -7, 7) / GRAU) * parte * Math.max(W, H)) / W;
   const { ir } = perspectiva(p, W, H);
@@ -234,10 +259,18 @@ export function corte({ W, H, rostos, corpos = [], parede, fundo }, parte = 1) {
       }
   }
   if (!melhor) return soNivel(fundo, W, H);
-  const { l, t, w, h } = melhor;
+  const { l, w, h } = melhor;
+  let { t } = melhor;
+  // o jeito aprendido: desce (ou sobe) até onde a foto permite, sem cortar capelo, mãos nem pés
+  for (let f = 1; desce && f > 0; f -= 0.1) {
+    const y = t + desce * H * f;
+    if ((desce > 0 ? y > y0 : y + h < Math.max(yq, pe)) || !m.cabe(l, y, w, h)) continue;
+    t = y;
+    break;
+  }
   // endireitar tudo cortaria pé ou alguém da ponta: endireita só uma parte
   if (p && parte > 0.3 && (pe - t - h > 0.5 || Math.max(l - x0, x1 - l - w) > 0.02 * W))
-    return corte({ W, H, rostos, corpos, parede, fundo }, parte - 0.25);
+    return corte({ W, H, rostos, corpos, parede, fundo }, desce, parte - 0.25);
   return { ang, p, fonte: parede ? "parede" : "corpo", escala: w / W, cantos: m.cantos(l, t, w, h) };
 }
 
