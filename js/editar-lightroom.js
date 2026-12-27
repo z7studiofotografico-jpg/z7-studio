@@ -168,7 +168,7 @@ export function abrirEditarLightroom() {
           agora.mostrar("Esperando você confirmar na janela do navegador…");
           try {
             const x = d || (await R.escolherPasta());
-            if (!x) falta.textContent = "Não achei o robô. Abra o Lightroom, espere ele terminar de abrir e toque de novo.";
+            if (!x) falta.textContent = "Não achei o robô. Abra o Lightroom, clique em Biblioteca, no alto, e toque de novo.";
             else if (!(await R.podeUsar(x, true))) falta.textContent = "Faltou permitir. Toque de novo e escolha “Permitir”.";
             else return painel(x);
           } catch (e) {
@@ -300,7 +300,7 @@ export function abrirEditarLightroom() {
           if (ocupado && voltando) return [trab.etapa === "editar" ? 3 : 1, "Continuando de onde parou", "", null];
           if (quais.childElementCount) return [2, "Toque em uma opção", "", null];
           if (volta)
-            return [trab.etapa === "editar" ? 3 : 1, "Abra o Lightroom", "Assim que ele abrir, continua sozinho de onde parou.", null];
+            return [trab.etapa === "editar" ? 3 : 1, "Abra o Lightroom", "Clique em Biblioteca, no alto dele. Assim que ligar, continua sozinho de onde parou.", null];
           if (!pasta) return [1, "Escolha a pasta", "Toque no botão e escolha a pasta do colégio.", bPasta];
           const alta = caixas.alta.checked && !salvo && fotos.prontas.length;
           if (fotos.novas.length > 12 && !testado) return [3, "Teste primeiro", "Ele edita só 12 fotos, para você ver se gosta.", bTeste];
@@ -382,7 +382,7 @@ export function abrirEditarLightroom() {
               caiu = true;
               while (!(await R.vivo(d))) {
                 if (parar) throw new Error("Parado.");
-                mostrar("O Lightroom fechou. Abra de novo: continua sozinho de onde parou…");
+                mostrar("O Lightroom fechou. Abra de novo e clique em Biblioteca: continua sozinho de onde parou…");
                 await R.esperar(1000);
               }
             }
@@ -504,14 +504,15 @@ export function abrirEditarLightroom() {
           ligado = await R.vivo(d);
           velho = ligado && (await R.versao(d)) < 1.9;
           lig.className = "lr-lig" + (ligado && !velho ? " on" : "");
+          // o robô só acorda na tela Biblioteca: se o Lightroom abrir em Revelação, ele não liga (visto em 27/12/2026)
           ligTxt.textContent = velho
             ? "Feche e abra o Lightroom uma vez, para o robô se atualizar"
             : ligado
               ? "Lightroom ligado neste computador"
-              : "Abra o Lightroom neste computador";
+              : "Abra o Lightroom e clique em Biblioteca, no alto";
           if (!ocupado) {
             if (ligado) agora.esconder();
-            else agora.mostrar("Esperando o Lightroom abrir…");
+            else agora.mostrar("Esperando o Lightroom ligar…");
           }
           if (volta && ligado && !velho && !ocupado) void continuar();
           botoes();
