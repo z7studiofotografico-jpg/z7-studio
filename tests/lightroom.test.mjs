@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { alturaDoCorte, oQueMudou, APRENDE_CORTE, ajusteCor, corte, soNivel, geometria, linhaPedido, aprender, SEM_CORTE } from "../js/lr-conta.js";
 import { tracos, lerParede } from "../js/lr-linhas.js";
-import { prontos, respostas, desdeAMarca, salvamentoCortado, tabela, olharPasta } from "../js/lr-robo.js";
+import { prontos, respostas, desdeAMarca, salvamentoCortado, tabela, olharPasta, pastaDasOriginais } from "../js/lr-robo.js";
 import { separarFotos, espalhadas, contaDaFoto, corteDeAntes, quantoFalta, comoEsta, corrigidaDepois } from "../js/editar-lightroom.js";
 
 const rosto = o => ({ h: 200, cx: 400, cy: 400, olho: 0, ...o });
@@ -177,4 +177,10 @@ test("o corte aprendido desce sem passar do capelo nem sair da foto", () => {
   assert.ok(topo(b) >= topo(a) && topo(b) <= topo(a) + 0.041, `${topo(a)} ${topo(b)}`);
   assert.equal(a.escala, b.escala);
   assert.ok(b.cantos.every(([x, y]) => x > -0.001 && x < 1.001 && y > -0.001 && y < 1.001));
+});
+test("quem escolhe a pasta EDITADA vai para a das originais", () => {
+  assert.equal(pastaDasOriginais("E:\\Fotos\\FORMATURA\\EDITADA"), "E:\\Fotos\\FORMATURA");
+  assert.equal(pastaDasOriginais("E:\\Fotos\\FORMATURA\\EDITADA\\LUCIANA"), "E:\\Fotos\\FORMATURA");
+  assert.equal(pastaDasOriginais("E:\\Fotos\\FORMATURA"), "E:\\Fotos\\FORMATURA");
+  assert.equal(pastaDasOriginais("E:\\EDITADA"), "");
 });

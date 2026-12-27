@@ -87,6 +87,7 @@ const SHELL = [
   "./js/entregas-contas.js",
   "./js/conferir-pastas.js",
   "./js/editar-lightroom.js",
+  "./js/lr-barra.js",
   "./js/lr-robo.js",
   "./js/lr-conta.js",
   "./js/lr-linhas.js",

@@ -168,6 +168,11 @@ export const limpar = (d, sub) => d.removeEntry(sub, { recursive: true }).catch(
 // a versão do robô que está rodando ("1.6" → 1.6); 0 quando ele nunca ligou
 export const versao = async d => parseFloat((await ler(d, "vivo.txt")) || "0") || 0;
 
+// a EDITADA guarda as fotos já prontas: quem a escolhe quer a pasta das originais, que fica logo acima
+export function pastaDasOriginais(c) {
+  const p = c.replace(/\\EDITADA[^\\]*(\\.*)?$/i, "");
+  return /^[a-z]:$/i.test(p) ? "" : p;
+}
 const FOTO = /\.(jpe?g|cr[23]|nef|arw|dng|raf|orf|rw2)$/i;
 export const MUITAS = 5000;
 // Olha a pasta que a pessoa escolheu: quantas fotos tem (sem a EDITADA), quantas em cada pasta de dentro

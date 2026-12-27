@@ -6906,7 +6906,7 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await foto("4-pronto");
   // faltou luz com o navegador aberto: abre a tela de novo e ela continua sozinha, em cada etapa
   const reabrir = async trab => {
-    await ed.getByRole("button", { name: "Escolher outra pasta" }).waitFor();
+    await ed.getByRole("button", { name: /Escolher (outra|a) pasta/ }).waitFor();
     await ed.getByRole("button", { name: "Fechar" }).click();
     await pg.evaluate(async t => {
       const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo");
@@ -6932,6 +6932,26 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await diz("Colocando as fotos no Lightroom");
   await ed.getByText("30 já editadas").waitFor({ timeout: 60000 });
   ok(true, "parou colocando as fotos: abre e continua sozinho");
+  await reabrir({ etapa: "abrir", pasta: "E:\\F\\EDITADA" });
+  await ed.getByText("abri a pasta das originais").waitFor({ timeout: 60000 });
+  ok(!(await ed.getByText("E:\\F\\EDITADA").count()), "escolheu a EDITADA por engano: volta sozinho para a pasta das originais");
+  await foto("4-editada-por-engano");
+  await pg.evaluate(() => (window.__passo = 4000));
+  await reabrir({ etapa: "abrir", pasta: "E:\\F" });
+  await diz("Colocando as fotos no Lightroom");
+  await ed.getByRole("button", { name: "Parar" }).click();
+  await ed.getByText("Parado. Nenhuma foto foi apagada nem editada.").waitFor({ timeout: 4000 });
+  await foto("4-parou-abrindo");
+  await pg.evaluate(async () => {
+    window.__passo = 0;
+    const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo");
+    const le = async n => (await (await d.getFileHandle(n)).getFile()).text();
+    window.__parou = [await le("parar.txt"), await le("trabalho.json")].join();
+  });
+  ok(
+    (await pg.evaluate(() => window.__parou)) === "parar,{}",
+    "Parar na escolha da pasta: avisa o robô, larga na hora e não volta sozinho"
+  );
   await reabrir({ etapa: "editar", pasta: "E:\\F", op, total: 30, testado: true, falta: ["u20", "u21"] });
   await ed.getByText("Vendo quais já estão salvas").waitFor();
   await ed.getByText("de 30 fotos").waitFor();

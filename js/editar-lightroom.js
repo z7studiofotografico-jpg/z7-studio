@@ -5,6 +5,7 @@
 import { el, sheet } from "./ui.js";
 import * as U from "./util.js";
 import * as R from "./lr-robo.js";
+import { barraDe } from "./lr-barra.js";
 import {
   ajusteCor,
   corte,
@@ -89,36 +90,6 @@ export function quantoFalta(parte, passouMs) {
   if (min < 1) return "falta menos de 1 minuto";
   if (min < 60) return min === 1 ? "falta cerca de 1 minuto" : `faltam cerca de ${min} minutos`;
   return `faltam cerca de ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min`;
-}
-
-// A barra que diz o que está acontecendo. mostrar(texto, feitas, total): sem total, ela corre sem número.
-function barraDe() {
-  const no = el("div", "lr-agora");
-  const cab = el("div", "lr-agora-cab");
-  const txt = el("span");
-  txt.setAttribute("role", "status");
-  const pct = el("b");
-  const barra = el("div", "lr-barra");
-  const cheio = el("i");
-  barra.setAttribute("role", "progressbar");
-  barra.setAttribute("aria-valuemin", "0");
-  barra.setAttribute("aria-valuemax", "100");
-  cab.append(txt, pct);
-  barra.append(cheio);
-  no.append(cab, barra);
-  no.hidden = true;
-  const mostrar = (texto, feitas, total) => {
-    no.hidden = false;
-    if (txt.textContent !== texto) txt.textContent = texto;
-    barra.setAttribute("aria-label", texto);
-    barra.classList.toggle("sem-fim", !total);
-    const p = total ? Math.floor((100 * feitas) / total) : 0;
-    pct.textContent = total ? p + "%" : "";
-    cheio.style.width = total ? p + "%" : "";
-    if (total) barra.setAttribute("aria-valuenow", String(p));
-    else barra.removeAttribute("aria-valuenow");
-  };
-  return { no, mostrar, esconder: () => (no.hidden = true) };
 }
 
 export function abrirEditarLightroom() {
@@ -254,6 +225,7 @@ export function abrirEditarLightroom() {
         const aviso = el("p", "hint");
         const bParar = U.mkBtn("Parar", "btn-sm", () => {
           parar = true;
+          if (abrindo) return void R.escrever(d, "parar.txt", "parar").catch(erro);
           aviso.textContent = "Parando depois deste grupo de fotos…";
         });
         const pares = el("div", "lr-pares");
@@ -291,6 +263,7 @@ export function abrirEditarLightroom() {
         // O trabalho fica anotado na pasta do robô: se faltar luz ou alguma janela fechar, o app abre e continua dali.
         // etapa (abrir, pasta, editar), pasta, op, so (as 12 do teste), total, testado, grupo (fotos no meio da edição), parado
         let trab = {};
+        let abrindo = false; // ainda na escolha da pasta: nada foi editado, então o Parar larga tudo na hora
         let voltando = false; // está continuando esse trabalho agora
         let volta = false; // há um trabalho anotado esperando o Lightroom abrir
         const anotar = x => R.escrever(d, "trabalho.json", JSON.stringify((trab = x)));
@@ -376,6 +349,27 @@ export function abrirEditarLightroom() {
             if (aberta) botoes();
           }
         };
+        const andar = (...x) => {
+          if (parar && abrindo) throw new Error("Parado.");
+          agora.mostrar(...x);
+        };
+        // abrir a pasta: se tocar em Parar, volta para a escolha e o robô larga o que estava fazendo
+        const travarAbrir = f =>
+          travar(async () => {
+            abrindo = true;
+            parar = false;
+            try {
+              return await f();
+            } catch (e) {
+              if (!parar || !aberta) throw e;
+              pasta = nome.textContent = "";
+              quais.replaceChildren();
+              if (trab.etapa !== "editar") await fim();
+              conta.textContent = "Parado. Nenhuma foto foi apagada nem editada.";
+            } finally {
+              abrindo = false;
+            }
+          });
         // o Lightroom fechou no meio: espera ele voltar e refaz só o que faltava
         async function ateOFim(f, mostrar) {
           for (let caiu = false; ; ) {
@@ -406,13 +400,13 @@ export function abrirEditarLightroom() {
             pasta = t.pasta;
             return trabalhar(!!t.so, true);
           }
-          const livre = () => R.esperarLivre(d, (a, b) => agora.mostrar("O Lightroom está terminando o que já tinha começado…", a, b));
-          return travar(async () => {
-            agora.mostrar("Voltando para onde você parou…");
-            await ateOFim(livre, agora.mostrar);
+          const livre = () => R.esperarLivre(d, (a, b) => andar("O Lightroom está terminando o que já tinha começado…", a, b));
+          return travarAbrir(async () => {
+            andar("Voltando para onde você parou…");
+            await ateOFim(livre, andar);
             if (t.etapa === "abrir") return abrirPasta(t.pasta);
             pasta = t.pasta;
-            await ateOFim(listar, agora.mostrar);
+            await ateOFim(listar, andar);
           }).catch(e => {
             pasta = "";
             nome.textContent = "";
@@ -423,8 +417,8 @@ export function abrirEditarLightroom() {
         async function listar() {
           if (!pasta) return;
           conta.textContent = "";
-          agora.mostrar("Contando as fotos da pasta…");
-          await R.pedir(d, [["LISTAR", "app-lista.tsv", pasta]], (a, b) => agora.mostrar("Contando as fotos da pasta…", a, b));
+          andar("Contando as fotos da pasta…");
+          await R.pedir(d, [["LISTAR", "app-lista.tsv", pasta]], (a, b) => andar("Contando as fotos da pasta…", a, b));
           editadas = await R.lerJson(d, "editadas.json");
           fotos = separarFotos(R.tabela(await R.ler(d, "app-lista.tsv")), editadas);
           corrigidas = fotos.prontas.filter(f => corrigidaDepois(f, editadas[f.uuid]));
@@ -452,25 +446,25 @@ export function abrirEditarLightroom() {
           quais.replaceChildren();
           conta.textContent = "";
           nome.textContent = dir.name;
-          travar(async () => {
-            agora.mostrar("Olhando a pasta escolhida…");
+          travarAbrir(async () => {
+            andar("Olhando a pasta escolhida…");
             const { total, provas, partes } = await R.olharPasta(dir);
             if (!total) throw new Error("Não achei fotos nesta pasta. Escolha a pasta onde estão as fotos do colégio.");
             if (total > R.MUITAS) throw new Error("Esta pasta tem fotos demais. Escolha a pasta de um colégio só.");
             await R.escrever(d, "app-achar.txt", [dir.name, ...provas].join("\n") + "\n");
             const t = "Achando a pasta no computador…";
-            agora.mostrar(t);
-            await R.pedir(d, [["ACHAR", "app-achar.txt", "app-achada.txt"]], () => agora.mostrar(t));
+            andar(t);
+            await R.pedir(d, [["ACHAR", "app-achar.txt", "app-achada.txt"]], () => andar(t));
             const l = ((await R.ler(d, "app-achada.txt")) || "").split(/\r?\n/).filter(Boolean);
             if (!l.length) throw new Error("O robô não achou esta pasta nos discos deste computador.");
-            const qual = c => (partes.length > 1 ? perguntarParte(c, partes, total) : abrirPasta(c));
+            const qual = c => (partes.length > 1 && R.pastaDasOriginais(c) === c ? perguntarParte(c, partes, total) : abrirPasta(c));
             if (l.length === 1) return qual(l[0]);
             // duas pastas iguais (uma é cópia da outra): só a pessoa sabe qual é
             quais.append(
               el("b", "", "Há mais de uma pasta igual a esta. Qual é a certa?"),
               ...l
                 .sort((a, b) => ehCopia(a) - ehCopia(b))
-                .map(c => U.mkBtn(c + (ehCopia(c) ? " (é uma cópia)" : ""), "", () => void travar(async () => qual(c)).catch(erro)))
+                .map(c => U.mkBtn(c + (ehCopia(c) ? " (é uma cópia)" : ""), "", () => void travarAbrir(async () => qual(c)).catch(erro)))
             );
           }).catch(erro);
         }
@@ -478,30 +472,33 @@ export function abrirEditarLightroom() {
         function perguntarParte(c, partes, total) {
           nome.textContent = c;
           const bt = (t, n, onde) =>
-            U.mkBtn(`${t} · ${plural(n, "foto", "fotos")}`, "", () => void travar(() => abrirPasta(onde)).catch(erro));
+            U.mkBtn(`${t} · ${plural(n, "foto", "fotos")}`, "", () => void travarAbrir(() => abrirPasta(onde)).catch(erro));
           quais.replaceChildren(
             el("b", "", "Quais fotos você quer editar?"),
             ...partes.filter(([p]) => p).map(([p, n]) => bt(`📁 ${p}`, n, `${c}\\${p}`)),
             bt("Todas as pastas juntas", total, c)
           );
         }
-        async function abrirPasta(c) {
+        async function abrirPasta(escolhida) {
+          const c = R.pastaDasOriginais(escolhida);
+          if (!c) throw new Error("Esta é a pasta das fotos prontas. Escolha a pasta das fotos originais.");
           quais.replaceChildren();
           nome.textContent = c;
           const t = "Colocando as fotos no Lightroom…";
-          agora.mostrar(t);
+          andar(t);
           await anotar({ etapa: "abrir", pasta: c, grupo: trab.grupo });
           const r = await ateOFim(async () => {
             const inicio = Date.now();
             const [r] = await R.pedir(d, [["IMPORTAR", c]], (a, b) => {
               const falta = quantoFalta(b ? a / b : 0, Date.now() - inicio);
-              agora.mostrar(falta ? `${t} ${a} de ${b}, ${falta}` : t, a, b);
+              andar(falta ? `${t} ${a} de ${b}, ${falta}` : t, a, b);
             });
             pasta = c;
             await listar();
             return r;
-          }, agora.mostrar);
+          }, andar);
           await anotar({ ...trab, etapa: "pasta" });
+          if (c !== escolhida) conta.textContent += " · Você escolheu a EDITADA (fotos prontas): abri a pasta das originais";
           const ruins = Number((r.match(/(\d+) com erro/) || [])[1] || 0);
           if (ruins) conta.textContent += ` · ${plural(ruins, "o Lightroom não aceitou", "o Lightroom não aceitou")}`;
         }
