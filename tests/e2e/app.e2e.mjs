@@ -6725,7 +6725,7 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   if (process.env.FOTOS) await ca.locator(".panel").screenshot({ path: process.env.FOTOS + "/cadastro-auto.png" });
   // o olhar (rosto e corpo) usa um modelo da internet: aqui ele só responde que não achou ninguém
   await pg.route("**/js/lr-olhar.js", r =>
-    r.fulfill({ contentType: "text/javascript", body: "export const olharFoto = async () => { await new Promise(r => setTimeout(r, 30)); return { W: 90, H: 60, rostos: [], corpos: [], parede: null, fundo: null, pele: [] }; };" })
+    r.fulfill({ contentType: "text/javascript", body: "export const olharFoto = async () => { await new Promise(r => setTimeout(r, 30)); return { W: 90, H: 60, rostos: [], corpos: [], parede: null, fundo: null, pele: [], luz: window.__escuras-- > 0 ? { media: 5, p95: 23 } : { media: 70, p95: 180 } }; };" })
   );
   await ca.getByRole("button", { name: "Editar no Lightroom" }).click();
   const ed = pg.locator(".sheet:visible").filter({ hasText: "1️⃣ Editar no Lightroom" }).last();
@@ -6749,21 +6749,29 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
       const h = "2026-12-26 11:00:00 ";
       let reg = h + "Robo ligado\n";
       await por(d, "registro.txt", reg);
-      await por(d, "vivo.txt", window.__versao || "1.9");
+      await por(d, "vivo.txt", window.__versao || "2.2");
       const jpg = await new Promise(r => Object.assign(document.createElement("canvas"), { width: 90, height: 60 }).toBlob(r, "image/jpeg"));
       const ids = Array.from({ length: 30 }, (_, i) => "u" + i);
       window.__pedidos = [];
       window.__alta = {};
+      // "Corrigir no Lightroom" vem fora da fila
+      setInterval(async () => {
+        const u = await ler("abrir.txt").catch(() => "");
+        if (!u) return;
+        window.__aberta = u.trim();
+        await d.removeEntry("abrir.txt").catch(() => {});
+        await por(d, "aberta.txt", "ok");
+      }, 300);
       for (let i = 0; i < 7; i++) window.__alta["u" + i] = 1; // 7 já estavam salvas em alta
       for (;;) {
         await new Promise(r => setTimeout(r, 100));
         const t = await ler("pedido.txt").catch(() => "");
         if (window.__reg) [reg, window.__reg] = [window.__reg, ""];
         // sinal de vida, como o robô de verdade
-        await por(d, "vivo.txt", window.__versao || "1.9");
+        await por(d, "vivo.txt", window.__versao || "2.2");
         if (!t) continue;
         await d.removeEntry("pedido.txt");
-        await por(d, "vivo.txt", window.__versao || "1.9");
+        await por(d, "vivo.txt", window.__versao || "2.2");
         for (const l of t.trim().split("\n")) {
           const p = l.split("\t");
           if (p[0] === "MARCA") {
@@ -6772,6 +6780,7 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
             continue;
           }
           window.__pedidos.push(p[0]);
+          if (p[0] === "SEPARAR") for (const x of (await ler(p[1])).trim().split("\n")) (window.__bandeira ||= {})[x.split("\t")[0]] = x.split("\t")[1];
           // queda: o Lightroom fecha no meio deste pedido e abre de novo; o pedido se perde
           if (window.__cair === p[0]) {
             window.__cair = "";
@@ -6838,14 +6847,14 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   const bPasta = ed.getByRole("button", { name: "Escolher a pasta do colégio" });
   ok(await bPasta.isDisabled(), "robô antigo: pede para reabrir o Lightroom antes de escolher");
   await pg.evaluate(async () => {
-    window.__versao = "1.9";
+    window.__versao = "2.2";
     const raiz = await navigator.storage.getDirectory();
     const por = async (p, n, t) => {
       const w = await (await p.getFileHandle(n, { create: true })).createWritable();
       await w.write(t);
       await w.close();
     };
-    await por(await (await raiz.getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo"), "vivo.txt", "1.9");
+    await por(await (await raiz.getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo"), "vivo.txt", "2.2");
     const f = await raiz.getDirectoryHandle("FORMATURA", { create: true });
     await por(await f.getDirectoryHandle("LUCIANA", { create: true }), "a.JPG", "12345");
     await por(await f.getDirectoryHandle("ROBERTO", { create: true }), "b.JPG", "123");
@@ -6987,8 +6996,49 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   const de = await pg.evaluate(() => Object.keys(window.__alta).filter(u => window.__pedidos.includes("TROCAR") && window.__alta[u] === 1 && window.__manchas[u]).length);
   ok(de === 3 && (await pg.evaluate(() => Object.entries(window.__alta).every(([u, v]) => window.__manchas[u] || v === window.__antes[u]))), "troca só as 3 corrigidas; as outras ficam como estavam");
   ok(!(await ed.getByText("corrigidas por você").count()), "depois de salvas, não pede de novo");
-  await pg.setViewportSize({ width: 420, height: 900 });
+  // corrigir na hora e separar: 30 fotos por editar de novo, e a primeira olhada saiu sem flash
+  await ed.getByRole("button", { name: "Fechar" }).click();
+  await pg.evaluate(async () => {
+    const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo");
+    for (const [n, t] of [["editadas.json", "{}"], ["trabalho.json", JSON.stringify({ etapa: "pasta", pasta: "E:\\F", testado: true })]]) {
+      const w = await (await d.getFileHandle(n, { create: true })).createWritable();
+      await w.write(t);
+      await w.close();
+    }
+    window.__manchas = {};
+    window.__alta = {};
+    window.__escuras = 1;
+    window.__passo = 600;
+  });
+  await ca.getByRole("button", { name: "Editar no Lightroom" }).click();
+  await ed.getByRole("button", { name: "▶ Editar todas" }).click();
+  await ed.getByText("Parece que o flash não bateu.").waitFor({ timeout: 60000 });
+  ok(await ed.getByRole("button", { name: "Manter" }).isVisible(), "foto sem flash: avisa, não edita e pergunta");
+  const corrigir = ed.getByRole("button", { name: "✏️ Corrigir no Lightroom" }).first();
+  await foto("8-botoes");
+  await corrigir.click();
+  await pg.waitForFunction(() => window.__aberta, null, { timeout: 8000 });
+  ok(true, "Corrigir abre a foto no Lightroom na hora, com o robô ainda trabalhando");
+  await ed.getByText("Parado para você corrigir").waitFor({ timeout: 60000 });
+  await ed.getByRole("button", { name: "▶ Já corrigi, continuar" }).waitFor();
+  ok(!(await ed.getByRole("button", { name: "▶ Continuar de onde parou" }).count()), "o robô para e espera a pessoa corrigir");
+  await foto("9-parado-para-corrigir");
+  await ed.locator(".lr-par:not(.espera)").first().getByRole("button", { name: "✕ Separar esta" }).click();
+  await ed.getByText("Separada: saiu do lote.").waitFor({ timeout: 60000 });
+  await ed.getByText("2 separadas").waitFor({ timeout: 60000 });
+  await pg.evaluate(() => (window.__manchas = { [window.__aberta]: 3 }));
+  await ed.getByRole("button", { name: "▶ Já corrigi, continuar" }).click();
+  await ed.getByText("Pronto. As fotos em alta estão na pasta EDITADA").waitFor({ timeout: 60000 });
   await ed.getByRole("button", { name: "Escolher outra pasta" }).waitFor();
+  const fim = await pg.evaluate(() => ({ alta: Object.keys(window.__alta).filter(u => window.__alta[u]).length, fora: Object.values(window.__bandeira), corrigida: window.__alta[window.__aberta] }));
+  ok(fim.alta === 28 && fim.fora.join() === "-1", `continua e salva as 28 que ficaram, sem as 2 separadas (${JSON.stringify(fim)})`);
+  if (!(await ed.getByRole("button", { name: /Juntar de novo as/ }).isVisible())) await ed.getByText("Mais opções").click();
+  await ed.getByRole("button", { name: "Juntar de novo as separadas (2)" }).click();
+  await pg.waitForFunction(() => Object.values(window.__bandeira).join() === "0", null, { timeout: 60000 });
+  await ed.getByRole("button", { name: "▶ Editar todas" }).waitFor({ timeout: 60000 });
+  ok(!(await ed.getByText(/\d separada/).count()), "dá para juntar de novo as separadas");
+  await pg.setViewportSize({ width: 420, height: 900 });
+  await ed.getByRole("button", { name: "Fechar" }).waitFor();
   await ed.getByRole("button", { name: "Fechar" }).click();
   await ca.getByRole("button", { name: "Conferir", exact: true }).click();
   const cp = pg.locator(".sheet:visible").filter({ hasText: "Conferir as pastas dos alunos" }).last();

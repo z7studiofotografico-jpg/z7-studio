@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { alturaDoCorte, oQueMudou, APRENDE_CORTE, ajusteCor, corte, soNivel, geometria, linhaPedido, aprender, SEM_CORTE } from "../js/lr-conta.js";
 import { tracos, lerParede } from "../js/lr-linhas.js";
 import { prontos, respostas, desdeAMarca, salvamentoCortado, tabela, olharPasta, pastaDasOriginais } from "../js/lr-robo.js";
-import { separarFotos, espalhadas, contaDaFoto, corteDeAntes, quantoFalta, comoEsta, corrigidaDepois } from "../js/editar-lightroom.js";
+import { separarFotos, espalhadas, contaDaFoto, corteDeAntes, quantoFalta, comoEsta, corrigidaDepois, estaFora, semFlash } from "../js/lr-fotos.js";
 
 const rosto = o => ({ h: 200, cx: 400, cy: 400, olho: 0, ...o });
 
@@ -183,4 +183,18 @@ test("quem escolhe a pasta EDITADA vai para a das originais", () => {
   assert.equal(pastaDasOriginais("E:\\Fotos\\FORMATURA\\EDITADA\\LUCIANA"), "E:\\Fotos\\FORMATURA");
   assert.equal(pastaDasOriginais("E:\\Fotos\\FORMATURA"), "E:\\Fotos\\FORMATURA");
   assert.equal(pastaDasOriginais("E:\\EDITADA"), "");
+});
+
+test("foto separada sai do lote e não volta, mesmo com outro número no Lightroom", () => {
+  const f = (uuid, n) => ({ uuid, arquivo: `E:\\F\\${n}.JPG`, existe: "sim", copia: "false" });
+  const sep = { "e:\\f\\2.jpg": { ficou: "fora" }, "e:\\f\\3.jpg": { ficou: "espera" }, "e:\\f\\4.jpg": { ficou: "manter" } };
+  const r = separarFotos([f("a", 1), f("novo-numero", 2), f("c", 3), f("d", 4)], { a: {} }, sep);
+  assert.deepEqual([r.prontas.length, r.novas.map(x => x.uuid), r.separadas], [1, ["d"], 2]);
+  assert.equal(estaFora(sep, f("z", 1)), false);
+});
+test("acha a foto em que o flash não bateu, sem confundir com fundo escuro", () => {
+  assert.equal(semFlash({ media: 5.1, p95: 23 }), true, "a MG_1402");
+  assert.equal(semFlash({ media: 67.6, p95: 178 }), false, "foto boa com fundo escuro");
+  assert.equal(semFlash({ media: 15, p95: 140 }), false, "palco: pessoa iluminada no escuro");
+  assert.equal(semFlash(undefined), false);
 });

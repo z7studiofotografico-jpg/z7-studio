@@ -4840,6 +4840,7 @@ button.cad-op {
 }
 .lr-passo-txt {
   margin: 6px 0 16px;
+  white-space: pre-line;
   font-size: 1.1rem;
 }
 .lr-lado > .btn:not(.btn-primary),
@@ -4935,9 +4936,37 @@ button.cad-op {
 .lr-par small {
   margin: 6px 0 7px;
 }
+.lr-fs.uma {
+  grid-template-columns: 1fr;
+}
+.lr-par-bts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .lr-par .btn {
-  width: 100%;
-  flex: none;
+  flex: 1 1 180px;
+}
+.lr-par .lr-desfaz {
+  flex-basis: 100%;
+  border-color: transparent;
+  background: transparent;
+  text-decoration: underline;
+}
+.lr-pares.ocupado .lr-desfaz {
+  display: none;
+}
+.lr-nota {
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--chip);
+}
+.lr-par.espera .lr-nota {
+  border-left: 4px solid #c77700;
+  background: #fff4e0;
+  color: #4a2f00;
+  font-weight: 600;
 }
 .lr-ensinar {
   margin: 8px 0 16px;

@@ -147,6 +147,12 @@ export async function olharFoto(blob, base) {
     const d = c.getContext("2d").getImageData(0, 0, W, H).data;
     const cinza = new Uint8Array(W * H);
     for (let i = 0, j = 0; i < cinza.length; i++, j += 4) cinza[i] = (d[j] * 77 + d[j + 1] * 150 + d[j + 2] * 29) >> 8;
+    // luz da foto inteira, para achar a que saiu sem flash
+    const tons = new Uint32Array(256);
+    for (const v of cinza) tons[v]++;
+    let p95 = 255;
+    for (let resto = cinza.length * 0.05; p95 > 0 && (resto -= tons[p95]) > 0; ) p95--;
+    const luz = { media: tons.reduce((s, n, v) => s + n * v, 0) / cinza.length, p95 };
     const t = tracos(cinza, W, H, H * 0.025);
     const rostos = acharRostos(m, c, W, H);
     const corpos = rostos.length ? m.corpo.detect(c).landmarks.map(b => b.map(q => ({ x: q.x * W, y: q.y * H, v: q.visibility }))) : [];
@@ -158,7 +164,7 @@ export async function olharFoto(blob, base) {
       f.height,
       rostos.map(q => ({ h: q.h * zf, cx: q.cx * zf, cy: q.cy * zf }))
     );
-    return { W, H, rostos, corpos, parede: lerParede(t, W, H), fundo: lerFundo(t, W, H), pele };
+    return { W, H, rostos, corpos, parede: lerParede(t, W, H), fundo: lerFundo(t, W, H), pele, luz };
   } finally {
     f.close();
   }
