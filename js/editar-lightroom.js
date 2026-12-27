@@ -300,7 +300,12 @@ export function abrirEditarLightroom() {
           if (ocupado && voltando) return [trab.etapa === "editar" ? 3 : 1, "Continuando de onde parou", "", null];
           if (quais.childElementCount) return [2, "Toque em uma opção", "", null];
           if (volta)
-            return [trab.etapa === "editar" ? 3 : 1, "Abra o Lightroom", "Clique em Biblioteca, no alto dele. Assim que ligar, continua sozinho de onde parou.", null];
+            return [
+              trab.etapa === "editar" ? 3 : 1,
+              "Abra o Lightroom",
+              "Clique em Biblioteca, no alto dele. Assim que ligar, continua sozinho de onde parou.",
+              null
+            ];
           if (!pasta) return [1, "Escolha a pasta", "Toque no botão e escolha a pasta do colégio.", bPasta];
           const alta = caixas.alta.checked && !salvo && fotos.prontas.length;
           if (fotos.novas.length > 12 && !testado) return [3, "Teste primeiro", "Ele edita só 12 fotos, para você ver se gosta.", bTeste];
