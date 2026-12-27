@@ -139,7 +139,7 @@ test("Central: abas do site e relatório do período", () => {
   const hoje = "2026-12-15";
   const l = [
     { codigo: "a", criada: "2026-12-01", expira: "2026-12-16" },
-    { codigo: "b", criada: "2026-12-02", expira: "2026-12-30" },
+    { codigo: "b", criada: "2026-12-02", expira: "2099-12-30" },
     {
       codigo: "c",
       criada: "2026-12-03",

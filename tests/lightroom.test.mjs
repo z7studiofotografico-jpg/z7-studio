@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ajusteCor, corte, soNivel, geometria, linhaPedido, aprender, SEM_CORTE } from "../js/lr-conta.js";
 import { tracos, lerParede } from "../js/lr-linhas.js";
-import { prontos, respostas, tabela, olharPasta } from "../js/lr-robo.js";
+import { prontos, respostas, desdeAMarca, salvamentoCortado, tabela, olharPasta } from "../js/lr-robo.js";
 import { separarFotos, espalhadas, contaDaFoto, corteDeAntes, quantoFalta } from "../js/editar-lightroom.js";
 
 const rosto = o => ({ h: 200, cx: 400, cy: 400, olho: 0, ...o });
@@ -138,4 +138,19 @@ test("a barra sabe qual pedido o robô está fazendo e quanto falta", () => {
   assert.equal(quantoFalta(0.9, 60000), "falta menos de 1 minuto");
   assert.equal(quantoFalta(0.25, 1800000), "faltam cerca de 1 h 30 min");
   assert.equal(quantoFalta(1, 600000), "");
+});
+
+test("queda de luz: separa a resposta deste pedido da de um pedido antigo e acha o salvamento cortado", () => {
+  const h = "2026-12-26 16:07:36 ";
+  assert.deepEqual(desdeAMarca(`${h}FIM EDITADA: 9\n`, "FIM MARCA: x1"), [`${h}FIM EDITADA: 9\n`, null]);
+  const [velho, novo] = desdeAMarca(`${h}ERRO EDITADA: velho\n${h}FIM MARCA: x1\n${h}FIM LISTAR: 3\n`, "FIM MARCA: x1");
+  assert.match(velho, /ERRO EDITADA/);
+  assert.deepEqual(respostas(novo, 1), ["LISTAR: 3"]);
+  const cortado = `${h}INICIO LISTAR\tapp-lista.tsv\tE:\\A\\FORMATURA\n${h}FIM LISTAR: 9\n${h}INICIO EDITADA\tapp-editada.txt\teditada.tsv\n`;
+  assert.equal(salvamentoCortado(cortado), "E:\\A\\FORMATURA");
+  assert.equal(salvamentoCortado(`${cortado}${h}Robo ligado\n`), "E:\\A\\FORMATURA");
+  const outra = `${h}Robo ligado\n${h}INICIO IMPORTAR\tE:\\A - Copia\n${h}INICIO LISTAR\tapp-lista.tsv\tE:\\A - Copia\n`;
+  assert.equal(salvamentoCortado(cortado + outra), "E:\\A\\FORMATURA", "escolheu a pasta errada depois da queda");
+  assert.equal(salvamentoCortado(`${cortado}${h}FIM EDITADA: 9 exportadas\n`), "");
+  assert.equal(salvamentoCortado(""), "");
 });

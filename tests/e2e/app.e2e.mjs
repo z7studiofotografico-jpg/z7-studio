@@ -455,6 +455,10 @@ async function abrir(email, dados, opc = {}) {
       headers: { "access-control-allow-origin": "*" }
     })
   );
+  // o site de verdade nunca é chamado: sem isto o teste depende de a hospedagem aceitar o GitHub (os cenários de entrega trocam esta resposta)
+  await ctx.route(/previas-api\/entrega\.php/, rt =>
+    rt.fulfill({ contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: '{"ok":true,"entregas":[]}' })
+  );
   await pg.addInitScript(
     ([em, d, compacta]) => {
       window.__EMAIL = em;
@@ -6745,19 +6749,36 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
       const h = "2026-12-26 11:00:00 ";
       let reg = h + "Robo ligado\n";
       await por(d, "registro.txt", reg);
-      await por(d, "vivo.txt", window.__versao || "1.7");
+      await por(d, "vivo.txt", window.__versao || "1.8");
       const jpg = await new Promise(r => Object.assign(document.createElement("canvas"), { width: 90, height: 60 }).toBlob(r, "image/jpeg"));
       const ids = Array.from({ length: 30 }, (_, i) => "u" + i);
       window.__pedidos = [];
+      window.__alta = {};
+      for (let i = 0; i < 7; i++) window.__alta["u" + i] = 1; // 7 já estavam salvas em alta
       for (;;) {
         await new Promise(r => setTimeout(r, 100));
         const t = await ler("pedido.txt").catch(() => "");
+        if (window.__reg) [reg, window.__reg] = [window.__reg, ""];
+        // sinal de vida, como o robô de verdade
+        await por(d, "vivo.txt", window.__versao || "1.8");
         if (!t) continue;
         await d.removeEntry("pedido.txt");
-        await por(d, "vivo.txt", window.__versao || "1.7");
+        await por(d, "vivo.txt", window.__versao || "1.8");
         for (const l of t.trim().split("\n")) {
           const p = l.split("\t");
+          if (p[0] === "MARCA") {
+            reg += `${h}INICIO ${l}\n${h}FIM ${p.join(": ")}\n`;
+            await por(d, "registro.txt", reg);
+            continue;
+          }
           window.__pedidos.push(p[0]);
+          // queda: o Lightroom fecha no meio deste pedido e abre de novo; o pedido se perde
+          if (window.__cair === p[0]) {
+            window.__cair = "";
+            reg += `${h}INICIO ${l}\n${h}Robo ligado\n`;
+            await por(d, "registro.txt", reg);
+            break;
+          }
           for (let k = 1; k <= 2; k++) {
             await por(d, "andamento.txt", `${p[0]}\t${k}\t3\n`);
             await new Promise(r => setTimeout(r, window.__passo || 1100));
@@ -6767,6 +6788,10 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
             await por(d, p[2], "E:\\Fotos\\Colegio Exemplo\\FORMATURA\nE:\\Fotos\\Colegio Exemplo - Copia\\FORMATURA\n");
           }
           if (p[0] === "LISTAR") await por(d, p[1], "n\tuuid\tarquivo\texiste\tcopia\n" + ids.map((u, i) => `${i}\t${u}\tE:\\F\\${u}.JPG\tsim\tfalse`).join("\n") + "\n");
+          // em alta: guarda quantas vezes cada foto foi salva, para o teste ver que nenhuma é refeita
+          if (p[0] === "FALTAM") await por(d, p[2], (await ler(p[1])).split("\n").filter(u => u && !window.__alta[u]).join("\n") + "\n");
+          if (p[0] === "EDITADA") for (const u of (await ler(p[1])).trim().split("\n")) window.__alta[u] = (window.__alta[u] || 0) + 1;
+          if (p[0] === "DESFAZER") window.__desfez = await ler(p[1]);
           if (p[0] === "EXPORTAR") {
             const us = (await ler(p[1])).trim().split("\n");
             const s = await d.getDirectoryHandle(p[2], { create: true });
@@ -6801,25 +6826,25 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await ed.getByRole("button", { name: "Ligar ao Lightroom" }).click();
   ok((await pg.evaluate(() => window.__picker.startIn)) === "music", "a janela já abre em Músicas, onde o robô mora");
   await ed.getByText("Lightroom ligado neste computador").waitFor();
-  await pg.evaluate(() => (window.__versao = "1.5"));
+  await pg.evaluate(() => (window.__versao = "1.7"));
   await pg.evaluate(async () => {
     const m = await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas");
     const w = await (await (await m.getDirectoryHandle("Z7 Robo")).getFileHandle("vivo.txt")).createWritable();
-    await w.write("1.5");
+    await w.write("1.7");
     await w.close();
   });
   await ed.getByText("Feche e abra o Lightroom uma vez").waitFor();
   const bPasta = ed.getByRole("button", { name: "Escolher a pasta do colégio" });
   ok(await bPasta.isDisabled(), "robô antigo: pede para reabrir o Lightroom antes de escolher");
   await pg.evaluate(async () => {
-    window.__versao = "1.7";
+    window.__versao = "1.8";
     const raiz = await navigator.storage.getDirectory();
     const por = async (p, n, t) => {
       const w = await (await p.getFileHandle(n, { create: true })).createWritable();
       await w.write(t);
       await w.close();
     };
-    await por(await (await raiz.getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo"), "vivo.txt", "1.7");
+    await por(await (await raiz.getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo"), "vivo.txt", "1.8");
     const f = await raiz.getDirectoryHandle("FORMATURA", { create: true });
     await por(await f.getDirectoryHandle("LUCIANA", { create: true }), "a.JPG", "12345");
     await por(await f.getDirectoryHandle("ROBERTO", { create: true }), "b.JPG", "123");
@@ -6858,21 +6883,72 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   ok((await vermelhos()) === "▶ Editar todas", "depois do teste: só o editar todas");
   await foto("2e-teste-pronto");
   await pg.evaluate(() => (window.__disse.length = 0));
+  // o Lightroom fecha no meio da edição e no meio do salvamento: continua sozinho nas duas vezes
+  await pg.evaluate(() => (window.__cair = "AJUSTAR"));
   await ed.getByRole("button", { name: "▶ Editar todas" }).click();
   const vistos = [];
   const olhar = setInterval(() => barra.first().getAttribute("aria-valuenow", { timeout: 500 }).then(v => v && vistos.push(Number(v)), () => {}), 150);
   for (const t of ["Guardando como as fotos estavam", "Aplicando o estilo do estúdio", "Preparando as fotos para olhar"]) await diz(t);
   await foto("3-editando");
+  await pg.waitForFunction(() => window.__desfez, null, { timeout: 60000 });
+  ok((await pg.evaluate(() => window.__desfez.trim().split("\n").length)) === 18, "queda na edição: o grupo do meio volta ao começo antes de refazer");
+  await pg.evaluate(() => (window.__cair = "EDITADA"));
   for (const t of ["Olhando o rosto", "Gravando a cor e o corte", "Salvando em alta na pasta EDITADA"]) await diz(t);
   await ed.getByText("Pronto. As fotos em alta estão na pasta EDITADA").waitFor({ timeout: 60000 });
   clearInterval(olhar);
-  // uma volta só para o zero: quando termina de editar e começa a salvar em alta
-  ok(vistos.filter((v, i) => i && v < vistos[i - 1]).length <= 1, "a barra só anda para a frente: " + [...new Set(vistos)].join(" "));
+  ok(vistos.length > 5, "a barra andou: " + [...new Set(vistos)].join(" "));
+  const vezes = await pg.evaluate(() => Object.values(window.__alta));
+  ok(vezes.length === 30 && vezes.every(v => v === 1), "queda no salvamento: as 30 salvas, nenhuma duas vezes: " + vezes.join(""));
   await ed.getByText("30 já editadas").waitFor();
   ok((await vermelhos()) === "Escolher outra pasta", "no fim, só sobra escolher outra pasta");
   ok(!(await barra.count()), "no fim, a barra some e fica o Pronto");
   await foto("4-pronto");
+  // faltou luz com o navegador aberto: abre a tela de novo e ela continua sozinha, em cada etapa
+  const reabrir = async trab => {
+    await ed.getByRole("button", { name: "Escolher outra pasta" }).waitFor();
+    await ed.getByRole("button", { name: "Fechar" }).click();
+    await pg.evaluate(async t => {
+      const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo");
+      const por = async (n, x) => {
+        const w = await (await d.getFileHandle(n, { create: true })).createWritable();
+        await w.write(x);
+        await w.close();
+      };
+      window.__pedidos.length = window.__disse.length = 0;
+      if (t.antiga) {
+        await d.removeEntry("trabalho.json");
+        const l = "2026-12-26 16:07:36 ";
+        const reg = (await (await (await d.getFileHandle("registro.txt")).getFile()).text()) + `${l}INICIO LISTAR\tapp-lista.tsv\tE:\\F\n${l}FIM LISTAR: 30\n${l}INICIO EDITADA\tapp-editada.txt\teditada.tsv\n`;
+        await por("registro.txt", reg);
+        window.__reg = reg;
+      } else await por("trabalho.json", JSON.stringify(t));
+      if (t.falta) t.falta.forEach(u => delete window.__alta[u]);
+    }, trab);
+    await ca.getByRole("button", { name: "Editar no Lightroom" }).click();
+  };
+  const op = { reto: true, rosto: true, pele: true, alta: true };
+  await reabrir({ etapa: "abrir", pasta: "E:\\F" });
+  await diz("Colocando as fotos no Lightroom");
+  await ed.getByText("30 já editadas").waitFor({ timeout: 60000 });
+  ok(true, "parou colocando as fotos: abre e continua sozinho");
+  await reabrir({ etapa: "editar", pasta: "E:\\F", op, total: 30, testado: true, falta: ["u20", "u21"] });
+  await ed.getByText("Vendo quais já estão salvas").waitFor();
+  await ed.getByText("de 30 fotos").waitFor();
+  await foto("5-continuando");
+  await ed.getByText("Pronto. As fotos em alta estão na pasta EDITADA").waitFor({ timeout: 60000 });
+  await ed.getByRole("button", { name: "Escolher outra pasta" }).waitFor();
+  ok((await pg.evaluate(() => window.__pedidos.join())) === "LISTAR,FALTAM,EDITADA,LISTAR", "parou salvando: não edita de novo, salva só as 2 que faltavam");
+  await reabrir({ etapa: "editar", pasta: "E:\\F", op, total: 30, testado: true, parado: true, falta: ["u5"] });
+  await ed.getByRole("button", { name: "▶ Continuar de onde parou" }).waitFor();
+  ok((await vermelhos()) === "▶ Continuar de onde parou", "parou pelo botão Parar: espera a pessoa tocar em continuar");
+  await foto("6-parado");
+  await ed.getByRole("button", { name: "▶ Continuar de onde parou" }).click();
+  await ed.getByText("Pronto. As fotos em alta estão na pasta EDITADA").waitFor({ timeout: 60000 });
+  await reabrir({ antiga: true, falta: ["u9"] });
+  await ed.getByText("Pronto. As fotos em alta estão na pasta EDITADA").waitFor({ timeout: 60000 });
+  ok(Object.values(await pg.evaluate(() => window.__alta)).length === 30, "salvamento cortado na versão antiga (Ney Cidade): continua ao abrir");
   await pg.setViewportSize({ width: 420, height: 900 });
+  await ed.getByRole("button", { name: "Escolher outra pasta" }).waitFor();
   await ed.getByRole("button", { name: "Fechar" }).click();
   await ca.getByRole("button", { name: "Conferir", exact: true }).click();
   const cp = pg.locator(".sheet:visible").filter({ hasText: "Conferir as pastas dos alunos" }).last();

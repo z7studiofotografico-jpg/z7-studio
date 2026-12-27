@@ -90,29 +90,65 @@ export function respostas(texto, n) {
 // quantos pedidos já terminaram
 export const prontos = texto => texto.split(/\r?\n/).filter(x => x.slice(20).startsWith("FIM ")).length;
 
+// separa o registro na marca deste pedido: o que vem antes é de um pedido anterior; null enquanto a marca não chegou
+export function desdeAMarca(texto, marca) {
+  const i = texto.indexOf(marca);
+  return i < 0 ? [texto, null] : [texto.slice(0, i), texto.slice(i + marca.length)];
+}
+// erro de quem pode continuar: o Lightroom fechou, e o pedido é refeito quando ele voltar
+const caiu = t => Object.assign(new Error(t), { caiu: true });
+
+// Antes de continuar um trabalho: tira o pedido que ninguém leu e espera o robô terminar o que ainda estiver fazendo
+// (a janela do app pode ter fechado com o Lightroom ainda salvando). aoAndar(feitas, total) desse pedido antigo.
+export async function esperarLivre(d, aoAndar) {
+  await limpar(d, "pedido.txt");
+  const m = ((await ler(d, "registro.txt")) || "").trimEnd().split(/\r?\n/).pop();
+  const nome = (m.slice(20).match(/^INICIO (\w+)/) || [])[1];
+  await pedir(d, [["MARCA", "livre"]], async () => {
+    const [n, a, b] = ((await ler(d, "andamento.txt").catch(() => "")) || "").trim().split("\t");
+    aoAndar(n === nome ? Number(a) : 0, n === nome ? Number(b) : 0);
+  });
+}
+
+// A versão antiga do app não anotava o trabalho. Se o último salvamento em alta não terminou, diz de que pasta ele era
+// (mesmo que depois tenham escolhido outra pasta, tentando continuar).
+export function salvamentoCortado(registro) {
+  const l = registro.split(/\r?\n/).map(x => x.slice(20));
+  const i = l.findLastIndex(x => x.startsWith("INICIO EDITADA\t"));
+  if (i < 0 || l.slice(i).some(x => /^(FIM|ERRO) EDITADA/.test(x))) return "";
+  return ((l.slice(0, i).findLast(x => x.startsWith("INICIO LISTAR\tapp-lista.tsv\t")) || "").split("\t")[2] || "").trim();
+}
+
 // Manda os pedidos e espera o robô terminar. aoAndar(feitas, total, qual) enquanto trabalha: qual é o pedido da vez (0 = o 1º).
 export async function pedir(d, linhas, aoAndar) {
   for (let i = 0; (await ler(d, "pedido.txt")) !== null; i++) {
-    if (i > 60) throw new Error("O robô está ocupado com outro pedido. Espere ele terminar e tente de novo.");
+    if (i > 60) throw caiu("O robô está ocupado com outro pedido. Espere ele terminar e tente de novo.");
     await esperar(1000);
   }
+  const marca = `FIM MARCA: ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const antes = ((await ler(d, "registro.txt")) || "").length;
   await limpar(d, "andamento.txt"); // o andamento do pedido passado não vale para este
-  await escrever(d, "pedido.txt", linhas.map(l => l.join("\t")).join("\n") + "\n");
+  await escrever(d, "pedido.txt", [["MARCA", marca.slice(11)], ...linhas].map(l => l.join("\t")).join("\n") + "\n");
   let parado = 0;
   for (;;) {
     await esperar(1000);
-    const novo = ((await ler(d, "registro.txt")) || "").slice(antes);
-    const r = respostas(novo, linhas.length);
+    const falta = await ler(d, "pedido.txt"); // lido antes do registro: se já saiu daqui, o registro tem que contar
+    const tudo = ((await ler(d, "registro.txt")) || "").slice(antes);
+    const [velho, novo] = desdeAMarca(tudo, marca);
+    const r = novo !== null && respostas(novo, linhas.length);
     if (r) return r;
-    if (aoAndar) {
+    // o Lightroom fechou no meio (ou faltou luz) e já abriu de novo: este pedido se perdeu
+    if (/ Robo ligado/.test(novo ?? velho) && falta === null) throw caiu("O Lightroom fechou no meio do trabalho.");
+    if (novo === null) {
+      if (aoAndar) aoAndar(0, 0, 0);
+    } else if (aoAndar) {
       const qual = prontos(novo);
       const [nome, a, b] = ((await ler(d, "andamento.txt")) || "").trim().split("\t");
       if (nome === linhas[qual][0] && Number(b)) aoAndar(Number(a), Number(b), qual);
       else aoAndar(0, 0, qual);
     }
     parado = (await vivo(d)) ? 0 : parado + 1;
-    if (parado > 120) throw new Error("O Lightroom parou de responder. Confira se ele está aberto neste computador e continue daqui.");
+    if (parado > 120) throw caiu("O Lightroom parou de responder. Confira se ele está aberto neste computador e continue daqui.");
   }
 }
 
