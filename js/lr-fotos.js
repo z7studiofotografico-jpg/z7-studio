@@ -28,6 +28,8 @@ export function separarFotos(lista, editadas, separadas = {}) {
     else if (estaFora(separadas, f)) r.separadas++;
     else (editadas[f.uuid] ? r.prontas : r.novas).push(f);
   }
+  // na ordem do nome: quem escolhe 50 recebe as 50 primeiras
+  r.novas.sort((a, b) => a.arquivo.localeCompare(b.arquivo, "pt-BR", { numeric: true }));
   return r;
 }
 // como a foto está agora no Lightroom, em números: cor, corte e quantas manchas foram tiradas
@@ -38,7 +40,7 @@ export function corrigidaDepois(f, e) {
   const m = oQueMudou(e.alta || e.feito || {}, comoEsta(f));
   return m.cor || m.corte || m.manchas;
 }
-// 12 fotos espalhadas pela pasta, para o teste mostrar de tudo um pouco
+// n fotos espalhadas pelo grupo, para o antes e depois mostrar de tudo um pouco
 export const espalhadas = (l, n) => (l.length <= n ? l : Array.from({ length: n }, (_, i) => l[Math.floor(((i + 0.5) * l.length) / n)]));
 
 // a conta de uma foto: do que o app viu para o que o Lightroom grava

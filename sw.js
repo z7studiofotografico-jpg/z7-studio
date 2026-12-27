@@ -91,6 +91,7 @@ const SHELL = [
   "./js/lr-fotos.js",
   "./js/lr-ensinar.js",
   "./js/lr-separar.js",
+  "./js/lr-quantas.js",
   "./js/lr-robo.js",
   "./js/lr-conta.js",
   "./js/lr-linhas.js",

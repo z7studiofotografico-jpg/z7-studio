@@ -4874,6 +4874,37 @@ button.cad-op {
   min-height: 48px;
   font-size: 1.05rem;
 }
+.lr-qtd {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(64px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.lr-qtd .btn {
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 4px;
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 1.05rem;
+}
+.lr-qtd [aria-pressed="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--accent);
+}
+.lr-outro {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
+}
+.lr-outro input {
+  width: 110px;
+  min-height: 48px;
+  font-size: 1.05rem;
+}
 .lr-nome {
   margin: 10px 0 0;
   font-weight: 600;

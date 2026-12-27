@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { alturaDoCorte, oQueMudou, APRENDE_CORTE, ajusteCor, corte, soNivel, geometria, linhaPedido, aprender, SEM_CORTE } from "../js/lr-conta.js";
 import { tracos, lerParede } from "../js/lr-linhas.js";
 import { prontos, respostas, desdeAMarca, salvamentoCortado, tabela, olharPasta, pastaDasOriginais } from "../js/lr-robo.js";
+import { numeroDigitado, quantasEntram, respostaImportar } from "../js/lr-quantas.js";
 import { separarFotos, espalhadas, contaDaFoto, corteDeAntes, quantoFalta, comoEsta, corrigidaDepois, estaFora, semFlash } from "../js/lr-fotos.js";
 
 const rosto = o => ({ h: 200, cx: 400, cy: 400, olho: 0, ...o });
@@ -197,4 +198,14 @@ test("acha a foto em que o flash não bateu, sem confundir com fundo escuro", ()
   assert.equal(semFlash({ media: 67.6, p95: 178 }), false, "foto boa com fundo escuro");
   assert.equal(semFlash({ media: 15, p95: 140 }), false, "palco: pessoa iluminada no escuro");
   assert.equal(semFlash(undefined), false);
+});
+
+test("quantas fotos de cada vez: número digitado, limite e resposta do robô", () => {
+  assert.deepEqual(["37", " 8 ", "", "0", "-3", "1,5", "abc"].map(numeroDigitado), [37, 8, 0, 0, 0, 0, 0]);
+  assert.equal(quantasEntram(50, 30), 30);
+  assert.equal(quantasEntram(Infinity, 474), 474);
+  assert.deepEqual(respostaImportar("IMPORTAR: 50 novas, 10 ja estavam, 2 com erro, 412 faltam"), { ruins: 2, fora: 412 });
+  assert.deepEqual(respostaImportar("IMPORTAR: 5 novas, 0 ja estavam, 0 com erro"), { ruins: 0, fora: 0 });
+  const f = n => ({ uuid: n, arquivo: `E:\\F\\MG_${n}.JPG`, existe: "sim", copia: "false" });
+  assert.deepEqual(separarFotos([f("1000"), f("998"), f("999")], {}).novas.map(x => x.uuid), ["998", "999", "1000"]);
 });

@@ -152,6 +152,36 @@ export async function pedir(d, linhas, aoAndar) {
   }
 }
 
+// o Lightroom fechou no meio: espera ele voltar e refaz só o que faltava. parado() diz se a pessoa tocou em Parar.
+export async function ateOFim(d, f, mostrar, parado) {
+  for (let caiu = false; ; ) {
+    try {
+      if (caiu) await esperarLivre(d, (a, b) => mostrar("O Lightroom está terminando o que já tinha começado…", a, b));
+      return await f(caiu);
+    } catch (e) {
+      if (!e.caiu) throw e;
+      caiu = true;
+      while (!(await vivo(d))) {
+        if (parado()) throw new Error("Parado.");
+        mostrar("O Lightroom fechou. Abra de novo e clique em Biblioteca: continua sozinho de onde parou…");
+        await esperar(1000);
+      }
+    }
+  }
+}
+
+// abre uma foto em Revelação na hora, fora da fila; diz se deu certo
+export async function abrirFoto(d, uuid) {
+  await limpar(d, "aberta.txt");
+  await escrever(d, "abrir.txt", uuid + "\n");
+  for (let i = 0; i < 15; i++) {
+    await esperar(1000);
+    const r = await ler(d, "aberta.txt");
+    if (r) return r.startsWith("ok");
+  }
+  return false;
+}
+
 // as fotos que o robô exportou para uma subpasta da pasta dele: Map uuid → arquivo
 export async function exportadas(d, sub) {
   const r = new Map();
