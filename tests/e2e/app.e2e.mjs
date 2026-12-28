@@ -6827,6 +6827,8 @@ await cenario("Editar no Lightroom (28/12/2026): o erro embaixo da foto e a jane
   const ed = pg.locator(".sheet:visible").filter({ hasText: "1️⃣ Editar no Lightroom" }).last();
   const foto = async n => process.env.FOTOS && (await ed.locator(".panel").screenshot({ path: process.env.FOTOS + `/lightroom-${n}.png` }));
   if (process.env.AMOSTRA) await pg.evaluate(async b => (window.__jpg = await (await fetch("data:image/jpeg;base64," + b)).blob()), (await import("node:fs")).readFileSync(process.env.AMOSTRA).toString("base64"));
+  // a moldura do corte precisa de uma foto de tamanho de verdade para arrastar
+  else await pg.evaluate(async () => (window.__jpg = await new Promise(r => Object.assign(document.createElement("canvas"), { width: 900, height: 600 }).toBlob(r, "image/jpeg"))));
   const guardado = n =>
     pg.evaluate(async n => {
       const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo");
