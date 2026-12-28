@@ -6980,7 +6980,7 @@ await cenario("Editar no Lightroom (28/12/2026): consertou, a foto da tela troca
     for (const u of ["u0", "u1"]) await por(v, u + ".0.jpg", jpg);
     const r = CropLeft => ({ extra: { Highlights2012: -12, RostoLuz: 0.1, CropLeft } });
     for (const [n, x] of [
-      ["editadas.json", Object.fromEntries(Array.from({ length: 30 }, (_, i) => ["u" + i, { dia: "2026-12-28", feito: {}, ...(i < 5 ? { salva: true } : null), olhada: i !== 1 }]))],
+      ["editadas.json", Object.fromEntries(Array.from({ length: 30 }, (_, i) => ["u" + i, { dia: "2026-12-28", feito: i === 7 ? { CropLeft: 0.1, CropTop: 0.1, CropRight: 0.9, CropBottom: 0.9, CropAngle: 0 } : {}, ...(i < 5 ? { salva: true } : null), olhada: i !== 1 }]))],
       ["trabalho.json", { etapa: "pasta", pasta: "E:\\F" }],
       ["vistas.json", { pasta: "E:\\F", lista: ["u1", "u0"].map(u => ({ uuid: u, arquivo: `E:\\F\\${u}.JPG`, imagens: 1 })) }],
       ["consertos.json", { geral: [r(0.05), r(0.02), r(0.04)] }]
@@ -7067,7 +7067,19 @@ await cenario("Editar no Lightroom (28/12/2026): consertou, a foto da tela troca
   if (process.env.FOTOS) await co.locator(".panel").screenshot({ path: process.env.FOTOS + "/lightroom-25-numero-aberta.png" });
   await co.getByRole("button", { name: "Foto: Clarear" }).click();
   await pg.waitForFunction(() => /^u7\t/m.test(window.__ajustou || "") && !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 30000 });
+  // já tinha fechado o corte em duas fotos: com esta, ele aprende
+  await pg.evaluate(async () => {
+    const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo");
+    const w = await (await d.getFileHandle("consertos.json", { create: true })).createWritable();
+    await w.write(JSON.stringify({ corte: [0.05, 0.06] }));
+    await w.close();
+  });
+  await co.getByRole("button", { name: "Corte", exact: true }).click();
+  await co.getByRole("button", { name: "Distância: Aproximar" }).click();
+  await pg.waitForFunction(() => /^u7\t.*CropLeft=0\.12/m.test(window.__ajustou || "") && !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 30000 });
   await co.getByRole("button", { name: "✓ Ficou boa, próxima" }).click();
+  await pg.getByText("Aprendi: corte mais fechado. Vale para as próximas fotos.").waitFor({ timeout: 30000 });
+  ok(true, "fechou o corte em 3 fotos: o robô aprende a fechar");
   await co.getByText("Foto 2 de 2 · u12").waitFor({ timeout: 30000 });
   await pg.waitForFunction(() => !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 30000 });
   await co.getByRole("button", { name: "Fechar" }).click();

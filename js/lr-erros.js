@@ -1,6 +1,6 @@
 // 🔎 O erro que o robô acha em cada foto e o conserto que ele propõe (28/12/2026, pedido do Adriano). Só números, sem tela.
 // Ele também aprende com as respostas: depois de 3 iguais, conserta sozinho (ou deixa como está) e para de perguntar.
-import { medidas, corte, geometria, APRENDE_JANELA, SEM_CORTE } from "./lr-conta.js";
+import { medidas, corte, geometria, APRENDE_JANELA, APRENDE_CORTE, SEM_CORTE } from "./lr-conta.js";
 import { num } from "./lr-fotos.js";
 
 const lim = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -124,6 +124,15 @@ export function jeitoNovo(respostas, ajustes) {
       novo[c] = Math.round(lim(num(novo[c]) + meio(v), -max, max) * 1000) / 1000;
   }
   return Object.keys(novo).some(c => novo[c] !== (ajustes || {})[c]) ? novo : null;
+}
+
+// O corte: as últimas 3 fotos em que a pessoa mexeu nele, fechando (ou abrindo) em todas.
+export function jeitoDoCorte(ultimas, ajustes) {
+  const [passo, max] = APRENDE_CORTE.CorteFecha;
+  const l = (ultimas || []).slice(-VEZES);
+  if (l.length < VEZES || !l.every(x => Math.abs(x) >= passo && Math.sign(x) === Math.sign(l[0]))) return null;
+  const novo = Math.round(lim(num((ajustes || {}).CorteFecha) + meio(l), 0, max) * 1000) / 1000;
+  return novo === num((ajustes || {}).CorteFecha) ? null : { ...ajustes, CorteFecha: novo };
 }
 
 // Foto editada antes de ele aprender: a pessoa repete nela o que ele já aprendeu. Só conta o que passar disso.

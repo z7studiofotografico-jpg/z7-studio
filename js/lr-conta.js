@@ -76,8 +76,8 @@ export const APRENDE_JANELA = {
   Blacks2012: [4, 30],
   RostoLuz: [0.02, 0.12]
 };
-// Do corte ele só aprende a altura: centralizar e endireitar mudam de foto para foto.
-export const APRENDE_CORTE = { CorteY: [0.01, 0.12] };
+// Do corte ele aprende a altura e quanto fechar: centralizar e endireitar mudam de foto para foto.
+export const APRENDE_CORTE = { CorteY: [0.01, 0.12], CorteFecha: [0.02, 0.12] };
 const CORTE = { CropLeft: 0.004, CropTop: 0.004, CropRight: 0.004, CropBottom: 0.004, CropAngle: 0.1 };
 export const CAMPOS_CORTE = Object.keys(CORTE);
 
@@ -87,6 +87,14 @@ export function alturaDoCorte(f, orientacao) {
   if (orientacao === "AB") return (f.CropTop + f.CropBottom) / 2;
   const x = (f.CropLeft + f.CropRight) / 2;
   return orientacao === "DA" ? 1 - x : orientacao === "BC" ? x : undefined;
+}
+
+// quanto a pessoa fechou o corte (0.06 = 6% menor; negativo = abriu). Em pé virou deitada: não é isso, então undefined
+export function quantoFechou(antes, agora) {
+  if (!("CropLeft" in antes) || !("CropLeft" in agora)) return undefined;
+  const [a, b] = [antes, agora].map(f => [f.CropRight - f.CropLeft, f.CropBottom - f.CropTop]);
+  if (![...a, ...b].every(v => v > 0) || Math.abs((b[0] / b[1] / a[0]) * a[1] - 1) > 0.12) return undefined;
+  return Math.round((1 - Math.sqrt((b[0] * b[1]) / (a[0] * a[1]))) * 1000) / 1000;
 }
 
 // o que a pessoa corrigiu à mão entre um estado da foto e outro (campo → valor)
@@ -181,10 +189,10 @@ export function soNivel(fundo, W, H) {
 }
 
 // rostos: [{h,cx,cy,olho}], corpos: [[{x,y,v}×33]] em pixels da foto como está; parede e fundo: de lr-linhas.js
-// desce: quanto a pessoa costuma baixar o corte (aprendido.CorteY)
-export function corte({ W, H, rostos, corpos = [], parede, fundo }, desce = 0, parte = 1, giroMax = 6) {
+// desce e fecha: quanto a pessoa costuma baixar e fechar o corte (aprendido.CorteY e CorteFecha)
+export function corte({ W, H, rostos, corpos = [], parede, fundo }, desce = 0, parte = 1, giroMax = 6, fecha = 0) {
   let p = 0;
-  if (parede && Math.abs(parede.abre) > 0.6) p = ((-lim(parede.abre, -7, 7) / GRAU) * parte * Math.max(W, H)) / W;
+  if (parede && parte && Math.abs(parede.abre) > 0.6) p = ((-lim(parede.abre, -7, 7) / GRAU) * parte * Math.max(W, H)) / W;
   const { ir } = perspectiva(p, W, H);
   const F = rostos.map(f => {
     const [cx, cy] = ir(f.cx, f.cy);
@@ -229,14 +237,14 @@ export function corte({ W, H, rostos, corpos = [], parede, fundo }, desce = 0, p
   const cabeca = b => {
     const [x, y] = m.rot(b[0].x, b[0].y);
     y0 = Math.min(y0, y - 1.5 * hm);
-    topo = Math.min(topo, Math.max(0, y - hm));
+    topo = Math.min(topo, Math.max(0, y - 1.2 * hm));
     return [x, y];
   };
   const xs = S.map((f, i) => {
     const [cx, cy] = m.rot(f.cx, f.cy);
     lado(cx - 1.15 * f.h, cx + 1.15 * f.h);
     y0 = Math.min(y0, cy - 1.5 * f.h); // capelo
-    topo = Math.min(topo, Math.max(0, cy - 0.9 * f.h));
+    topo = Math.min(topo, Math.max(0, cy - f.h));
     yq = Math.max(yq, cy + 2.2 * f.h);
     const b = donos[i];
     if (b) {
@@ -245,9 +253,11 @@ export function corte({ W, H, rostos, corpos = [], parede, fundo }, desce = 0, p
         const [x, y] = m.rot(b[k].x, b[k].y);
         lado(x - 0.3 * f.h, x + 0.3 * f.h);
         yq = Math.max(yq, y + 0.35 * f.h);
+        // mão levantada (diploma, tchau) também não pode sair pelo alto
+        if (k > 14 && y < cy) [y0, topo] = [Math.min(y0, y - 0.5 * f.h), Math.min(topo, Math.max(0, y - 0.4 * f.h))];
       }
       // pé que aparece na foto não pode ser cortado
-      for (const k of [29, 30, 31, 32]) if (b[k].v > 0.6 && b[k].y < H * 0.985) pe = Math.max(pe, m.rot(b[k].x, b[k].y)[1] + 0.5 * f.h);
+      for (const k of [29, 30, 31, 32]) if (b[k].v > 0.6 && b[k].y < H * 0.997) pe = Math.max(pe, m.rot(b[k].x, b[k].y)[1] + 0.5 * f.h);
     }
     return cx;
   });
@@ -256,6 +266,7 @@ export function corte({ W, H, rostos, corpos = [], parede, fundo }, desce = 0, p
     for (const b of C) {
       if (Math.min(b[11].v, b[12].v) <= 0.5 || Math.hypot(b[11].x - b[12].x, b[11].y - b[12].y) <= 0.8 * hm) continue;
       cabeca(b);
+      for (const k of [29, 30, 31, 32]) if (b[k].v > 0.6 && b[k].y < H * 0.997) pe = Math.max(pe, m.rot(b[k].x, b[k].y)[1] + 0.5 * hm);
       for (const k of [0, 11, 12, 13, 14]) {
         if (b[k].v <= 0.4) continue;
         const [x] = m.rot(b[k].x, b[k].y);
@@ -275,7 +286,7 @@ export function corte({ W, H, rostos, corpos = [], parede, fundo }, desce = 0, p
         lado(x - folga, x + folga);
       }
       for (const k of [27, 28, 29, 30, 31, 32]) {
-        if (b[k].v <= 0.6 || b[k].y >= H * 0.985) continue;
+        if (b[k].v <= 0.6 || b[k].y >= H * 0.997) continue;
         const [x, y] = m.rot(b[k].x, b[k].y);
         lado(x - 0.3 * hm, x + 0.3 * hm);
         pe = Math.max(pe, y + 0.5 * hm);
@@ -283,6 +294,11 @@ export function corte({ W, H, rostos, corpos = [], parede, fundo }, desce = 0, p
       const [x] = cabeca(b);
       if (!xs.some(q => Math.abs(q - x) < hm)) xs.push(x);
     }
+  // para fechar mais o corte, até o rosto pequeno do fundo conta: [esquerda, direita, alto]
+  const todos = F.map(f => {
+    const [x, y] = m.rot(f.cx, f.cy);
+    return [x - 1.15 * f.h, x + 1.15 * f.h, y - 1.5 * f.h];
+  });
   const alvo = (Math.min(...xs) + Math.max(...xs)) / 2;
   x0 = Math.max(0, x0);
   x1 = Math.min(W, x1);
@@ -304,8 +320,7 @@ export function corte({ W, H, rostos, corpos = [], parede, fundo }, desce = 0, p
       }
   }
   if (!melhor) return soNivel(fundo, W, H);
-  const { l, w, h } = melhor;
-  let { t } = melhor;
+  let { l, t, w, h } = melhor;
   // o jeito aprendido: desce (ou sobe) até onde a foto permite, sem cortar capelo, mãos nem pés
   for (let f = 1; desce && f > 0; f -= 0.1) {
     const y = t + desce * H * f;
@@ -313,9 +328,22 @@ export function corte({ W, H, rostos, corpos = [], parede, fundo }, desce = 0, p
     t = y;
     break;
   }
+  // o outro jeito aprendido: fecha até onde ninguém é cortado, sem sair do corte que já cabia
+  if (fecha > 0) {
+    const [a, b] = [Math.max(l, Math.min(x0, ...todos.map(q => q[0]))), Math.min(l + w, Math.max(x1, ...todos.map(q => q[1])))];
+    const [c, d] = [Math.max(t, Math.min(y0, ...todos.map(q => q[2]))), Math.min(t + h, Math.max(yq, pe))];
+    const k = Math.min(1, Math.max(1 - fecha, (b - a) / w, (d - c) / h));
+    const [nw, nh] = [w * k, h * k];
+    l = lim(alvo - nw / 2, Math.max(l, b - nw), Math.min(l + w - nw, a));
+    t = lim(t + (h - nh) / 2, Math.max(t, d - nh), Math.min(t + h - nh, c));
+    [w, h] = [nw, nh];
+  }
   // endireitar tudo cortaria pé ou alguém da ponta: endireita só uma parte
   if (p && parte > 0.3 && (pe - t - h > 0.5 || t > topo + 0.5 || Math.max(l - x0, x1 - l - w) > 0.02 * W))
-    return corte({ W, H, rostos, corpos, parede, fundo }, desce, parte - 0.25, giroMax);
+    return corte({ W, H, rostos, corpos, parede, fundo }, desce, parte - 0.25, giroMax, fecha);
+  // cabeça encostada no alto da foto: vale mais ela inteira do que a parede reta (_MG_4382)
+  if (t > topo + 0.5 && (p || ang))
+    return corte({ W, H, rostos, corpos, parede, fundo }, desce, p ? Math.max(0, parte - 0.25) : 0, p ? giroMax : 0, fecha);
   // quanto do corpo de alguém ficou de fora (parte da foto)
   const corta = Math.max((l - x0) / W, (x1 - l - w) / W, (pe - t - h) / H, (t - topo) / H, 0);
   return { ang, p, fonte: parede ? "parede" : "corpo", escala: w / W, cantos: m.cantos(l, t, w, h), corta, torta };

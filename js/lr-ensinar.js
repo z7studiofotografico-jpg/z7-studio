@@ -3,8 +3,8 @@
 import { el } from "./ui.js";
 import * as U from "./util.js";
 import * as R from "./lr-robo.js";
-import { jeitoNovo, semRepetir } from "./lr-erros.js";
-import { alturaDoCorte, aprender, oQueMudou, APRENDE, APRENDE_CORTE, CAMPOS_CORTE } from "./lr-conta.js";
+import { jeitoNovo, jeitoDoCorte, semRepetir } from "./lr-erros.js";
+import { alturaDoCorte, quantoFechou, aprender, oQueMudou, APRENDE, APRENDE_CORTE, CAMPOS_CORTE } from "./lr-conta.js";
 import { comoEsta, num, plural } from "./lr-fotos.js";
 import { caixaPorNumero } from "./lr-numero.js";
 
@@ -22,7 +22,8 @@ const DIZER = {
   Whites2012: ["branco menos forte", "branco mais forte"],
   Blacks2012: ["preto mais fundo", "preto mais leve"],
   RostoLuz: ["rosto mais escuro", "rosto mais claro"],
-  CorteY: ["corte um pouco mais para cima", "corte um pouco mais para baixo"]
+  CorteY: ["corte um pouco mais para cima", "corte um pouco mais para baixo"],
+  CorteFecha: ["corte mais aberto", "corte mais fechado"]
 };
 
 const dizer = (novo, antes) =>
@@ -37,10 +38,13 @@ const guardarJeito = (d, a, novo) =>
 // o que a pessoa fez igual em 3 fotos na janela "Consertar a foto". Tira do guardado o que já aprendeu e devolve o que dizer.
 export async function aprenderDaJanela(d, guardado) {
   const a = await R.lerJson(d, "aprendido.json");
-  const novo = jeitoNovo(guardado.geral, a.ajustes || {});
+  const luz = jeitoNovo(guardado.geral, a.ajustes || {});
+  const fecha = jeitoDoCorte(guardado.corte, luz || a.ajustes || {});
+  const novo = fecha || luz;
   if (!novo) return "";
   await guardarJeito(d, a, novo);
-  delete guardado.geral;
+  if (luz) delete guardado.geral;
+  if (fecha) delete guardado.corte;
   return dizer(novo, a.ajustes || {});
 }
 
@@ -56,6 +60,12 @@ export function aprenderCom(prontas, editadas, guardado, antes = guardado) {
     const y = o => ({ ...o, CorteY: alturaDoCorte(o, f.orientation) });
     const par =
       "CropLeft" in feito && alturaDoCorte(feito, f.orientation) !== undefined ? { feito: y(feito), agora: y(agora) } : { feito, agora };
+    const fechou = quantoFechou(feito, agora);
+    if (fechou !== undefined)
+      [par.feito, par.agora] = [
+        { ...par.feito, CorteFecha: 0 },
+        { ...par.agora, CorteFecha: fechou }
+      ];
     // editada antes de ele aprender: o que ele já sabe não conta de novo
     const muda = Object.fromEntries(
       Object.keys(par.agora)

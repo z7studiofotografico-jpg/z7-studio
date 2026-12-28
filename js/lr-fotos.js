@@ -56,7 +56,7 @@ export function contaDaFoto(foto, visto, op, aprendido) {
   // foto em RAW tem a temperatura em graus Kelvin: o ajuste relativo só vale para JPG
   if (num(foto.Temperature)) delete cor.IncrementalTemperature;
   for (const c of Object.keys(cor)) if (COR.includes(c) ? !op.pele : !op.rosto) delete cor[c];
-  return { ...(op.reto ? geometria(corte(visto, (aprendido || {}).CorteY), foto.orientation, num(foto.focal)) : null), ...cor };
+  return { ...(op.reto ? geometria(corte(visto, sabe.CorteY, 1, 6, sabe.CorteFecha), foto.orientation, num(foto.focal)) : null), ...cor };
 }
 
 // o corte que a foto já tinha: volta quando o robô não acha como cortar melhor

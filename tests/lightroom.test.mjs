@@ -605,3 +605,20 @@ test("corte: quem está em pé no alto da foto não perde a cabeça, nem se o ro
   const d = corte({ W: 1200, H: 800, rostos: [rosto({ h: 60, cx: 528, cy: 355 })], corpos: [b], parede, fundo: null });
   assert.ok(Math.max(d.cantos[0][1], d.cantos[1][1]) * 800 < 100, "topo: " + d.cantos[0][1] * 800);
 });
+test("aprende a fechar o corte: 3 fotos fechadas ensinam, e ninguém fica de fora", async () => {
+  const { jeitoDoCorte } = await import("../js/lr-erros.js");
+  const { quantoFechou } = await import("../js/lr-conta.js");
+  const c = (l, t, r, b) => ({ CropLeft: l, CropTop: t, CropRight: r, CropBottom: b });
+  assert.equal(quantoFechou(c(0, 0, 1, 1), c(0.05, 0.05, 0.95, 0.95)), 0.1);
+  assert.equal(quantoFechou(c(0, 0, 1, 1), c(0.3, 0, 0.7, 1)), undefined, "deitada virou em pé");
+  assert.equal(quantoFechou({}, c(0, 0, 1, 1)), undefined);
+  assert.equal(jeitoDoCorte([0.06, 0.05], {}), null);
+  assert.equal(jeitoDoCorte([0.06, -0.05, 0.08], {}), null, "cada uma para um lado");
+  assert.deepEqual(jeitoDoCorte([0.06, 0.05, 0.08], { CorteY: 0.1 }), { CorteY: 0.1, CorteFecha: 0.06 });
+  assert.equal(jeitoDoCorte([-0.09, -0.1, -0.08], { CorteFecha: 0.06 }).CorteFecha, 0, "abriu em 3: volta");
+  const v = { W: 1200, H: 800, rostos: [rosto({ h: 90, cx: 600, cy: 300 })], parede: null, fundo: null };
+  assert.ok(corte(v, 0, 1, 6, 0.06).escala < corte(v).escala - 0.04);
+  // gente de ponta a ponta: não tem o que fechar
+  const cheia = { ...v, rostos: [100, 600, 1100].map(cx => rosto({ h: 90, cx, cy: 300 })) };
+  assert.ok(corte(cheia, 0, 1, 6, 0.12).corta <= corte(cheia).corta + 0.001);
+});

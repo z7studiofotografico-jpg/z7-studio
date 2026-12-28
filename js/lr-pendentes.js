@@ -3,7 +3,7 @@
 import { el } from "./ui.js";
 import * as U from "./util.js";
 import * as R from "./lr-robo.js";
-import { linhaPedido } from "./lr-conta.js";
+import { linhaPedido, quantoFechou, APRENDE_CORTE } from "./lr-conta.js";
 import { plural } from "./lr-fotos.js";
 import { acharErros, acharErrosPronta, LIMITE, decidir, guardarResposta, oQueSabe, semRepetir, somar } from "./lr-erros.js";
 import { aprenderDaJanela } from "./lr-ensinar.js";
@@ -228,11 +228,16 @@ export function errosDe(com) {
       const jaSabia = sozinho && (oQueSabe(guardado[k]) || {}).extra;
       guardado = guardarResposta(guardado, k, r.nao ? { nao: true } : { extra: i ? {} : somar(jaSabia || {}, r.extra) });
     });
-    if (quais[0] === "geral") {
-      const mudou = await aprenderDaJanela(d, guardado);
-      if (mudou) U.toast(`Aprendi: ${mudou}. Vale para as próximas fotos.`);
-    } else if (quais.some(k => oQueSabe(guardado[k])) && !sozinho) U.toast("Aprendi. Nas próximas fotos assim, eu resolvo sozinho.");
-    if (quais.length) await R.escrever(d, SABE, JSON.stringify(guardado));
+    // quanto ele fechou o corte conta em toda foto, com erro ou sem
+    const f0 = r.nao ? undefined : quantoFechou(e.feito, { ...e.feito, ...r.novos });
+    const antes = e.sabendo || sabe.antes || sabe.ajustes;
+    const fechou = f0 && semRepetir({ CorteFecha: f0 }, antes, sabe.ajustes).CorteFecha;
+    const mexeuNoCorte = Math.abs(fechou || 0) >= APRENDE_CORTE.CorteFecha[0];
+    if (mexeuNoCorte) guardado = guardarResposta(guardado, "corte", fechou);
+    const mudou = (quais[0] === "geral" || mexeuNoCorte) && (await aprenderDaJanela(d, guardado));
+    if (mudou) U.toast(`Aprendi: ${mudou}. Vale para as próximas fotos.`);
+    else if (quais.some(k => oQueSabe(guardado[k])) && !sozinho) U.toast("Aprendi. Nas próximas fotos assim, eu resolvo sozinho.");
+    if (quais.length || mexeuNoCorte) await R.escrever(d, SABE, JSON.stringify(guardado));
     e = com.editadas()[f.uuid]; // o lote pode ter gravado esta foto enquanto isso
     e.feito = { ...e.feito, ...r.novos };
     if (mexeu && foiSalva(e)) e.trocar = true;
