@@ -1,6 +1,6 @@
 // 🔎 O erro que o robô acha em cada foto e o conserto que ele propõe (28/12/2026, pedido do Adriano). Só números, sem tela.
 // Ele também aprende com as respostas: depois de 3 iguais, conserta sozinho (ou deixa como está) e para de perguntar.
-import { medidas, corte, geometria, APRENDE, SEM_CORTE } from "./lr-conta.js";
+import { medidas, corte, geometria, APRENDE_JANELA, SEM_CORTE } from "./lr-conta.js";
 import { num } from "./lr-fotos.js";
 
 const lim = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -69,7 +69,7 @@ export function acharErrosPronta(visto) {
 // ---------- o que ele aprende com cada resposta ----------
 // guardado: { erro: [as últimas respostas] }; resposta: { extra: o que a pessoa mudou além do conserto } ou { nao: true } (deixou como era)
 const VEZES = 3;
-const perto = c => (APRENDE[c] ? APRENDE[c][0] : /^Rosto/.test(c) ? 0.02 : /^Crop/.test(c) ? 0.004 : 1);
+const perto = c => (APRENDE_JANELA[c] ? APRENDE_JANELA[c][0] : /^Rosto/.test(c) ? 0.02 : /^Crop/.test(c) ? 0.004 : 1);
 const meio = l => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
 
 export const guardarResposta = (guardado, erro, resposta) => ({ ...guardado, [erro]: [...(guardado[erro] || []), resposta].slice(-VEZES) });
@@ -105,12 +105,28 @@ export function decidir(achados, guardado) {
   return r;
 }
 
-// foto sem erro que a pessoa mudou mesmo assim: 3 vezes para o mesmo lado vira o jeito dele em todas as próximas
+// foto sem erro que a pessoa mudou mesmo assim: 3 vezes para o mesmo lado vira o jeito dele em todas as próximas.
+// Cada ajuste conta por si: mexer também no corte, ou em um ajuste para lados diferentes, não apaga o que ficou igual nas três.
 export function jeitoNovo(respostas, ajustes) {
-  const sabe = oQueSabe(respostas);
-  const l = Object.entries((sabe && sabe.extra) || {}).filter(([c]) => APRENDE[c]);
-  if (!l.length) return null;
+  const l = (respostas || []).slice(-VEZES);
+  if (l.length < VEZES || l.some(x => x.nao)) return null;
   const novo = { ...ajustes };
-  for (const [c, v] of l) novo[c] = Math.round(lim(num(novo[c]) + v, -APRENDE[c][1], APRENDE[c][1]) * 1000) / 1000;
-  return novo;
+  for (const [c, [passo, max]] of Object.entries(APRENDE_JANELA)) {
+    const v = l.map(x => num(x.extra[c]));
+    if (v.every(x => Math.abs(x) >= passo && Math.sign(x) === Math.sign(v[0])))
+      novo[c] = Math.round(lim(num(novo[c]) + meio(v), -max, max) * 1000) / 1000;
+  }
+  return Object.keys(novo).some(c => novo[c] !== (ajustes || {})[c]) ? novo : null;
+}
+
+// Foto editada antes de ele aprender: a pessoa repete nela o que ele já aprendeu. Só conta o que passar disso.
+// tinha: o que ele sabia ao editar a foto; sabe: o que ele sabe hoje
+export function semRepetir(extra, tinha, sabe) {
+  const r = { ...extra };
+  for (const c of Object.keys(r)) {
+    const ja = num((sabe || {})[c]) - num((tinha || {})[c]);
+    if (!ja || Math.sign(ja) !== Math.sign(r[c])) continue;
+    r[c] = red(Math.abs(r[c]) > Math.abs(ja) ? r[c] - ja : 0);
+  }
+  return r;
 }

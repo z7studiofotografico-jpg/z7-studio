@@ -98,6 +98,7 @@ const SHELL = [
   "./js/lr-ajustes.js",
   "./js/lr-conserto.js",
   "./js/lr-moldura.js",
+  "./js/lr-atual.js",
   "./js/lr-pendentes.js",
   "./js/lr-quantas.js",
   "./js/lr-robo.js",

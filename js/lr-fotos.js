@@ -1,5 +1,5 @@
 // As contas de cada foto da tela "Editar no Lightroom": quais entram, quais a pessoa corrigiu ou separou, quanto falta.
-import { ajusteCor, corte, geometria, oQueMudou, APRENDE, CAMPOS_CORTE, SEM_CORTE } from "./lr-conta.js";
+import { ajusteCor, corte, geometria, medidas, oQueMudou, APRENDE, CAMPOS_CORTE, SEM_CORTE } from "./lr-conta.js";
 
 const COR = ["IncrementalTemperature", "SaturationAdjustmentOrange", "SaturationAdjustmentYellow", "Vibrance"];
 
@@ -45,7 +45,14 @@ export const espalhadas = (l, n) => (l.length <= n ? l : Array.from({ length: n 
 
 // a conta de uma foto: do que o app viu para o que o Lightroom grava
 export function contaDaFoto(foto, visto, op, aprendido) {
-  const cor = ajusteCor(visto.pele, num(foto.Exposure2012), num(foto.Highlights2012), aprendido);
+  const { RostoLuz = 0, ...sabe } = aprendido || {};
+  const cor = ajusteCor(visto.pele, num(foto.Exposure2012), num(foto.Highlights2012), sabe);
+  for (const c of ["Shadows2012", "Whites2012", "Blacks2012"])
+    if (sabe[c]) cor[c] = Math.round(Math.min(100, Math.max(-100, num(foto[c]) + sabe[c])));
+  // o rosto que ele aprendeu a clarear não passa do que já fica claro demais
+  const m = medidas(visto.pele);
+  if (m && RostoLuz)
+    cor.RostoLuz = Math.round((RostoLuz > 0 ? Math.max(0, Math.min(RostoLuz, (76 - m.claro) / 180)) : RostoLuz) * 1000) / 1000;
   // foto em RAW tem a temperatura em graus Kelvin: o ajuste relativo só vale para JPG
   if (num(foto.Temperature)) delete cor.IncrementalTemperature;
   for (const c of Object.keys(cor)) if (COR.includes(c) ? !op.pele : !op.rosto) delete cor[c];
@@ -70,6 +77,10 @@ export function quantoFalta(parte, passouMs) {
   return `faltam cerca de ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min`;
 }
 
+// o texto da barra: "Comparando: 250 de 579 fotos · _MG_4565"; lista: as fotos na ordem em que o Lightroom conta
+export const quantasJa = (t, a, b, lista) =>
+  `${t}: ${a} de ${plural(b, "foto", "fotos")}${lista.length === b && lista[a - 1] ? " · " + nomeFoto(lista[a - 1]) : ""}`;
+
 // o que a pasta tem, numa linha: "579 já editadas · 3 corrigidas, falta salvar". O que falta editar já está no passo da tela.
 export function resumo(fotos, falta, corrigidas, editadas) {
   const t = falta ? [] : [plural(0, "foto para editar", "fotos para editar")];
@@ -83,3 +94,9 @@ export function resumo(fotos, falta, corrigidas, editadas) {
   if (fotos.semOriginal) t.push(plural(fotos.semOriginal, "sem o arquivo original", "sem o arquivo original"));
   return t.join(" · ");
 }
+
+// o fim do salvamento. ja: as que já estavam na pasta; ruins: as que não deu para salvar
+export const salvasEmAlta = (ja, ruins) =>
+  "Pronto. As fotos em alta estão na pasta EDITADA, ao lado das originais." +
+  (ja ? ` ${plural(ja, "já estava lá e ficou como estava", "já estavam lá e ficaram como estavam")}.` : "") +
+  (ruins ? ` ${plural(ruins, "não pôde ser salva", "não puderam ser salvas")}.` : "");

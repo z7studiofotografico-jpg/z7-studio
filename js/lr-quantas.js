@@ -1,6 +1,7 @@
 // Quantas fotos entram de cada vez na tela "Editar no Lightroom" (27/12/2026, pedido do Adriano): 12, 50, 100, todas ou o número que a pessoa digitar.
 import { el } from "./ui.js";
 import * as U from "./util.js";
+import { plural } from "./lr-fotos.js";
 
 const OPCOES = [12, 50, 100];
 // o que o robô responde ao colocar fotos no Lightroom: quantas recusou e quantas da pasta ainda não entraram
@@ -79,4 +80,14 @@ export function opcoesDe() {
     opcao("alta", "Salvar em alta na pasta EDITADA", "Os originais nunca são alterados.")
   );
   return { no, caixas };
+}
+
+// a pasta do colégio tem várias dentro: os botões para dizer qual delas editar. partes: [[nome, fotos]]
+export function qualParte(c, partes, total, abrir) {
+  const bt = (t, n, onde) => U.mkBtn(`${t} · ${plural(n, "foto", "fotos")}`, "", () => abrir(onde));
+  return [
+    el("b", "", "Quais fotos você quer editar?"),
+    ...partes.filter(([p]) => p).map(([p, n]) => bt(`📁 ${p}`, n, `${c}\\${p}`)),
+    bt("Todas as pastas juntas", total, c)
+  ];
 }

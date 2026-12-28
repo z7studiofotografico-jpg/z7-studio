@@ -19,29 +19,40 @@ export function guardarVista(...x) {
   vez = p.catch(() => {});
   return p;
 }
-async function guardar(d, pasta, f, imagens, espera) {
+async function guardar(d, pasta, f, imagens, espera, como) {
   const j = await R.lerJson(d, LISTA);
   if (j.pasta !== pasta) await R.limpar(d, PASTA);
   const antes = j.pasta === pasta ? j.lista : [];
   const s = await d.getDirectoryHandle(PASTA, { create: true });
   for (const [i, x] of imagens.entries()) await R.escrever(s, `${f.uuid}.${i}.jpg`, x);
-  const lista = comEsta(antes, { uuid: f.uuid, arquivo: f.arquivo, imagens: imagens.length }, espera);
+  const lista = comEsta(antes, { uuid: f.uuid, arquivo: f.arquivo, imagens: imagens.length, como }, espera);
   await R.escrever(d, LISTA, JSON.stringify({ pasta, lista }));
   const ficam = new Set(lista.map(x => x.uuid));
   for (const x of antes) if (!ficam.has(x.uuid)) for (let i = 0; i < x.imagens; i++) await R.limpar(s, `${x.uuid}.${i}.jpg`);
 }
 
-// as fotos guardadas desta pasta, da mais antiga para a mais nova: [{ f, imagens }]
+// anota como cada foto estava quando a imagem foi feita (como: uuid → campos), para saber depois se ela mudou
+export function anotarComo(d, como) {
+  const p = vez.then(async () => {
+    const j = await R.lerJson(d, LISTA);
+    (j.lista || []).forEach(x => como.has(x.uuid) && (x.como = como.get(x.uuid)));
+    if (j.lista) await R.escrever(d, LISTA, JSON.stringify(j));
+  });
+  vez = p.catch(() => {});
+  return p;
+}
+
+// as fotos guardadas desta pasta, da mais antiga para a mais nova: [{ f, imagens, como }]
 export async function vistasDe(d, pasta) {
   const j = await R.lerJson(d, LISTA);
   if (j.pasta !== pasta || !j.lista.length) return [];
   const s = await d.getDirectoryHandle(PASTA, { create: true });
   const r = [];
-  for (const { imagens, ...f } of j.lista) {
+  for (const { imagens, como, ...f } of j.lista) {
     try {
       const l = [];
       for (let i = 0; i < imagens; i++) l.push(await (await s.getFileHandle(`${f.uuid}.${i}.jpg`)).getFile());
-      r.push({ f, imagens: l });
+      r.push({ f, imagens: l, como });
     } catch (e) {
       if (e.name !== "NotFoundError") throw e;
     }
@@ -49,9 +60,13 @@ export async function vistasDe(d, pasta) {
   return r;
 }
 
-// o cartão novo entra em cima, no lugar do antigo da mesma foto; os mais velhos saem, menos os que esperam a pessoa
+// o cartão novo entra em cima; se a foto já está na tela, fica no mesmo lugar. Os mais velhos saem, menos os que esperam a pessoa
 export function porNaTela(pares, c) {
-  [...pares.children].find(x => x.dataset.uuid === c.dataset.uuid)?.remove();
-  pares.prepend(c);
+  const velho = [...pares.children].find(x => x.dataset.uuid === c.dataset.uuid);
+  if (velho) velho.replaceWith(c);
+  else pares.prepend(c);
   [...pares.querySelectorAll(".lr-par:not(.espera)")].slice(CABEM).forEach(x => x.remove());
 }
+
+// a primeira imagem do cartão desta foto: como ela estava antes
+export const primeira = (pares, f) => [...pares.children].find(x => x.dataset.uuid === f.uuid)?.vista.imagens[0];

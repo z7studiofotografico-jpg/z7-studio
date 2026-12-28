@@ -68,6 +68,14 @@ export const APRENDE = {
   SaturationAdjustmentOrange: [1, 20],
   Sharpness: [2, 40]
 };
+// O que ele aprende com a janela "Consertar a foto", que também mexe nestes
+export const APRENDE_JANELA = {
+  ...APRENDE,
+  Shadows2012: [4, 40],
+  Whites2012: [3, 30],
+  Blacks2012: [4, 30],
+  RostoLuz: [0.02, 0.12]
+};
 // Do corte ele só aprende a altura: centralizar e endireitar mudam de foto para foto.
 export const APRENDE_CORTE = { CorteY: [0.01, 0.12] };
 const CORTE = { CropLeft: 0.004, CropTop: 0.004, CropRight: 0.004, CropBottom: 0.004, CropAngle: 0.1 };

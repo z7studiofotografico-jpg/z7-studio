@@ -5,14 +5,15 @@ import * as U from "./util.js";
 import * as R from "./lr-robo.js";
 import { linhaPedido } from "./lr-conta.js";
 import { plural } from "./lr-fotos.js";
-import { acharErros, acharErrosPronta, LIMITE, decidir, guardarResposta, jeitoNovo, oQueSabe, somar } from "./lr-erros.js";
+import { acharErros, acharErrosPronta, LIMITE, decidir, guardarResposta, oQueSabe, semRepetir, somar } from "./lr-erros.js";
+import { aprenderDaJanela } from "./lr-ensinar.js";
 import { cartaoErro, naMemoria, trocarCartoes } from "./lr-cartao.js";
 import { guardarVista } from "./lr-vistas.js";
 import { rostosNoArquivo } from "./lr-ajustes.js";
 
 // escurecer o rosto: só os claros demais (e os quase)
 const lugar = (x, visto, linha) => {
-  const r = "RostoLuz" in x.conserto && rostosNoArquivo(visto.pele, linha, LIMITE.claro - 6);
+  const r = "RostoLuz" in x.conserto && rostosNoArquivo(visto.pele, linha, x.conserto.RostoLuz < 0 ? LIMITE.claro - 6 : 0);
   return r ? { Rostos: r } : {};
 };
 const SABE = "consertos.json";
@@ -23,7 +24,7 @@ export const consertando = () => !!naMao;
 const foiSalva = e => !!(e.salva || e.alta || !e.olhada);
 export const temErro = e => !!(e && (e.erros || []).length);
 
-// com: { d, url, pasta(), editadas(), separadas(), prontas(), travar, usar (igual, mas não para o lote), corrigir, separar, mudou(f), espera(f), fim(), mostrar, parou(), erro }
+// com: { d, url, pasta(), editadas(), separadas(), prontas(), travar, usar (igual, mas não para o lote), corrigir, separar, mudou(f), nova(f, imagens),espera(f), fim(), mostrar, parou(), erro }
 export function errosDe(com) {
   const { d } = com;
   const no = el("div", "lr-erros");
@@ -69,7 +70,8 @@ export function errosDe(com) {
     const l = [];
     for (const [f, visto] of olhadas) {
       const x = decidir(acharErros(f, visto, feitas[f.uuid], op), guardado);
-      Object.assign(feitas[f.uuid], lugar(x, visto, f));
+      const luz = feitas[f.uuid].RostoLuz; // a luz do rosto que ele aprendeu também precisa do lugar
+      Object.assign(feitas[f.uuid], lugar(luz && !x.conserto.RostoLuz ? { conserto: { RostoLuz: luz } } : x, visto, f));
       if (x.erros.length) l.push([f, x]);
       else feitas[f.uuid] = somar(feitas[f.uuid], x.conserto);
     }
@@ -220,28 +222,27 @@ export function errosDe(com) {
     const sozinho = !temErro(e) && (e.sabia || []).length > 0;
     const quais = temErro(e) ? e.erros : !pediu || r.nao ? [] : sozinho ? e.sabia : ["geral"];
     let guardado = await R.lerJson(d, SABE);
+    const sabe = await R.lerJson(d, "aprendido.json");
+    if (quais[0] === "geral") r.extra = semRepetir(r.extra, e.sabendo || sabe.antes || sabe.ajustes, sabe.ajustes);
     quais.forEach((k, i) => {
       const jaSabia = sozinho && (oQueSabe(guardado[k]) || {}).extra;
       guardado = guardarResposta(guardado, k, r.nao ? { nao: true } : { extra: i ? {} : somar(jaSabia || {}, r.extra) });
     });
     if (quais[0] === "geral") {
-      const a = await R.lerJson(d, "aprendido.json");
-      const novo = jeitoNovo(guardado.geral, a.ajustes || {});
-      if (novo) {
-        await R.escrever(d, "aprendido.json", JSON.stringify({ dia: U.todayStr(), ajustes: novo }));
-        delete guardado.geral;
-        U.toast("Aprendi o seu jeito. Vale para as próximas fotos.");
-      }
+      const mudou = await aprenderDaJanela(d, guardado);
+      if (mudou) U.toast(`Aprendi: ${mudou}. Vale para as próximas fotos.`);
     } else if (quais.some(k => oQueSabe(guardado[k])) && !sozinho) U.toast("Aprendi. Nas próximas fotos assim, eu resolvo sozinho.");
     if (quais.length) await R.escrever(d, SABE, JSON.stringify(guardado));
     e = com.editadas()[f.uuid]; // o lote pode ter gravado esta foto enquanto isso
     e.feito = { ...e.feito, ...r.novos };
     if (mexeu && foiSalva(e)) e.trocar = true;
+    if (r.nao) delete e.mexida;
+    else if (mexeu) e.mexida = true;
     resolvida(f);
     if (e.trocar) com.mudou(f);
     await gravar();
     const tinha = fotos.get(f.uuid);
-    if (tinha && r.imagem && !r.nao) await guardarVista(d, com.pasta(), f, [tinha.l[0], r.imagem], com.espera);
+    if (r.nao ? tinha : r.imagem) await com.nova(f, r.nao ? [tinha.l[0]] : [tinha && tinha.l[0], r.imagem]);
   }
   function resolvida(f) {
     const e = com.editadas()[f.uuid];

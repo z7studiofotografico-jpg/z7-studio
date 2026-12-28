@@ -5004,6 +5004,12 @@ button.cad-op {
   color: #4a2f00;
   font-weight: 600;
 }
+.lr-par.boa .lr-nota {
+  border-left: 4px solid #1b8a4b;
+  background: #e8f6ee;
+  color: #0f5130;
+  font-weight: 600;
+}
 .lr-ensinar {
   margin: 8px 0 16px;
   padding: 20px;

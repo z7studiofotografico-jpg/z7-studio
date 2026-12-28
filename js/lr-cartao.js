@@ -9,7 +9,7 @@ export const naMemoria = imagens => Promise.all(imagens.map(async x => new Blob(
 export const oErro = e => ((e && e.erros) || []).map(k => ERROS[k].texto).join(" · ");
 
 // o cartão de uma foto: antes e depois (ou só como saiu, quando o flash não bateu) e o que dá para fazer com ela.
-// com: { separadas, editada(f), url(blob), ficar(f, ficou), corrigir(f), consertar(f), desfazer(f), erro(e) }
+// com: { separadas, editada(f), url(blob), ficar(f, ficou), corrigir(f), consertar(f), desfazer(f), faltaSalvar(f), erro(e) }
 export function cartao(f, blobs, com) {
   const c = el("div", "lr-par");
   const uma = blobs.length === 1;
@@ -36,7 +36,7 @@ export function cartao(f, blobs, com) {
         .then(() => ((des.textContent = "Desfeita"), (des.disabled = true)))
         .catch(com.erro)
   );
-  function pintar() {
+  function pintarNota() {
     const { ficou } = com.separadas()[chave(f)] || {};
     const semLuz = uma && !com.editada(f);
     c.classList.toggle("espera", ficou === "espera");
@@ -47,8 +47,17 @@ export function cartao(f, blobs, com) {
           ? "Separada: saiu do lote. O original continua na pasta."
           : semLuz
             ? "Ela entra na próxima vez que você tocar em Editar."
-            : "";
+            : (com.editada(f) || {}).mexida
+              ? com.faltaSalvar(f)
+                ? "✓ Consertada. Falta salvar na pasta EDITADA."
+                : "✓ Consertada e salva na pasta EDITADA."
+              : "";
+    c.classList.toggle("boa", nota.textContent.startsWith("✓"));
     nota.hidden = !nota.textContent;
+    return { ficou, semLuz };
+  }
+  function pintar() {
+    const { ficou, semLuz } = pintarNota();
     bs.replaceChildren(
       ...(ficou === "espera"
         ? [bt("✕ Separar esta", " btn-primary", () => ficar("fora")), bt("Manter", "", () => ficar("manter"))]
@@ -67,6 +76,7 @@ export function cartao(f, blobs, com) {
   pintar();
   c.append(nota, fs, el("small", "", nome), bs);
   c.dataset.uuid = f.uuid;
+  c.pintarNota = pintarNota;
   return c;
 }
 
@@ -94,4 +104,14 @@ export function cartaoErro(f, e, url, abrir) {
   c.dataset.igual = [f.uuid, url || "", oErro(e)].join("|");
   c.onclick = () => abrir(f);
   return c;
+}
+
+// antes de começar, o lado direito diz o que vai aparecer ali
+export function quadroVazio() {
+  const no = el("div", "lr-vazio");
+  const quadros = el("div", "lr-quadros");
+  quadros.setAttribute("aria-hidden", "true");
+  quadros.append(el("span", "", "Antes"), el("span", "", "Depois"));
+  no.append(quadros, el("b", "", "O antes e depois aparece aqui"));
+  return no;
 }

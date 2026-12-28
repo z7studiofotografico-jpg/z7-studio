@@ -6955,6 +6955,79 @@ await cenario("Editar no Lightroom (28/12/2026): o erro embaixo da foto e a jane
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 
+await cenario("Editar no Lightroom (28/12/2026): consertou, a foto da tela troca, diz que valeu e o robô aprende", async () => {
+  const { pg, erros } = await abrir(ADRIANO, migrar(base));
+  await pg.locator("#tileCadastrar").click();
+  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "📷 Do ensaio até a pasta do aluno" }).click();
+  const ca = pg.locator(".sheet").filter({ hasText: "Quatro passos, na ordem" }).last();
+  await olharFalso(pg);
+  await pg.evaluate(roboFalso);
+  await pg.evaluate(() => void window.__ligaRobo());
+  await pg.waitForFunction(() => window.__pedidos);
+  await pg.setViewportSize({ width: 1240, height: 950 });
+  const ed = pg.locator(".sheet:visible").filter({ hasText: "1️⃣ Editar no Lightroom" }).last();
+  if (process.env.AMOSTRA) await pg.evaluate(async b => (window.__jpg = await (await fetch("data:image/jpeg;base64," + b)).blob()), (await import("node:fs")).readFileSync(process.env.AMOSTRA).toString("base64"));
+  // como estava no computador do estúdio: cartões de uma imagem só, um deles já consertado na janela e salvo
+  await pg.evaluate(async () => {
+    const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo");
+    const jpg = window.__jpg || (await new Promise(r => Object.assign(document.createElement("canvas"), { width: 90, height: 60 }).toBlob(r, "image/jpeg")));
+    const por = async (p, n, t) => {
+      const w = await (await p.getFileHandle(n, { create: true })).createWritable();
+      await w.write(t);
+      await w.close();
+    };
+    const v = await d.getDirectoryHandle("app-vistas", { create: true });
+    for (const u of ["u0", "u1"]) await por(v, u + ".0.jpg", jpg);
+    const r = CropLeft => ({ extra: { Highlights2012: -12, RostoLuz: 0.1, CropLeft } });
+    for (const [n, x] of [
+      ["editadas.json", Object.fromEntries(Array.from({ length: 30 }, (_, i) => ["u" + i, { dia: "2026-12-28", feito: {}, salva: true, olhada: i !== 1 }]))],
+      ["trabalho.json", { etapa: "pasta", pasta: "E:\\F" }],
+      ["vistas.json", { pasta: "E:\\F", lista: ["u0", "u1"].map(u => ({ uuid: u, arquivo: `E:\\F\\${u}.JPG`, imagens: 1 })) }],
+      ["consertos.json", { geral: [r(0.05), r(0.02), r(0.04)] }]
+    ])
+      await por(d, n, JSON.stringify(x));
+    for (let i = 0; i < 30; i++) window.__alta["u" + i] = 1;
+    Object.assign(window, { __cat: 30, __claras: 0, __passo: 500 });
+  });
+  await ca.getByRole("button", { name: "Editar no Lightroom" }).click();
+  await ed.getByRole("button", { name: "Ligar ao Lightroom" }).click();
+  await ed.getByText(/Trocando a foto na tela pela consertada/).first().waitFor({ timeout: 30000 });
+  const c = u => ed.locator(`.lr-par[data-uuid="${u}"]`);
+  await c("u0").getByText("✓ Consertada e salva na pasta EDITADA.").waitFor({ timeout: 30000 });
+  ok((await c("u0").locator("img").count()) === 2 && (await c("u1").locator("img").count()) === 1, "a consertada mostra o antes e o depois; a outra fica como estava");
+  ok(!(await c("u1").getByText("Consertada").count()), "a que ninguém consertou não leva a marca");
+  const aprende = ed.getByRole("button", { name: "Aprender com as minhas correções" });
+  ok(await aprende.isVisible(), "Ensinar o robô: sempre aberto");
+  await aprende.click();
+  await ed.locator(".lr-ensinar").getByText(/Comparando com as suas correções: \d+ de 3 fotos/).waitFor();
+  if (process.env.FOTOS) await ed.locator(".panel").screenshot({ path: process.env.FOTOS + "/lightroom-20-barra-aprender.png" });
+  await ed.getByText("Aprendi com as fotos que você consertou: menos brilho no claro, rosto mais claro.").waitFor({ timeout: 30000 });
+  await pg.waitForFunction(() => !document.querySelector(".lr-pares.ocupado"));
+  if (process.env.FOTOS) await ed.locator(".panel").screenshot({ path: process.env.FOTOS + "/lightroom-21-aprendeu.png" });
+  await c("u1").getByRole("button", { name: "🔧 Consertar" }).click();
+  const co = pg.locator(".sheet:visible").filter({ hasText: "🔧 Consertar a foto" }).last();
+  await co.getByRole("button", { name: "Foto: Clarear" }).click();
+  await pg.waitForFunction(() => /Exposure2012/.test(window.__ajustou || "") && !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 30000 });
+  await co.getByRole("button", { name: "✓ Ficou boa" }).click();
+  await co.waitFor({ state: "hidden" });
+  await c("u1").getByText("✓ Consertada. Falta salvar na pasta EDITADA.").waitFor();
+  ok((await c("u1").locator("img").count()) === 2, "consertou agora: a imagem do cartão troca na hora");
+  if (process.env.FOTOS) await ed.locator(".panel").screenshot({ path: process.env.FOTOS + "/lightroom-22-falta-salvar.png" });
+  await c("u0").getByRole("button", { name: "✏️ Corrigir no Lightroom" }).click();
+  await ed.getByText("Abrindo a u0 no Lightroom…").waitFor();
+  ok(true, "corrigir no Lightroom: a barra diz que está abrindo");
+  await pg.waitForFunction(() => window.__aberta);
+  await pg.evaluate(() => (window.__manchas = { u0: 2 }));
+  await ed.getByRole("button", { name: "▶ Já corrigi, continuar" }).click();
+  await ed.getByRole("button", { name: "Salvar as corrigidas (2)" }).first().waitFor({ timeout: 30000 });
+  await c("u0").getByText("✓ Consertada. Falta salvar na pasta EDITADA.").waitFor();
+  await ed.getByRole("button", { name: "Salvar as corrigidas (2)" }).first().click();
+  await c("u0").getByText("✓ Consertada e salva na pasta EDITADA.").waitFor({ timeout: 60000 });
+  await c("u1").getByText("✓ Consertada e salva na pasta EDITADA.").waitFor({ timeout: 60000 });
+  ok(await pg.evaluate(() => window.__alta.u0 === 1 && window.__alta.u1 === 1), "salvou: a marca diz que as duas já estão na EDITADA");
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
+
 await cenario("Editar no Lightroom (28/12/2026): a mais recente no topo, e consertar enquanto o robô trabalha", async () => {
   const { pg, erros } = await abrir(ADRIANO, migrar(base));
   await pg.locator("#tileCadastrar").click();
@@ -7295,8 +7368,12 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   });
   await reabrir({ etapa: "pasta", pasta: "E:\\F", testado: true });
   await ed.getByText("3 corrigidas por você").waitFor({ timeout: 60000 });
-  await ed.getByText("Mais opções").click();
+  // a imagem e a marca mudam sozinhas nos cartões das que mudaram no Lightroom; aprender mostra a barra ali mesmo
+  await pg.evaluate(() => (window.__passo = 900));
   await ed.getByRole("button", { name: "Aprender com as minhas correções" }).click();
+  await ed.locator(".lr-ensinar").getByText(/Comparando com as suas correções: \d+ de 3 fotos/).waitFor();
+  ok(await ed.locator(".lr-ensinar").getByRole("progressbar").isVisible(), "aprender: a barra aparece no próprio quadro, já aberto");
+  await foto("18-barra-aprender");
   await ed.getByText("Achei 3 fotos corrigidas: 3 com espinha ou mancha tirada.").waitFor({ timeout: 60000 });
   ok((await vermelhos()) === "Salvar as corrigidas (3)", "corrigiu no Lightroom: o botão é salvar só as corrigidas");
   await foto("7-corrigidas");
@@ -7357,7 +7434,6 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await ed.getByRole("button", { name: "Escolher outra pasta" }).waitFor();
   const fim = await pg.evaluate(() => ({ alta: Object.keys(window.__alta).filter(u => window.__alta[u]).length, fora: Object.values(window.__bandeira), corrigida: window.__alta[window.__aberta] }));
   ok(fim.alta === 28 && fim.fora.join() === "-1", `continua e salva as 28 que ficaram, sem as 2 separadas (${JSON.stringify(fim)})`);
-  if (!(await ed.getByRole("button", { name: /Juntar de novo as/ }).isVisible())) await ed.getByText("Mais opções").click();
   await ed.getByRole("button", { name: "Juntar de novo as separadas (2)" }).click();
   await pg.waitForFunction(() => Object.values(window.__bandeira).join() === "0", null, { timeout: 60000 });
   await ed.getByRole("button", { name: /▶ Editar mais/ }).waitFor({ timeout: 60000 });

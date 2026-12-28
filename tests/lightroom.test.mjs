@@ -27,7 +27,7 @@ import {
   pastaDasOriginais
 } from "../js/lr-robo.js";
 import { numeroDigitado, quantasEntram, respostaImportar } from "../js/lr-quantas.js";
-import { acharErros, acharErrosPronta, decidir, guardarResposta, jeitoNovo, oQueSabe } from "../js/lr-erros.js";
+import { acharErros, acharErrosPronta, decidir, guardarResposta, jeitoNovo, oQueSabe, semRepetir } from "../js/lr-erros.js";
 import {
   ABAS,
   corteInteiro,
@@ -44,6 +44,7 @@ import {
 } from "../js/lr-ajustes.js";
 import { comecar } from "../js/lr-moldura.js";
 import { comEsta } from "../js/lr-vistas.js";
+import { comoFicou, ficouVelha } from "../js/lr-atual.js";
 import {
   separarFotos,
   espalhadas,
@@ -356,6 +357,44 @@ test("aprende com as respostas: 3 iguais e resolve sozinho; opinião dividida vo
   const r = v => ({ extra: { SaturationAdjustmentOrange: v } });
   assert.deepEqual(jeitoNovo([r(-3), r(-5), r(-4)], { Exposure2012: 0.1 }), { Exposure2012: 0.1, SaturationAdjustmentOrange: -4 });
   assert.equal(jeitoNovo([r(-3), r(5), r(-4)], {}), null);
+});
+
+test("aprende com a janela mesmo quando a pessoa mexe no corte, e não conta duas vezes o que já aprendeu", () => {
+  // as 3 últimas respostas de 28/12/2026: menos brilho nas três, corte diferente em cada uma, luz da foto em só duas
+  const r = [
+    { extra: { Exposure2012: 0.15, Highlights2012: -24, Shadows2012: -12, RostoLuz: 0.05, CropLeft: 0.05, CropTop: 0.03 } },
+    { extra: { Highlights2012: -12, Shadows2012: -12, RostoLuz: 0.15, CropLeft: 0.02 } },
+    { extra: { Exposure2012: 0.3, Highlights2012: -12, Shadows2012: -12, RostoLuz: 0.1, CropTop: 0.04 } }
+  ];
+  assert.deepEqual(jeitoNovo(r, { Exposure2012: 0.173 }), { Exposure2012: 0.173, Highlights2012: -12, Shadows2012: -12, RostoLuz: 0.1 });
+  assert.equal(jeitoNovo([...r, { nao: true }], {}), null);
+  assert.equal(jeitoNovo(r.slice(1), {}), null);
+  // foto editada antes de aprender: repetir os mesmos -12 não soma de novo; passar disso soma só o que passou
+  assert.deepEqual(semRepetir({ Highlights2012: -12, RostoLuz: 0.15 }, {}, { Highlights2012: -12, RostoLuz: 0.1 }), {
+    Highlights2012: 0,
+    RostoLuz: 0.05
+  });
+  assert.deepEqual(semRepetir({ Highlights2012: -12 }, { Highlights2012: -12 }, { Highlights2012: -12 }), { Highlights2012: -12 });
+});
+
+test("o que aprendeu na janela entra nas próximas fotos, sem deixar o rosto claro demais", () => {
+  const foto = { Exposure2012: "0", Highlights2012: "0", Shadows2012: "20", orientation: "AB" };
+  const sabe = { RostoLuz: 0.1, Shadows2012: -12 };
+  const escuro = contaDaFoto(foto, { pele: pele({ L: 40 }) }, { rosto: true, pele: true }, sabe);
+  assert.deepEqual([escuro.RostoLuz, escuro.Shadows2012], [0.1, 8]);
+  assert.equal(contaDaFoto(foto, { pele: pele({ L: 80, p95: 97 }) }, { rosto: true, pele: true }, sabe).RostoLuz, 0);
+});
+
+test("a imagem do cartão fica velha quando a foto muda no Lightroom", () => {
+  const f = { Exposure2012: "0.5", CropLeft: "0.1", CropTop: "0", CropRight: "0.9", CropBottom: "1", CropAngle: "0", manchas: "0" };
+  const como = comoFicou({ feito: { Exposure2012: 0.5, CropLeft: 0.1, RostoLuz: 0.1 } });
+  assert.deepEqual(como, { Exposure2012: 0.5, CropLeft: 0.1 });
+  assert.ok(!ficouVelha({ como, imagens: [1, 2] }, f, {}));
+  assert.ok(ficouVelha({ como, imagens: [1, 2] }, { ...f, CropLeft: "0.2" }, {}));
+  assert.ok(ficouVelha({ como, imagens: [1, 2] }, { ...f, manchas: "2" }, {}));
+  assert.ok(ficouVelha({ como: null, imagens: [1] }, f, { olhada: true }), "consertada antes desta novidade");
+  assert.ok(!ficouVelha({ como: null, imagens: [1] }, f, {}));
+  assert.ok(!ficouVelha({ como: null, imagens: [1, 2] }, f, { olhada: true }));
 });
 
 test("escrever o que quer: entende o pedido do Adriano, a queixa e o que não conhece", () => {
