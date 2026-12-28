@@ -10,6 +10,7 @@ import { escolher } from "./confirmar.js";
 import { barraDe } from "./lr-barra.js";
 import { rostosDaFoto, abrirImagem, carregar } from "./rostos-motor.js";
 import { montarAlunos } from "./rostos-separar.js";
+import { AVULSO, semCadastro, nomeDoTrabalho, pastasJaFeitas } from "./so-separar.js";
 import { separarPorFicha, chavePasta, guardarPasta, arquivoDaPasta, natural, liberar, anoDaPasta, enderecoDe } from "./fichas-separar.js";
 
 const FOTO = /\.(jpe?g|png|webp|heic|cr2|cr3|nef|arw)$/i;
@@ -323,6 +324,42 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
       } catch (e) {
         return C.handleErr(e);
       }
+      // ✂️ trabalho para alguém de fora: só um nome escrito, sem cadastrar colégio nem aluno (28/12/2026)
+      const nomeT = el("input");
+      nomeT.maxLength = 60;
+      nomeT.autocomplete = "off";
+      nomeT.placeholder = "Ex.: Festa da Ana";
+      const fNomeT = field("Nome do colégio ou da pessoa", nomeT);
+      fNomeT.append(el("p", "hint", "Só para você achar este trabalho depois. O que faltar fica guardado neste computador."));
+      let so = false;
+      const modos = el("div", "cad-ops");
+      [
+        ["🎓", "Cadastrar os alunos", "de um colégio que já está no app"],
+        ["✂️", "Só separar as fotos", "não cadastra colégio nem aluno"]
+      ].forEach(([ico, t, sub], i) => {
+        const b = el("button", "cad-op");
+        b.type = "button";
+        b.append(el("span", "cad-op-ico", ico), el("b", null, t), el("small", null, sub));
+        b.onclick = () => {
+          so = i === 1;
+          pintarModo();
+          if (so && !nomeT.value) nomeT.focus();
+        };
+        modos.append(b);
+      });
+      const pintarModo = () => {
+        [...modos.children].forEach((b, i) => b.setAttribute("aria-pressed", String(so === (i === 1))));
+        esc.box.hidden = so;
+        fNomeT.hidden = !so;
+      };
+      pintarModo();
+      const lerTudo = () => {
+        if (!so) return esc.ler();
+        const nome = nomeT.value.trim();
+        if (nome) return { inst: { id: "", nome }, ano: 0, destino: AVULSO };
+        U.toast("Escreva o nome do colégio ou da pessoa.");
+        nomeT.focus();
+      };
       const listaPartes = el("div", "sa-partes");
       const prog = el("p", "rr-prog");
       prog.setAttribute("role", "status");
@@ -343,7 +380,8 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
         prog.textContent = "";
         barra.mostrar("Contando as fotos…");
         try {
-          partes = await partesDaPasta(dir);
+          const feitas = await pastasJaFeitas(dir.name).catch(() => new Set());
+          partes = (await partesDaPasta(dir)).filter(x => !feitas.has(x.rotulo.replace("Pasta ", "")));
         } catch (e) {
           return C.handleErr(e);
         } finally {
@@ -361,6 +399,7 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
           listaPartes.append(l);
         });
         esc.pelaPasta(caminho);
+        if (!nomeT.value) nomeT.value = nomeDoTrabalho(caminho).slice(0, 60);
       }
       const bIr = U.mkBtn("Separar", "btn-primary", () => void separar());
       const bFechar = U.mkBtn("Fechar", "", () => {
@@ -368,7 +407,7 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
         close();
       });
       async function separar() {
-        const e = esc.ler();
+        const e = lerTudo();
         if (!e) return;
         const arqs = partes.filter(x => x.usar).flatMap(x => x.fotos);
         if (!dir || !arqs.length) return U.toast("Escolha a pasta das fotos.");
@@ -401,7 +440,7 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
           const g = await guardar(e, fotos, arqs, grupos);
           await guardarPasta(chavePasta(e.inst.nome, e.ano, dir.name), dir);
           U.toast(
-            `✅ ${grupos.length} alunos separados.` +
+            `✅ ${grupos.length} ${so ? "pessoas separadas" : "alunos separados"}.` +
               (sobras.length ? ` ${sobras.length} fotos sem dono certo ficam na pasta, no mesmo lugar.` : "")
           );
           if (parar) return;
@@ -419,7 +458,7 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
         }
       }
       async function guardar({ inst, ano: a, destino }, fotos, arqs, grupos) {
-        const { FS, db } = C;
+        const { FS, db } = destino === AVULSO ? semCadastro(C) : C;
         const alu = destino === "alugueis";
         // separou de novo a mesma pasta: os que ainda não tinham nome saem, para não ficar em dobro
         const velhas = await FS.getDocs(
@@ -475,7 +514,7 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
       }
       const ac = el("div", "actions");
       ac.append(bIr, bFechar);
-      p.append(esc.box, bPasta, listaPartes, barra.no, prog, ac);
+      p.append(modos, esc.box, fNomeT, bPasta, listaPartes, barra.no, prog, ac);
       if (!ja) return;
       const nome = ja.pasta.split("\\").pop();
       if (ja.dir && (await liberar(ja.dir).catch(() => false))) {
@@ -483,6 +522,7 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
         await usarPasta(ja.pasta);
       } else {
         esc.pelaPasta(ja.pasta);
+        nomeT.value = nomeDoTrabalho(ja.pasta).slice(0, 60);
         prog.textContent = `Toque em “Escolher a pasta das fotos” e escolha a pasta “${nome}”.`;
       }
     },

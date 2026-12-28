@@ -5,6 +5,7 @@ import { el, title, sheet } from "./ui.js";
 import * as U from "./util.js";
 import { barraDe } from "./lr-barra.js";
 import { chaveGrupoCol } from "./fichas.js";
+import { AVULSO, semCadastro } from "./so-separar.js";
 
 const PASSOS = [
   ["editar", "Editar as fotos", "O Lightroom corrige a cor, corta e endireita.", "Editar no Lightroom"],
@@ -91,9 +92,16 @@ export function abrirEnsaio(C) {
         let grupos, pastas;
         try {
           const { pastasACriar } = await import("./fichas-separar.js");
-          const [s, l] = await Promise.all([FS.getDocs(FS.collection(db, "fichas")), pastasACriar(C)]);
-          grupos = gruposSemNome(s.docs.map(d => ({ id: d.id, ...d.data() })));
-          pastas = l;
+          // os trabalhos "só separar" ficam neste computador; se não abrir, os do app aparecem do mesmo jeito
+          const L = semCadastro(C);
+          const [s, l, s2, l2] = await Promise.all([
+            FS.getDocs(FS.collection(db, "fichas")),
+            pastasACriar(C),
+            L.FS.getDocs(L.FS.collection(null, "fichas")).catch(() => ({ docs: [] })),
+            pastasACriar(L).catch(() => [])
+          ]);
+          grupos = gruposSemNome([...s.docs, ...s2.docs].map(d => ({ id: d.id, ...d.data() })));
+          pastas = [...l, ...l2];
         } catch (e) {
           return C.handleErr(e);
         }
@@ -102,9 +110,9 @@ export function abrirEnsaio(C) {
         grupos.forEach(g => {
           const n = g.fichas.length;
           aviso(
-            `${colegio(g)}: falta dar nome a ${n} aluno${n > 1 ? "s" : ""}`,
+            `${colegio(g)}: falta dar nome a ${n} ${g.colNome === AVULSO ? "pessoa" : "aluno"}${n > 1 ? "s" : ""}`,
             g.proximo && g.total
-              ? `Passo 2, parou no aluno ${g.proximo} de ${g.total}`
+              ? `Passo 2, parou ${g.colNome === AVULSO ? "na pessoa" : "no aluno"} ${g.proximo} de ${g.total}`
               : g.colNome === "alugueis"
                 ? "Aluguel de becas"
                 : "Passo 2",
@@ -121,14 +129,14 @@ export function abrirEnsaio(C) {
           const n = l.length,
             x = l[0];
           aviso(
-            `${colegio(x)}: falta criar ${n} pasta${n > 1 ? "s" : ""} de aluno`,
+            `${colegio(x)}: falta criar ${n} pasta${n > 1 ? "s" : ""}${x.colNome === AVULSO ? "" : " de aluno"}`,
             "Os nomes já estão confirmados",
             "Criar as pastas",
             () =>
               import("./fichas-separar.js")
                 .then(m =>
                   m.criarPastas(
-                    C,
+                    x.colNome === AVULSO ? semCadastro(C) : C,
                     montar,
                     (k, t) => barra.mostrar(`Criando a pasta ${k} de ${t}`, k - 1, t),
                     y => l.some(z => z.id === y.id)

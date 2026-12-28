@@ -138,7 +138,7 @@ export const anoDaPasta = caminho =>
       .filter(Boolean)
       .pop() || 0
   );
-export const chavePasta = (escola, ano, origem) => `${U.chave(escola)}|${ano}|${origem}`;
+export const chavePasta = (escola, ano, origem) => `${U.chave(escola)}|${ano || 0}|${origem}`;
 export async function liberar(h) {
   const o = { mode: "readwrite" };
   if (h.queryPermission && (await h.queryPermission(o)) === "granted") return true;
@@ -285,9 +285,7 @@ export async function criarPastas(C, depois, aviso, so = () => true) {
       }
     }
   }
-  U.toast(
-    `✅ ${feitas} pasta${feitas === 1 ? "" : "s"} de aluno, ${fotos} fotos no lugar.` + (erros.length ? ` ${erros.length} aviso(s).` : "")
-  );
+  U.toast(`✅ ${feitas} pasta${feitas === 1 ? "" : "s"}, ${fotos} fotos no lugar.` + (erros.length ? ` ${erros.length} aviso(s).` : ""));
   if (erros.length) console.warn("[Z7] criar pastas", erros);
   if (depois) depois({ feitas, fotos, erros });
 }

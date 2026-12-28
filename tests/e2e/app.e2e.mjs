@@ -6857,6 +6857,11 @@ await cenario("Editar no Lightroom (28/12/2026): tocar na foto aproxima no taman
   await c.locator("img").nth(1).waitFor({ timeout: 30000 });
   await pg.waitForFunction(() => !document.querySelector(".lr-pares.ocupado"), null, { timeout: 30000 });
   if (process.env.FOTOS) await ed.locator(".panel").screenshot({ path: process.env.FOTOS + "/lightroom-30-cartao.png" });
+  // o app já estava aberto quando a versão nova saiu: o desenho da página ainda é o velho, sem o desta tela
+  await pg.evaluate(() => {
+    const f = [...document.styleSheets].find(x => /css\/app\.css/.test(x.href));
+    for (let i = f.cssRules.length - 1; i >= 0; i--) if (/lr-lupa/.test(f.cssRules[i].cssText)) f.deleteRule(i);
+  });
   // tocar no cartão: abre já perto, com a barra, e troca pela foto no tamanho real
   await c.locator("img").nth(1).click({ position: { x: 128, y: 33 } });
   const lu = pg.locator(".sheet:visible").filter({ has: pg.locator(".lr-lupa") }).last();
@@ -6864,6 +6869,8 @@ await cenario("Editar no Lightroom (28/12/2026): tocar na foto aproxima no taman
   if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/lightroom-31-buscando.png" });
   await lu.getByText("Foto no tamanho real.").waitFor({ timeout: 30000 });
   ok((await pg.evaluate(() => window.__ver.join())) === "0 u0", "pede a foto sem reduzir");
+  await pg.waitForFunction(() => getComputedStyle(document.querySelector(".lr-lupa-palco")).overflow === "hidden" && document.querySelectorAll('link[href*="css/app.css"]').length === 1);
+  ok(true, "desenho velho na página: busca o novo sozinho");
   const medida = () => lu.locator("img").evaluate(i => ({ w: Math.round(i.getBoundingClientRect().width * devicePixelRatio), n: i.naturalWidth, x: i.getBoundingClientRect().left, y: i.getBoundingClientRect().top }));
   const m = await medida();
   ok(m.w === m.n && m.n > 3000, "um ponto da foto em cada ponto do monitor: " + JSON.stringify(m));
@@ -7303,8 +7310,8 @@ await cenario("Do Lightroom direto para Separar os alunos (28/12/2026): a mesma 
   await abre();
   await sp.getByText("escolha a pasta “2026-12-19 - COLEGIO ALFA”").waitFor();
   ok((await sp.getByLabel("Ano").inputValue()) === anoDela, "o ano vem da pasta de fora");
-  ok((await sp.getByLabel("Colégio").evaluate(x => x.selectedOptions[0].textContent)) === "Colegio Alfa", "o colégio vem do nome da pasta");
-  await sp.locator(".cad-op").nth(1).click();
+  ok((await sp.getByLabel("Colégio", { exact: true }).evaluate(x => x.selectedOptions[0].textContent)) === "Colegio Alfa", "o colégio vem do nome da pasta");
+  await sp.locator(".cad-op", { hasText: "venda posterior" }).click();
   await pg.waitForTimeout(300);
   ok((await sp.getByLabel("Ano").inputValue()) === anoDela, "escolher Formatura não troca o ano da pasta");
   await sp.getByRole("button", { name: "Fechar" }).click();
@@ -8689,6 +8696,97 @@ await cenario("Celular: 5 minutos sem uso trava o app (senha ou digital para vol
   ok(!(await c.pg.locator("#trava").count()), "no computador não trava");
 });
 
+await cenario("✂️ Só separar as fotos (28/12/2026): escreve um nome, cria as pastas e nada entra no cadastro", async () => {
+  const { pg, erros, store } = await abrir(ADRIANO, migrar(base));
+  await pg.setViewportSize({ width: 1240, height: 950 });
+  // 6 fotos na EDITADA; a 1ª, a 3ª e a 5ª com a ficha
+  await pg.evaluate(async () => {
+    const raiz = await (await navigator.storage.getDirectory()).getDirectoryHandle("2026-12-28 - FESTA DA ANA", { create: true });
+    const ed = await raiz.getDirectoryHandle("EDITADA", { create: true });
+    for (let i = 0; i < 6; i++) {
+      const c = Object.assign(document.createElement("canvas"), { width: 400, height: 600 });
+      const x = c.getContext("2d");
+      const caixa = (cor, ...r) => ((x.fillStyle = cor), x.fillRect(...r));
+      caixa("#1d2a44", 0, 0, 400, 600);
+      caixa("#222", 120, 80, 160, 420);
+      if (i % 2 === 0) {
+        caixa("#fbfbfb", 110, 300, 180, 240);
+        for (let y = 320; y < 520; y += 18) caixa("#333", 125, y, 150, 3);
+      }
+      const w = await (await ed.getFileHandle(`_MG_${i + 1}.jpg`, { create: true })).createWritable();
+      await w.write(await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.9)));
+      await w.close();
+    }
+    window.showDirectoryPicker = async () => raiz;
+  });
+  const arvore = () =>
+    pg.evaluate(async () => {
+      const raiz = await (await navigator.storage.getDirectory()).getDirectoryHandle("2026-12-28 - FESTA DA ANA");
+      const l = [];
+      for await (const [n, h] of raiz.entries()) if (h.kind === "directory") for await (const [m] of h.entries()) l.push(n + "/" + m);
+      return l.sort().join("|");
+    });
+  await pg.route(/onnxruntime-web/, r => r.abort());
+  const antes = JSON.stringify(await store());
+  await pg.locator("#tileCadastrar").click();
+  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "📷 Do ensaio até a pasta do aluno" }).click();
+  const ca = pg.locator(".sheet").filter({ hasText: "Quatro passos, na ordem" });
+  const sp = pg.locator(".sheet").filter({ hasText: "O app junta as fotos de cada aluno pelo rosto" });
+  await ca.getByRole("button", { name: "Separar", exact: true }).click();
+  await sp.getByText("Para onde vão esses alunos?").waitFor();
+  ok((await sp.getByText("Para onde vão esses alunos?").isVisible()) && !(await sp.getByLabel("Nome do colégio ou da pessoa").isVisible()), "começa como antes: com o colégio");
+  await sp.getByRole("button", { name: /Só separar as fotos/ }).click();
+  ok(!(await sp.getByLabel("Colégio", { exact: true }).isVisible()) && !(await sp.getByText("Para onde vão esses alunos?").isVisible()), "só separar: some o colégio, o ano e o destino");
+  const nome = sp.getByLabel("Nome do colégio ou da pessoa");
+  await sp.getByRole("button", { name: "📁 Escolher a pasta das fotos" }).click();
+  await sp.getByText("Pasta EDITADA · 6 fotos").waitFor();
+  ok((await nome.inputValue()) === "FESTA DA ANA", "o nome já vem da pasta, para conferir");
+  await nome.fill("");
+  await sp.locator(".actions").getByRole("button", { name: "Separar" }).click();
+  await pg.getByText("Escreva o nome do colégio ou da pessoa.").waitFor();
+  await nome.fill("Festa da Ana");
+  if (process.env.FOTOS) await sp.locator(".panel").screenshot({ path: process.env.FOTOS + "/so-1-separar.png" });
+  await sp.locator(".actions").getByRole("button", { name: "Separar" }).click();
+  await pg.getByRole("button", { name: "Separar só pela ficha" }).click();
+  const cf = pg.locator(".sheet").filter({ hasText: "Qual é o nome desta pessoa?" });
+  await cf.getByText("Pessoa 1 de 3, 2 fotos").waitFor({ timeout: 60000 });
+  ok(!(await cf.getByText("Mais dados da ficha").count()) && !(await cf.getByLabel("Nº da ficha").count()), "pede só o nome");
+  await cf.getByLabel("Nome da pessoa").fill("Bia Souza");
+  if (process.env.FOTOS) await cf.locator(".panel").screenshot({ path: process.env.FOTOS + "/so-2-nome.png" });
+  await cf.getByRole("button", { name: "Confirmar e ir para o próximo" }).click();
+  await cf.getByText("Pessoa 2 de 3").waitFor();
+  await cf.getByRole("button", { name: "Parar por aqui" }).click();
+  // fechou no meio: continua de onde parou
+  await ca.getByText("Festa da Ana: falta dar nome a 2 pessoas").waitFor();
+  ok(/parou na pessoa 2 de 3/.test(await ca.textContent()), "a janela lembra onde parou");
+  if (process.env.FOTOS) await ca.locator(".panel").screenshot({ path: process.env.FOTOS + "/so-3-continuar.png" });
+  await ca.locator(".ens-aviso").filter({ hasText: "falta dar nome a 2 pessoas" }).getByRole("button", { name: "Continuar" }).click();
+  await cf.getByText("Pessoa 2 de 3").waitFor();
+  // o mesmo nome é a mesma pasta: pergunta antes
+  await cf.getByLabel("Nome da pessoa").fill("bia souza");
+  await cf.getByRole("button", { name: "Confirmar e ir para o próximo" }).click();
+  await pg.getByRole("button", { name: "Não, mudar o nome" }).click();
+  await cf.getByText("Pessoa 2 de 3").waitFor();
+  await cf.getByRole("button", { name: "Confirmar e ir para o próximo" }).click();
+  await pg.getByRole("button", { name: "Sim, juntar" }).click();
+  await cf.getByText("Pessoa 3 de 3").waitFor();
+  await cf.getByLabel("Nome da pessoa").fill("Caio Lima");
+  await cf.getByRole("button", { name: "Confirmar e ir para o próximo" }).click();
+  await cf.getByText("✅ Todos têm nome").waitFor();
+  await cf.getByText("2 pastas criadas, com 6 fotos").waitFor({ timeout: 15000 });
+  const a = await arvore();
+  ok(a === ["BIA SOUZA/BIA SOUZA (1).jpg", "BIA SOUZA/BIA SOUZA (2).jpg", "BIA SOUZA/BIA SOUZA (3).jpg", "BIA SOUZA/BIA SOUZA (4).jpg", "CAIO LIMA/CAIO LIMA (1).jpg", "CAIO LIMA/CAIO LIMA (2).jpg"].join("|"), "uma pasta por pessoa, só com o nome: " + a);
+  ok(JSON.stringify(await store()) === antes, "nada entrou no cadastro nem no banco do app");
+  await cf.getByRole("button", { name: "Fechar" }).click();
+  await pg.waitForFunction(() => ![...document.querySelectorAll(".ens-aviso")].some(x => /Festa da Ana/i.test(x.textContent)), null, { timeout: 15000 });
+  ok(true, "terminou: não fica aviso");
+  // separar de novo a mesma pasta não pega o que já está nas pastas das pessoas
+  await ca.getByRole("button", { name: "Separar", exact: true }).click();
+  await sp.getByRole("button", { name: "📁 Escolher a pasta das fotos" }).click();
+  await sp.getByText("Nenhuma foto nessa pasta.").waitFor();
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
+
 await cenario("📂 Separar os alunos: nomes, pastas e aluno que faltou (23/12/2026)", async () => {
   const d = migrar(base);
   delete d["fichas/ficha1"];
@@ -8784,8 +8882,8 @@ await cenario("📂 Separar os alunos: nomes, pastas e aluno que faltou (23/12/2
   const ca = pg.locator(".sheet").filter({ hasText: "Quatro passos, na ordem" });
   await ca.getByRole("button", { name: "Separar", exact: true }).click();
   const sp = pg.locator(".sheet").filter({ hasText: "O app junta as fotos de cada aluno pelo rosto" });
-  await sp.getByLabel("Colégio").selectOption({ label: "Colegio Alfa" });
-  await sp.locator(".cad-op").nth(2).click(); // PR
+  await sp.getByLabel("Colégio", { exact: true }).selectOption({ label: "Colegio Alfa" });
+  await sp.locator(".cad-op", { hasText: "Kit PR" }).click(); // PR
   await sp.getByRole("button", { name: "📁 Escolher a pasta das fotos" }).click();
   await sp.getByText("Fotos soltas nesta pasta · 5 fotos").waitFor();
   if (process.env.FOTOS) await sp.locator(".panel").screenshot({ path: process.env.FOTOS + "/separar.png" });
@@ -9396,13 +9494,13 @@ await cenario("🎓 Colégio novo de Formatura sem ajuda: da pasta EDITADA até 
   const ca = pg.locator(".sheet").filter({ hasText: "Quatro passos, na ordem" });
   await ca.getByRole("button", { name: "Separar", exact: true }).click();
   const sp = pg.locator(".sheet").filter({ hasText: "O app junta as fotos de cada aluno pelo rosto" });
-  await sp.getByLabel("Colégio").selectOption({ label: "Colegio Alfa" });
-  await sp.locator(".cad-op").nth(1).click(); // Formatura
+  await sp.getByLabel("Colégio", { exact: true }).selectOption({ label: "Colegio Alfa" });
+  await sp.locator(".cad-op", { hasText: "venda posterior" }).click(); // Formatura
   await sp.getByText("como os outros colégios de Formatura desta temporada").waitFor();
   ok((await sp.getByLabel("Ano").inputValue()) === String(Y + 1), "Formatura em dezembro: o ano já vem o da temporada");
-  await sp.locator(".cad-op").nth(2).click();
+  await sp.locator(".cad-op", { hasText: "Kit PR" }).click();
   ok((await sp.getByLabel("Ano").inputValue()) === String(Y), "trocou para PR: volta o ano de agora");
-  await sp.locator(".cad-op").nth(1).click();
+  await sp.locator(".cad-op", { hasText: "venda posterior" }).click();
   await sp.getByRole("button", { name: "📁 Escolher a pasta das fotos" }).click();
   await sp.getByText("Pasta EDITADA · 7 fotos").waitFor();
   if (process.env.FOTOS) await sp.locator(".panel").screenshot({ path: process.env.FOTOS + "/ano.png" });

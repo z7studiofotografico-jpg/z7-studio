@@ -8,6 +8,7 @@ import { barraDe } from "./lr-barra.js";
 import { lerCodigo } from "./aluno-id.js";
 import { siglaDoColegio } from "./cadastro-regras.js";
 import { CAMPOS, ORDEM_CONF, acharExistente, resumoAntecipado, dadosDaPasta, confirmar, idFicha } from "./fichas.js";
+import { AVULSO, anotarPessoa, semCadastro } from "./so-separar.js";
 import { COLECAO, pastasACriar, criarPastas, chavePasta, lerPasta } from "./fichas-separar.js";
 
 const NA_FRENTE = ["turma", "numero", "mae", "celMae"]; // os outros ficam em "Mais dados da ficha"
@@ -60,6 +61,7 @@ export async function dadosDoColegio(C, g) {
   const codigos = existentes.map(x => lerCodigo(x.codigo || "")).filter(Boolean);
   return {
     alu,
+    avulso: g.colNome === AVULSO,
     existentes,
     antecipados,
     contrato: alu ? await alu.contratoAluguel(C, g) : null,
@@ -68,12 +70,27 @@ export async function dadosDoColegio(C, g) {
   };
 }
 // grava o aluno pelo destino certo (Contrato do colégio ou PR/Formatura) → { codigo, novo }
-export function gravarAluno(C, D, g, { f, lido, extra, achado }) {
+export async function gravarAluno(C, D, g, { f, lido, extra, achado }) {
+  if (D.avulso) {
+    const r = await anotarPessoa(C, { f, nome: lido.nome, achado });
+    if (r.novo) D.existentes.push(r.aluno);
+    return r;
+  }
   const base = { f, lido, achado, existentes: D.existentes, usados: D.usados, sigla: D.sigla };
   return D.alu ? D.alu.confirmarAluguel(C, { ...base, extra, contrato: D.contrato }) : confirmar(C, { ...base, colNome: g.colNome });
 }
 // achou alguém com nome parecido ou com o mesmo número: pergunta antes de criar outro (aluno nunca em dobro)
 export async function ehOMesmo(D, f, lido) {
+  if (D.avulso) {
+    // só separar: a pasta leva o nome, então o mesmo nome é a mesma pasta
+    const p = D.existentes.find(x => x.nomeBusca === U.chave(lido.nome));
+    if (!p) return { achado: null };
+    const sim = await perguntar("É a mesma pessoa?", `Já tem uma pasta com o nome ${title(p.nome)}. As fotos vão juntas para ela.`, {
+      sim: "Sim, juntar",
+      nao: "Não, mudar o nome"
+    });
+    return sim ? { achado: p } : null;
+  }
   const p = acharExistente(D.existentes, f, lido);
   if (!p) return { achado: null };
   const r = await escolher(
@@ -90,6 +107,8 @@ export async function ehOMesmo(D, f, lido) {
 
 // g = { escola, ano, instId, colNome, fichas: [...] }
 export async function abrirNomear(C, g, depois) {
+  const avulso = g.colNome === AVULSO;
+  if (avulso) C = semCadastro(C);
   const { FS, db } = C;
   let D, pendentes;
   try {
@@ -103,7 +122,7 @@ export async function abrirNomear(C, g, depois) {
   let i = 0;
 
   sheet(
-    "2️⃣ Qual é o nome deste aluno?",
+    avulso ? "2️⃣ Qual é o nome desta pessoa?" : "2️⃣ Qual é o nome deste aluno?",
     (p, close) => {
       p.classList.add("cad", "na-janela");
       const corpo = el("div");
@@ -136,7 +155,7 @@ export async function abrirNomear(C, g, depois) {
         const nFotos = (f.fotos || []).length;
         corpo.replaceChildren();
         const nome = title(g.escola) + (g.colNome === "alugueis" ? " · Aluguel de becas" : "");
-        corpo.append(el("p", "hint", `${nome} · ${g.ano || ""}`));
+        corpo.append(el("p", "hint", avulso ? `${nome} · só separar, sem cadastro` : `${nome} · ${g.ano || ""}`));
         const barra = el("progress", "na-barra");
         barra.max = f.total || fila.length;
         barra.value = (f.n || i + 1) - 1;
@@ -172,7 +191,8 @@ export async function abrirNomear(C, g, depois) {
           el(
             "small",
             null,
-            `Aluno ${f.n || i + 1} de ${f.total || fila.length}` + (nFotos ? `, ${nFotos} foto${nFotos > 1 ? "s" : ""}` : "")
+            `${avulso ? "Pessoa" : "Aluno"} ${f.n || i + 1} de ${f.total || fila.length}` +
+              (nFotos ? `, ${nFotos} foto${nFotos > 1 ? "s" : ""}` : "")
           )
         );
 
@@ -184,7 +204,7 @@ export async function abrirNomear(C, g, depois) {
           im.alt = "Foto da ficha";
           im.onclick = () => im.classList.toggle("grande");
           c2.append(im, el("small", null, "A foto da ficha. Toque para ver grande."));
-        } else c2.append(el("div", "na-semficha", "O app não achou a foto da ficha deste aluno. Use a ficha de papel."));
+        } else if (!avulso) c2.append(el("div", "na-semficha", "O app não achou a foto da ficha deste aluno. Use a ficha de papel."));
 
         // 3) o nome
         const c3 = el("div");
@@ -241,6 +261,7 @@ export async function abrirNomear(C, g, depois) {
           });
         };
         const cartao = (x, marcado) => {
+          if (avulso) x = { ...x, codigo: "📁" };
           const b = el("button", "na-aluno" + (marcado ? " marcado" : ""));
           b.type = "button";
           b.setAttribute("aria-pressed", String(!!marcado));
@@ -253,7 +274,7 @@ export async function abrirNomear(C, g, depois) {
             mae ? "telefone da mãe já preenchido" : "",
             x.fotosPasta ? "já tem pasta de fotos" : ""
           ].filter(Boolean);
-          b.append(l, el("small", null, tem.join(", ") || "sem telefone"));
+          b.append(l, el("small", null, tem.join(", ") || (avulso ? "as fotos vão juntas" : "sem telefone")));
           if (x.antecipado && resumoAntecipado(x)) b.append(el("small", null, resumoAntecipado(x)));
           return b;
         };
@@ -262,9 +283,9 @@ export async function abrirNomear(C, g, depois) {
           if (escolhido) {
             const b = cartao(escolhido, true);
             sug.append(
-              el("label", null, "Já cadastrado neste colégio"),
+              el("label", null, avulso ? "Já separado neste trabalho" : "Já cadastrado neste colégio"),
               b,
-              U.mkBtn("Não é este aluno", "btn-sm", () => {
+              U.mkBtn(avulso ? "Não é esta pessoa" : "Não é este aluno", "btn-sm", () => {
                 escolhido = null;
                 montarExtra();
                 sugerir();
@@ -273,7 +294,7 @@ export async function abrirNomear(C, g, depois) {
             );
           } else {
             const l = [...sugerirAlunos(D.existentes, ins.nome.value), ...sugerirAlunos(D.antecipados, ins.nome.value, 3)];
-            if (l.length) sug.append(el("label", null, "Já cadastrado? Toque no nome"));
+            if (l.length) sug.append(el("label", null, avulso ? "É a mesma pessoa? Toque no nome" : "Já cadastrado? Toque no nome"));
             l.forEach(x => {
               const b = cartao(x, false);
               b.onclick = () => {
@@ -286,16 +307,18 @@ export async function abrirNomear(C, g, depois) {
               };
               sug.append(b);
             });
-            if (!l.length && ins.nome.value.trim()) sug.append(el("p", "hint", "Não está na lista: vai ser cadastrado como aluno novo."));
+            if (!l.length && !avulso && ins.nome.value.trim())
+              sug.append(el("p", "hint", "Não está na lista: vai ser cadastrado como aluno novo."));
           }
         };
         ins.nome.addEventListener("input", () => {
           escolhido = null;
           sugerir();
         });
-        const fNome = field("Nome do aluno", ins.nome);
-        ins.nome.placeholder = "Digite o começo do nome";
-        c3.append(fNome, sug, novo, mais, aluBox);
+        const fNome = field(avulso ? "Nome da pessoa" : "Nome do aluno", ins.nome);
+        ins.nome.placeholder = avulso ? "Vai ser o nome da pasta" : "Digite o começo do nome";
+        c3.append(fNome, sug);
+        if (!avulso) c3.append(novo, mais, aluBox);
         // a ficha já dizia quem é (pasta com o nome, ou lida antes)
         if (ins.nome.value) escolhido = acharExistente(D.existentes, f, { ...lido, nome: ins.nome.value });
         if (escolhido) preencher(escolhido);
@@ -311,7 +334,7 @@ export async function abrirNomear(C, g, depois) {
 
         // os botões
         const ant = anterior(f);
-        const bDiv = U.mkBtn("São dois alunos, dividir", "", () => dividir(f));
+        const bDiv = U.mkBtn(avulso ? "São duas pessoas, dividir" : "São dois alunos, dividir", "", () => dividir(f));
         bDiv.hidden = nFotos < 2;
         const bJun = U.mkBtn(
           "É o mesmo do anterior, juntar",
@@ -324,12 +347,12 @@ export async function abrirNomear(C, g, depois) {
           "btn-primary",
           ocupado(async () => {
             const dados = Object.fromEntries(Object.entries(ins).map(([k, x]) => [k, x.value.trim()]));
-            if (!dados.nome) return U.toast("Digite o nome do aluno.");
+            if (!dados.nome) return U.toast(avulso ? "Digite o nome da pessoa." : "Digite o nome do aluno.");
             const quem = escolhido ? { achado: escolhido } : await ehOMesmo(D, f, dados);
             if (!quem) return;
             const r = await gravarAluno(C, D, g, { f, lido: dados, extra: extra && extra.ler(), achado: quem.achado });
             f.nomeFinal = dados.nome;
-            U.toast(`✅ ${r.codigo} · ${title(dados.nome)}`);
+            U.toast(`✅ ${r.codigo ? r.codigo + " · " : ""}${title(dados.nome)}`);
             proximo();
           })
         );
@@ -339,7 +362,7 @@ export async function abrirNomear(C, g, depois) {
         outras.append(
           U.mkBtn("Deixar para depois", "btn-sm", proximo),
           U.mkBtn(
-            "Não é aluno",
+            avulso ? "Tirar da lista" : "Não é aluno",
             "btn-sm",
             ocupado(async () => {
               if (
@@ -458,7 +481,7 @@ export async function abrirNomear(C, g, depois) {
       // acabou: cria as pastas sozinho (se o navegador já tem a permissão) ou com um toque
       async function fim() {
         const faltam = fila.filter(aberta).length;
-        corpo.replaceChildren(el("h3", null, faltam ? "Terminou por agora" : "✅ Todos os alunos têm nome"));
+        corpo.replaceChildren(el("h3", null, faltam ? "Terminou por agora" : avulso ? "✅ Todos têm nome" : "✅ Todos os alunos têm nome"));
         if (faltam) corpo.append(el("p", "hint", `${faltam} ficaram para depois. Eles continuam no passo 2.`));
         const diz = el("p", "rr-prog", "");
         diz.setAttribute("role", "status");
@@ -475,7 +498,7 @@ export async function abrirNomear(C, g, depois) {
             C,
             r => {
               diz.textContent =
-                `📁 ${r.feitas} pasta${r.feitas === 1 ? "" : "s"} de aluno criada${r.feitas === 1 ? "" : "s"}, com ${r.fotos} fotos.` +
+                `📁 ${r.feitas} pasta${r.feitas === 1 ? "" : "s"}${avulso ? "" : " de aluno"} criada${r.feitas === 1 ? "" : "s"}, com ${r.fotos} fotos.` +
                 (r.erros.length ? ` Atenção: ${r.erros.slice(0, 3).join("; ")}` : "");
               bCriar.hidden = r.feitas >= itens.length;
             },

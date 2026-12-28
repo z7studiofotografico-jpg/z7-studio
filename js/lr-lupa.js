@@ -18,6 +18,18 @@ export function lugarDaFoto(tela, img, centro) {
   return [0, 1].map(i => (img[i] <= tela[i] ? (tela[i] - img[i]) / 2 : lim(tela[i] / 2 - centro[i] * img[i], tela[i] - img[i], 0)));
 }
 
+// O app estava aberto quando saiu uma versão nova: esta tela chega nova e o desenho da página é o velho, sem a maozinha
+// (visto em 28/12/2026). Busca o desenho de novo, sem a pessoa precisar apertar F5.
+function desenhoNovo(palco) {
+  if (getComputedStyle(palco).overflow === "hidden") return;
+  const velho = document.querySelector('link[rel="stylesheet"][href*="css/app.css"]');
+  if (!velho) return;
+  const novo = velho.cloneNode();
+  novo.href = "css/app.css?v=" + Date.now();
+  novo.onload = () => velho.remove();
+  velho.after(novo);
+}
+
 function buscar(d, f, reduzida, mostrar, serve) {
   const p = vez.then(async () => {
     if (guardadas.has(reduzida)) return guardadas.get(reduzida);
@@ -147,6 +159,7 @@ export function abrirLupa({ d, f, reduzida, ponto = [0.5, 0.4], acao }) {
   img.onload = arrumar;
   img.src = url(reduzida);
   olho.observe(palco);
+  desenhoNovo(palco);
   por(1);
   palco.focus({ preventScroll: true });
 

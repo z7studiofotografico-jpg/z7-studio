@@ -155,3 +155,10 @@ test("25/12/2026: ano da Formatura, todas as fichas na frente e fora da prévia,
   assert.equal(j.length, 1);
   assert.deepEqual([j[0].arquivos, j[0].evento], [[3, 4], [4]]);
 });
+test("só separar: o nome do trabalho vem da pasta", async () => {
+  const { nomeDoTrabalho } = await import("../js/so-separar.js");
+  assert.equal(nomeDoTrabalho("E:\\FOTOS\\2026-12-19 - FESTA DA ANA\\EDITADA"), "FESTA DA ANA");
+  assert.equal(nomeDoTrabalho("E:\\FOTOS\\15 ANOS"), "15 ANOS");
+  assert.equal(nomeDoTrabalho("EDITADA"), "");
+  assert.equal(nomeDoTrabalho("E:\\2026"), "2026");
+});
