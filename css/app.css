@@ -2892,7 +2892,7 @@ button.lc-linha.lc-sel .lc-check::after {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-height: 50vh;
+  max-height: 42vh;
   overflow: auto;
   margin: 8px 0;
 }
@@ -2916,7 +2916,7 @@ button.lc-linha.lc-sel .lc-check::after {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-height: 50vh;
+  max-height: 42vh;
   overflow: auto;
   margin: 8px 0;
 }
@@ -3015,7 +3015,7 @@ button.lc-linha.lc-sel .lc-check::after {
   padding-left: 18px;
   font-size: 0.9rem;
   line-height: 1.6;
-  max-height: 50vh;
+  max-height: 42vh;
   overflow: auto;
 }
 /* PR: botões de cada pessoa da equipe (admin) e "Trabalhar hoje" na aba A trabalhar */
@@ -3984,6 +3984,61 @@ button.cad-op {
   text-align: center;
   color: var(--muted);
 }
+.na-achar {
+  width: 100%;
+  margin-top: 10px;
+}
+/* só separar: o rosto de um lado; o nome e a foto da ficha do outro */
+.na-grade.so-nome {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr);
+}
+/* a foto da ficha: a que o app achou, ou as fotos da pasta para passar */
+.af {
+  display: grid;
+  gap: 8px;
+}
+.af-palco {
+  display: grid;
+  place-items: center;
+  height: 42vh;
+  border-radius: 10px;
+  background: #1c1a1c;
+  overflow: hidden;
+}
+.af-palco img {
+  max-width: 100%;
+  max-height: 42vh;
+  color: #fff;
+}
+.af-corre {
+  width: 100%;
+}
+.af-linha {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+.na-grade.so-nome .ficha-foto:not(.grande) {
+  max-height: 46vh;
+}
+.na-grade.so-nome .na-rosto {
+  max-height: 46vh;
+  object-fit: contain;
+}
+.af-rapido {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+}
+.na-grade.so-nome > :last-child {
+  grid-column: auto;
+}
+@media (max-width: 720px) {
+  .na-grade.so-nome {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .na-sug {
   display: grid;
   gap: 6px;
@@ -4052,7 +4107,7 @@ button.cad-op {
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: 6px;
   margin: 8px 0;
-  max-height: 50vh;
+  max-height: 42vh;
   overflow: auto;
 }
 .faltou-foto {

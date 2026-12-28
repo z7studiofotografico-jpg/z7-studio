@@ -8755,6 +8755,44 @@ await cenario("✂️ Só separar as fotos (28/12/2026): escreve um nome, cria a
   if (process.env.FOTOS) await cf.locator(".panel").screenshot({ path: process.env.FOTOS + "/so-2-nome.png" });
   await cf.getByRole("button", { name: "Confirmar e ir para o próximo" }).click();
   await cf.getByText("Pessoa 2 de 3").waitFor();
+  // ← Voltar: corrige o nome de quem acabou de ser confirmado
+  await cf.getByRole("button", { name: "← Voltar" }).click();
+  await cf.getByText("Pessoa 1 de 3").waitFor();
+  ok((await cf.getByLabel("Nome da pessoa").inputValue()) === "BIA SOUZA" || (await cf.getByLabel("Nome da pessoa").inputValue()) === "Bia Souza", "Voltar abre a pessoa anterior com o nome escrito");
+  await cf.getByLabel("Nome da pessoa").fill("Bia Sousa");
+  await cf.getByRole("button", { name: "Confirmar e ir para o próximo" }).click();
+  await cf.getByText("Pessoa 2 de 3").waitFor();
+  // tirou da lista sem querer: volta, mesmo depois de fechar a janela
+  await cf.getByRole("button", { name: "Tirar da lista" }).click();
+  await pg.locator(".sheet").last().getByRole("button", { name: /Tirar|Sim/ }).last().click();
+  await cf.getByText("Pessoa 3 de 3").waitFor();
+  await cf.getByRole("button", { name: "Parar por aqui" }).click();
+  await ca.getByText("Festa da Ana: falta dar nome a 1 pessoa").waitFor();
+  await ca.locator(".ens-aviso").filter({ hasText: "falta dar nome a 1 pessoa" }).getByRole("button", { name: "Continuar" }).click();
+  await cf.getByText("Pessoa 3 de 3").waitFor();
+  await cf.getByRole("button", { name: "← Voltar" }).click();
+  await cf.getByText("Pessoa 2 de 3, 2 fotos").waitFor();
+  ok(true, "quem saiu da lista sem querer volta com as fotos");
+  // a pessoa decide o que é ficha: não é esta, passa as fotos e escolhe outra
+  await cf.getByRole("button", { name: "Não é a ficha" }).click();
+  await cf.getByText(/Foto 3 de 6 · _MG_3\.jpg · já está aqui/).waitFor();
+  await cf.getByRole("button", { name: "Não é a ficha →" }).click();
+  await cf.getByText(/Foto 4 de 6/).waitFor();
+  await cf.getByRole("button", { name: "Procurar a próxima ficha" }).click();
+  await cf.getByText(/Foto 5 de 6 · _MG_5\.jpg · está com Pessoa 3/).waitFor();
+  ok(true, "Procurar para na próxima foto com papel e diz com quem ela está");
+  if (process.env.FOTOS) await cf.locator(".panel").screenshot({ path: process.env.FOTOS + "/so-4-passar.png" });
+  await cf.getByRole("button", { name: "É a ficha", exact: true }).click();
+  await pg.getByRole("button", { name: "Passar", exact: true }).click();
+  await cf.getByText("Pessoa 2 de 3, 3 fotos").waitFor();
+  await cf.getByText("A foto da ficha. Toque para ver grande.").waitFor();
+  if (process.env.FOTOS) await cf.locator(".panel").screenshot({ path: process.env.FOTOS + "/so-5-ficha.png" });
+  // volta à primeira e arruma o nome
+  await cf.getByRole("button", { name: "← Voltar" }).click();
+  await cf.getByText("Pessoa 1 de 3").waitFor();
+  await cf.getByLabel("Nome da pessoa").fill("Bia Souza");
+  await cf.getByRole("button", { name: "Confirmar e ir para o próximo" }).click();
+  await cf.getByText("Pessoa 2 de 3").waitFor();
   await cf.getByRole("button", { name: "Parar por aqui" }).click();
   // fechou no meio: continua de onde parou
   await ca.getByText("Festa da Ana: falta dar nome a 2 pessoas").waitFor();
@@ -8775,7 +8813,7 @@ await cenario("✂️ Só separar as fotos (28/12/2026): escreve um nome, cria a
   await cf.getByText("✅ Todos têm nome").waitFor();
   await cf.getByText("2 pastas criadas, com 6 fotos").waitFor({ timeout: 15000 });
   const a = await arvore();
-  ok(a === ["BIA SOUZA/BIA SOUZA (1).jpg", "BIA SOUZA/BIA SOUZA (2).jpg", "BIA SOUZA/BIA SOUZA (3).jpg", "BIA SOUZA/BIA SOUZA (4).jpg", "CAIO LIMA/CAIO LIMA (1).jpg", "CAIO LIMA/CAIO LIMA (2).jpg"].join("|"), "uma pasta por pessoa, só com o nome: " + a);
+  ok(a === ["BIA SOUZA/BIA SOUZA (1).jpg", "BIA SOUZA/BIA SOUZA (2).jpg", "BIA SOUZA/BIA SOUZA (3).jpg", "BIA SOUZA/BIA SOUZA (4).jpg", "BIA SOUZA/BIA SOUZA (5).jpg", "CAIO LIMA/CAIO LIMA (1).jpg"].join("|"), "uma pasta por pessoa, só com o nome: " + a);
   ok(JSON.stringify(await store()) === antes, "nada entrou no cadastro nem no banco do app");
   await cf.getByRole("button", { name: "Fechar" }).click();
   await pg.waitForFunction(() => ![...document.querySelectorAll(".ens-aviso")].some(x => /Festa da Ana/i.test(x.textContent)), null, { timeout: 15000 });
@@ -8919,6 +8957,18 @@ await cenario("📂 Separar os alunos: nomes, pastas e aluno que faltou (23/12/2
     "cada aluno com as fotos, a ficha e as miniaturas dele"
   );
   if (process.env.FOTOS) await cf.locator(".panel").screenshot({ path: process.env.FOTOS + "/nome.png" });
+  // tirou da lista sem querer: o Voltar traz de volta, igual a antes; e "Não é a ficha" se desfaz com "É a ficha"
+  await cf.getByRole("button", { name: "Não é aluno" }).click();
+  await pg.getByRole("button", { name: "Tirar", exact: true }).click();
+  await cf.getByText("Aluno 2 de 2, 2 fotos").waitFor();
+  await cf.getByRole("button", { name: "← Voltar" }).click();
+  await cf.getByText("Aluno 1 de 2, 3 fotos").waitFor();
+  await cf.getByRole("button", { name: "Não é a ficha" }).click();
+  await cf.getByText(/Foto 1 de 5 · _MG_0910\.JPG · já está aqui/).waitFor();
+  await cf.getByRole("button", { name: "É a ficha", exact: true }).click();
+  await cf.getByText("A foto da ficha. Toque para ver grande.").waitFor();
+  const volta = (await store())[f1[0]];
+  ok(volta && volta.status === "nova" && volta.fotos.join() === f1[1].fotos.join() && volta.arquivo === "_MG_0910.JPG" && volta.img, "tirou sem querer: volta com as fotos e a ficha");
   await cf.getByLabel("Nome do aluno").fill("Maria Eduarda Ferreira dos Santos Silva");
   await cf.getByLabel("Nº da ficha").fill("77");
   await cf.getByRole("button", { name: "Confirmar e ir para o próximo" }).click();

@@ -10,7 +10,7 @@ import { escolher } from "./confirmar.js";
 import { barraDe } from "./lr-barra.js";
 import { rostosDaFoto, abrirImagem, carregar } from "./rostos-motor.js";
 import { montarAlunos } from "./rostos-separar.js";
-import { AVULSO, semCadastro, nomeDoTrabalho, pastasJaFeitas } from "./so-separar.js";
+import { AVULSO, semCadastro, nomeDoTrabalho, pastasJaFeitas, fotosComNome } from "./so-separar.js";
 import { separarPorFicha, chavePasta, guardarPasta, arquivoDaPasta, natural, liberar, anoDaPasta, enderecoDe } from "./fichas-separar.js";
 
 const FOTO = /\.(jpe?g|png|webp|heic|cr2|cr3|nef|arw)$/i;
@@ -127,7 +127,7 @@ async function motorPronto(diz) {
   }
 }
 // lê uma foto: tem ficha? que rostos tem? e uma miniatura
-async function lerFoto(f, comRosto) {
+export async function lerFoto(f, comRosto) {
   const out = { nome: f.nome, papel: false, rostos: [], mini: "" };
   if (!IMG.test(f.nome)) return out;
   const file = await f.h.getFile();
@@ -409,8 +409,13 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
       async function separar() {
         const e = lerTudo();
         if (!e) return;
-        const arqs = partes.filter(x => x.usar).flatMap(x => x.fotos);
+        let arqs = partes.filter(x => x.usar).flatMap(x => x.fotos);
         if (!dir || !arqs.length) return U.toast("Escolha a pasta das fotos.");
+        if (so) {
+          const ja = await fotosComNome(dir.name);
+          arqs = arqs.filter(x => !ja.has(x.nome));
+          if (!arqs.length) return U.toast("Todas essas fotos já têm nome. Falta só criar as pastas.");
+        }
         if (rodando) return;
         rodando = true;
         bIr.disabled = bPasta.disabled = true;
