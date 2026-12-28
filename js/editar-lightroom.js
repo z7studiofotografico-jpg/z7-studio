@@ -249,8 +249,8 @@ export function abrirEditarLightroom(separarAlunos) {
           escolha.no.hidden = !falta || b === bUma;
           bSeparar.hidden = b !== bSeparar;
           bProcurar.classList.toggle("btn-primary", b === bProcurar);
-          bSalvar.hidden =
-            !(falta || b === bSeparar || b === bProcurar) || !caixas.alta.checked || !fotos.prontas.length || (salvo && !corrigidas.length);
+          const tudoSalvo = !corrigidas.length && (salvo || !semAnotacao(fotos.prontas, editadas).length);
+          bSalvar.hidden = !(falta || b === bSeparar || b === bProcurar) || !caixas.alta.checked || !fotos.prontas.length || tudoSalvo;
           bCorrigi.hidden = !corrigindo || ocupado;
           const olhar = ocupado || corrigindo || !pasta ? 0 : erros.porOlhar().length;
           bProcurar.hidden = !olhar;

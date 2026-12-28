@@ -7000,6 +7000,7 @@ await cenario("Editar no Lightroom (28/12/2026): consertou, a foto da tela troca
   await ed.getByText(/Vendo quais já estão salvas/).first().waitFor();
   await ed.getByRole("heading", { name: "Procure os erros" }).waitFor({ timeout: 30000 });
   ok(!(await ed.getByText("Falta só salvar").count()), "todas já estavam na EDITADA: não pede para salvar de novo");
+  ok(!(await ed.getByRole("button", { name: /Salvar em alta/ }).isVisible()), "nem mostra o botão de salvar");
   ok((await ordem()) === "u1,u0", "a que falta olhar fica em cima da consertada: " + (await ordem()));
   if (process.env.FOTOS) {
     await pg.setViewportSize({ width: 1240, height: 1750 });
@@ -7335,7 +7336,7 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
       if (t.antiga) {
         await d.removeEntry("trabalho.json");
         const l = "2026-12-26 16:07:36 ";
-        const reg = (await (await (await d.getFileHandle("registro.txt")).getFile()).text()) + `${l}INICIO LISTAR\tapp-lista.tsv\tE:\\F\n${l}FIM LISTAR: 30\n${l}INICIO EDITADA\tapp-editada.txt\teditada.tsv\n`;
+        const reg = (await new Response(await (await d.getFileHandle("registro.txt")).getFile()).text()) + `${l}INICIO LISTAR\tapp-lista.tsv\tE:\\F\n${l}FIM LISTAR: 30\n${l}INICIO EDITADA\tapp-editada.txt\teditada.tsv\n`;
         await por("registro.txt", reg);
         window.__reg = reg;
       } else await por("trabalho.json", JSON.stringify(t));
@@ -7361,7 +7362,7 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await pg.evaluate(async () => {
     window.__passo = 0;
     const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo");
-    const le = async n => (await (await d.getFileHandle(n)).getFile()).text();
+    const le = async n => new Response(await (await d.getFileHandle(n)).getFile()).text(); // sem a recusa de mentira
     window.__parou = [await le("parar.txt"), await le("trabalho.json")].join();
   });
   ok(
