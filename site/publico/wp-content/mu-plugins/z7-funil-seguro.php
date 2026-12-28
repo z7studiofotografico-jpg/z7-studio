@@ -19,6 +19,8 @@ add_filter('pre_http_request', function ($pronto, $args, $url) {
 	if (!is_array($campos)) return $pronto;
 	if (!z7s_dentro_do_limite('lead')) return new WP_Error('z7_limite', 'Muitos envios agora.');
 	[$st, $txt] = z7s_criar('leads', $campos);
+	// (28/12/2026) as regras de antes só aceitam o contato sem o acesso do site: enquanto não forem trocadas, vai como antes
+	if ($st === 403) return $pronto;
 	if ($st !== 200) error_log('Z7: o contato do site não entrou no Funil (HTTP ' . $st . ')');
 	return ['headers' => [], 'body' => $txt, 'response' => ['code' => $st, 'message' => ''], 'cookies' => [], 'filename' => null];
 }, 10, 3);

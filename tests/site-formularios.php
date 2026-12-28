@@ -19,6 +19,7 @@ file_put_contents("$d/acesso.php", '<?php file_put_contents(__DIR__ . "/acessos.
 file_put_contents("$d/banco.php", '<?php
 $t = $_SERVER["HTTP_AUTHORIZATION"] ?? "";
 if ($t !== "Bearer ' . $cracha . '") { http_response_code(403); exit("{}"); }
+if (is_file(__DIR__ . "/regras-antigas")) { http_response_code(403); exit("{}"); }
 file_put_contents(__DIR__ . "/gravados.txt", file_get_contents("php://input") . "\n", FILE_APPEND | LOCK_EX);
 echo "{}";');
 // o WordPress de mentira: só o filtro que o plugin usa
@@ -50,6 +51,11 @@ $ok($post('previas-api/medidas.php', $med)[0] === 503, 'sem o acesso do site: as
 file_put_contents("$d/previas-api/segredo.php", $segredo . "const Z7_SITE_ACESSO = 'chave-do-site';\n");
 
 $ok($post('wp.php', ['url' => $url, 'body' => $lead])[1] === 200, 'o contato do site é gravado com o acesso do site');
+if (!$emulador) {
+  touch("$d/regras-antigas");
+  $ok($post('wp.php', ['url' => $url, 'body' => $lead])[1] === 'passou', 'as regras de antes recusam o acesso do site: o contato segue como antes');
+  unlink("$d/regras-antigas");
+}
 $ok($post('wp.php', ['url' => 'https://outro.exemplo/x', 'body' => ''])[1] === 'passou', 'os outros envios do WordPress não são tocados');
 $GLOBALS['cab'] = '';
 $ok($post('previas-api/medidas.php', $med) === [200, ['ok' => true]] && strpos($GLOBALS['cab'], 'Access-Control-Allow-Origin: https://app.z7studio.com.br'), 'as medidas são gravadas, e a página do app pode chamar');
@@ -65,7 +71,7 @@ for ($i = 0; $i < 12; $i++) $u = $post('wp.php', ['url' => $url, 'body' => $lead
 $ok($u === 'z7_limite', 'contato: depois de 10 em 1 hora do mesmo aparelho, para');
 for ($i = 0; $i < 62; $i++) $u = $post('previas-api/medidas.php', $med)[0];
 $ok($u === 429, 'medidas: depois de 60 em 1 hora do mesmo aparelho, para');
-if (!$emulador) $ok(count($gravados()) === 70, 'o que passou do limite não chega ao banco');
+if (!$emulador) $ok(count($gravados()) === 69, 'o que passou do limite não chega ao banco');
 $ok(!str_contains(file_get_contents("$d/previas-api/.z7site/envios-lead.json"), '127.0.0.1'), 'o endereço da pessoa não fica guardado');
 
 proc_terminate($srv);
