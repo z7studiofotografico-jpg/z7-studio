@@ -6914,6 +6914,15 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await pg.evaluate(() => (window.__disse.length = 0));
   // o Lightroom fecha no meio da edição e no meio do salvamento: continua sozinho nas duas vezes
   await pg.evaluate(() => (window.__cair = "AJUSTAR"));
+  // e o Windows recusa uma leitura em cada dez, como no computador do estúdio em 28/12/2026
+  await pg.evaluate(() => {
+    const le = File.prototype.text;
+    let n = 0;
+    File.prototype.text = function () {
+      if (/registro|andamento|editadas/.test(this.name) && ++n % 10 === 0) return Promise.reject(new DOMException("The requested file could not be read", "NotReadableError"));
+      return le.call(this);
+    };
+  });
   await ed.getByRole("button", { name: "▶ Editar mais 18 fotos" }).click();
   const vistos = [];
   const olhar = setInterval(() => barra.first().getAttribute("aria-valuenow", { timeout: 500 }).then(v => v && vistos.push(Number(v)), () => {}), 150);

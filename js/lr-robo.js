@@ -39,22 +39,37 @@ export async function podeUsar(d, pedir) {
   return pedir ? (await d.requestPermission(o)) === "granted" : false;
 }
 
+// O Lightroom pode mexer no arquivo no instante em que o app o lê ou grava: o navegador recusa ("The requested file could
+// not be read…") e o trabalho parava do nada (28/12/2026). Tenta de novo por uns segundos; se não der, continua de onde parou.
+export async function insistir(faz, vezes = 20, ms = 250) {
+  for (let i = 1; ; i++) {
+    try {
+      return await faz();
+    } catch (e) {
+      if (["NotFoundError", "NotAllowedError", "AbortError"].includes(e.name)) throw e;
+      if (i >= vezes) throw caiu("O Windows não deixou abrir um arquivo do robô. Toque em “Continuar de onde parou”.");
+      await esperar(ms);
+    }
+  }
+}
 export async function ler(d, nome) {
   try {
-    return await (await (await d.getFileHandle(nome)).getFile()).text();
+    return await insistir(async () => (await (await d.getFileHandle(nome)).getFile()).text());
   } catch (e) {
     if (e.name === "NotFoundError") return null;
     throw e;
   }
 }
-export async function escrever(d, nome, texto) {
-  const w = await (await d.getFileHandle(nome, { create: true })).createWritable();
-  await w.write(texto);
-  await w.close();
-}
+export const escrever = (d, nome, texto) =>
+  insistir(async () => {
+    const w = await (await d.getFileHandle(nome, { create: true })).createWritable();
+    await w.write(texto);
+    await w.close();
+  });
 export async function lerJson(d, nome) {
+  const t = await ler(d, nome); // se não deu para ler, para aqui: dizer que está vazio faria editar tudo de novo
   try {
-    return JSON.parse((await ler(d, nome)) || "{}");
+    return JSON.parse(t || "{}");
   } catch (_) {
     return {};
   }
@@ -160,6 +175,7 @@ export async function ateOFim(d, f, mostrar, parado) {
       return await f(caiu);
     } catch (e) {
       if (!e.caiu) throw e;
+      if (parado()) throw new Error("Parado.");
       caiu = true;
       while (!(await vivo(d))) {
         if (parado()) throw new Error("Parado.");
@@ -189,7 +205,7 @@ export async function exportadas(d, sub) {
   for (const l of ((await ler(d, sub + ".tsv")) || "").split(/\r?\n/)) {
     const [uuid, ok, caminho] = l.split("\t");
     if (ok !== "ok") continue;
-    r.set(uuid, await (await p.getFileHandle(caminho.split(/[\\/]/).pop())).getFile());
+    r.set(uuid, await insistir(async () => (await p.getFileHandle(caminho.split(/[\\/]/).pop())).getFile()));
   }
   return r;
 }

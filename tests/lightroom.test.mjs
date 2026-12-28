@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { alturaDoCorte, oQueMudou, APRENDE_CORTE, ajusteCor, corte, soNivel, geometria, linhaPedido, aprender, SEM_CORTE } from "../js/lr-conta.js";
 import { tracos, lerParede } from "../js/lr-linhas.js";
-import { prontos, respostas, desdeAMarca, salvamentoCortado, tabela, olharPasta, pastaDasOriginais } from "../js/lr-robo.js";
+import { ler, insistir, ateOFim, prontos, respostas, desdeAMarca, salvamentoCortado, tabela, olharPasta, pastaDasOriginais } from "../js/lr-robo.js";
 import { numeroDigitado, quantasEntram, respostaImportar } from "../js/lr-quantas.js";
 import { comEsta } from "../js/lr-vistas.js";
 import { separarFotos, espalhadas, contaDaFoto, corteDeAntes, quantoFalta, comoEsta, corrigidaDepois, estaFora, semFlash } from "../js/lr-fotos.js";
@@ -217,4 +217,16 @@ test("fotos que voltam para a tela: guarda as últimas e nunca perde a que esper
   assert.equal(nomes(comEsta([f("a"), f("b"), f("c")], f("d"), () => false, 3)), "bcd");
   assert.equal(nomes(comEsta([f("a"), f("b"), f("c")], f("d"), x => x.uuid === "a", 3)), "acd");
   assert.equal(nomes(comEsta([f("a"), f("b")], f("a"), () => false, 3)), "ba");
+});
+
+test("arquivo mexido na hora da leitura: tenta de novo e, se insistir, o trabalho continua em vez de parar", async () => {
+  let n = 0;
+  const erro = nome => Object.assign(new Error(nome), { name: nome });
+  const d = { getFileHandle: async () => ({ getFile: async () => ({ text: async () => (n++ < 2 ? Promise.reject(erro("NotReadableError")) : "ok") }) }) };
+  assert.equal(await ler(d, "registro.txt"), "ok");
+  assert.equal(await ler({ getFileHandle: async () => Promise.reject(erro("NotFoundError")) }, "x"), null);
+  const e = await insistir(() => Promise.reject(erro("NotReadableError")), 2, 1).catch(x => x);
+  assert.equal(e.caiu, true);
+  assert.match(e.message, /Windows/);
+  await assert.rejects(() => ateOFim({}, () => Promise.reject(e), () => {}, () => true), /Parado/);
 });
