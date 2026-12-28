@@ -6796,15 +6796,16 @@ const roboFalso = async () => {
         if (p[0] === "TROCAR") for (const u of (await ler(p[1])).trim().split("\n")) window.__alta[u] = 0;
         if (p[0] === "AJUSTAR") window.__ajustou = await ler(p[1]);
         if (p[0] === "AJUSTES") {
-          const cs = { largura: 6000, altura: 4000, focal: 30, orientation: "AB", RostoLuz: 0.02, RostoTextura: 0, temRosto: 1, Exposure2012: 0.5, SaturationAdjustmentOrange: -5, IncrementalTemperature: -6, CropLeft: 0.1, CropTop: 0.1, CropRight: 0.9, CropBottom: 0.9, CropAngle: 0 };
+          const cs = { largura: 6000, altura: 4000, focal: 30, orientation: "AB", RostoLuz: 0.02, RostoTextura: 0, temRosto: 1, Exposure2012: 0.5, SaturationAdjustmentOrange: -5, IncrementalTemperature: -6, LuminanceSmoothing: 10, CropLeft: 0.1, CropTop: 0.1, CropRight: 0.9, CropBottom: 0.9, CropAngle: 0 };
           await por(d, p[2], ["uuid", ...Object.keys(cs)].join("\t") + "\n" + (await ler(p[1])).trim().split("\n").map(u => [u, ...Object.values(cs)].join("\t")).join("\n") + "\n");
         }
         if (p[0] === "MANCHAS") window.__tirou = await ler(p[1]);
         if (p[0] === "DESFAZER") window.__desfez = await ler(p[1]);
         if (p[0] === "EXPORTAR") {
+          if (p[2] === "app-ver") (window.__ver ||= []).push(p[3] + " " + (await ler(p[1])).trim());
           const us = (await ler(p[1])).trim().split("\n");
           const s = await d.getDirectoryHandle(p[2], { create: true });
-          for (const u of us) await por(s, u + ".jpg", window.__jpg || jpg);
+          for (const u of us) await por(s, u + ".jpg", (p[2] === "app-ver" && window.__grande) || window.__jpg || jpg);
           await por(d, p[2] + ".tsv", us.map(u => `${u}\tok\tC:\\x\\${u}.jpg`).join("\n") + "\n");
         }
         reg += `${h}INICIO ${l}\n${h}FIM ${p[0]}: ${fim}\n`;
@@ -6814,6 +6815,111 @@ const roboFalso = async () => {
   };
 };
 
+await cenario("Editar no Lightroom (28/12/2026): tocar na foto aproxima no tamanho real, para ver o granulado", async () => {
+  const { pg, erros } = await abrir(ADRIANO, migrar(base));
+  await pg.locator("#tileCadastrar").click();
+  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "📷 Do ensaio até a pasta do aluno" }).click();
+  const ca = pg.locator(".sheet").filter({ hasText: "Quatro passos, na ordem" }).last();
+  await olharFalso(pg);
+  await pg.evaluate(roboFalso);
+  await pg.evaluate(() => void window.__ligaRobo());
+  await pg.waitForFunction(() => window.__pedidos);
+  await pg.setViewportSize({ width: 1240, height: 950 });
+  const ed = pg.locator(".sheet:visible").filter({ hasText: "1️⃣ Editar no Lightroom" }).last();
+  const deArquivo = async (n, a) => pg.evaluate(async ([n, b]) => (window[n] = await (await fetch("data:image/jpeg;base64," + b)).blob()), [n, (await import("node:fs")).readFileSync(a).toString("base64")]);
+  await pg.evaluate(async () => {
+    const tela = (w, h) => new Promise(r => Object.assign(document.createElement("canvas"), { width: w, height: h }).toBlob(r, "image/jpeg"));
+    [window.__jpg, window.__grande] = [await tela(1400, 933), await tela(6000, 4000)];
+  });
+  if (process.env.PEQUENA) await deArquivo("__jpg", process.env.PEQUENA);
+  if (process.env.GRANDE) await deArquivo("__grande", process.env.GRANDE);
+  await pg.evaluate(async () => {
+    const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo");
+    const por = async (p, n, t) => {
+      const w = await (await p.getFileHandle(n, { create: true })).createWritable();
+      await w.write(t);
+      await w.close();
+    };
+    const v = await d.getDirectoryHandle("app-vistas", { create: true });
+    for (const n of [0, 1]) await por(v, `u0.${n}.jpg`, window.__jpg);
+    for (const [n, x] of [
+      ["editadas.json", Object.fromEntries(Array.from({ length: 30 }, (_, i) => ["u" + i, { dia: "2026-12-28", feito: {}, salva: true, olhada: true }]))],
+      ["trabalho.json", { etapa: "pasta", pasta: "E:\\F" }],
+      ["vistas.json", { pasta: "E:\\F", lista: [{ uuid: "u0", arquivo: "E:\\F\\u0.JPG", imagens: 2, como: null }] }]
+    ])
+      await por(d, n, JSON.stringify(x));
+    for (let i = 0; i < 30; i++) window.__alta["u" + i] = 1;
+    Object.assign(window, { __cat: 30, __claras: 0, __passo: 300 });
+  });
+  await ca.getByRole("button", { name: "Editar no Lightroom" }).click();
+  await ed.getByRole("button", { name: "Ligar ao Lightroom" }).click();
+  const c = ed.locator('.lr-par[data-uuid="u0"]');
+  await c.locator("img").nth(1).waitFor({ timeout: 30000 });
+  await pg.waitForFunction(() => !document.querySelector(".lr-pares.ocupado"), null, { timeout: 30000 });
+  if (process.env.FOTOS) await ed.locator(".panel").screenshot({ path: process.env.FOTOS + "/lightroom-30-cartao.png" });
+  // tocar no cartão: abre já perto, com a barra, e troca pela foto no tamanho real
+  await c.locator("img").nth(1).click({ position: { x: 128, y: 33 } });
+  const lu = pg.locator(".sheet:visible").filter({ has: pg.locator(".lr-lupa") }).last();
+  await lu.getByText("Buscando a foto no tamanho real…").waitFor();
+  if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/lightroom-31-buscando.png" });
+  await lu.getByText("Foto no tamanho real.").waitFor({ timeout: 30000 });
+  ok((await pg.evaluate(() => window.__ver.join())) === "0 u0", "pede a foto sem reduzir");
+  const medida = () => lu.locator("img").evaluate(i => ({ w: Math.round(i.getBoundingClientRect().width * devicePixelRatio), n: i.naturalWidth, x: i.getBoundingClientRect().left, y: i.getBoundingClientRect().top }));
+  const m = await medida();
+  ok(m.w === m.n && m.n > 3000, "um ponto da foto em cada ponto do monitor: " + JSON.stringify(m));
+  if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/lightroom-32-real.png" });
+  const p = await lu.locator(".lr-lupa-palco").boundingBox();
+  const meio = [p.x + p.width / 2, p.y + p.height / 2];
+  await pg.mouse.move(...meio);
+  await pg.mouse.down();
+  await pg.mouse.move(meio[0] - 150, meio[1] - 90, { steps: 4 });
+  await pg.mouse.up();
+  const a = await medida();
+  ok(Math.abs(m.x - a.x - 150) < 2 && Math.abs(m.y - a.y - 90) < 2 && a.w === m.w, "arrastar anda na foto, sem afastar");
+  await pg.mouse.click(...meio);
+  ok((await lu.getByRole("button", { name: "Foto inteira" }).getAttribute("aria-pressed")) === "true" && (await medida()).w / (await pg.evaluate(() => devicePixelRatio)) <= p.width + 1, "tocar de novo: a foto inteira");
+  await lu.getByRole("button", { name: "Bem de perto" }).click();
+  ok((await medida()).w === 2 * m.n, "bem de perto: o dobro");
+  await pg.keyboard.press("Escape");
+  await lu.waitFor({ state: "hidden" });
+  // na janela de consertar: arrastar compara, tocar aproxima, e o granulado sai dali mesmo
+  await c.getByRole("button", { name: "🔧 Consertar" }).click();
+  const co = pg.locator(".sheet:visible").filter({ hasText: "🔧 Consertar a foto" }).last();
+  await pg.waitForFunction(() => document.querySelector(".lr-cons-boa") && !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 30000 });
+  if (process.env.FOTOS) await co.locator(".panel").screenshot({ path: process.env.FOTOS + "/lightroom-33-consertar.png" });
+  const q = await co.locator(".lr-cmp").boundingBox();
+  await pg.mouse.move(q.x + q.width / 2, q.y + 90);
+  await pg.mouse.down();
+  await pg.mouse.move(q.x + q.width / 4, q.y + 90, { steps: 4 });
+  await pg.mouse.up();
+  const risca = () => co.getByLabel("Comparar antes e depois").inputValue();
+  const r = await risca();
+  ok(Number(r) < 40 && !(await lu.count()), "arrastar só compara: " + r);
+  await pg.mouse.click(q.x + q.width * 0.7, q.y + 90);
+  await lu.getByText("Foto no tamanho real.").waitFor({ timeout: 30000 });
+  ok((await risca()) === r, "tocar aproxima e a risca não sai do lugar");
+  await lu.getByRole("button", { name: "Tirar o granulado" }).click();
+  await pg.waitForFunction(() => /LuminanceSmoothing=\d/.test(window.__ajustou || "") && !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 30000 });
+  ok(!(await lu.count()), "Tirar o granulado: fecha e conserta no Lightroom");
+  await co.getByRole("button", { name: "🔍 Ver de perto" }).click();
+  await lu.getByText("Foto no tamanho real.").waitFor({ timeout: 30000 });
+  ok((await pg.evaluate(() => window.__ver.length)) === 3, "depois do conserto, busca a foto nova");
+  await lu.getByRole("button", { name: "Fechar" }).click();
+  // Lightroom fechado: diz o que fazer
+  await pg.evaluate(async () => {
+    const f = FileSystemFileHandle.prototype.getFile;
+    FileSystemFileHandle.prototype.getFile = async function () {
+      const x = await f.call(this);
+      return this.name === "vivo.txt" ? new File([x], x.name, { lastModified: 1 }) : x;
+    };
+  });
+  await co.getByRole("button", { name: "✓ Ficou boa" }).click();
+  await co.waitFor({ state: "hidden" });
+  await c.getByRole("button", { name: "🔍 Ver de perto" }).click();
+  await lu.getByText(/abra o Lightroom e clique em Biblioteca/).waitFor({ timeout: 30000 });
+  ok(true, "Lightroom fechado: diz o que fazer");
+  ok(!erros.length, "sem erros no console: " + erros.join(" | "));
+});
 await cenario("Editar no Lightroom (28/12/2026): o erro embaixo da foto e a janela de consertar", async () => {
   const { pg, erros } = await abrir(ADRIANO, migrar(base));
   await pg.locator("#tileCadastrar").click();

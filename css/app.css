@@ -4981,7 +4981,7 @@ button.cad-op {
   gap: 8px;
 }
 .lr-par .btn {
-  flex: 1 1 180px;
+  flex: 1 1 130px;
 }
 .lr-par .lr-desfaz {
   flex-basis: 100%;
@@ -5100,6 +5100,7 @@ button.cad-op {
 }
 .lr-cons-foto {
   display: grid;
+  place-content: center;
   place-items: center;
   min-height: 300px;
   border-radius: 10px;
@@ -5199,6 +5200,71 @@ button.cad-op {
   border: 3px solid #fff;
   border-radius: 50%;
   box-shadow: 0 0 0 2px #c8101e;
+}
+/* ver de perto: a foto no tamanho real */
+.lr-fs img {
+  cursor: zoom-in;
+}
+.lr-perto {
+  margin: 10px;
+}
+.panel.wide:has(> .lr-lupa) {
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  width: 96vw;
+  height: 94vh;
+  max-height: none;
+}
+.lr-lupa {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+.lr-lupa-cab,
+.lr-lupa-niveis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.lr-lupa-cab {
+  justify-content: space-between;
+}
+.lr-lupa-niveis [aria-pressed="true"] {
+  border: 2px solid var(--accent);
+  color: var(--accent);
+}
+.lr-lupa-palco {
+  position: relative;
+  flex: 1;
+  min-height: 200px;
+  border-radius: 10px;
+  background: var(--lr-palco, #e3e3e5);
+  overflow: hidden;
+  cursor: zoom-in;
+  touch-action: none;
+}
+.lr-lupa-palco.perto {
+  cursor: grab;
+}
+.lr-lupa-palco.perto:active {
+  cursor: grabbing;
+}
+.lr-lupa-palco:focus-visible {
+  outline: 3px solid var(--accent);
+}
+.lr-lupa-palco > img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  user-select: none;
+}
+.lr-lupa-nota {
+  margin: 0;
 }
 /* cortar em pé ou deitada: a foto inteira, escura fora da moldura */
 .lr-mold {

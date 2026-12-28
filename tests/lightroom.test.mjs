@@ -622,3 +622,9 @@ test("aprende a fechar o corte: 3 fotos fechadas ensinam, e ninguém fica de for
   const cheia = { ...v, rostos: [100, 600, 1100].map(cx => rosto({ h: 90, cx, cy: 300 })) };
   assert.ok(corte(cheia, 0, 1, 6, 0.12).corta <= corte(cheia).corta + 0.001);
 });
+test("ver de perto: o ponto tocado fica no meio e não sobra vazio na beirada", async () => {
+  const { lugarDaFoto } = await import("../js/lr-lupa.js");
+  assert.deepEqual(lugarDaFoto([1000, 600], [6000, 4000], [0.5, 0.5]), [-2500, -1700]);
+  assert.deepEqual(lugarDaFoto([1000, 600], [6000, 4000], [0, 1]), [0, -3400]);
+  assert.deepEqual(lugarDaFoto([1000, 600], [900, 600], [0.1, 0.9]), [50, 0], "menor que a tela: no meio");
+});

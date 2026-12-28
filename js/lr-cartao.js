@@ -8,8 +8,14 @@ import { ERROS } from "./lr-erros.js";
 export const naMemoria = imagens => Promise.all(imagens.map(async x => new Blob([await x.arrayBuffer()], { type: "image/jpeg" })));
 export const oErro = e => ((e && e.erros) || []).map(k => ERROS[k].texto).join(" · ");
 
+// onde a pessoa tocou nesta imagem, de 0 a 1
+export function ondeTocou(ev, no) {
+  const r = no.getBoundingClientRect();
+  return [(ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height];
+}
+
 // o cartão de uma foto: antes e depois (ou só como saiu, quando o flash não bateu) e o que dá para fazer com ela.
-// com: { separadas, editada(f), url(blob), ficar(f, ficou), corrigir(f), consertar(f), desfazer(f), faltaSalvar(f), erro(e) }
+// com: { separadas, editada(f), url(blob), ficar(f, ficou), corrigir(f), consertar(f), ver(f, imagem, ponto, acao), desfazer(f), faltaSalvar(f), erro(e) }
 export function cartao(f, blobs, com) {
   const c = el("div", "lr-par");
   const uma = blobs.length === 1;
@@ -20,9 +26,14 @@ export function cartao(f, blobs, com) {
       const img = el("img");
       img.alt = uma ? nome : `${nome} ${i ? "depois" : "antes"}`;
       img.src = com.url(b);
+      img.title = "Toque para ver de perto";
+      img.onclick = ev => perto(ondeTocou(ev, img));
       return img;
     })
   );
+  // de perto é sempre a foto como está agora no Lightroom, no lugar em que a pessoa tocou
+  const perto = ponto =>
+    com.ver(f, blobs.at(-1), ponto, com.editada(f) ? { texto: "🔧 Consertar", faz: () => com.consertar(f) } : undefined);
   const nota = el("p", "lr-nota");
   const bs = el("div", "lr-par-bts");
   const bt = (t, k, faz) => U.mkBtn(t, "btn-sm" + k, faz);
@@ -66,6 +77,7 @@ export function cartao(f, blobs, com) {
           : semLuz
             ? []
             : [
+                bt("🔍 Ver de perto", "", () => perto()),
                 bt("🔧 Consertar", "", () => void com.consertar(f)),
                 bt("✏️ Corrigir no Lightroom", "", () => void com.corrigir(f).catch(com.erro)),
                 bt("✕ Separar esta", "", () => ficar("fora")),

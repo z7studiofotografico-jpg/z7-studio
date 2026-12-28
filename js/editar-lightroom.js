@@ -10,6 +10,7 @@ import { ligarLightroom } from "./lr-ligar.js";
 import { escolhaDe, opcoesDe, respostaImportar, qualParte } from "./lr-quantas.js";
 import { aprenderEGuardar, caixaDeEnsinar } from "./lr-ensinar.js";
 import { telaEmDia, arrumar, comoFicou, semAnotacao } from "./lr-atual.js";
+import { abrirLupa } from "./lr-lupa.js";
 import { guardarVista, vistasDe, porNaTela, primeira } from "./lr-vistas.js";
 import { cartao, naMemoria, quadroVazio } from "./lr-cartao.js";
 import { errosDe, temErro, consertando } from "./lr-pendentes.js";
@@ -544,8 +545,7 @@ export function abrirEditarLightroom(separarAlunos) {
           parou: () => parar,
           erro
         });
-        dir.insertBefore(erros.no, pares);
-        dir.insertBefore(bVer, pares);
+        pares.before(erros.no, bVer);
         const procurarErros = async () => {
           parar = false;
           procurando = true;
@@ -555,7 +555,7 @@ export function abrirEditarLightroom(separarAlunos) {
         // como: a foto quando a imagem foi feita; guardar: falso para as que já estavam guardadas
         async function par(f, imagens, como = comoFicou(editadas[f.uuid]), guardar = true) {
           const l = await naMemoria(imagens);
-          const com = {
+          const c = cartao(f, l, {
             url,
             erro,
             corrigir,
@@ -564,9 +564,9 @@ export function abrirEditarLightroom(separarAlunos) {
             editada: f => editadas[f.uuid],
             ficar: (f, ficou) => separar([f], ficou),
             consertar: f => erros.abrir([f]),
+            ver: (f, reduzida, ponto, acao) => abrirLupa({ d, f, reduzida, ponto, acao }),
             faltaSalvar: f => corrigidas.some(x => x.uuid === f.uuid) || !!editadas[f.uuid].trocar
-          };
-          const c = cartao(f, l, com);
+          });
           c.vista = { imagens: l, como };
           porNaTela(pares, c);
           if (guardar) await guardarVista(d, pasta, f, l, esperaPessoa, como);

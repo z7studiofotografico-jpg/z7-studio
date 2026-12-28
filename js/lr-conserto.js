@@ -6,7 +6,7 @@ import * as R from "./lr-robo.js";
 import { barraDe } from "./lr-barra.js";
 import { linhaPedido, SEM_CORTE, CAMPOS_CORTE } from "./lr-conta.js";
 import { nomeFoto, num } from "./lr-fotos.js";
-import { naMemoria, oErro } from "./lr-cartao.js";
+import { naMemoria, oErro, ondeTocou } from "./lr-cartao.js";
 import { ERROS, diferenca } from "./lr-erros.js";
 import {
   ABAS,
@@ -26,6 +26,7 @@ import {
   PASSO_CORTE
 } from "./lr-ajustes.js";
 import { criarMoldura } from "./lr-moldura.js";
+import { abrirLupa } from "./lr-lupa.js";
 
 const ESPERA = 600; // junta os toques seguidos num pedido só
 const LADO = 1400;
@@ -74,6 +75,17 @@ export function abrirConserto(com) {
     Object.assign(tela.puxa, { type: "range", min: 0, max: 100, value: 50 });
     tela.puxa.setAttribute("aria-label", "Comparar antes e depois");
     tela.puxa.oninput = () => tela.cmp.style.setProperty("--x", tela.puxa.value + "%");
+    // tocar sem arrastar aproxima; a risca volta para onde estava
+    tela.puxa.onpointerdown = ev => {
+      const [x, y, era] = [ev.clientX, ev.clientY, tela.puxa.value];
+      tela.puxa.onclick = q => {
+        tela.puxa.onclick = null;
+        if (Math.hypot(q.clientX - x, q.clientY - y) > 5) return;
+        tela.puxa.value = era;
+        tela.puxa.oninput();
+        verDePerto(ondeTocou(q, tela.cmp));
+      };
+    };
     tela.pontos = el("div", "lr-pontos");
     tela.pontos.onclick = marcarPonto;
     tela.cmp.append(
@@ -87,7 +99,8 @@ export function abrirConserto(com) {
     );
     const palco = el("div", "lr-cons-foto");
     tela.moldura = criarMoldura({ aoCortar: cortar, aoVoltar: () => modoMoldura(false) });
-    palco.append(tela.cmp, tela.moldura.camada);
+    tela.perto = U.mkBtn("🔍 Ver de perto", "btn-sm lr-perto", () => verDePerto());
+    palco.append(tela.cmp, tela.moldura.camada, tela.perto);
     tela.lado = el("div", "lr-cons-lado");
     grade.append(palco, tela.lado);
     corpo.append(tela.conta, grade);
@@ -207,6 +220,15 @@ export function abrirConserto(com) {
       tela.antes.src = com.url(l[0]);
       mostrarFoto(l.at(-1));
     });
+  }
+  // no tamanho real, para ver o granulado; se tiver, tira ali mesmo
+  function verDePerto(ponto) {
+    if (!foto || indo || sujo) return U.toast("Espere a barra terminar.");
+    const tirar = () => {
+      aba = "Detalhe";
+      tocar("granulado", -1);
+    };
+    abrirLupa({ d, f, reduzida: foto, ponto, acao: { texto: "Tirar o granulado", faz: tirar } });
   }
   function mostrarFoto(b) {
     foto = b;
@@ -341,7 +363,7 @@ export function abrirConserto(com) {
     mexeu();
   }
   function modoMoldura(liga) {
-    tela.normal.hidden = tela.fiz.hidden = tela.cmp.hidden = liga;
+    tela.normal.hidden = tela.fiz.hidden = tela.cmp.hidden = tela.perto.hidden = liga;
     tela.moldura.camada.hidden = tela.moldura.painel.hidden = !liga;
     tela.erro.hidden = liga || !tela.erro.textContent;
   }
@@ -501,7 +523,7 @@ export function abrirConserto(com) {
     if (!liga) manchas = [];
     tela.normal.hidden = liga;
     tela.espinha.hidden = !liga;
-    tela.fiz.hidden = liga;
+    tela.fiz.hidden = tela.perto.hidden = liga;
     tela.cmp.classList.toggle("marcando", liga);
     pintarPontos();
   }
