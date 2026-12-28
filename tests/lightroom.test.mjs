@@ -44,7 +44,7 @@ import {
 } from "../js/lr-ajustes.js";
 import { comecar } from "../js/lr-moldura.js";
 import { comEsta } from "../js/lr-vistas.js";
-import { comoFicou, ficouVelha } from "../js/lr-atual.js";
+import { comoFicou, emOrdem, ficouVelha } from "../js/lr-atual.js";
 import {
   separarFotos,
   espalhadas,
@@ -395,6 +395,13 @@ test("a imagem do cartão fica velha quando a foto muda no Lightroom", () => {
   assert.ok(ficouVelha({ como: null, imagens: [1] }, f, { olhada: true }), "consertada antes desta novidade");
   assert.ok(!ficouVelha({ como: null, imagens: [1] }, f, {}));
   assert.ok(!ficouVelha({ como: null, imagens: [1, 2] }, f, { olhada: true }));
+});
+
+test("ordem na tela: as que faltam olhar em cima, na ordem em que chegaram; as consertadas embaixo, a última em cima", () => {
+  const c = u => ({ dataset: { uuid: u }, nome: "_MG_" + u });
+  const editadas = { 4565: { mexida: true }, 4553: { mexida: true }, 4538: {}, 4525: {}, 4203: { mexida: 200 }, 4216: { mexida: 300 } };
+  const nomes = emOrdem(["4553", "4538", "4216", "4565", "4525", "4203", "novo"].map(c), editadas).map(x => x.dataset.uuid);
+  assert.deepEqual(nomes, ["4538", "4525", "novo", "4216", "4203", "4565", "4553"]);
 });
 
 test("escrever o que quer: entende o pedido do Adriano, a queixa e o que não conhece", () => {

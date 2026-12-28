@@ -77,13 +77,19 @@ export function cartao(f, blobs, com) {
   c.append(nota, fs, el("small", "", nome), bs);
   c.dataset.uuid = f.uuid;
   c.pintarNota = pintarNota;
+  c.nome = nome;
   return c;
 }
 
 // põe os cartões novos sem trocar os que já estavam: a página não pula enquanto a pessoa olha uma foto
 export function trocarCartoes(no, novos) {
   const antes = new Map([...no.children].map(c => [c.dataset.igual, c]));
-  const ficam = novos.map(c => antes.get(c.dataset.igual) || c);
+  porOrdem(
+    no,
+    novos.map(c => antes.get(c.dataset.igual) || c)
+  );
+}
+export function porOrdem(no, ficam) {
   const quais = new Set(ficam);
   [...no.children].forEach(c => quais.has(c) || c.remove());
   ficam.forEach((c, i) => no.children[i] !== c && no.insertBefore(c, no.children[i] || null));

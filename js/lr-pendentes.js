@@ -237,7 +237,7 @@ export function errosDe(com) {
     e.feito = { ...e.feito, ...r.novos };
     if (mexeu && foiSalva(e)) e.trocar = true;
     if (r.nao) delete e.mexida;
-    else if (mexeu) e.mexida = true;
+    else if (mexeu) e.mexida = Date.now();
     resolvida(f);
     if (e.trocar) com.mudou(f);
     await gravar();

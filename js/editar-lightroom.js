@@ -9,7 +9,7 @@ import { barraDe } from "./lr-barra.js";
 import { ligarLightroom } from "./lr-ligar.js";
 import { escolhaDe, opcoesDe, respostaImportar, qualParte } from "./lr-quantas.js";
 import { aprenderEGuardar, caixaDeEnsinar } from "./lr-ensinar.js";
-import { atualizarTela, comoFicou } from "./lr-atual.js";
+import { telaEmDia, arrumar, comoFicou, semAnotacao } from "./lr-atual.js";
 import { guardarVista, vistasDe, porNaTela, primeira } from "./lr-vistas.js";
 import { cartao, naMemoria, quadroVazio } from "./lr-cartao.js";
 import { errosDe, temErro, consertando } from "./lr-pendentes.js";
@@ -204,7 +204,7 @@ export function abrirEditarLightroom(separarAlunos) {
               null
             ];
           if (!pasta) return [1, "Escolha a pasta", "Toque no botão e escolha a pasta do colégio.", bPasta];
-          const alta = caixas.alta.checked && !salvo && fotos.prontas.some(f => !editadas[f.uuid].salva && !editadas[f.uuid].alta);
+          const alta = caixas.alta.checked && !salvo && semAnotacao(fotos.prontas, editadas).length > 0;
           if (trab.parado) return [3, "Parado", "Continue de onde parou ou escolha outra quantidade.", bTudo];
           if (resta())
             return fotos.prontas.length
@@ -371,8 +371,8 @@ export function abrirEditarLightroom(separarAlunos) {
           if (!pares.childElementCount) [tit, quantas, barra.no, aviso].forEach(x => (x.hidden = true));
           if (!pares.childElementCount) await mostrarVistas();
           if (trab.etapa !== "editar" || trab.parado)
-            await atualizarTela({ d, pares, prontas: fotos.prontas, editadas, mostrar: andar, temErro, par });
-          [...pares.children].forEach(c => c.pintarNota());
+            await telaEmDia({ d, pasta, pares, prontas: fotos.prontas, editadas, mostrar: andar, temErro, par });
+          arrumar(pares, editadas);
           erros.pintar();
         }
         // a janela do Windows escolhe a pasta; o robô acha onde ela fica e coloca no Lightroom as fotos que faltam
@@ -538,7 +538,7 @@ export function abrirEditarLightroom(separarAlunos) {
           espera: x => esperaPessoa(x),
           mudou: f => corrigidas.some(x => x.uuid === f.uuid) || corrigidas.push(f),
           // consertou: a foto do cartão troca na hora
-          nova: (f, [antes, depois]) => par(f, [antes || primeira(pares, f), depois].filter(Boolean)),
+          nova: (f, [antes, depois]) => par(f, [antes || primeira(pares, f), depois].filter(Boolean)).then(() => arrumar(pares, editadas)),
           fim: () => botoes(),
           mostrar: (...x) => agora.mostrar(...x),
           parou: () => parar,
@@ -746,6 +746,7 @@ export function abrirEditarLightroom(separarAlunos) {
           const semArquivo = ((await R.ler(d, "app-faltam.txt")) || "").split(/\r?\n/).filter(Boolean);
           const faltam = [...new Set([...semArquivo, ...trocar])];
           ids.filter(u => !faltam.includes(u)).forEach(u => (editadas[u].salva = true)); // o arquivo está lá
+          await R.escrever(d, "editadas.json", JSON.stringify(editadas));
           const agoraEsta = new Map(fotos.prontas.map(f => [f.uuid, f]));
           const ja = ids.length - faltam.length;
           partida(PODE_USAR, ja);
