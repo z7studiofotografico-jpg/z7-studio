@@ -36,6 +36,7 @@ if (process.env.FIREBASE_SERVICE_ACCOUNT) {
   const j = await r.json().catch(() => ({}));
   acessoDoSite = String(j.refreshToken || "");
   if (!/^[\w.~+/=-]{50,}$/.test(acessoDoSite)) throw new Error("O Firebase não criou o acesso do site (HTTP " + r.status + ").");
+  console.log(`::add-mask::${acessoDoSite}`);
 }
 const ftp = new Client(60000);
 // (23/12/2026) com criptografia (FTPS): a senha e as chaves não passam abertas. Se o certificado do servidor não conferir,
