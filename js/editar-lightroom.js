@@ -140,10 +140,10 @@ export function abrirEditarLightroom(separarAlunos) {
           if (abrindo) return void R.escrever(d, "parar.txt", "parar").catch(erro);
           aviso.textContent = "Parando depois deste grupo de fotos…";
         });
-        const pares = el("div", "lr-pares");
-        const { no: ens, resp, botao: bEns } = caixaDeEnsinar(() => void ensinar(resp).catch(erro));
+        const [pares, vazio] = [el("div", "lr-pares"), quadroVazio()];
+        const paraConsertar = () => [erros, fotos.prontas, lista];
+        const { no: ens, resp, botao: bEns } = caixaDeEnsinar(() => void ensinar(resp).catch(erro), paraConsertar);
         // antes de começar, o lado direito diz o que vai aparecer ali
-        const vazio = quadroVazio();
         [tit, quantas, aviso, ens].forEach(x => (x.hidden = true));
         dir.append(tit, quantas, barra.no, aviso, bParar, vazio, pares);
         mais.append(el("summary", "", "Mais opções"), ens, ops, bJuntar);

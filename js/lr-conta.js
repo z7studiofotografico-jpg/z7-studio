@@ -253,6 +253,28 @@ export function corte({ W, H, rostos, corpos = [], parede, fundo }, desce = 0, p
         lado(x - 0.5 * hm, x + 0.5 * hm);
       }
     }
+  // agachado ou de lado: os ombros quase se juntam e o rosto de perfil nem sempre é achado, mas a pessoa é grande na foto
+  if (W > H)
+    for (const b of C) {
+      if (Math.min(b[11].v, b[12].v, b[23].v, b[24].v) <= 0.5) continue;
+      const tronco = Math.hypot((b[11].x + b[12].x - b[23].x - b[24].x) / 2, (b[11].y + b[12].y - b[23].y - b[24].y) / 2);
+      if (Math.hypot(b[11].x - b[12].x, b[11].y - b[12].y) > 0.8 * hm || tronco < 1.6 * hm) continue;
+      const folga = 0.35 * tronco; // as costas passam do osso
+      for (const k of [0, 11, 12, 13, 14, 23, 24, 25, 26]) {
+        if (b[k].v <= 0.6) continue;
+        const [x] = m.rot(b[k].x, b[k].y);
+        lado(x - folga, x + folga);
+      }
+      for (const k of [27, 28, 29, 30, 31, 32]) {
+        if (b[k].v <= 0.6 || b[k].y >= H * 0.985) continue;
+        const [x, y] = m.rot(b[k].x, b[k].y);
+        lado(x - 0.3 * hm, x + 0.3 * hm);
+        pe = Math.max(pe, y + 0.5 * hm);
+      }
+      const [x, y] = m.rot(b[0].x, b[0].y);
+      y0 = Math.min(y0, y - 1.5 * hm);
+      if (!xs.some(q => Math.abs(q - x) < hm)) xs.push(x);
+    }
   const alvo = (Math.min(...xs) + Math.max(...xs)) / 2;
   x0 = Math.max(0, x0);
   x1 = Math.min(W, x1);

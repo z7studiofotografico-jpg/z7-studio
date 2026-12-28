@@ -7049,6 +7049,30 @@ await cenario("Editar no Lightroom (28/12/2026): consertou, a foto da tela troca
   await c("u1").waitFor({ timeout: 30000 });
   await pg.waitForFunction(() => document.querySelectorAll(".lr-par.boa").length === 2 && !document.querySelector(".lr-pares.ocupado"));
   ok((await ordem()) === "u0,u1", "abriu de novo: a mesma ordem");
+  // revisou na pasta e achou fotos ruins que o robô não apontou: abre pelo número, uma por uma
+  const num = ed.getByLabel("Número da foto");
+  await num.fill("99");
+  await ed.getByRole("button", { name: "Abrir", exact: true }).click();
+  await ed.getByText("Não achei nesta pasta: 99.").waitFor();
+  if (process.env.FOTOS) {
+    await num.fill("4230, 4231, 4300");
+    await pg.setViewportSize({ width: 1240, height: 1750 });
+    await ed.locator(".panel").screenshot({ path: process.env.FOTOS + "/lightroom-24-numero.png" });
+    await pg.setViewportSize({ width: 1240, height: 950 });
+  }
+  await num.fill("7, u12.jpg, 99");
+  await num.press("Enter");
+  await co.getByText("Foto 1 de 2 · u7").waitFor();
+  await pg.waitForFunction(() => !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 30000 });
+  if (process.env.FOTOS) await co.locator(".panel").screenshot({ path: process.env.FOTOS + "/lightroom-25-numero-aberta.png" });
+  await co.getByRole("button", { name: "Foto: Clarear" }).click();
+  await pg.waitForFunction(() => /^u7\t/m.test(window.__ajustou || "") && !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 30000 });
+  await co.getByRole("button", { name: "✓ Ficou boa, próxima" }).click();
+  await co.getByText("Foto 2 de 2 · u12").waitFor({ timeout: 30000 });
+  await pg.waitForFunction(() => !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 30000 });
+  await co.getByRole("button", { name: "Fechar" }).click();
+  await c("u7").getByText("✓ Consertada. Falta salvar na pasta EDITADA.").waitFor({ timeout: 30000 });
+  ok((await num.inputValue()) === "99", "abriu as duas; o número que não existe fica no campo");
   ok(await pg.evaluate(() => window.__alta.u0 === 1 && window.__alta.u1 === 1), "salvou: a marca diz que as duas já estão na EDITADA");
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });

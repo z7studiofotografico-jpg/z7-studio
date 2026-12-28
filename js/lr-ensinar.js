@@ -6,6 +6,7 @@ import * as R from "./lr-robo.js";
 import { jeitoNovo, semRepetir } from "./lr-erros.js";
 import { alturaDoCorte, aprender, oQueMudou, APRENDE, APRENDE_CORTE, CAMPOS_CORTE } from "./lr-conta.js";
 import { comoEsta, num, plural } from "./lr-fotos.js";
+import { caixaPorNumero } from "./lr-numero.js";
 
 const DIZER = {
   Exposure2012: ["mais escuro", "mais claro"],
@@ -112,17 +113,19 @@ export async function aprenderEGuardar(d, prontas, editadas) {
   return { texto: [daJanela, (r.achou || !daJanela) && r.texto].filter(Boolean).join(" "), aprendeu: !!(janela || r.novo) };
 }
 
-// o quadro "Ensinar o robô" da tela
-export function caixaDeEnsinar(ensinar) {
-  const no = el("div", "lr-ensinar");
+// os quadros "Ensinar o robô" e, embaixo dele, "Consertar pelo número" (com: ver lr-numero.js)
+export function caixaDeEnsinar(ensinar, com) {
+  const no = el("div");
+  const quadro = el("div", "lr-ensinar");
   const resp = el("p");
   resp.setAttribute("role", "status");
   const botao = U.mkBtn("Aprender com as minhas correções", "", ensinar);
-  no.append(
+  quadro.append(
     el("b", "", "🎓 Ensinar o robô"),
     el("p", "", "Ele aprende sozinho com as fotos que você conserta. Toque aqui para ele olhar agora o que você corrigiu no Lightroom."),
     botao,
     resp
   );
+  no.append(quadro, caixaPorNumero(com));
   return { no, resp, botao };
 }

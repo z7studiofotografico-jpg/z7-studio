@@ -552,3 +552,35 @@ test("o ano e o colégio vêm do endereço da pasta", async () => {
   assert.equal(colegioDaPasta(l, "E:\\X\\2026-12-19 - Escola Exemplo Novo").id, "b");
   assert.equal(colegioDaPasta(l, "E:\\X\\FORMATURA"), null);
 });
+test("consertar pelo número: aceita o número ou o nome, com vírgula ou espaço, e diz o que não achou", async () => {
+  const { acharPorNumero } = await import("../js/lr-numero.js");
+  const l = ["_MG_4230.JPG", "_MG_4231.JPG", "_MG_14230.JPG", "SALA 2\\_MG_4300.JPG", "ANA 01.jpg"].map(n => ({ arquivo: "E:\\F\\" + n }));
+  const ver = t => {
+    const r = acharPorNumero(t, l);
+    return [r.achadas.map(f => l.indexOf(f)), r.faltam];
+  };
+  assert.deepEqual(ver("4230"), [[0], []]);
+  assert.deepEqual(ver("4300, _mg_4230.jpg 4231"), [[3, 0, 1], []]);
+  assert.deepEqual(ver("4230,4230, 9999"), [[0], ["9999"]]);
+  assert.deepEqual(ver("ana 01"), [[4], []]);
+  assert.deepEqual(ver("423, MG"), [[], ["423", "MG"]]);
+});
+test("corte: pessoa agachada de lado, sem o rosto achado, não perde as costas nem o pé (_MG_4230)", () => {
+  const b = Array.from({ length: 33 }, () => ({ x: 0, y: 0, v: 0 }));
+  const p = {
+    0: [573, 244],
+    11: [441, 321],
+    12: [403, 361],
+    13: [470, 480],
+    23: [283, 587],
+    24: [232, 620],
+    26: [509, 669],
+    28: [267, 739]
+  };
+  for (const [k, [x, y]] of Object.entries(p)) b[k] = { x, y, v: 0.9 };
+  const d = corte({ W: 1200, H: 800, rostos: [rosto({ h: 103, cx: 743, cy: 310 })], corpos: [b], parede: null, fundo: null });
+  const xs = d.cantos.map(c => c[0] * 1200);
+  const ys = d.cantos.map(c => c[1] * 800);
+  assert.ok(Math.min(...xs) < 140, "costas: " + Math.min(...xs));
+  assert.ok(Math.max(...ys) > 770, "pé: " + Math.max(...ys));
+});
