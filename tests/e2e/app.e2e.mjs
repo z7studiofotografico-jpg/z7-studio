@@ -6931,7 +6931,11 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await pg.waitForFunction(() => window.__desfez, null, { timeout: 60000 });
   ok((await pg.evaluate(() => window.__desfez.trim().split("\n").length)) === 18, "queda na edição: o grupo do meio volta ao começo antes de refazer");
   await pg.evaluate(() => (window.__cair = "EDITADA"));
-  for (const t of ["Olhando o rosto", "Gravando a cor e o corte", "Salvando em alta na pasta EDITADA"]) await diz(t);
+  await diz("Olhando o rosto");
+  await ed.locator(".lr-quantas", { hasText: / · u\d+/ }).waitFor();
+  for (const t of ["Gravando a cor e o corte", "Salvando em alta na pasta EDITADA"]) await diz(t);
+  await ed.locator(".lr-quantas", { hasText: / · u\d+/ }).waitFor();
+  ok(true, "em cima da barra, o nome da foto que está sendo editada ou salva");
   await ed.getByText("Pronto. As fotos em alta estão na pasta EDITADA").waitFor({ timeout: 60000 });
   clearInterval(olhar);
   ok(vistos.length > 5, "a barra andou: " + [...new Set(vistos)].join(" "));
