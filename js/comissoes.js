@@ -403,6 +403,8 @@ const NOME_LINHA = {
   contrato: "Aluguel · por item",
   aluguel: "Aluguel"
 };
+// (28/12/2026) a venda do PR mostra o kit vendido (Paspatur, Kit PR ou Kit Completo); sem o kit (resumo antigo), "PR"
+export const nomeDoItem = (linha, kit) => kit || NOME_LINHA[linha] || linha;
 export function relatorioComissoes() {
   if (!ultimo) throw new Error("abra a aba Comissões primeiro");
   const { linhas, pagos, p, nomeP, meses, nomeDe, tx, resumo } = ultimo;
@@ -491,9 +493,9 @@ const MOD_DA_LINHA = { pr: "pr", form: "form", adesao: "form", pct: "alug", cont
 function verItens(l, mod, tit, itens, tx, nomeP) {
   const lst = itens
     .filter(i => !mod || MOD_DA_LINHA[i[0]] === mod)
-    .map(([linha, forma, base, data, desc, paga]) => {
+    .map(([linha, forma, base, data, desc, paga, kit]) => {
       const pct = tx(linha, forma);
-      return { linha, forma, base, data, desc, paga, pct, com: Math.round((base * pct) / 100) };
+      return { linha, forma, base, data, desc, paga, kit, pct, com: Math.round((base * pct) / 100) };
     })
     .sort((a, b) => String(a.data).localeCompare(String(b.data)));
   sheet(
@@ -508,13 +510,13 @@ function verItens(l, mod, tit, itens, tx, nomeP) {
         const r = el("div", "cmsdetrow");
         const esq = el("div");
         esq.append(
-          el("b", null, i.desc || NOME_LINHA[i.linha] || i.linha),
+          el("b", null, i.desc || nomeDoItem(i.linha, i.kit)),
           el(
             "small",
             null,
             [
               String(i.data).split("-").reverse().join("/"),
-              NOME_LINHA[i.linha] || i.linha,
+              nomeDoItem(i.linha, i.kit),
               i.linha === "pct" ? "" : i.forma,
               `${moeda(i.base)} × ${i.pct}%`,
               i.paga ? "✓ comissão já paga no contrato" : ""
@@ -563,11 +565,11 @@ function verPagos(l, pagos, D) {
 // Dá para imprimir e mandar pelo WhatsApp
 function linhasExtrato(l, pagos, tx) {
   const mov = [];
-  l.itensSempre.forEach(([linha, forma, base, data, desc, paga]) => {
+  l.itensSempre.forEach(([linha, forma, base, data, desc, paga, kit]) => {
     const pct = tx(linha, forma),
       com = Math.round((base * pct) / 100);
     if (!com) return;
-    mov.push({ data, txt: `${NOME_LINHA[linha] || linha} · ${desc || ""}`.trim(), mais: com });
+    mov.push({ data, txt: `${nomeDoItem(linha, kit)} · ${desc || ""}`.trim(), mais: com });
     if (paga) mov.push({ data, txt: "Comissão paga no contrato do colégio", menos: com });
   });
   pagos

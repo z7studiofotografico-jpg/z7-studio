@@ -265,3 +265,25 @@ test("Formatura venda antecipada: quando a data chega, a parcela entra na comiss
   const dez = ((r.meses["2026-12"].pessoas || {})["roberto@x.com"] || {}).itens || [];
   assert.equal(dez.filter(i => i[0] === "form").length, 1, "dezembro: a parcela já entra na comissão");
 });
+
+test("Comissão do PR: cada venda leva o nome do kit vendido, sem mudar a base nem a porcentagem", () => {
+  const venda = (codigo, vendaComo) => ({
+    etapa: "PAGO",
+    ano: 2026,
+    valor: 100,
+    formaPag: "Pix",
+    pagoEm: "2026-12-10",
+    conferido: true,
+    respEmail: "vendedor@x.com",
+    codigo,
+    vendaComo
+  });
+  const r = resumir({ prs: [venda("A-01", "paspatur"), venda("A-02", null), venda("A-03", "completo")] }, "2026-12-20");
+  const p = r.meses["2026-12"].pessoas["vendedor@x.com"];
+  assert.deepEqual(
+    p.itens.map(i => i[6]),
+    ["Paspatur", "Kit PR", "Kit Completo"]
+  );
+  assert.ok(p.itens.every(i => i[0] === "pr" && i[1] === "Pix" && i[2] === 10000));
+  assert.equal(p.com["pr|Pix"], 30000);
+});

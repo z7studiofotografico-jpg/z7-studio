@@ -1124,7 +1124,7 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
         .last()
         .screenshot({ path: process.env.FOTOS + "/comissao-pr-itens.png" });
     ok(
-      /PR · Pedro/.test(det) && /× 20%/.test(det) && /R\$\s*70,00/.test(det),
+      /PR · Pedro/.test(det) && /Kit PR · Pix/.test(det) && /× 20%/.test(det) && /R\$\s*70,00/.test(det),
       "o valor do PR abre as vendas com a porcentagem e a comissão de cada uma"
     );
     await pg.locator(".sheet").last().getByRole("button", { name: "Fechar" }).click();

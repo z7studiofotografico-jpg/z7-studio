@@ -92,8 +92,8 @@ export function resumir(fontes, hoje, emailPorNome) {
   // base de comissão: soma por "linha|forma" (a taxa é aplicada na tela, com os percentuais de Ajustes)
   // paga = já foi paga à pessoa (só o Contrato do colégio marca isso): vai também para comPaga
   // desc = de onde veio (aluno · colégio): vai para a lista itens, que a aba Comissões abre ao tocar no valor
-  // (29/11/2026). Cada item: [linha, forma, base em centavos, data, descrição, 1 se a comissão já foi paga]
-  const comissao = (data, base, linha, forma, pessoa, paga, desc) => {
+  // (29/11/2026). Cada item: [linha, forma, base em centavos, data, descrição, 1 se a comissão já foi paga, kit do PR]
+  const comissao = (data, base, linha, forma, pessoa, paga, desc, kit) => {
     const m = mes(data);
     if (!m || !pessoa) return;
     const k = linha + "|" + (forma || ""),
@@ -106,7 +106,8 @@ export function resumir(fontes, hoje, emailPorNome) {
       centavos(base),
       String(data).slice(0, 10),
       String(desc || "").slice(0, 80),
-      paga ? 1 : 0
+      paga ? 1 : 0,
+      ...(kit ? [kit] : [])
     ]);
     if (paga) {
       const cp = (x.comPaga = x.comPaga || {});
@@ -183,7 +184,7 @@ export function resumir(fontes, hoje, emailPorNome) {
       }
       // comissão só depois da conferência do comprovante (vendas antigas, sem o campo, contam)
       if (r.conferido !== false)
-        comissao(d, r.valor, "pr", formaDe(r.formaPag), pessoa, false, [r.nome, r.escola, r.codigo].filter(Boolean).join(" · "));
+        comissao(d, r.valor, "pr", formaDe(r.formaPag), pessoa, false, [r.nome, r.escola, r.codigo].filter(Boolean).join(" · "), kit);
       else aConferir++;
     });
   // PR: contatos separados no mês (para a taxa de conversão)
