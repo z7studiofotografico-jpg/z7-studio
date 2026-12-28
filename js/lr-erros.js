@@ -13,7 +13,11 @@ export const ERROS = {
   escura: { texto: "Foto escura", fiz: "Já clareei a foto.", aba: "Luz", marca: { foto: 1 } },
   laranja: { texto: "Pele laranja demais", fiz: "Já tirei um pouco do laranja.", aba: "Rosto", marca: { peleLaranja: -1 } }
 };
-export const LIMITE = { corta: 0.03, claro: 71, falta: 0.55, croma: 43, cromaPronta: 36 };
+// conferidos em 90 fotos já editadas (28/12/2026): até 76 o rosto claro é bonito; pele morena bem exposta fica entre 42 e 50
+export const LIMITE = { corta: 0.03, claro: 76, escuro: 42, croma: 43, cromaPronta: 36 };
+
+// pouco de cada vez: escurecer demais só o rosto o deixa diferente do colo e dos braços (visto em 13 fotos, 28/12/2026)
+const menosLuz = L => ({ RostoLuz: -red(lim((L - 66) / 180, 0.03, 0.12)) });
 
 export const diferenca = (de, para) => Object.fromEntries(Object.keys(para).map(c => [c, red(num(para[c]) - num(de[c]))]));
 export const somar = (a, b) => {
@@ -36,8 +40,8 @@ export function acharErros(foto, visto, feito, op) {
   }
   const m = medidas(visto.pele);
   if (m && op.rosto) {
-    if (m.claro > LIMITE.claro) r.push(["claro", { RostoLuz: -red(lim((m.claro - 66) / 70, 0.03, 0.2)) }]);
-    else if (m.falta > LIMITE.falta) r.push(["escura", { Exposure2012: red(lim(m.falta - 0.3, 0.1, 0.8)) }]);
+    if (m.claro > LIMITE.claro) r.push(["claro", menosLuz(m.claro)]);
+    else if (m.escuro < LIMITE.escuro) r.push(["escura", { Exposure2012: red(lim((58 - m.escuro) / 38, 0.1, 0.8)) }]);
   }
   if (m && op.pele && m.croma > LIMITE.croma)
     r.push(["laranja", { SaturationAdjustmentOrange: -Math.round(lim((m.croma - 37) / 2, 3, 10)), IncrementalTemperature: -2 }]);
@@ -52,8 +56,8 @@ export function acharErrosPronta(visto) {
   const maior = q => g.map(f => f[q]).sort((a, b) => b - a)[g.length > 2 ? 1 : 0];
   const L = meio(g.map(f => f.L));
   const croma = meio(g.map(f => f.croma));
-  if (maior("L") > LIMITE.claro) r.push(["claro", { RostoLuz: -red(lim((maior("L") - 66) / 70, 0.03, 0.2)) }]);
-  else if ((58 - L) / 38 > LIMITE.falta - 0.3) r.push(["escura", { Exposure2012: red(lim((58 - L) / 38, 0.1, 0.8)) }]);
+  if (maior("L") > LIMITE.claro) r.push(["claro", menosLuz(maior("L"))]);
+  else if (L < LIMITE.escuro) r.push(["escura", { Exposure2012: red(lim((58 - L) / 38, 0.1, 0.8)) }]);
   if (croma > LIMITE.cromaPronta)
     r.push([
       "laranja",

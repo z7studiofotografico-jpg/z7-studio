@@ -8,7 +8,19 @@ import { linhaPedido, SEM_CORTE, CAMPOS_CORTE } from "./lr-conta.js";
 import { nomeFoto, num } from "./lr-fotos.js";
 import { naMemoria, oErro } from "./lr-cartao.js";
 import { ERROS, diferenca } from "./lr-erros.js";
-import { ABAS, abaDe, valores, mudarCorte, entender, endireitar, noArquivo, fotoDe, PASSO_CORTE } from "./lr-ajustes.js";
+import {
+  ABAS,
+  abaDe,
+  valores,
+  mudarCorte,
+  entender,
+  endireitar,
+  noArquivo,
+  fotoDe,
+  rostosNoArquivo,
+  peleParecida,
+  PASSO_CORTE
+} from "./lr-ajustes.js";
 
 const ESPERA = 600; // junta os toques seguidos num pedido só
 const LADO = 1400;
@@ -19,7 +31,7 @@ export function abrirConserto(com) {
   let qual = 0;
   let aberta = true;
   let relogio = 0;
-  let f, e, base, toques, inicial, corteAgora, filaCorte, manchas, vals, sujo, foto, aba;
+  let f, e, base, toques, inicial, corteAgora, filaCorte, manchas, tirou, vals, sujo, foto, aba;
   let indo = null;
   const tela = {};
   const fechar = sheet("🔧 Consertar a foto", montar, {
@@ -148,6 +160,7 @@ export function abrirConserto(com) {
     filaCorte = [];
     vals = {};
     manchas = [];
+    tirou = false;
     toques = {};
     inicial = {};
     (e.erros || []).forEach(k => Object.assign(inicial, ERROS[k].marca));
@@ -238,11 +251,33 @@ export function abrirConserto(com) {
     await R.pedir(d, [["AJUSTES", "app-um.txt", "app-um-ajustes.tsv"]]);
     const [x] = R.tabela(await R.ler(d, "app-um-ajustes.tsv"));
     if (!x) throw new Error("O Lightroom não achou esta foto.");
-    base = { ficha: fotoDe(x) };
+    base = { ficha: fotoDe(x), linha: x };
     for (const [c, v] of Object.entries(x)) if (v !== "nil" && v !== "" && Number.isFinite(Number(v))) base[c] = Number(v);
     for (const c of CAMPOS_CORTE) base[c] = c in base ? base[c] : SEM_CORTE[c];
     corteAgora = Object.fromEntries(CAMPOS_CORTE.map(c => [c, base[c]]));
   }
+  // a luz e a pele do rosto mudam só no rosto: na primeira vez, o app mostra ao Lightroom onde ele está
+  async function lugarDoRosto(corteDaFoto) {
+    if (base.temRosto || !("RostoLuz" in vals || "RostoTextura" in vals)) return {};
+    tela.barra.mostrar("Achando o rosto…");
+    const { olharFoto } = await import("./lr-olhar.js");
+    const Rostos = rostosNoArquivo((await olharFoto(foto)).pele, { ...base.linha, ...corteDaFoto });
+    tela.barra.mostrar("Consertando no Lightroom…");
+    if (Rostos) return { Rostos };
+    tela.falha.textContent = "Não achei o rosto nesta foto. Use a aba Luz.";
+    ["RostoLuz", "RostoTextura"].forEach(c => delete vals[c]);
+    ["luzRosto", "pele"].forEach(q => delete toques[q]);
+    return {};
+  }
+  async function pontosDaFoto() {
+    const b = await createImageBitmap(foto);
+    const c = Object.assign(document.createElement("canvas"), { width: b.width, height: b.height });
+    const g = c.getContext("2d");
+    g.drawImage(b, 0, 0);
+    b.close();
+    return g.getImageData(0, 0, c.width, c.height);
+  }
+
   // leva para o Lightroom tudo o que foi tocado até agora e traz a foto pronta
   async function gravar() {
     if (!sujo) return;
@@ -253,6 +288,7 @@ export function abrirConserto(com) {
     try {
       tela.barra.mostrar("Consertando no Lightroom…");
       if (!base) await lerBase();
+      const corteDaFoto = { ...corteAgora };
       const pontos = [];
       while (fila.length) {
         const [q, n] = fila[0];
@@ -261,8 +297,13 @@ export function abrirConserto(com) {
           pv: num(vals.PerspectiveVertical ?? base.PerspectiveVertical),
           ph: num(vals.PerspectiveHorizontal ?? base.PerspectiveHorizontal)
         };
-        if (q === "espinha") pontos.push(...n.map(p => noArquivo(p, corteAgora, ficha)));
-        else if (q === "semCorte") {
+        if (q === "espinha") {
+          const img = await pontosDaFoto();
+          for (const p of n) {
+            const de = noArquivo(peleParecida(img, p, n), corteAgora, ficha);
+            pontos.push([f.uuid, ...Object.values(noArquivo(p, corteAgora, ficha)), de.x, de.y]);
+          }
+        } else if (q === "semCorte") {
           const { CropConstrainToWarp: _, ...inteira } = SEM_CORTE;
           Object.assign(vals, inteira);
           corteAgora = Object.fromEntries(CAMPOS_CORTE.map(c => [c, SEM_CORTE[c]]));
@@ -278,13 +319,16 @@ export function abrirConserto(com) {
         fila.shift();
       }
       Object.assign(vals, valores(base, toques));
-      await R.escrever(d, "app-ajustes.txt", linhaPedido(f.uuid, vals) + "\n");
+      const lugar = await lugarDoRosto(corteDaFoto);
+      await R.escrever(d, "app-ajustes.txt", linhaPedido(f.uuid, { ...vals, ...lugar }) + "\n");
       const antes = [["AJUSTAR", "app-ajustes.txt", "Robo Z7"]];
       if (pontos.length) {
-        await R.escrever(d, "app-manchas.txt", pontos.map(p => [f.uuid, p.x, p.y, p.raio].join("\t")).join("\n") + "\n");
+        await R.escrever(d, "app-manchas.txt", pontos.map(p => p.join("\t")).join("\n") + "\n");
         antes.push(["MANCHAS", "app-manchas.txt"]);
       }
       const [b] = await exportar(antes);
+      if (lugar.Rostos) base.temRosto = 1;
+      if (pontos.length) tirou = true;
       if (minha === f && aberta) mostrarFoto(b);
       if (pontos.length) manchas = [];
     } catch (x) {
@@ -305,6 +349,11 @@ export function abrirConserto(com) {
       if (comoEra) {
         sujo = false;
         filaCorte = [];
+        if (tirou) {
+          tela.barra.mostrar("Voltando como era…");
+          await R.escrever(d, "app-manchas.txt", `${f.uuid}\tvoltar\t${base.manchas || 0}\n`);
+          await R.pedir(d, [["MANCHAS", "app-manchas.txt"]]);
+        }
         const campos = [...new Set([...Object.keys(conserto), ...Object.keys(vals)])].filter(c => c !== "HasCrop");
         if (campos.length) {
           tela.barra.mostrar("Voltando como era…");

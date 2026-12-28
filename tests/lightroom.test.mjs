@@ -1,22 +1,52 @@
 // O robô do Lightroom (23/12/2026): as contas de cor, corte, alinhamento e o que ele aprende
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { alturaDoCorte, oQueMudou, APRENDE_CORTE, ajusteCor, corte, soNivel, geometria, linhaPedido, aprender, SEM_CORTE } from "../js/lr-conta.js";
+import {
+  alturaDoCorte,
+  oQueMudou,
+  APRENDE_CORTE,
+  ajusteCor,
+  corte,
+  soNivel,
+  geometria,
+  linhaPedido,
+  aprender,
+  SEM_CORTE
+} from "../js/lr-conta.js";
 import { tracos, lerParede } from "../js/lr-linhas.js";
-import { ler, insistir, ateOFim, prontos, respostas, desdeAMarca, salvamentoCortado, tabela, olharPasta, pastaDasOriginais } from "../js/lr-robo.js";
+import {
+  ler,
+  insistir,
+  ateOFim,
+  prontos,
+  respostas,
+  desdeAMarca,
+  salvamentoCortado,
+  tabela,
+  olharPasta,
+  pastaDasOriginais
+} from "../js/lr-robo.js";
 import { numeroDigitado, quantasEntram, respostaImportar } from "../js/lr-quantas.js";
 import { acharErros, acharErrosPronta, decidir, guardarResposta, jeitoNovo, oQueSabe } from "../js/lr-erros.js";
-import { ABAS, entender, mudarCorte, noArquivo, valores } from "../js/lr-ajustes.js";
+import { ABAS, entender, mudarCorte, noArquivo, peleParecida, rostosNoArquivo, valores } from "../js/lr-ajustes.js";
 import { comEsta } from "../js/lr-vistas.js";
-import { separarFotos, espalhadas, contaDaFoto, corteDeAntes, quantoFalta, comoEsta, corrigidaDepois, estaFora, semFlash } from "../js/lr-fotos.js";
+import {
+  separarFotos,
+  espalhadas,
+  contaDaFoto,
+  corteDeAntes,
+  quantoFalta,
+  comoEsta,
+  corrigidaDepois,
+  estaFora,
+  semFlash
+} from "../js/lr-fotos.js";
 
 const rosto = o => ({ h: 200, cx: 400, cy: 400, olho: 0, ...o });
 
-test("cor: rosto claro demais recebe menos luz; o normal recebe mais", () => {
+test("cor: a luz do rosto fica para o conserto; os realces ficam como estavam", () => {
   const claro = ajusteCor([{ h: 100, L: 80, p95: 96, croma: 20 }], 0.5, -20);
-  const normal = ajusteCor([{ h: 100, L: 66, p95: 82, croma: 20 }], 0.5, -20);
-  assert.ok(claro.RostoLuz < normal.RostoLuz);
-  assert.equal(normal.RostoLuz, 0.14);
+  assert.equal(claro.RostoLuz, 0);
   assert.equal(claro.Highlights2012, -20);
 });
 
@@ -25,7 +55,7 @@ test("cor: pele laranja perde mais laranja; sem rosto usa o meio-termo", () => {
   const calma = ajusteCor([{ h: 100, L: 66, p95: 82, croma: 20 }], 0, 0);
   assert.equal(laranja.SaturationAdjustmentOrange, -12);
   assert.equal(calma.SaturationAdjustmentOrange, -5);
-  assert.equal(ajusteCor([], 0.75, -9).RostoLuz, 0.08);
+  assert.equal(ajusteCor([], 0.75, -9).Exposure2012, 0.75);
 });
 
 test("corte: pessoa fora do centro vem para o centro, sem sair da foto", () => {
@@ -101,15 +131,30 @@ test("conversa com o robô: espera todas as respostas e conta o erro", () => {
 
 test("a pasta escolhida: conta as fotos (sem a EDITADA) e manda provas com o tamanho", async () => {
   const arq = size => ({ kind: "file", getFile: async () => ({ size }) });
-  const dir = o => ({ kind: "directory", entries: async function* () { yield* Object.entries(o); } });
+  const dir = o => ({
+    kind: "directory",
+    entries: async function* () {
+      yield* Object.entries(o);
+    }
+  });
   const d = dir({ "a.JPG": arq(10), "ficha.pdf": arq(1), LUCIANA: dir({ "b.jpg": arq(20), EDITADA: dir({ "b.jpg": arq(5) }) }) });
-  assert.deepEqual(await olharPasta(d), { total: 2, provas: ["a.JPG\t10", "LUCIANA\\b.jpg\t20"], partes: [["", 1], ["LUCIANA", 1]] });
+  assert.deepEqual(await olharPasta(d), {
+    total: 2,
+    provas: ["a.JPG\t10", "LUCIANA\\b.jpg\t20"],
+    partes: [
+      ["", 1],
+      ["LUCIANA", 1]
+    ]
+  });
   assert.deepEqual(await olharPasta(dir({})), { total: 0, provas: [], partes: [] });
 });
 
 test("fotos: não edita duas vezes, nem cópia, nem sem original; pedido só com o que foi marcado", () => {
   const f = (uuid, o) => ({ uuid, existe: "sim", copia: "false", ...o });
-  const r = separarFotos([f("a"), f("e", { arquivo: "E:\\F\\EDITADA\\e.jpg" }), f("b"), f("c", { copia: "true" }), f("d", { existe: "nao" })], { b: {} });
+  const r = separarFotos(
+    [f("a"), f("e", { arquivo: "E:\\F\\EDITADA\\e.jpg" }), f("b"), f("c", { copia: "true" }), f("d", { existe: "nao" })],
+    { b: {} }
+  );
   assert.deepEqual([r.novas.map(x => x.uuid), r.prontas.map(x => x.uuid), r.semOriginal], [["a"], ["b"], 1]);
   assert.equal(espalhadas([...Array(100).keys()], 12).length, 12);
   const visto = { W: 800, H: 1200, rostos: [], corpos: [], parede: null, fundo: null, pele: [] };
@@ -160,11 +205,20 @@ test("queda de luz: separa a resposta deste pedido da de um pedido antigo e acha
 });
 
 test("aprende o corte: a altura que a pessoa sempre muda, na foto em pé, sem misturar com a cor", () => {
-  const corteEm = (y, x = 0.5) => ({ CropLeft: 1 - y - 0.45, CropRight: 1 - y + 0.45, CropTop: x - 0.45, CropBottom: x + 0.45, CropAngle: 0 });
+  const corteEm = (y, x = 0.5) => ({
+    CropLeft: 1 - y - 0.45,
+    CropRight: 1 - y + 0.45,
+    CropTop: x - 0.45,
+    CropBottom: x + 0.45,
+    CropAngle: 0
+  });
   assert.equal(Math.round(alturaDoCorte(corteEm(0.48), "DA") * 100), 48);
   const p = (de, para, x) => {
     const [a, b] = [corteEm(de), corteEm(para, x)];
-    return { feito: { ...a, Exposure2012: 0, CorteY: alturaDoCorte(a, "DA") }, agora: { ...b, Exposure2012: 0, CorteY: alturaDoCorte(b, "DA") } };
+    return {
+      feito: { ...a, Exposure2012: 0, CorteY: alturaDoCorte(a, "DA") },
+      agora: { ...b, Exposure2012: 0, CorteY: alturaDoCorte(b, "DA") }
+    };
   };
   const pares = [p(0.46, 0.5, 0.47), p(0.47, 0.51, 0.53), p(0.45, 0.49, 0.5), p(0.5, 0.5, 0.5)];
   assert.deepEqual(aprender(pares), { fotos: 0, novo: {}, mudou: [] });
@@ -210,7 +264,10 @@ test("quantas fotos de cada vez: número digitado, limite e resposta do robô", 
   assert.deepEqual(respostaImportar("IMPORTAR: 50 novas, 10 ja estavam, 2 com erro, 412 faltam"), { ruins: 2, fora: 412 });
   assert.deepEqual(respostaImportar("IMPORTAR: 5 novas, 0 ja estavam, 0 com erro"), { ruins: 0, fora: 0 });
   const f = n => ({ uuid: n, arquivo: `E:\\F\\MG_${n}.JPG`, existe: "sim", copia: "false" });
-  assert.deepEqual(separarFotos([f("1000"), f("998"), f("999")], {}).novas.map(x => x.uuid), ["998", "999", "1000"]);
+  assert.deepEqual(
+    separarFotos([f("1000"), f("998"), f("999")], {}).novas.map(x => x.uuid),
+    ["998", "999", "1000"]
+  );
 });
 
 test("fotos que voltam para a tela: guarda as últimas e nunca perde a que espera decisão", () => {
@@ -221,6 +278,35 @@ test("fotos que voltam para a tela: guarda as últimas e nunca perde a que esper
   assert.equal(nomes(comEsta([f("a"), f("b")], f("a"), () => false, 3)), "ba");
 });
 
+test("rosto marcado no arquivo: foto deitada, em pé e cortada; escurecer só os claros", () => {
+  const p = [
+    { h: 100, L: 80, u: 0.5, v: 0.25, alto: 0.1 },
+    { h: 90, L: 60, u: 0.2, v: 0.5, alto: 0.09 },
+    { h: 30, L: 90, u: 0.9, v: 0.5, alto: 0.03 }
+  ];
+  const l = { largura: 6000, altura: 4000, orientation: "AB", focal: 35 };
+  assert.equal(rostosNoArquivo(p, l, 70), "0.5,0.25,0.041333,0.075");
+  assert.equal(rostosNoArquivo(p, l).split(";").length, 2);
+  assert.equal(rostosNoArquivo(p, { ...l, largura: 4000, altura: 6000, orientation: "DA" }, 70), "0.75,0.5,0.075,0.093");
+  assert.equal(
+    rostosNoArquivo(p, { ...l, CropLeft: 0.5, CropRight: 1, CropTop: 0.5, CropBottom: 1, CropAngle: 0 }, 70),
+    "0.75,0.625,0.020667,0.0375"
+  );
+  assert.equal(rostosNoArquivo([{ h: 10, L: 90 }], l), "");
+});
+
+test("espinha: copia a pele do lado, não o fundo preto nem outra espinha", () => {
+  const [w, h] = [300, 300];
+  const data = new Uint8ClampedArray(w * h * 4);
+  // pele à esquerda, preto à direita de x = 160
+  for (let i = 0; i < w * h; i++) data.set(i % w < 160 ? [200, 150, 120, 255] : [0, 0, 0, 255], i * 4);
+  const p = { u: 0.5, v: 0.5 };
+  const outra = { u: 0.48, v: 0.5 };
+  const de = peleParecida({ data, width: w, height: h }, p, [p, outra]);
+  assert.ok(de.u * w < 157 && Math.hypot(de.u * w - 144, de.v * h - 150) > 4, JSON.stringify(de));
+  assert.ok(Math.hypot(de.u * w - 150, de.v * h - 150) < 12, "perto da espinha");
+});
+
 const pele = o => [{ h: 200, L: 66, p95: 82, croma: 25, ...o }];
 const visto = (o, p) => ({ W: 800, H: 1200, rostos: [rosto()], corpos: [], parede: null, fundo: null, pele: pele(p), ...o });
 const tudo = { reto: true, rosto: true, pele: true };
@@ -228,14 +314,16 @@ test("erro da foto: rosto claro, foto escura, pele laranja e foto torta; a boa n
   const f = { orientation: "AB", focal: "30" };
   const quais = v => acharErros(f, v, SEM_CORTE, tudo).map(x => x[0]);
   assert.deepEqual(quais(visto()), []);
-  assert.deepEqual(quais(visto({}, { L: 92, p95: 98 })), ["claro"]);
-  assert.deepEqual(quais(visto({}, { L: 38, p95: 50 })), ["escura"]);
+  assert.deepEqual(quais(visto({}, { L: 96, p95: 99 })), ["claro"]);
+  assert.deepEqual(quais(visto({}, { L: 28, p95: 40 })), ["escura"]);
   assert.deepEqual(quais(visto({}, { croma: 50 })), ["laranja"]);
   assert.deepEqual(quais(visto({ parede: { giro: 9, abre: 0 } })), ["torta"]);
   const [[, g]] = acharErros(f, visto({ parede: { giro: 9, abre: 0 } }), SEM_CORTE, tudo);
   assert.equal(g.CropAngle, 9);
   assert.deepEqual(acharErrosPronta({ pele: [] }), []);
   assert.deepEqual(acharErrosPronta({ pele: pele({ L: 60 }) }), []);
+  assert.deepEqual(acharErrosPronta({ pele: pele({ L: 45 }) }), [], "pele morena bem exposta não é foto escura");
+  assert.equal(acharErrosPronta({ pele: pele({ L: 37 }) })[0][0], "escura");
   assert.ok(acharErrosPronta({ pele: pele({ L: 80 }) })[0][1].RostoLuz < 0);
 });
 
@@ -257,12 +345,23 @@ test("aprende com as respostas: 3 iguais e resolve sozinho; opinião dividida vo
 });
 
 test("escrever o que quer: entende o pedido do Adriano, a queixa e o que não conhece", () => {
-  assert.deepEqual(entender("mais branco, menos laranja mais escuro"), [["foto", 1], ["laranja", -1], ["foto", -1]]);
-  assert.deepEqual(entender("Rosto mais escuro e muito mais quente"), [["luzRosto", -1], ["temperatura", 2]]);
+  assert.deepEqual(entender("mais branco, menos laranja mais escuro"), [
+    ["foto", 1],
+    ["laranja", -1],
+    ["foto", -1]
+  ]);
+  assert.deepEqual(entender("Rosto mais escuro e muito mais quente"), [
+    ["luzRosto", -1],
+    ["temperatura", 2]
+  ]);
   assert.deepEqual(entender("tira a espinha"), [["espinha", 0]]);
   assert.deepEqual(entender("está muito laranja"), [["laranja", -2]]);
   assert.deepEqual(entender("bom dia"), []);
-  const sao = new Set(Object.values(ABAS).flat().map(x => x[0]));
+  const sao = new Set(
+    Object.values(ABAS)
+      .flat()
+      .map(x => x[0])
+  );
   assert.ok(entender("gira para a direita, sem corte, linhas do fundo, menos névoa, granulado").every(([q]) => sao.has(q)));
 });
 
@@ -299,11 +398,24 @@ test("espinha: o toque na foto cortada vira o lugar certo no arquivo", () => {
 test("arquivo mexido na hora da leitura: tenta de novo em vez de parar o trabalho", async () => {
   let n = 0;
   const erro = nome => Object.assign(new Error(nome), { name: nome });
-  const d = { getFileHandle: async () => ({ getFile: async () => ({ text: async () => (n++ < 2 ? Promise.reject(erro("NotReadableError")) : "ok") }) }) };
+  const d = {
+    getFileHandle: async () => ({
+      getFile: async () => ({ text: async () => (n++ < 2 ? Promise.reject(erro("NotReadableError")) : "ok") })
+    })
+  };
   assert.equal(await ler(d, "registro.txt"), "ok");
   assert.equal(await ler({ getFileHandle: async () => Promise.reject(erro("NotFoundError")) }, "x"), null);
   const e = await insistir(() => Promise.reject(erro("NotReadableError")), 2, 1).catch(x => x);
   assert.equal(e.caiu, true);
   assert.match(e.message, /Windows/);
-  await assert.rejects(() => ateOFim({}, () => Promise.reject(e), () => {}, () => true), /Parado/);
+  await assert.rejects(
+    () =>
+      ateOFim(
+        {},
+        () => Promise.reject(e),
+        () => {},
+        () => true
+      ),
+    /Parado/
+  );
 });

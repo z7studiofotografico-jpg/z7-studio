@@ -825,7 +825,6 @@ export function abrirEditarLightroom() {
             if (!parar) erro(e);
           });
         }
-
         const ensinar = () =>
           travar(async () => {
             resp.textContent = "Comparando com as suas correções…";

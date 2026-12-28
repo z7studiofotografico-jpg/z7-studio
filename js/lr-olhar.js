@@ -131,7 +131,16 @@ function medirPele(m, f, W, H, rostos) {
     }
     if (!Ls.length) continue;
     const em = (l, t) => l.sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * t))];
-    r.push({ h: q.h, L: em(Ls, 0.5), p95: em(Ls, 0.95), croma: Math.hypot(em(as, 0.5), em(bs, 0.5)) });
+    // u, v e alto: onde está o rosto e a altura dele, em partes da foto (0 a 1)
+    r.push({
+      h: q.h,
+      u: q.cx / W,
+      v: q.cy / H,
+      alto: q.h / H,
+      L: em(Ls, 0.5),
+      p95: em(Ls, 0.95),
+      croma: Math.hypot(em(as, 0.5), em(bs, 0.5))
+    });
   }
   return r.sort((a, b) => b.h - a.h);
 }

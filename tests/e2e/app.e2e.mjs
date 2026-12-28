@@ -6718,7 +6718,7 @@ await cenario("Entrega pelo site: os cards do PR não têm mais o botão (fica t
 // o olhar (rosto e corpo) usa um modelo da internet: aqui ele responde que não achou ninguém, ou um rosto claro demais
 const olharFalso = pg =>
   pg.route("**/js/lr-olhar.js", r =>
-    r.fulfill({ contentType: "text/javascript", body: "export const olharFoto = async () => { await new Promise(r => setTimeout(r, 30)); return { W: 90, H: 60, rostos: [], corpos: [], parede: null, fundo: null, pele: window.__claras-- > 0 ? [{ h: 200, L: 90, p95: 98, croma: 25 }] : [], luz: window.__escuras-- > 0 ? { media: 5, p95: 23 } : { media: 70, p95: 180 } }; };" })
+    r.fulfill({ contentType: "text/javascript", body: "export const olharFoto = async () => { await new Promise(r => setTimeout(r, 30)); return { W: 90, H: 60, rostos: [], corpos: [], parede: null, fundo: null, pele: window.__claras-- > 0 ? [{ h: 200, L: 90, p95: 98, croma: 25, u: 0.5, v: 0.4, alto: 0.2 }] : [], luz: window.__escuras-- > 0 ? { media: 5, p95: 23 } : { media: 70, p95: 180 } }; };" })
   );
 // o robô de mentira (o Lightroom não abre aqui) mora em Músicas › Z7 Robo e responde a cada pedido, com o andamento
 const roboFalso = async () => {
@@ -6796,7 +6796,7 @@ const roboFalso = async () => {
         if (p[0] === "TROCAR") for (const u of (await ler(p[1])).trim().split("\n")) window.__alta[u] = 0;
         if (p[0] === "AJUSTAR") window.__ajustou = await ler(p[1]);
         if (p[0] === "AJUSTES") {
-          const cs = { largura: 90, altura: 60, focal: 30, orientation: "AB", RostoLuz: 0.02, RostoTextura: 0, Exposure2012: 0.5, SaturationAdjustmentOrange: -5, IncrementalTemperature: -6, CropLeft: 0.1, CropTop: 0.1, CropRight: 0.9, CropBottom: 0.9, CropAngle: 0 };
+          const cs = { largura: 90, altura: 60, focal: 30, orientation: "AB", RostoLuz: 0.02, RostoTextura: 0, temRosto: 1, Exposure2012: 0.5, SaturationAdjustmentOrange: -5, IncrementalTemperature: -6, CropLeft: 0.1, CropTop: 0.1, CropRight: 0.9, CropBottom: 0.9, CropAngle: 0 };
           await por(d, p[2], ["uuid", ...Object.keys(cs)].join("\t") + "\n" + (await ler(p[1])).trim().split("\n").map(u => [u, ...Object.values(cs)].join("\t")).join("\n") + "\n");
         }
         if (p[0] === "MANCHAS") window.__tirou = await ler(p[1]);
@@ -6848,6 +6848,7 @@ await cenario("Editar no Lightroom (28/12/2026): o erro embaixo da foto e a jane
   await ed.getByRole("button", { name: "🔎 Procurar erros nas prontas (28)" }).click();
   await ed.getByText(/Procurando erros: \d+ de 28 fotos/).waitFor();
   await ed.getByText("3 fotos precisam de você").waitFor({ timeout: 60000 });
+  ok(/RostoLuz=-0.1\tRostos=0\.5,0\.42,/.test(await pg.evaluate(() => window.__ajustou)), "escurece só o rosto: diz ao Lightroom onde ele está");
   ok(!(await pg.evaluate(() => window.__pedidos.includes("ESTILO"))), "procurar erros não edita nada de novo");
   ok((await ed.locator(".lr-erro").count()) === 3 && (await ed.locator(".lr-erro", { hasText: "Rosto claro demais" }).count()) === 3, "embaixo de cada foto, o erro que o robô achou");
   ok((await ed.locator(".btn-primary:visible").allTextContents()).join() === "🔧 Ver uma por uma" && !(await ed.locator(".lr-par:visible").count()), "só as fotos com erro na tela e um botão vermelho");
@@ -6888,15 +6889,20 @@ await cenario("Editar no Lightroom (28/12/2026): o erro embaixo da foto e a jane
   await co.locator(".lr-pontos").click({ position: { x: 40, y: 30 } });
   await fotoC("14-espinha");
   await co.getByRole("button", { name: "Tirar 2 espinhas" }).click();
-  await pg.waitForFunction(() => (window.__tirou || "").trim().split("\n").length === 2, null, { timeout: 20000 });
+  await pg.waitForFunction(() => (window.__tirou || "").trim().split("\n").filter(l => l.split("\t").length === 6).length === 2, null, { timeout: 20000 });
   ok(true, "tirar espinha: manda ao Lightroom os dois lugares tocados");
   await pg.waitForFunction(() => !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 20000 });
   await boa.click();
   await co.getByText("Foto 2 de 3").waitFor();
   ok((await guardado("consertos.json")).claro[0].extra.RostoLuz === -0.1, "Ficou boa: guarda o jeito da pessoa para aprender");
+  await co.getByRole("button", { name: "Espinha e mancha: Tirar" }).click();
+  await co.locator(".lr-pontos").click({ position: { x: 30, y: 30 } });
+  await co.getByRole("button", { name: "Tirar 1 espinha" }).click();
+  await pg.waitForFunction(() => window.__tirou.trim().split("\n").length === 1 && !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 20000 });
   await co.getByRole("button", { name: "Deixar como era" }).click();
   await co.getByText("Foto 3 de 3").waitFor({ timeout: 20000 });
-  ok(/RostoLuz=0.22\b/.test(await pg.evaluate(() => window.__ajustou)), "Deixar como era: tira o conserto");
+  ok(/RostoLuz=0.14\b/.test(await pg.evaluate(() => window.__ajustou)), "Deixar como era: tira o conserto");
+  ok(/\tvoltar\t0/.test(await pg.evaluate(() => window.__tirou)), "e a espinha volta também");
   await boa.click();
   await co.waitFor({ state: "hidden" });
   ok(!(await ed.locator(".lr-erro").count()) && !(await ed.getByText("precisam de você").count()), "conferidas: saem da tela");

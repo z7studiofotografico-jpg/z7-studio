@@ -23,19 +23,22 @@ export function medidas(rostos) {
   const luz = lim(Math.min(0.25 - (o("L") - 68) / 70, 0.25 - (o("p95") - 85) / 55), 0.02, 0.14);
   const claridade = L => L - 70 * (0.25 - luz); // como o rosto fica depois de mudar a luz dele
   const croma = meio(g.map(f => f.croma));
-  return { luz, claro: claridade(o("L")), falta: (58 - claridade(meio(g.map(f => f.L)))) / 38, croma };
+  const falta = (58 - claridade(meio(g.map(f => f.L)))) / 38;
+  // como o rosto fica no fim: a foto só ganha a luz que ajusteCor soma
+  const ganha = 38 * lim(falta, 0, 0.3);
+  return { falta, claro: o("L") + ganha, escuro: meio(g.map(f => f.L)) + ganha, croma };
 }
 
 export function ajusteCor(rostos, exp, hl, aprendido = {}) {
   const m = medidas(rostos);
-  const luz = m ? m.luz : 0.08;
   const e = m ? exp + lim(m.falta, 0, 0.3) : exp;
   const k = m ? lim((m.croma - 25) / 12, 0, 1) : 1 / 6;
   const am = m ? -8 * k : -3;
   const r = {
     Exposure2012: e,
     Highlights2012: hl,
-    RostoLuz: luz,
+    // a luz do rosto só entra no conserto de quem saiu claro (lr-erros.js), com o lugar do rosto que o app achou
+    RostoLuz: 0,
     RostoTextura: 0,
     Contrast2012: 0,
     Clarity2012: 0,
@@ -49,7 +52,6 @@ export function ajusteCor(rostos, exp, hl, aprendido = {}) {
     SaturationAdjustmentYellow: am
   };
   for (const [c, v] of Object.entries(aprendido)) if (c in r) r[c] += v;
-  r.RostoLuz = lim(r.RostoLuz, 0, 0.3);
   for (const c of Object.keys(r)) r[c] = /Exposure|RostoLuz/.test(c) ? Math.round(r[c] * 1000) / 1000 : Math.round(r[c]) + 0;
   return r;
 }

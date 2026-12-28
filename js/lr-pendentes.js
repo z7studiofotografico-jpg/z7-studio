@@ -5,10 +5,16 @@ import * as U from "./util.js";
 import * as R from "./lr-robo.js";
 import { linhaPedido } from "./lr-conta.js";
 import { plural } from "./lr-fotos.js";
-import { acharErros, acharErrosPronta, decidir, guardarResposta, jeitoNovo, oQueSabe, somar } from "./lr-erros.js";
+import { acharErros, acharErrosPronta, LIMITE, decidir, guardarResposta, jeitoNovo, oQueSabe, somar } from "./lr-erros.js";
 import { cartaoErro, naMemoria } from "./lr-cartao.js";
 import { guardarVista } from "./lr-vistas.js";
+import { rostosNoArquivo } from "./lr-ajustes.js";
 
+// escurecer o rosto: só os claros demais (e os quase)
+const lugar = (x, visto, linha) => {
+  const r = "RostoLuz" in x.conserto && rostosNoArquivo(visto.pele, linha, LIMITE.claro - 6);
+  return r ? { Rostos: r } : {};
+};
 const SABE = "consertos.json";
 const LOTE = 24;
 // já foi salva em alta? As de antes desta tela (sem "olhada") não diziam: na dúvida, a cópia pronta é trocada
@@ -41,6 +47,7 @@ export function errosDe(com) {
     const l = [];
     for (const [f, visto] of olhadas) {
       const x = decidir(acharErros(f, visto, feitas[f.uuid], op), guardado);
+      Object.assign(feitas[f.uuid], lugar(x, visto, f));
       if (x.erros.length) l.push([f, x]);
       else feitas[f.uuid] = somar(feitas[f.uuid], x.conserto);
     }
@@ -99,8 +106,9 @@ export function errosDe(com) {
         for (const [k, f] of g.entries()) {
           const arq = saiu.get(f.uuid);
           if (arq) {
-            const x = decidir(acharErrosPronta(await olharFoto(arq)), guardado);
-            if (Object.keys(x.conserto).length) l.push([f, x]);
+            const visto = await olharFoto(arq);
+            const x = decidir(acharErrosPronta(visto), guardado);
+            if (Object.keys(x.conserto).length) l.push([f, x, visto]);
             else com.editadas()[f.uuid].olhada = true;
           }
           anda(i + g.length * 0.6 + k * 0.3);
@@ -129,6 +137,7 @@ export function errosDe(com) {
       return somar(Object.fromEntries(Object.keys(tem).map(c => [c, Number(a[c])])), tem);
     };
     // o antes tem que ficar anotado antes de o Lightroom mudar a foto
+    const ondes = new Map(l.map(([f, x, visto]) => [f.uuid, lugar(x, visto, agora.get(f.uuid) || {})]));
     for (const [f, x] of l) {
       const e = com.editadas()[f.uuid];
       e.feito = { ...e.feito, ...valor(f, x) };
@@ -137,7 +146,11 @@ export function errosDe(com) {
       if (x.erros.length) Object.assign(e, { erros: x.erros, conserto: x.conserto });
       else e.sabia = x.sabia;
     }
-    await R.escrever(d, "app-consertos.txt", l.map(([f, x]) => linhaPedido(f.uuid, valor(f, x))).join("\n") + "\n");
+    await R.escrever(
+      d,
+      "app-consertos.txt",
+      l.map(([f, x]) => linhaPedido(f.uuid, { ...valor(f, x), ...ondes.get(f.uuid) })).join("\n") + "\n"
+    );
     await R.pedir(
       d,
       [

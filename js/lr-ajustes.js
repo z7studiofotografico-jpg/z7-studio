@@ -1,7 +1,10 @@
 // 🎚️ Os ajustes da janela "Consertar a foto" (28/12/2026): os botões de cada aba, as palavras que a pessoa pode escrever e a
 // conta do corte. Só números, sem tela.
+import { CAMPOS_CORTE, SEM_CORTE } from "./lr-conta.js";
+
 const lim = (v, a, b) => Math.min(b, Math.max(a, v));
 const red = v => Math.round(v * 1e6) / 1e6;
+const num = v => Number(v) || 0;
 
 // [qual, nome, botão da esquerda (-1), botão da direita (+1), quanto cada toque para a direita soma]
 export const ABAS = {
@@ -232,7 +235,60 @@ export function noArquivo({ u, v }, c, foto) {
     x = (x - W / 2) / z + W / 2;
     y = (y - H / 2) / z + H / 2;
   }
-  return { x: red(lim(x / W, 0, 1)), y: red(lim(y / H, 0, 1)), raio: red((0.012 * Math.max(m.w, m.h)) / Math.max(W, H)) };
+  return { x: red(lim(x / W, 0, 1)), y: red(lim(y / H, 0, 1)), raio: red((RAIO_ESPINHA * Math.max(m.w, m.h)) / Math.max(W, H)) };
+}
+
+// onde está cada rosto principal, para o Lightroom mudar só a luz e a pele dele: "x,y,raio x,raio y;..." no arquivo.
+// pele: do lr-olhar; linha: a foto na lista do Lightroom, com o corte que a imagem olhada tinha; minimo: só os rostos mais claros que isso
+export function rostosNoArquivo(pele, linha, minimo = 0) {
+  const g = pele.filter(q => q.alto && q.h > 0.68 * pele[0].h);
+  const claros = g.filter(q => q.L > minimo);
+  const foto = { ...fotoDe(linha), pv: num(linha.PerspectiveVertical), ph: num(linha.PerspectiveHorizontal) };
+  const c = Object.fromEntries(CAMPOS_CORTE.map(k => [k, Number.isFinite(Number(linha[k])) ? Number(linha[k]) : SEM_CORTE[k]]));
+  const m = meioELados(c, foto.W, foto.H);
+  const deitada = foto.orientation !== "DA" && foto.orientation !== "BC";
+  return (claros.length ? claros : g)
+    .map(q => {
+      const { x, y } = noArquivo(q, c, foto);
+      const alto = q.alto * (deitada ? m.h : m.w); // altura do rosto em pontos do arquivo
+      const [ry, rx] = [0.75 * alto, 0.62 * alto];
+      return [x, y, ...(deitada ? [rx / foto.W, ry / foto.H] : [ry / foto.W, rx / foto.H])].map(red).join(",");
+    })
+    .join(";");
+}
+
+// de onde copiar a pele para tapar uma espinha: o pedaço ao lado mais parecido com a pele em volta dela.
+// img: { data, width, height } da foto mostrada; p: o lugar tocado (0 a 1); outros: as espinhas, para não copiar uma delas
+export const RAIO_ESPINHA = 0.008;
+export function peleParecida(img, p, outros = []) {
+  const { data, width: w, height: h } = img;
+  const r = Math.max(2, RAIO_ESPINHA * Math.max(w, h));
+  const [px, py] = [p.u * w, p.v * h];
+  const media = (x, y, de, ate) => {
+    const v = [];
+    for (let a = 0; a < 16; a++)
+      for (let t = 0; t < 3; t++) {
+        const k = r * (de + ((ate - de) * t) / 2);
+        const [i, j] = [Math.round(x + k * Math.cos(a * 0.3927)), Math.round(y + k * Math.sin(a * 0.3927))];
+        if (i < 0 || j < 0 || i >= w || j >= h) return null;
+        const o = (j * w + i) * 4;
+        v.push([data[o], data[o + 1], data[o + 2]]);
+      }
+    const m = [0, 1, 2].map(k => v.reduce((s, q) => s + q[k], 0) / v.length);
+    return { m, varia: v.reduce((s, q) => s + Math.hypot(...q.map((x, k) => x - m[k])), 0) / v.length };
+  };
+  const volta = media(px, py, 1.1, 1.5);
+  let melhor = null;
+  for (const k of [2.3, 3.2, 4.2])
+    for (let a = 0; volta && a < 24; a++) {
+      const [x, y] = [px + r * k * Math.cos(a * 0.2618), py + r * k * Math.sin(a * 0.2618)];
+      if (outros.some(q => q !== p && Math.hypot(q.u * w - x, q.v * h - y) < 2 * r)) continue;
+      const c = media(x, y, 0.1, 1.1);
+      if (!c) continue;
+      const nota = Math.hypot(...c.m.map((v, i) => v - volta.m[i])) + 1.5 * c.varia + k;
+      if (!melhor || nota < melhor.nota) melhor = { nota, u: x / w, v: y / h };
+    }
+  return melhor ? { u: melhor.u, v: melhor.v } : { u: p.u + ((p.u < 0.5 ? 1 : -1) * r * 2.5) / w, v: p.v };
 }
 
 // o que ainda está torto no fundo da foto como ela está agora; null quando não há linha segura
