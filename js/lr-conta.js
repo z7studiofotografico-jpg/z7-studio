@@ -219,16 +219,24 @@ export function corte({ W, H, rostos, corpos = [], parede, fundo }, desce = 0, p
   let x0 = W;
   let x1 = 0;
   let y0 = H;
+  let topo = H; // o alto da cabeça que aparece na foto
   let yq = 0;
   let pe = 0;
   const lado = (a, b) => {
     x0 = Math.min(x0, a);
     x1 = Math.max(x1, b);
   };
+  const cabeca = b => {
+    const [x, y] = m.rot(b[0].x, b[0].y);
+    y0 = Math.min(y0, y - 1.5 * hm);
+    topo = Math.min(topo, Math.max(0, y - hm));
+    return [x, y];
+  };
   const xs = S.map((f, i) => {
     const [cx, cy] = m.rot(f.cx, f.cy);
     lado(cx - 1.15 * f.h, cx + 1.15 * f.h);
     y0 = Math.min(y0, cy - 1.5 * f.h); // capelo
+    topo = Math.min(topo, Math.max(0, cy - 0.9 * f.h));
     yq = Math.max(yq, cy + 2.2 * f.h);
     const b = donos[i];
     if (b) {
@@ -247,6 +255,7 @@ export function corte({ W, H, rostos, corpos = [], parede, fundo }, desce = 0, p
   if (W > H)
     for (const b of C) {
       if (Math.min(b[11].v, b[12].v) <= 0.5 || Math.hypot(b[11].x - b[12].x, b[11].y - b[12].y) <= 0.8 * hm) continue;
+      cabeca(b);
       for (const k of [0, 11, 12, 13, 14]) {
         if (b[k].v <= 0.4) continue;
         const [x] = m.rot(b[k].x, b[k].y);
@@ -271,8 +280,7 @@ export function corte({ W, H, rostos, corpos = [], parede, fundo }, desce = 0, p
         lado(x - 0.3 * hm, x + 0.3 * hm);
         pe = Math.max(pe, y + 0.5 * hm);
       }
-      const [x, y] = m.rot(b[0].x, b[0].y);
-      y0 = Math.min(y0, y - 1.5 * hm);
+      const [x] = cabeca(b);
       if (!xs.some(q => Math.abs(q - x) < hm)) xs.push(x);
     }
   const alvo = (Math.min(...xs) + Math.max(...xs)) / 2;
@@ -306,10 +314,10 @@ export function corte({ W, H, rostos, corpos = [], parede, fundo }, desce = 0, p
     break;
   }
   // endireitar tudo cortaria pé ou alguém da ponta: endireita só uma parte
-  if (p && parte > 0.3 && (pe - t - h > 0.5 || Math.max(l - x0, x1 - l - w) > 0.02 * W))
+  if (p && parte > 0.3 && (pe - t - h > 0.5 || t > topo + 0.5 || Math.max(l - x0, x1 - l - w) > 0.02 * W))
     return corte({ W, H, rostos, corpos, parede, fundo }, desce, parte - 0.25, giroMax);
   // quanto do corpo de alguém ficou de fora (parte da foto)
-  const corta = Math.max((l - x0) / W, (x1 - l - w) / W, (pe - t - h) / H, 0);
+  const corta = Math.max((l - x0) / W, (x1 - l - w) / W, (pe - t - h) / H, (t - topo) / H, 0);
   return { ang, p, fonte: parede ? "parede" : "corpo", escala: w / W, cantos: m.cantos(l, t, w, h), corta, torta };
 }
 

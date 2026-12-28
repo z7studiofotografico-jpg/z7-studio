@@ -584,3 +584,24 @@ test("corte: pessoa agachada de lado, sem o rosto achado, não perde as costas n
   assert.ok(Math.min(...xs) < 140, "costas: " + Math.min(...xs));
   assert.ok(Math.max(...ys) > 770, "pé: " + Math.max(...ys));
 });
+test("foto escura sem rosto achado (capelo no ar): aponta e clareia; a turma bem iluminada não (_MG_4691)", async () => {
+  const { acharErros, acharErrosPronta } = await import("../js/lr-erros.js");
+  const v = (media, p95) => ({ W: 1200, H: 800, rostos: [], corpos: [], pele: [], luz: { media, p95 } });
+  assert.deepEqual(acharErrosPronta(v(48, 122)), [["escura", { Exposure2012: 1.2 }]]);
+  assert.equal(acharErros({}, v(49, 122), {}, { rosto: true })[0][0], "escura");
+  assert.deepEqual(acharErrosPronta(v(102, 202)), []);
+});
+test("corte: quem está em pé no alto da foto não perde a cabeça, nem se o rosto não foi achado (_MG_4331)", () => {
+  const b = Array.from({ length: 33 }, () => ({ x: 0, y: 0, v: 0 }));
+  for (const [k, x, y] of [
+    [0, 714, 172],
+    [11, 760, 235],
+    [12, 690, 240],
+    [23, 750, 400],
+    [24, 705, 400]
+  ])
+    b[k] = { x, y, v: 0.9 };
+  const parede = { giro: 0, abre: 11 };
+  const d = corte({ W: 1200, H: 800, rostos: [rosto({ h: 60, cx: 528, cy: 355 })], corpos: [b], parede, fundo: null });
+  assert.ok(Math.max(d.cantos[0][1], d.cantos[1][1]) * 800 < 100, "topo: " + d.cantos[0][1] * 800);
+});

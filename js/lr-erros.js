@@ -19,6 +19,12 @@ export const LIMITE = { corta: 0.03, claro: 76, escuro: 42, croma: 43, cromaPron
 // pouco de cada vez: escurecer demais só o rosto o deixa diferente do colo e dos braços (visto em 13 fotos, 28/12/2026)
 const menosLuz = L => ({ RostoLuz: -red(lim((L - 66) / 180, 0.03, 0.12)) });
 
+// turma inteira ou capelo no ar: sem rosto para medir, vale a luz da foto toda. As duas escuras da escola tinham média 48; as boas, acima de 100
+const fotoEscura = ({ pele, luz }) =>
+  !pele.length && luz && luz.media < 70 && luz.p95 < 150
+    ? [["escura", { Exposure2012: red(lim(Math.log2((200 / Math.max(luz.p95, 60)) ** 2.2), 0.3, 1.2)) }]]
+    : [];
+
 export const diferenca = (de, para) => Object.fromEntries(Object.keys(para).map(c => [c, red(num(para[c]) - num(de[c]))]));
 export const somar = (a, b) => {
   const r = { ...a };
@@ -38,6 +44,7 @@ export function acharErros(foto, visto, feito, op) {
       if (g) r.push(["torta", diferenca(feito, g)]);
     }
   }
+  if (op.rosto) r.push(...fotoEscura(visto));
   const m = medidas(visto.pele);
   if (m && op.rosto) {
     if (m.claro > LIMITE.claro) r.push(["claro", menosLuz(m.claro)]);
@@ -50,7 +57,7 @@ export function acharErros(foto, visto, feito, op) {
 
 // A foto que já está pronta (editada antes de o robô saber apontar erro): olha como ela ficou, sem editar de novo.
 export function acharErrosPronta(visto) {
-  const r = [];
+  const r = fotoEscura(visto);
   const g = visto.pele.filter(f => f.h > 0.68 * visto.pele[0].h);
   if (!g.length) return r;
   const maior = q => g.map(f => f[q]).sort((a, b) => b - a)[g.length > 2 ? 1 : 0];

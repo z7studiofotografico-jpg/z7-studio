@@ -73,6 +73,26 @@ function acharRostos(m, f, W, H) {
   return r;
 }
 
+// Quem está de lado às vezes só aparece quando o robô olha uma parte da foto deitada de cada vez (_MG_4331).
+function acharCorpos(m, f, W, H) {
+  const areas = [[0, 0, W, H]];
+  if (W > H) for (let i = 0; i < 3; i++) areas.push([Math.round(((W - H) * i) / 2), 0, H, H]);
+  const r = [];
+  for (const [x, y, w, h] of areas)
+    for (const p of m.corpo.detect(w === W ? f : recorte(f, x, y, w, h)).landmarks) {
+      const b = p.map(q => ({ x: q.x * w + x, y: q.y * h + y, v: q.visibility }));
+      const meio = c => [(c[11].x + c[12].x + c[23].x + c[24].x) / 4, (c[11].y + c[12].y + c[23].y + c[24].y) / 4];
+      const alto = c => Math.abs((c[23].y + c[24].y - c[11].y - c[12].y) / 2);
+      const [a, t] = [meio(b), alto(b)];
+      const mesmo = c => {
+        const q = meio(c);
+        return Math.hypot(q[0] - a[0], q[1] - a[1]) < 0.5 * Math.max(t, alto(c));
+      };
+      if (!r.some(mesmo)) r.push(b);
+    }
+  return r;
+}
+
 const linear = v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 const TAB = Float64Array.from({ length: 256 }, (_, i) => linear(i / 255));
 const curva = t => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
@@ -164,7 +184,7 @@ export async function olharFoto(blob, base) {
     const luz = { media: tons.reduce((s, n, v) => s + n * v, 0) / cinza.length, p95 };
     const t = tracos(cinza, W, H, H * 0.025);
     const rostos = acharRostos(m, c, W, H);
-    const corpos = rostos.length ? m.corpo.detect(c).landmarks.map(b => b.map(q => ({ x: q.x * W, y: q.y * H, v: q.visibility }))) : [];
+    const corpos = rostos.length ? acharCorpos(m, c, W, H) : [];
     const zf = f.width / W;
     const pele = medirPele(
       m,
