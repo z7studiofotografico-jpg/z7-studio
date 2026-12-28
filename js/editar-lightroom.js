@@ -34,6 +34,7 @@ import {
 
 const ESTILO = "Z7 Evento";
 const LOTE = 24;
+const ESPERE = ["Espere a barra terminar.", "Já pode ir consertando as que apareceram."];
 // separarAlunos({ pasta, dir }): o passo 2, com a mesma pasta
 export function abrirEditarLightroom(separarAlunos) {
   let vigia = 0;
@@ -222,6 +223,7 @@ export function abrirEditarLightroom(separarAlunos) {
             ? [4, "Pronto", `${caixas.alta.checked ? "As fotos em alta estão na pasta EDITADA. " : ""}Agora separe por aluno.`, bSeparar]
             : [1, "Nenhuma foto aqui", "Não há fotos para editar nesta pasta. Escolha outra.", bPasta];
         };
+        const juntos = () => ocupado && !abrindo && !corrigindo && !!pasta && erros.pendentes().length > 0; // conserta com ele trabalhando
         const mostrarPasso = () => {
           const [n, t, x, b, depois] = passo();
           const p = depois || b;
@@ -230,7 +232,7 @@ export function abrirEditarLightroom(separarAlunos) {
             ? x
             : corrigindo
               ? "Pode corrigir: a foto está abrindo no Lightroom. O robô termina este grupo e espera você."
-              : "Espere a barra terminar.";
+              : ESPERE[Number(juntos())];
           passoTxt.hidden = !passoTxt.textContent;
           etapas.forEach((e, i) => {
             e.className = i + 1 < n ? "feito" : i + 1 === n ? "agora" : "";
@@ -239,8 +241,7 @@ export function abrirEditarLightroom(separarAlunos) {
           });
           bTudo.hidden = p !== bTudo || ocupado;
           bTudo.classList.toggle("btn-primary", b === bTudo);
-          const juntos = ocupado && !abrindo && !corrigindo && !!pasta && erros.pendentes().length > 0; // conserta enquanto ele trabalha
-          bUma.hidden = b !== bUma && !juntos;
+          bUma.hidden = b !== bUma && !juntos();
           bUma.classList.toggle("btn-primary", b === bUma);
           bOutra.hidden = bTudo.hidden || !trab.parado;
           const falta = !bTudo.hidden && !trab.parado && resta() > 0;
@@ -254,8 +255,7 @@ export function abrirEditarLightroom(separarAlunos) {
           bProcurar.hidden = !olhar;
           bProcurar.textContent = `🔎 Procurar erros nas prontas (${olhar.toLocaleString("pt-BR")})`;
           bts.hidden = [...bts.children].every(b => b.hidden);
-          // com foto esperando, só as com erro ficam na tela; as outras aparecem se a pessoa quiser
-          const so = b === bUma;
+          const so = b === bUma; // só as com erro ficam na tela; as outras aparecem se a pessoa quiser
           erros.no.hidden = !erros.no.childElementCount;
           bVer.hidden = !so || !pares.childElementCount;
           bVer.textContent = verOutras ? "Esconder as outras fotos" : "Ver as outras fotos";

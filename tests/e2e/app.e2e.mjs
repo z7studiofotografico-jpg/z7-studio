@@ -6940,13 +6940,14 @@ await cenario("Editar no Lightroom (28/12/2026): a mais recente no topo, e conse
   const ordem = () => ed.locator(".lr-erro").evaluateAll(l => l.map(x => x.dataset.uuid).join());
   ok((await ordem()).startsWith("u11,u10,u9"), "a que apareceu por último fica no topo: " + (await ordem()));
   // o robô continua procurando, e a pessoa já conserta a primeira
+  await ed.getByText("Já pode ir consertando as que apareceram.").waitFor();
+  if (process.env.FOTOS) await ed.locator(".panel").screenshot({ path: process.env.FOTOS + "/lightroom-16-juntos.png" });
   const palco = ed.locator(".lr-erro").nth(9);
   await palco.scrollIntoViewIfNeeded();
   const antes = await palco.evaluate(x => ((window.__olho = x), x.getBoundingClientRect().top));
   await ed.getByText("Procurando erros").first().waitFor();
   const una = ed.getByRole("button", { name: "🔧 Ver uma por uma" });
   ok((await una.isVisible()) && (await una.isEnabled()), "com o robô trabalhando, dá para ver uma por uma");
-  if (process.env.FOTOS) await ed.locator(".panel").screenshot({ path: process.env.FOTOS + "/lightroom-16-juntos.png" });
   await ed.locator(".lr-erro").nth(13).waitFor({ state: "attached", timeout: 60000 });
   const depois = await pg.evaluate(() => (window.__olho.isConnected ? window.__olho.getBoundingClientRect().top : null));
   ok(depois !== null && Math.abs(depois - antes) < 3, `chegou foto nova em cima e a tela não pulou: ${antes} e ${depois}`);
@@ -6988,7 +6989,8 @@ await cenario("Do Lightroom direto para Separar os alunos (28/12/2026): a mesma 
   await pg.evaluate(roboFalso);
   await pg.evaluate(() => void window.__ligaRobo());
   await pg.waitForFunction(() => window.__pedidos);
-  const lugar = "E:\\FOTOS\\00 - 2099\\2026-12-19 - COLEGIO ALFA";
+  const anoDela = process.env.FOTOS ? "2027" : "2099";
+  const lugar = `E:\\FOTOS\\00 - ${anoDela}\\2026-12-19 - COLEGIO ALFA`;
   await pg.evaluate(async lugar => {
     const raiz = await navigator.storage.getDirectory();
     const d = await (await raiz.getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo");
@@ -7016,11 +7018,11 @@ await cenario("Do Lightroom direto para Separar os alunos (28/12/2026): a mesma 
   // a pasta foi escolhida antes desta novidade: o app diz qual é, com o ano e o colégio prontos
   await abre();
   await sp.getByText("escolha a pasta “2026-12-19 - COLEGIO ALFA”").waitFor();
-  ok((await sp.getByLabel("Ano").inputValue()) === "2099", "o ano vem da pasta de fora");
+  ok((await sp.getByLabel("Ano").inputValue()) === anoDela, "o ano vem da pasta de fora");
   ok((await sp.getByLabel("Colégio").evaluate(x => x.selectedOptions[0].textContent)) === "Colegio Alfa", "o colégio vem do nome da pasta");
   await sp.locator(".cad-op").nth(1).click();
   await pg.waitForTimeout(300);
-  ok((await sp.getByLabel("Ano").inputValue()) === "2099", "escolher Formatura não troca o ano da pasta");
+  ok((await sp.getByLabel("Ano").inputValue()) === anoDela, "escolher Formatura não troca o ano da pasta");
   await sp.getByRole("button", { name: "Fechar" }).click();
   // a pasta escolhida no Editar já vem aberta
   await pg.evaluate(async lugar => {
