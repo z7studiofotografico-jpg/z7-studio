@@ -419,3 +419,38 @@ test("arquivo mexido na hora da leitura: tenta de novo em vez de parar o trabalh
     /Parado/
   );
 });
+
+test("a pessoa consertando passa na frente do lote, e uma falha não prende a fila", async () => {
+  const { naVez } = await import("../js/lr-robo.js");
+  const foi = [];
+  let solta;
+  const a = naVez(() => new Promise(r => (solta = r)));
+  const b = naVez(async () => foi.push("lote"));
+  const c = naVez(
+    async () => {
+      foi.push("pessoa");
+      throw new Error("falhou");
+    },
+    () => foi.push("esperou")
+  ).catch(() => foi.push("erro"));
+  solta();
+  await Promise.all([a, b, c]);
+  assert.equal(foi.filter(x => x !== "erro").join(), "esperou,pessoa,lote");
+  assert.equal(await naVez(async () => 7), 7);
+});
+
+test("o ano e o colégio vêm do endereço da pasta", async () => {
+  const { anoDaPasta } = await import("../js/fichas-separar.js");
+  const { colegioDaPasta } = await import("../js/separar-alunos.js");
+  assert.equal(anoDaPasta("E:\\FOTOS\\00 - 2027\\2026-12-19 - ESCOLA EXEMPLO"), 2027);
+  assert.equal(anoDaPasta("E:\\FOTOS\\2026\\COLEGIO"), 2026);
+  assert.equal(anoDaPasta("2026-12-19 - ESCOLA EXEMPLO"), 0);
+  const l = [
+    { id: "a", nome: "ESCOLA EXEMPLO" },
+    { id: "b", nome: "ESCOLA EXEMPLO NOVO" },
+    { id: "c", nome: "OUTRA" }
+  ];
+  assert.equal(colegioDaPasta(l, "E:\\X\\2026-12-19 - ESCOLA EXEMPLO").id, "a");
+  assert.equal(colegioDaPasta(l, "E:\\X\\2026-12-19 - Escola Exemplo Novo").id, "b");
+  assert.equal(colegioDaPasta(l, "E:\\X\\FORMATURA"), null);
+});

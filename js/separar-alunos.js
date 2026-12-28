@@ -10,7 +10,7 @@ import { escolher } from "./confirmar.js";
 import { barraDe } from "./lr-barra.js";
 import { rostosDaFoto, abrirImagem, carregar } from "./rostos-motor.js";
 import { montarAlunos } from "./rostos-separar.js";
-import { separarPorFicha, chavePasta, guardarPasta, arquivoDaPasta, natural } from "./fichas-separar.js";
+import { separarPorFicha, chavePasta, guardarPasta, arquivoDaPasta, natural, liberar, anoDaPasta, enderecoDe } from "./fichas-separar.js";
 
 const FOTO = /\.(jpe?g|png|webp|heic|cr2|cr3|nef|arw)$/i;
 const IMG = /\.(jpe?g|png|webp)$/i; // as que o navegador abre
@@ -183,6 +183,15 @@ export function anoDaFormatura(meta, ano, mes = new Date().getMonth() + 1) {
   return mes >= 10 && anos.includes(ano + 1) ? ano + 1 : ano;
 }
 
+// o colégio que tem o nome na pasta das fotos; só quando não há dúvida (puro)
+export function colegioDaPasta(insts, caminho) {
+  const p = ` ${U.chave(caminho.split(/[\\/]/).pop())} `;
+  const l = insts.filter(i => p.includes(` ${U.chave(i.nome)} `));
+  const maior = Math.max(0, ...l.map(i => i.nome.length));
+  const m = l.filter(i => i.nome.length === maior);
+  return m.length === 1 ? m[0] : null;
+}
+
 // os campos "de que colégio, de que ano e para onde vão" → { box, ler() } (ler avisa o que falta e devolve null)
 export async function escolhaDoColegio(C) {
   let insts = (await lerColegios(C)).slice();
@@ -210,6 +219,7 @@ export async function escolhaDoColegio(C) {
   dicaAno.hidden = true;
   let anoMexido = false;
   let metaForm = null;
+  let anoPasta = 0; // o ano da pasta das fotos vale mais do que o palpite
   const sugerirAno = async () => {
     if (anoMexido) return;
     const Y = new Date().getFullYear();
@@ -218,9 +228,11 @@ export async function escolhaDoColegio(C) {
       metaForm = (s && s.exists() && s.data()) || {};
       if (anoMexido) return;
     }
-    const novo = destino === "formaturaAlunos" ? anoDaFormatura(metaForm, Y) : Y;
+    const novo = anoPasta || (destino === "formaturaAlunos" ? anoDaFormatura(metaForm, Y) : Y);
     dicaAno.hidden = novo === Y;
-    dicaAno.textContent = `O ano ficou em ${novo}, como os outros colégios de Formatura desta temporada. Se este for de ${Y}, troque aqui em cima.`;
+    dicaAno.textContent = anoPasta
+      ? `O ano ficou em ${novo}, como está na pasta das fotos. Confira.`
+      : `O ano ficou em ${novo}, como os outros colégios de Formatura desta temporada. Se este for de ${Y}, troque aqui em cima.`;
     if (String(novo) === ano.value) return;
     ano.value = String(novo);
     sugerir();
@@ -266,6 +278,16 @@ export async function escolhaDoColegio(C) {
   box.append(r, dicaAno, fDest);
   return {
     box,
+    // o ano e o colégio que o endereço da pasta diz; a pessoa confere e pode trocar
+    pelaPasta: caminho => {
+      anoPasta = anoDaPasta(caminho);
+      void sugerirAno();
+      if (sInst.value) return;
+      const i = colegioDaPasta(insts, caminho);
+      if (!i) return;
+      sInst.value = i.id;
+      sInst.dispatchEvent(new Event("change"));
+    },
     ler: () => {
       const inst = insts.find(i => i.id === sInst.value);
       const a = Number(ano.value) || 0;
@@ -278,7 +300,8 @@ export async function escolhaDoColegio(C) {
 }
 
 // aoGuardar(grupo) abre a tela dos nomes com os alunos que acabaram de ser separados
-export function abrirSepararAlunos(C, aoGuardar) {
+// ja = { pasta: endereço, dir } quando vem do "Editar no Lightroom": abre com a pasta, o ano e o colégio já escolhidos
+export function abrirSepararAlunos(C, aoGuardar, ja) {
   sheet(
     "2️⃣ Separar os alunos",
     async (p, close) => {
@@ -314,6 +337,9 @@ export function abrirSepararAlunos(C, aoGuardar) {
         } catch (_) {
           return;
         }
+        await usarPasta(enderecoDe(dir.name) || dir.name);
+      });
+      async function usarPasta(caminho) {
         prog.textContent = "";
         barra.mostrar("Contando as fotos…");
         try {
@@ -334,7 +360,8 @@ export function abrirSepararAlunos(C, aoGuardar) {
           l.append(c, document.createTextNode(` ${x.rotulo} · ${x.fotos.length} fotos`));
           listaPartes.append(l);
         });
-      });
+        esc.pelaPasta(caminho);
+      }
       const bIr = U.mkBtn("Separar", "btn-primary", () => void separar());
       const bFechar = U.mkBtn("Fechar", "", () => {
         parar = true;
@@ -449,6 +476,15 @@ export function abrirSepararAlunos(C, aoGuardar) {
       const ac = el("div", "actions");
       ac.append(bIr, bFechar);
       p.append(esc.box, bPasta, listaPartes, barra.no, prog, ac);
+      if (!ja) return;
+      const nome = ja.pasta.split("\\").pop();
+      if (ja.dir && (await liberar(ja.dir).catch(() => false))) {
+        dir = ja.dir;
+        await usarPasta(ja.pasta);
+      } else {
+        esc.pelaPasta(ja.pasta);
+        prog.textContent = `Toque em “Escolher a pasta das fotos” e escolha a pasta “${nome}”.`;
+      }
     },
     { div: true, wide: true, fixa: true }
   );

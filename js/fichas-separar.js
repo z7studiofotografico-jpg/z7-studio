@@ -106,6 +106,38 @@ export async function lerPasta(chave) {
     return null;
   }
 }
+// O navegador não conta onde a pasta fica; o robô do Lightroom conta. O que ele disse fica anotado neste computador, para
+// a tela de separar saber o endereço (o ano vem dele) e abrir já com a pasta escolhida.
+export async function lembrarEndereco(caminho, dir) {
+  try {
+    localStorage.setItem("z7-endereco:" + caminho.split("\\").pop(), caminho);
+  } catch (_) {}
+  if (dir) await guardarPasta("lr|" + caminho, dir);
+}
+export const enderecoDe = nome => {
+  try {
+    return localStorage.getItem("z7-endereco:" + nome) || "";
+  } catch (_) {
+    return "";
+  }
+};
+// a pasta de um endereço: a própria, ou uma de dentro da que a pessoa escolheu
+export async function pastaDoEndereco(caminho) {
+  const h = await lerPasta("lr|" + caminho);
+  if (h) return h;
+  const i = caminho.lastIndexOf("\\");
+  const mae = i > 0 && (await lerPasta("lr|" + caminho.slice(0, i)));
+  return mae && (await liberar(mae)) ? mae.getDirectoryHandle(caminho.slice(i + 1)).catch(() => null) : null;
+}
+// "E:\\…\\00 - 2027\\2026-12-19 - ESCOLA": o ano é o da pasta que só tem o ano no nome, a mais perto das fotos; 0 se não houver (puro)
+export const anoDaPasta = caminho =>
+  Number(
+    caminho
+      .split(/[\\/]/)
+      .map(x => (x.trim().match(/^(?:\d{1,2}\s*-\s*)?(20\d\d)$/) || [])[1])
+      .filter(Boolean)
+      .pop() || 0
+  );
 export const chavePasta = (escola, ano, origem) => `${U.chave(escola)}|${ano}|${origem}`;
 export async function liberar(h) {
   const o = { mode: "readwrite" };

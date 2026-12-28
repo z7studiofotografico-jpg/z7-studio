@@ -42,7 +42,11 @@ export function abrirEnsaio(C) {
       const barra = barraDe();
       const nomear = g => abrir("./nomear-alunos.js", m => m.abrirNomear(C, g, montar))();
       const acao = {
-        editar: abrir("./editar-lightroom.js", m => m.abrirEditarLightroom()),
+        editar: abrir("./editar-lightroom.js", m =>
+          m.abrirEditarLightroom(ja =>
+            import("./separar-alunos.js").then(s => s.abrirSepararAlunos(C, nomear, ja)).catch(e => C.handleErr(e))
+          )
+        ),
         separar: abrir("./separar-alunos.js", m => m.abrirSepararAlunos(C, nomear)),
         conferir: abrir("./conferir-pastas.js", m => m.abrirConferirPastas(C)),
         evento: abrir("./reconhecimento-rosto.js", m => m.abrirReconhecimento(C))

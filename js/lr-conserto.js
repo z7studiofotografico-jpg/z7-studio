@@ -25,7 +25,7 @@ import {
 const ESPERA = 600; // junta os toques seguidos num pedido só
 const LADO = 1400;
 
-// com: { d, fotos, editada(f), imagens(f) → [antes, consertada] ou null, usar(fn), url(blob), responder(f, resposta), corrigir(f), separar(f), fim() }
+// com: { d, fotos, editada(f), imagens(f) → [antes, consertada] ou null, usar(fn), url(blob), responder(f, resposta), corrigir(f), separar(f), naMao(f), fim() }
 export function abrirConserto(com) {
   const { d, fotos } = com;
   let qual = 0;
@@ -41,9 +41,18 @@ export function abrirConserto(com) {
     onClose: () => {
       aberta = false;
       clearTimeout(relogio);
+      com.naMao(null);
       com.fim();
     }
   });
+  // o robô pode estar trabalhando no lote: o conserto é o próximo da fila
+  const pedir = (linhas, texto = "Consertando no Lightroom…") =>
+    R.pedir(
+      d,
+      linhas,
+      () => tela.barra.mostrar(texto),
+      () => tela.barra.mostrar("O robô está terminando uma parte. A sua foto é a próxima…")
+    );
   abrirFoto();
 
   function montar(p) {
@@ -154,6 +163,7 @@ export function abrirConserto(com) {
 
   function abrirFoto() {
     f = fotos[qual];
+    com.naMao(f);
     e = com.editada(f) || {};
     base = foto = null;
     corteAgora = null;
@@ -184,7 +194,7 @@ export function abrirConserto(com) {
       if (!l) {
         tela.barra.mostrar("Abrindo a foto…");
         await R.escrever(d, "app-um.txt", f.uuid + "\n");
-        l = await exportar([]);
+        l = await exportar([], "Abrindo a foto…");
       }
       if (minha !== f) return;
       tela.antes.src = com.url(l[0]);
@@ -197,9 +207,9 @@ export function abrirConserto(com) {
     tela.depois.alt = nomeFoto(f) + " consertada";
     tela.cmp.hidden = false;
   }
-  async function exportar(antes) {
+  async function exportar(antes, texto) {
     await R.limpar(d, "app-um");
-    await R.pedir(d, [...antes, ["EXPORTAR", "app-um.txt", "app-um", LADO, 90]]);
+    await pedir([...antes, ["EXPORTAR", "app-um.txt", "app-um", LADO, 90]], texto);
     const x = (await R.exportadas(d, "app-um")).get(f.uuid);
     if (!x) throw new Error("O Lightroom não conseguiu abrir esta foto.");
     const r = await naMemoria([x]);
@@ -248,7 +258,7 @@ export function abrirConserto(com) {
 
   async function lerBase() {
     await R.escrever(d, "app-um.txt", f.uuid + "\n");
-    await R.pedir(d, [["AJUSTES", "app-um.txt", "app-um-ajustes.tsv"]]);
+    await pedir([["AJUSTES", "app-um.txt", "app-um-ajustes.tsv"]]);
     const [x] = R.tabela(await R.ler(d, "app-um-ajustes.tsv"));
     if (!x) throw new Error("O Lightroom não achou esta foto.");
     base = { ficha: fotoDe(x), linha: x };
@@ -320,8 +330,8 @@ export function abrirConserto(com) {
       }
       Object.assign(vals, valores(base, toques));
       const lugar = await lugarDoRosto(corteDaFoto);
-      await R.escrever(d, "app-ajustes.txt", linhaPedido(f.uuid, { ...vals, ...lugar }) + "\n");
-      const antes = [["AJUSTAR", "app-ajustes.txt", "Robo Z7"]];
+      await R.escrever(d, "app-um-conserto.txt", linhaPedido(f.uuid, { ...vals, ...lugar }) + "\n");
+      const antes = [["AJUSTAR", "app-um-conserto.txt", "Robo Z7"]];
       if (pontos.length) {
         await R.escrever(d, "app-manchas.txt", pontos.map(p => p.join("\t")).join("\n") + "\n");
         antes.push(["MANCHAS", "app-manchas.txt"]);
@@ -352,15 +362,15 @@ export function abrirConserto(com) {
         if (tirou) {
           tela.barra.mostrar("Voltando como era…");
           await R.escrever(d, "app-manchas.txt", `${f.uuid}\tvoltar\t${base.manchas || 0}\n`);
-          await R.pedir(d, [["MANCHAS", "app-manchas.txt"]]);
+          await pedir([["MANCHAS", "app-manchas.txt"]], "Voltando como era…");
         }
         const campos = [...new Set([...Object.keys(conserto), ...Object.keys(vals)])].filter(c => c !== "HasCrop");
         if (campos.length) {
           tela.barra.mostrar("Voltando como era…");
           if (!base) await lerBase();
           novos = Object.fromEntries(campos.filter(c => c in base).map(c => [c, Math.round((base[c] - (conserto[c] || 0)) * 1e6) / 1e6]));
-          await R.escrever(d, "app-ajustes.txt", linhaPedido(f.uuid, novos) + "\n");
-          await R.pedir(d, [["AJUSTAR", "app-ajustes.txt", "Robo Z7"]]);
+          await R.escrever(d, "app-um-conserto.txt", linhaPedido(f.uuid, novos) + "\n");
+          await pedir([["AJUSTAR", "app-um-conserto.txt", "Robo Z7"]], "Voltando como era…");
         }
       }
       const { HasCrop: _, ...n } = novos;

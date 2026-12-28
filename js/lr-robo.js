@@ -60,12 +60,21 @@ export async function ler(d, nome) {
     throw e;
   }
 }
-export const escrever = (d, nome, texto) =>
-  insistir(async () => {
-    const w = await (await d.getFileHandle(nome, { create: true })).createWritable();
-    await w.write(texto);
-    await w.close();
-  });
+// O mesmo arquivo é gravado um de cada vez: o lote e a janela de consertar trabalham juntos, e o mais novo tem que ficar por último.
+const gravando = new Map();
+export function escrever(d, nome, texto) {
+  const p = (gravando.get(nome) || Promise.resolve())
+    .catch(() => {})
+    .then(() =>
+      insistir(async () => {
+        const w = await (await d.getFileHandle(nome, { create: true })).createWritable();
+        await w.write(texto);
+        await w.close();
+      })
+    );
+  gravando.set(nome, p);
+  return p;
+}
 export async function lerJson(d, nome) {
   const t = await ler(d, nome); // se não deu para ler, para aqui: dizer que está vazio faria editar tudo de novo
   try {
@@ -116,7 +125,7 @@ const caiu = t => Object.assign(new Error(t), { caiu: true });
 // Antes de continuar um trabalho: tira o pedido que ninguém leu e espera o robô terminar o que ainda estiver fazendo
 // (a janela do app pode ter fechado com o Lightroom ainda salvando). aoAndar(feitas, total) desse pedido antigo.
 export async function esperarLivre(d, aoAndar) {
-  await limpar(d, "pedido.txt");
+  await naVez(() => limpar(d, "pedido.txt"));
   const m = ((await ler(d, "registro.txt")) || "").trimEnd().split(/\r?\n/).pop();
   const nome = (m.slice(20).match(/^INICIO (\w+)/) || [])[1];
   await pedir(d, [["MARCA", "livre"]], async () => {
@@ -135,7 +144,30 @@ export function salvamentoCortado(registro) {
 }
 
 // Manda os pedidos e espera o robô terminar. aoAndar(feitas, total, qual) enquanto trabalha: qual é o pedido da vez (0 = o 1º).
-export async function pedir(d, linhas, aoAndar) {
+// naFrente: é a pessoa consertando uma foto. Ela passa na frente do lote; a função é chamada se tiver que esperar a vez.
+export const pedir = (d, linhas, aoAndar, naFrente) => naVez(() => mandar(d, linhas, aoAndar), naFrente);
+
+// o Lightroom faz um pedido por vez
+const espera = [];
+let emUso = false;
+export async function naVez(faz, naFrente) {
+  if (emUso) {
+    if (naFrente) naFrente();
+    await new Promise(vai => {
+      const i = naFrente ? espera.filter(x => x.naFrente).length : espera.length;
+      espera.splice(i, 0, { vai, naFrente });
+    });
+  }
+  emUso = true;
+  try {
+    return await faz();
+  } finally {
+    const x = espera.shift();
+    if (x) x.vai();
+    else emUso = false;
+  }
+}
+async function mandar(d, linhas, aoAndar) {
   for (let i = 0; (await ler(d, "pedido.txt")) !== null; i++) {
     if (i > 60) throw caiu("O robô está ocupado com outro pedido. Espere ele terminar e tente de novo.");
     await esperar(1000);
@@ -206,6 +238,17 @@ export async function exportadas(d, sub) {
     const [uuid, ok, caminho] = l.split("\t");
     if (ok !== "ok") continue;
     r.set(uuid, await insistir(async () => (await p.getFileHandle(caminho.split(/[\\/]/).pop())).getFile()));
+  }
+  return r;
+}
+// Exporta as prévias em pedaços: entre um e outro, o Lightroom atende a foto que a pessoa está consertando.
+export async function exportarAosPoucos(d, l, sub, aoAndar, n = 8) {
+  const r = new Map();
+  for (let i = 0; i < l.length; i += n) {
+    const x = l.slice(i, i + n);
+    await escrever(d, "app-pedaco.txt", x.map(f => f.uuid).join("\n") + "\n");
+    await pedir(d, [["EXPORTAR", "app-pedaco.txt", sub, 1400, 88]], a => aoAndar(i + a, x[Math.min(a, x.length - 1)]));
+    for (const [u, arq] of await exportadas(d, sub)) r.set(u, arq);
   }
   return r;
 }

@@ -6,7 +6,7 @@ import * as R from "./lr-robo.js";
 import { linhaPedido } from "./lr-conta.js";
 import { plural } from "./lr-fotos.js";
 import { acharErros, acharErrosPronta, LIMITE, decidir, guardarResposta, jeitoNovo, oQueSabe, somar } from "./lr-erros.js";
-import { cartaoErro, naMemoria } from "./lr-cartao.js";
+import { cartaoErro, naMemoria, trocarCartoes } from "./lr-cartao.js";
 import { guardarVista } from "./lr-vistas.js";
 import { rostosNoArquivo } from "./lr-ajustes.js";
 
@@ -16,26 +16,48 @@ const lugar = (x, visto, linha) => {
   return r ? { Rostos: r } : {};
 };
 const SABE = "consertos.json";
-const LOTE = 24;
+const LOTE = () => (naMao ? 6 : 12); // grupos pequenos: a pessoa que está consertando não espera muito a vez
+let naMao = null; // a foto aberta na janela de consertar
+export const consertando = () => !!naMao;
 // já foi salva em alta? As de antes desta tela (sem "olhada") não diziam: na dúvida, a cópia pronta é trocada
 const foiSalva = e => !!(e.salva || e.alta || !e.olhada);
 export const temErro = e => !!(e && (e.erros || []).length);
 
-// com: { d, url, pasta(), editadas(), separadas(), prontas(), travar, corrigir, separar, mudou(f), espera(f), fim(), mostrar, parou(), erro }
+// com: { d, url, pasta(), editadas(), separadas(), prontas(), travar, usar (igual, mas não para o lote), corrigir, separar, mudou(f), espera(f), fim(), mostrar, parou(), erro }
 export function errosDe(com) {
   const { d } = com;
   const no = el("div", "lr-erros");
   const fotos = new Map(); // uuid → [como estava, consertada]
   const gravar = () => R.escrever(d, "editadas.json", JSON.stringify(com.editadas()));
-  const pendentes = () => com.prontas().filter(f => temErro(com.editadas()[f.uuid]));
+  // a que apareceu por último vem primeiro
+  function pendentes() {
+    const ordem = new Map([...fotos.keys()].map((u, i) => [u, i]));
+    const lugarDe = f => ordem.get(f.uuid) ?? -1;
+    return com
+      .prontas()
+      .filter(f => temErro(com.editadas()[f.uuid]))
+      .reverse()
+      .sort((a, b) => lugarDe(b) - lugarDe(a));
+  }
   const porOlhar = () => com.prontas().filter(f => !com.editadas()[f.uuid].olhada && !temErro(com.editadas()[f.uuid]));
 
   function pintar() {
     const l = pendentes();
-    no.replaceChildren(...l.map(f => cartaoErro(f, com.editadas()[f.uuid], (fotos.get(f.uuid) || {}).url, x => abrir(l, l.indexOf(x)))));
+    trocarCartoes(
+      no,
+      l.map(f => {
+        const { url } = fotos.get(f.uuid) || {};
+        return cartaoErro(f, com.editadas()[f.uuid], url, () => {
+          const agora = pendentes();
+          const i = agora.findIndex(x => x.uuid === f.uuid);
+          if (i >= 0) abrir(agora, i);
+        });
+      })
+    );
   }
   async function por(f, imagens, nova) {
     const l = await naMemoria(imagens);
+    fotos.delete(f.uuid); // volta para o fim da fila: é a mais recente
     fotos.set(f.uuid, { l, url: com.url(l[0]) });
     if (nova) await guardarVista(d, com.pasta(), f, l, com.espera);
   }
@@ -87,6 +109,8 @@ export function errosDe(com) {
     com.travar(async () => {
       const { olharFoto } = await import("./lr-olhar.js");
       const todas = porOlhar();
+      // a pessoa pode estar consertando (ou já ter respondido) uma destas agora: não mexe nela
+      const livre = f => f.uuid !== naMao && !!com.editadas()[f.uuid] && !com.editadas()[f.uuid].olhada;
       let achou = 0;
       const anda = (n, t = "Procurando erros") =>
         com.mostrar(
@@ -95,11 +119,15 @@ export function errosDe(com) {
           todas.length
         );
       anda(0);
-      for (let i = 0; i < todas.length && !com.parou(); i += LOTE) {
-        const g = todas.slice(i, i + LOTE);
+      for (let i = 0; i < todas.length && !com.parou(); ) {
+        const n = LOTE();
+        const g = todas.slice(i, i + n).filter(livre);
+        const comeca = i;
+        i += n;
+        if (!g.length) continue;
         await R.limpar(d, "app-ruim");
         await R.escrever(d, "app-erros.txt", g.map(f => f.uuid).join("\n") + "\n");
-        await R.pedir(d, [["EXPORTAR", "app-erros.txt", "app-ruim", 1400, 90]], a => anda(i + a * 0.6));
+        await R.pedir(d, [["EXPORTAR", "app-erros.txt", "app-ruim", 1400, 90]], a => anda(comeca + a * 0.6));
         const saiu = await R.exportadas(d, "app-ruim");
         const guardado = await R.lerJson(d, SABE);
         const l = [];
@@ -111,12 +139,13 @@ export function errosDe(com) {
             if (Object.keys(x.conserto).length) l.push([f, x, visto]);
             else com.editadas()[f.uuid].olhada = true;
           }
-          anda(i + g.length * 0.6 + k * 0.3);
+          anda(comeca + g.length * 0.6 + k * 0.3);
         }
-        if (l.length) await consertarProntas(l, () => anda(i + g.length * 0.95));
-        achou += l.filter(([, x]) => x.erros.length).length;
+        const vai = l.filter(([f]) => livre(f));
+        if (vai.length) await consertarProntas(vai, () => anda(comeca + g.length * 0.95));
+        achou += vai.filter(([, x]) => x.erros.length).length;
         await gravar();
-        anda(i + g.length);
+        anda(Math.min(i, todas.length));
       }
       await Promise.all(["app-ruim", "app-bom"].map(s => R.limpar(d, s)));
       U.toast(
@@ -171,7 +200,8 @@ export function errosDe(com) {
           fotos: [...l.slice(i), ...l.slice(0, i)],
           editada: f => com.editadas()[f.uuid],
           imagens: async f => (temErro(com.editadas()[f.uuid]) && fotos.get(f.uuid) ? fotos.get(f.uuid).l : null),
-          usar: com.travar,
+          usar: com.usar,
+          naMao: f => (naMao = f && f.uuid),
           url: com.url,
           responder,
           corrigir: f => void com.corrigir(f).catch(com.erro),
@@ -184,7 +214,7 @@ export function errosDe(com) {
 
   // r: { nao: deixou como era, novos: o que ficou gravado, extra: o que a pessoa mudou além do conserto, imagem }
   async function responder(f, r) {
-    const e = com.editadas()[f.uuid];
+    let e = com.editadas()[f.uuid];
     const mexeu = Object.keys(r.novos).length > 0;
     const pediu = Object.keys(r.extra).length > 0;
     const sozinho = !temErro(e) && (e.sabia || []).length > 0;
@@ -204,6 +234,7 @@ export function errosDe(com) {
       }
     } else if (quais.some(k => oQueSabe(guardado[k])) && !sozinho) U.toast("Aprendi. Nas próximas fotos assim, eu resolvo sozinho.");
     if (quais.length) await R.escrever(d, SABE, JSON.stringify(guardado));
+    e = com.editadas()[f.uuid]; // o lote pode ter gravado esta foto enquanto isso
     e.feito = { ...e.feito, ...r.novos };
     if (mexeu && foiSalva(e)) e.trocar = true;
     resolvida(f);

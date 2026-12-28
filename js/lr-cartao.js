@@ -57,7 +57,7 @@ export function cartao(f, blobs, com) {
           : semLuz
             ? []
             : [
-                bt("🔧 Consertar", " lr-livre", () => void com.consertar(f)),
+                bt("🔧 Consertar", "", () => void com.consertar(f)),
                 bt("✏️ Corrigir no Lightroom", "", () => void com.corrigir(f).catch(com.erro)),
                 bt("✕ Separar esta", "", () => ficar("fora")),
                 des
@@ -68,6 +68,15 @@ export function cartao(f, blobs, com) {
   c.append(nota, fs, el("small", "", nome), bs);
   c.dataset.uuid = f.uuid;
   return c;
+}
+
+// põe os cartões novos sem trocar os que já estavam: a página não pula enquanto a pessoa olha uma foto
+export function trocarCartoes(no, novos) {
+  const antes = new Map([...no.children].map(c => [c.dataset.igual, c]));
+  const ficam = novos.map(c => antes.get(c.dataset.igual) || c);
+  const quais = new Set(ficam);
+  [...no.children].forEach(c => quais.has(c) || c.remove());
+  ficam.forEach((c, i) => no.children[i] !== c && no.insertBefore(c, no.children[i] || null));
 }
 
 // a foto com erro: a foto, o erro que o robô achou e o nome. Tocar nela abre o conserto.
@@ -82,6 +91,7 @@ export function cartaoErro(f, e, url, abrir) {
     c.append(img);
   }
   c.append(el("b", "", oErro(e)), el("small", "", nomeFoto(f)));
+  c.dataset.igual = [f.uuid, url || "", oErro(e)].join("|");
   c.onclick = () => abrir(f);
   return c;
 }

@@ -13,7 +13,13 @@ export function comEsta(lista, nova, espera, limite = CABEM) {
   return l.filter(x => x.uuid === nova.uuid || espera(x) || sobra-- <= 0);
 }
 
-export async function guardarVista(d, pasta, f, imagens, espera) {
+let vez = Promise.resolve(); // uma de cada vez: o lote e a janela de consertar guardam na mesma lista
+export function guardarVista(...x) {
+  const p = vez.then(() => guardar(...x));
+  vez = p.catch(() => {});
+  return p;
+}
+async function guardar(d, pasta, f, imagens, espera) {
   const j = await R.lerJson(d, LISTA);
   if (j.pasta !== pasta) await R.limpar(d, PASTA);
   const antes = j.pasta === pasta ? j.lista : [];

@@ -6911,6 +6911,131 @@ await cenario("Editar no Lightroom (28/12/2026): o erro embaixo da foto e a jane
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 
+await cenario("Editar no Lightroom (28/12/2026): a mais recente no topo, e consertar enquanto o robô trabalha", async () => {
+  const { pg, erros } = await abrir(ADRIANO, migrar(base));
+  await pg.locator("#tileCadastrar").click();
+  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "📷 Do ensaio até a pasta do aluno" }).click();
+  const ca = pg.locator(".sheet").filter({ hasText: "Quatro passos, na ordem" }).last();
+  await olharFalso(pg);
+  await pg.evaluate(roboFalso);
+  await pg.evaluate(() => void window.__ligaRobo());
+  await pg.waitForFunction(() => window.__pedidos);
+  await pg.setViewportSize({ width: 1240, height: 800 });
+  const ed = pg.locator(".sheet:visible").filter({ hasText: "1️⃣ Editar no Lightroom" }).last();
+  if (process.env.AMOSTRA) await pg.evaluate(async b => (window.__jpg = await (await fetch("data:image/jpeg;base64," + b)).blob()), (await import("node:fs")).readFileSync(process.env.AMOSTRA).toString("base64"));
+  await pg.evaluate(async () => {
+    const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo");
+    const prontas = Object.fromEntries(Array.from({ length: 20 }, (_, i) => ["u" + i, { dia: "2026-12-28", feito: {} }]));
+    for (const [n, x] of [["editadas.json", prontas], ["trabalho.json", { etapa: "pasta", pasta: "E:\\F" }]]) {
+      const w = await (await d.getFileHandle(n, { create: true })).createWritable();
+      await w.write(JSON.stringify(x));
+      await w.close();
+    }
+    Object.assign(window, { __cat: 30, __claras: 14, __passo: 700 });
+  });
+  await ca.getByRole("button", { name: "Editar no Lightroom" }).click();
+  await ed.getByRole("button", { name: "Ligar ao Lightroom" }).click();
+  await ed.getByRole("button", { name: "🔎 Procurar erros nas prontas (20)" }).click();
+  await ed.locator(".lr-erro").nth(11).waitFor({ timeout: 60000 });
+  const ordem = () => ed.locator(".lr-erro").evaluateAll(l => l.map(x => x.dataset.uuid).join());
+  ok((await ordem()).startsWith("u11,u10,u9"), "a que apareceu por último fica no topo: " + (await ordem()));
+  // o robô continua procurando, e a pessoa já conserta a primeira
+  const palco = ed.locator(".lr-erro").nth(9);
+  await palco.scrollIntoViewIfNeeded();
+  const antes = await palco.evaluate(x => ((window.__olho = x), x.getBoundingClientRect().top));
+  await ed.getByText("Procurando erros").first().waitFor();
+  const una = ed.getByRole("button", { name: "🔧 Ver uma por uma" });
+  ok((await una.isVisible()) && (await una.isEnabled()), "com o robô trabalhando, dá para ver uma por uma");
+  if (process.env.FOTOS) await ed.locator(".panel").screenshot({ path: process.env.FOTOS + "/lightroom-16-juntos.png" });
+  await ed.locator(".lr-erro").nth(13).waitFor({ state: "attached", timeout: 60000 });
+  const depois = await pg.evaluate(() => (window.__olho.isConnected ? window.__olho.getBoundingClientRect().top : null));
+  ok(depois !== null && Math.abs(depois - antes) < 3, `chegou foto nova em cima e a tela não pulou: ${antes} e ${depois}`);
+  ok((await ordem()).startsWith("u13,u12,u11"), "as novas entraram em cima");
+  await ed.getByText("14 fotos precisam de você").waitFor({ timeout: 60000 });
+  // agora ele edita as que faltam, e a pessoa conserta ao mesmo tempo
+  await ed.getByRole("button", { name: "▶ Editar mais 10 fotos" }).click();
+  await ed.locator(".lr-agora:not([hidden])", { hasText: /Guardando como|Aplicando o estilo|Preparando/ }).first().waitFor({ timeout: 60000 });
+  await una.click();
+  const co = pg.locator(".sheet:visible").filter({ hasText: "🔧 Consertar a foto" }).last();
+  await co.getByText("Foto 1 de 14 · u13").waitFor();
+  await co.getByRole("button", { name: "Luz do rosto: Escurecer" }).click();
+  await co.getByText("A sua foto é a próxima").waitFor({ timeout: 10000 });
+  if (process.env.FOTOS) await co.locator(".panel").screenshot({ path: process.env.FOTOS + "/lightroom-17-vez.png" });
+  const boa = co.locator(".lr-cons-boa").first();
+  await pg.waitForFunction(() => /RostoLuz/.test(window.__ajustou) && !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 30000 });
+  ok(await ed.locator("button", { hasText: /^Parar$/ }).evaluate(b => !b.hidden), "consertou com o robô ainda editando");
+  await boa.click();
+  await co.getByText("Foto 2 de 14 · u12").waitFor({ timeout: 20000 });
+  await boa.click();
+  await co.getByText("Foto 3 de 14 · u11").waitFor({ timeout: 20000 });
+  await co.getByRole("button", { name: "Fechar" }).click();
+  await ed.getByText("12 fotos precisam de você").waitFor({ timeout: 90000 });
+  const g = await pg.evaluate(async () => {
+    const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo");
+    const e = JSON.parse(await (await (await d.getFileHandle("editadas.json")).getFile()).text());
+    return [Object.keys(e).length, !!e.u13.erros, "RostoLuz" in e.u13.feito, !!e.u11.erros];
+  });
+  ok(g.join() === "30,false,true,true", "as 30 editadas e o conserto ficam guardados: " + g.join());
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
+
+await cenario("Do Lightroom direto para Separar os alunos (28/12/2026): a mesma pasta, o ano e o colégio dela", async () => {
+  const { pg, erros } = await abrir(ADRIANO, migrar(base));
+  await pg.setViewportSize({ width: 1240, height: 950 });
+  await pg.locator("#tileCadastrar").click();
+  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "📷 Do ensaio até a pasta do aluno" }).click();
+  const ca = pg.locator(".sheet").filter({ hasText: "Quatro passos, na ordem" }).last();
+  await pg.evaluate(roboFalso);
+  await pg.evaluate(() => void window.__ligaRobo());
+  await pg.waitForFunction(() => window.__pedidos);
+  const lugar = "E:\\FOTOS\\00 - 2099\\2026-12-19 - COLEGIO ALFA";
+  await pg.evaluate(async lugar => {
+    const raiz = await navigator.storage.getDirectory();
+    const d = await (await raiz.getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo");
+    const por = async (p, n, x) => {
+      const w = await (await p.getFileHandle(n, { create: true })).createWritable();
+      await w.write(x);
+      await w.close();
+    };
+    await por(d, "editadas.json", JSON.stringify(Object.fromEntries(Array.from({ length: 30 }, (_, i) => ["u" + i, { dia: "2026-12-28", feito: {}, salva: true, olhada: true }]))));
+    await por(d, "trabalho.json", JSON.stringify({ etapa: "pasta", pasta: lugar }));
+    Object.assign(window, { __cat: 30, __passo: 150 });
+  }, lugar);
+  const ed = pg.locator(".sheet:visible").filter({ hasText: "1️⃣ Editar no Lightroom" }).last();
+  const sp = pg.locator(".sheet:visible").filter({ hasText: "2️⃣ Separar os alunos" }).last();
+  const abre = async () => {
+    await ca.getByRole("button", { name: "Editar no Lightroom" }).click();
+    const liga = ed.getByRole("button", { name: "Ligar ao Lightroom" });
+    const separa = ed.getByRole("button", { name: "👥 Separar os alunos" });
+    await liga.or(separa).first().waitFor();
+    if (await liga.isVisible()) await liga.click();
+    await separa.waitFor({ timeout: 30000 });
+    if (process.env.FOTOS) await ed.locator(".panel").screenshot({ path: process.env.FOTOS + "/lightroom-18-separar.png" });
+    await separa.click();
+  };
+  // a pasta foi escolhida antes desta novidade: o app diz qual é, com o ano e o colégio prontos
+  await abre();
+  await sp.getByText("escolha a pasta “2026-12-19 - COLEGIO ALFA”").waitFor();
+  ok((await sp.getByLabel("Ano").inputValue()) === "2099", "o ano vem da pasta de fora");
+  ok((await sp.getByLabel("Colégio").evaluate(x => x.selectedOptions[0].textContent)) === "Colegio Alfa", "o colégio vem do nome da pasta");
+  await sp.locator(".cad-op").nth(1).click();
+  await pg.waitForTimeout(300);
+  ok((await sp.getByLabel("Ano").inputValue()) === "2099", "escolher Formatura não troca o ano da pasta");
+  await sp.getByRole("button", { name: "Fechar" }).click();
+  // a pasta escolhida no Editar já vem aberta
+  await pg.evaluate(async lugar => {
+    const p = await (await navigator.storage.getDirectory()).getDirectoryHandle("2026-12-19 - COLEGIO ALFA", { create: true });
+    const e = await p.getDirectoryHandle("EDITADA", { create: true });
+    for (const [h, n] of [[p, "_MG_1.JPG"], [e, "_MG_1.jpg"], [e, "_MG_2.jpg"]]) await h.getFileHandle(n, { create: true });
+    await (await import("/js/fichas-separar.js")).lembrarEndereco(lugar, p);
+  }, lugar);
+  await abre();
+  await sp.getByText("Pasta EDITADA · 2 fotos").waitFor();
+  ok((await sp.locator(".sa-partes input:checked").count()) === 1, "a pasta já vem escolhida, só com a EDITADA marcada");
+  if (process.env.FOTOS) await sp.locator(".panel").screenshot({ path: process.env.FOTOS + "/lightroom-19-separar-pronto.png" });
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
+
 await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir as pastas dos alunos", async () => {
   const { pg, erros } = await abrir(ADRIANO, migrar(base));
   await pg.locator("#tileCadastrar").click();
@@ -7049,7 +7174,7 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   const vezes = await pg.evaluate(() => Object.values(window.__alta));
   ok(vezes.length === 30 && vezes.every(v => v === 1), "queda no salvamento: as 30 salvas, nenhuma duas vezes: " + vezes.join(""));
   await ed.getByText("30 já editadas").waitFor();
-  ok((await vermelhos()) === "Escolher outra pasta", "no fim, só sobra escolher outra pasta");
+  ok((await vermelhos()) === "👥 Separar os alunos", "no fim, o botão vermelho leva para separar os alunos");
   ok(!(await barra.count()), "no fim, a barra some e fica o Pronto");
   await foto("4-pronto");
   // faltou luz com o navegador aberto: abre a tela de novo e ela continua sozinha, em cada etapa

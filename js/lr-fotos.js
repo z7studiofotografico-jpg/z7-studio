@@ -69,3 +69,17 @@ export function quantoFalta(parte, passouMs) {
   if (min < 60) return min === 1 ? "falta cerca de 1 minuto" : `faltam cerca de ${min} minutos`;
   return `faltam cerca de ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")} min`;
 }
+
+// o que a pasta tem, numa linha: "579 já editadas · 3 corrigidas, falta salvar". O que falta editar já está no passo da tela.
+export function resumo(fotos, falta, corrigidas, editadas) {
+  const t = falta ? [] : [plural(0, "foto para editar", "fotos para editar")];
+  if (fotos.prontas.length && !falta) t.push(plural(fotos.prontas.length, "já editada", "já editadas"));
+  if (corrigidas.length)
+    t.push(
+      plural(corrigidas.length, "corrigida", "corrigidas") +
+        (corrigidas.some(f => editadas[f.uuid].trocar) ? ", falta salvar" : " por você")
+    );
+  if (fotos.separadas) t.push(plural(fotos.separadas, "separada", "separadas"));
+  if (fotos.semOriginal) t.push(plural(fotos.semOriginal, "sem o arquivo original", "sem o arquivo original"));
+  return t.join(" · ");
+}

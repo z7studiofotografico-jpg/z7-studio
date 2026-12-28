@@ -1,5 +1,7 @@
 // 🎓 O robô aprende com as fotos que a pessoa corrigiu no Lightroom: compara com o que ele tinha feito, guarda o jeito
 // (editadas muda junto, para a mesma correção não contar duas vezes) e devolve o que dizer.
+import { el } from "./ui.js";
+import * as U from "./util.js";
 import { alturaDoCorte, aprender, oQueMudou, APRENDE, APRENDE_CORTE, CAMPOS_CORTE } from "./lr-conta.js";
 import { comoEsta, num, plural } from "./lr-fotos.js";
 
@@ -56,4 +58,23 @@ export function aprenderCom(prontas, editadas, guardado) {
       : "Para ele aprender, corrija pelo menos 3 fotos para o mesmo lado.") +
     (conta.manchas ? " Espinha ele não tira sozinho, mas guarda as que você tirou." : "");
   return { texto, novo: mudou.length ? novo : null };
+}
+
+// o quadro "Ensinar o robô" da tela
+export function caixaDeEnsinar(ensinar) {
+  const no = el("div", "lr-ensinar");
+  const resp = el("p");
+  resp.setAttribute("role", "status");
+  const botao = U.mkBtn("Aprender com as minhas correções", "", ensinar);
+  no.append(
+    el("b", "", "🎓 Ensinar o robô"),
+    el(
+      "p",
+      "",
+      "No Lightroom, corrija a cor ou o corte de pelo menos 3 fotos que ele já editou e toque aqui. Ele compara e usa o seu jeito nas próximas."
+    ),
+    botao,
+    resp
+  );
+  return { no, resp, botao };
 }

@@ -5286,9 +5286,6 @@ button.cad-op {
   background: none;
   text-decoration: underline;
 }
-.lr-pares.ocupado .lr-livre {
-  display: none;
-}
 @media (prefers-color-scheme: dark) {
   .lr-erro b,
   .lr-cons-erro {
