@@ -8349,6 +8349,13 @@ await cenario("📂 Separar os alunos: nomes, pastas e aluno que faltou (23/12/2
         return "granted";
       }
     }
+    // guarda tudo o que a barra de progresso disse
+    window.__barra = [];
+    new MutationObserver(() =>
+      document
+        .querySelectorAll(".lr-agora:not([hidden]) .lr-agora-cab span")
+        .forEach(x => window.__barra.at(-1) !== x.textContent && window.__barra.push(x.textContent))
+    ).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
     const raiz = new Pasta("2026-11-18 - COLEGIO ALFA");
     const fichas = [1, 0, 0, 1, 0];
     for (let i = 0; i < 5; i++) raiz.m.set(`_MG_09${10 + i}.JPG`, new Arq(`_MG_09${10 + i}.JPG`, await foto(fichas[i])));
@@ -8370,10 +8377,28 @@ await cenario("📂 Separar os alunos: nomes, pastas e aluno que faltou (23/12/2
   if (process.env.FOTOS) await sp.locator(".panel").screenshot({ path: process.env.FOTOS + "/separar.png" });
   await sp.locator(".actions").getByRole("button", { name: "Separar" }).click();
   // (sem o motor de rosto, o app avisa e separa pela ficha) os nomes, um aluno por vez
+  if (process.env.FOTOS)
+    await pg.evaluate(() => {
+      const h = window.__pastaTeste.m.get("_MG_0913.JPG");
+      const f = h.getFile.bind(h);
+      h.getFile = () => new Promise(r => setTimeout(() => r(f()), 1500));
+    });
   await pg.getByRole("button", { name: "Separar só pela ficha" }).click();
+  if (process.env.FOTOS) {
+    await sp.getByText("Lendo as fotos: 4 de 5").waitFor();
+    await pg.waitForTimeout(600);
+    await sp.locator(".panel").screenshot({ path: process.env.FOTOS + "/separar-barra.png" });
+  }
   const cf = pg.locator(".sheet").filter({ hasText: "Qual é o nome deste aluno?" });
   await cf.getByText("Aluno 1 de 2, 3 fotos").waitFor({ timeout: 60000 });
   ok(true, "acha as 2 fichas e separa 2 alunos");
+  const disse = await pg.evaluate(() => window.__barra);
+  ok(
+    ["Lendo as fotos: 1 de 5 · _MG_0910.JPG", "Lendo as fotos: 5 de 5 · _MG_0914.JPG", "Juntando as fotos de cada aluno…"].every(x =>
+      disse.includes(x)
+    ),
+    "a barra diz o que está fazendo, com o nome do arquivo: " + disse.join(" | ")
+  );
   let s = await store();
   const fs = Object.entries(s).filter(([k, x]) => k.startsWith("fichas/") && x.origem === "2026-11-18 - COLEGIO ALFA");
   const f1 = fs.find(([, x]) => x.arquivo === "_MG_0910.JPG");
@@ -8390,6 +8415,7 @@ await cenario("📂 Separar os alunos: nomes, pastas e aluno que faltou (23/12/2
   const bPastas = cf.getByRole("button", { name: "📁 Criar as pastas (1)" });
   await bPastas.click();
   await cf.getByText("1 pasta de aluno criada, com 3 fotos").waitFor({ timeout: 10000 });
+  ok(await pg.evaluate(() => window.__barra.includes("Criando a pasta 1 de 1")), "a barra aparece ao criar as pastas");
   const Y = new Date().getFullYear();
   const pasta = `${String(Y).slice(2)} -CA- 77 - MARIA EDUARDA F. S. SILVA`;
   const r = await pg.evaluate(p => {

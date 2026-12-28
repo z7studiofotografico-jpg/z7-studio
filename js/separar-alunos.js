@@ -7,6 +7,7 @@ import * as U from "./util.js";
 import { lerColegios } from "./leitura-unica.js";
 import { acharPapel, fotoDaFicha, idFicha } from "./fichas.js";
 import { escolher } from "./confirmar.js";
+import { barraDe } from "./lr-barra.js";
 import { rostosDaFoto, abrirImagem, carregar } from "./rostos-motor.js";
 import { montarAlunos } from "./rostos-separar.js";
 import { separarPorFicha, chavePasta, guardarPasta, arquivoDaPasta, natural } from "./fichas-separar.js";
@@ -302,6 +303,7 @@ export function abrirSepararAlunos(C, aoGuardar) {
       const listaPartes = el("div", "sa-partes");
       const prog = el("p", "rr-prog");
       prog.setAttribute("role", "status");
+      const barra = barraDe();
       let dir = null,
         partes = [],
         parar = false,
@@ -312,8 +314,15 @@ export function abrirSepararAlunos(C, aoGuardar) {
         } catch (_) {
           return;
         }
-        prog.textContent = "Contando as fotos…";
-        partes = await partesDaPasta(dir);
+        prog.textContent = "";
+        barra.mostrar("Contando as fotos…");
+        try {
+          partes = await partesDaPasta(dir);
+        } catch (e) {
+          return C.handleErr(e);
+        } finally {
+          barra.esconder();
+        }
         prog.textContent = partes.length ? "" : "Nenhuma foto nessa pasta.";
         listaPartes.replaceChildren(el("b", null, "📁 " + dir.name));
         partes.forEach(x => {
@@ -345,7 +354,7 @@ export function abrirSepararAlunos(C, aoGuardar) {
         window.addEventListener("beforeunload", segurar);
         const inicio = Date.now();
         try {
-          const comRosto = await motorPronto(t => (prog.textContent = t));
+          const comRosto = await motorPronto(t => (t ? barra.mostrar(t) : barra.esconder()));
           if (comRosto === null) return;
           arqs.sort((x, y) => natural(x.nome, y.nome));
           const fotos = [];
@@ -353,11 +362,13 @@ export function abrirSepararAlunos(C, aoGuardar) {
             if (parar) return;
             const k = fotos.length;
             const min = k > 9 ? Math.ceil((((Date.now() - inicio) / k) * (arqs.length - k)) / 60000) : 0;
-            prog.textContent =
-              `Lendo as fotos: ${k + 1} de ${arqs.length}.` +
-              (min ? ` Falta${min > 1 ? "m" : ""} cerca de ${min} min. Deixe esta janela aberta.` : "");
+            barra.mostrar(`Lendo as fotos: ${k + 1} de ${arqs.length} · ${f.nome.split("/").pop()}`, k, arqs.length);
+            prog.textContent = (min ? `Falta${min > 1 ? "m" : ""} cerca de ${min} min. ` : "") + "Deixe esta janela aberta.";
             fotos.push(await lerFoto(f, comRosto));
           }
+          prog.textContent = "";
+          barra.mostrar("Juntando as fotos de cada aluno…");
+          await new Promise(r => setTimeout(r, 30)); // a conta trava a tela: deixa a barra aparecer antes
           const { grupos, sobras } = juntarAlunos(fotos);
           if (!grupos.length) return (prog.textContent = "Não achei nenhum aluno nessas fotos. Confira se escolheu a pasta certa.");
           const g = await guardar(e, fotos, arqs, grupos);
@@ -374,6 +385,7 @@ export function abrirSepararAlunos(C, aoGuardar) {
           C.handleErr(e);
         } finally {
           window.removeEventListener("beforeunload", segurar);
+          barra.esconder();
           if (acordado) acordado.release().catch(() => {});
           rodando = false;
           bIr.disabled = bPasta.disabled = false;
@@ -393,7 +405,7 @@ export function abrirSepararAlunos(C, aoGuardar) {
         const agora = new Date().toISOString();
         const docs = [];
         for (const [i, g] of grupos.entries()) {
-          prog.textContent = `Guardando o aluno ${i + 1} de ${grupos.length}`;
+          barra.mostrar(`Guardando o aluno ${i + 1} de ${grupos.length}`, i, grupos.length);
           const melhor = g.fotos
             .filter(n => !g.fichas.includes(n))
             .concat(g.fichas)
@@ -436,7 +448,7 @@ export function abrirSepararAlunos(C, aoGuardar) {
       }
       const ac = el("div", "actions");
       ac.append(bIr, bFechar);
-      p.append(esc.box, bPasta, listaPartes, prog, ac);
+      p.append(esc.box, bPasta, listaPartes, barra.no, prog, ac);
     },
     { div: true, wide: true, fixa: true }
   );

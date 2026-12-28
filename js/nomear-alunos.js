@@ -4,6 +4,7 @@
 import { el, title, sheet, field } from "./ui.js";
 import * as U from "./util.js";
 import { confirmar as perguntar, escolher } from "./confirmar.js";
+import { barraDe } from "./lr-barra.js";
 import { lerCodigo } from "./aluno-id.js";
 import { siglaDoColegio } from "./cadastro-regras.js";
 import { CAMPOS, ORDEM_CONF, acharExistente, resumoAntecipado, dadosDaPasta, confirmar, idFicha } from "./fichas.js";
@@ -462,12 +463,14 @@ export async function abrirNomear(C, g, depois) {
         const diz = el("p", "rr-prog", "");
         diz.setAttribute("role", "status");
         const linha = el("div", "na-linha");
-        corpo.append(diz, linha);
+        const anda = barraDe();
+        corpo.append(anda.no, diz, linha);
         const bFim = U.mkBtn("Fechar", "", sair);
         const itens = (await pastasACriar(C).catch(() => [])).filter(doGrupo);
         if (!itens.length) return linha.append(bFim);
         const criar = async () => {
           bCriar.disabled = true;
+          diz.textContent = "";
           await criarPastas(
             C,
             r => {
@@ -476,9 +479,10 @@ export async function abrirNomear(C, g, depois) {
                 (r.erros.length ? ` Atenção: ${r.erros.slice(0, 3).join("; ")}` : "");
               bCriar.hidden = r.feitas >= itens.length;
             },
-            (k, n) => (diz.textContent = `Criando a pasta ${k} de ${n}…`),
+            (k, n) => anda.mostrar(`Criando a pasta ${k} de ${n}`, k - 1, n),
             doGrupo
           );
+          anda.esconder();
           bCriar.disabled = false;
         };
         const bCriar = U.mkBtn(`📁 Criar as pastas (${itens.length})`, "btn-primary", () => void criar());

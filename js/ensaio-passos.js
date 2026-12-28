@@ -3,6 +3,7 @@
 // Em cima, o app mostra onde a pessoa parou (alunos sem nome, pastas para criar), com um botão para continuar.
 import { el, title, sheet } from "./ui.js";
 import * as U from "./util.js";
+import { barraDe } from "./lr-barra.js";
 import { chaveGrupoCol } from "./fichas.js";
 
 const PASSOS = [
@@ -38,6 +39,7 @@ export function abrirEnsaio(C) {
       p.append(el("p", "hint", "Quatro passos, na ordem. O app mostra onde você parou."));
       const avisos = el("div", "ens-avisos");
       avisos.setAttribute("aria-live", "polite");
+      const barra = barraDe();
       const nomear = g => abrir("./nomear-alunos.js", m => m.abrirNomear(C, g, montar))();
       const acao = {
         editar: abrir("./editar-lightroom.js", m => m.abrirEditarLightroom()),
@@ -71,7 +73,7 @@ export function abrirEnsaio(C) {
         )
       );
       pe.append(l1);
-      p.append(avisos, grade, pe, U.mkBtn("Fechar", "", close));
+      p.append(barra.no, avisos, grade, pe, U.mkBtn("Fechar", "", close));
 
       function aviso(tit, sub, bt, fn) {
         const a = el("div", "ens-aviso");
@@ -120,8 +122,16 @@ export function abrirEnsaio(C) {
             "Criar as pastas",
             () =>
               import("./fichas-separar.js")
-                .then(m => m.criarPastas(C, montar, null, y => l.some(z => z.id === y.id)))
+                .then(m =>
+                  m.criarPastas(
+                    C,
+                    montar,
+                    (k, t) => barra.mostrar(`Criando a pasta ${k} de ${t}`, k - 1, t),
+                    y => l.some(z => z.id === y.id)
+                  )
+                )
                 .catch(e => C.handleErr(e))
+                .finally(() => barra.esconder())
           );
         });
         // sem nada parado, o destaque é do passo 1; com aluno sem nome, é do aviso de cima

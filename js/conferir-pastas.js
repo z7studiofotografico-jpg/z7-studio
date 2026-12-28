@@ -9,6 +9,7 @@
 import { el, sheet } from "./ui.js";
 import * as U from "./util.js";
 import { confirmar } from "./confirmar.js";
+import { barraDe } from "./lr-barra.js";
 import { liberar } from "./fichas-separar.js";
 import { rostosDaFoto, abrirImagem } from "./rostos-motor.js";
 import { centro, parecido, maisParecido } from "./rostos-separar.js";
@@ -93,6 +94,7 @@ export function abrirConferirPastas(C) {
         )
       );
       const diz = el("p", "rr-prog");
+      const barra = barraDe();
       const resumo = el("div");
       const lista = el("div", "cp-lista");
       const soProblemas = el("label", "cp-filtro");
@@ -106,7 +108,7 @@ export function abrirConferirPastas(C) {
       bRostos.hidden = true;
       const acoes = el("div", "actions");
       acoes.append(bPasta, bRostos);
-      p.append(acoes, diz, resumo, soProblemas, lista, U.mkBtn("Fechar", "", close));
+      p.append(acoes, barra.no, diz, resumo, soProblemas, lista, U.mkBtn("Fechar", "", close));
       soProblemas.hidden = true;
       const SOBRA = "📷 Fotos sem dono";
       const E = { dir: null, alunos: [], rep: new Map(), estranhas: new Map(), ok: new Set(), rostosFeitos: false };
@@ -124,6 +126,7 @@ export function abrirConferirPastas(C) {
         E.rep = new Map();
         E.estranhas = new Map();
         E.rostosFeitos = false;
+        diz.textContent = "";
         const subs = [];
         let editada = null;
         for await (const [nome, h] of dir.entries())
@@ -134,7 +137,7 @@ export function abrirConferirPastas(C) {
           return (diz.textContent = "Não achei pastas de alunos aqui. Escolha a pasta do colégio, a que tem uma pasta por aluno.");
         let i = 0;
         for (const s of subs) {
-          diz.textContent = `Lendo as pastas: ${++i} de ${subs.length} · ${s.nome}`;
+          barra.mostrar(`Lendo as pastas: ${++i} de ${subs.length} · ${s.nome}`, i - 1, subs.length);
           const fotos = await fotosDoAluno(s.h);
           for (const f of fotos) f.chave = await chaveDoArquivo(await f.fh.getFile());
           const a = { nome: s.nome, h: s.h, fotos };
@@ -146,6 +149,7 @@ export function abrirConferirPastas(C) {
         const sobra = await fotosDoAluno(editada || dir);
         if (sobra.length) E.alunos.unshift({ nome: SOBRA, h: editada || dir, fotos: sobra, sobra: true });
         diz.textContent = "";
+        barra.esconder();
         bRostos.hidden = false;
         soProblemas.hidden = false;
         desenhar();
@@ -157,7 +161,7 @@ export function abrirConferirPastas(C) {
         for (const a of E.alunos) {
           const embs = [];
           for (const f of a.fotos) {
-            diz.textContent = `Conferindo os rostos: ${++n} de ${total} · ${a.nome}`;
+            barra.mostrar(`Conferindo os rostos: ${++n} de ${total} · ${a.nome}`, n - 1, total);
             if (f.emb === undefined) {
               try {
                 const { rostos: rs } = await rostosDaFoto(await f.fh.getFile());
@@ -175,6 +179,7 @@ export function abrirConferirPastas(C) {
         compararRostos();
         E.rostosFeitos = true;
         diz.textContent = "";
+        barra.esconder();
         bRostos.disabled = false;
         bRostos.textContent = "🙂 Conferir os rostos de novo";
         desenhar();
