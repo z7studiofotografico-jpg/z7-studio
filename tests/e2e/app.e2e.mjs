@@ -7001,7 +7001,11 @@ await cenario("Editar no Lightroom (28/12/2026): consertou, a foto da tela troca
   await ed.getByRole("heading", { name: "Procure os erros" }).waitFor({ timeout: 30000 });
   ok(!(await ed.getByText("Falta só salvar").count()), "todas já estavam na EDITADA: não pede para salvar de novo");
   ok((await ordem()) === "u1,u0", "a que falta olhar fica em cima da consertada: " + (await ordem()));
-  if (process.env.FOTOS) await ed.locator(".lr-pares").screenshot({ path: process.env.FOTOS + "/lightroom-23-ordem.png" });
+  if (process.env.FOTOS) {
+    await pg.setViewportSize({ width: 1240, height: 1750 });
+    await ed.locator(".panel").screenshot({ path: process.env.FOTOS + "/lightroom-23-ordem.png" });
+    await pg.setViewportSize({ width: 1240, height: 950 });
+  }
   const aprende = ed.getByRole("button", { name: "Aprender com as minhas correções" });
   ok(await aprende.isVisible(), "Ensinar o robô: sempre aberto");
   await aprende.click();
