@@ -7042,6 +7042,17 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   ok(true, "Corrigir abre a foto no Lightroom na hora, com o robô ainda trabalhando");
   await ed.getByText("Parado para você corrigir").waitFor({ timeout: 60000 });
   await ed.getByRole("button", { name: "▶ Já corrigi, continuar" }).waitFor();
+  // a página recarrega no meio (internet caiu, F5): as fotos que já tinham aparecido voltam, com os botões
+  const naTela = () => ed.locator(".lr-par").evaluateAll(l => l.map(x => x.dataset.uuid).join());
+  const antesDeCair = await naTela();
+  await ed.getByRole("button", { name: "Fechar" }).click();
+  await ca.getByRole("button", { name: "Editar no Lightroom" }).click();
+  await ed.getByRole("button", { name: "▶ Continuar de onde parou" }).waitFor({ timeout: 60000 });
+  ok(antesDeCair.split(",").length > 3 && (await naTela()) === antesDeCair, "recarregou a página: as fotos voltam para a tela, na mesma ordem");
+  ok(await ed.getByText("Parece que o flash não bateu.").isVisible(), "a foto sem flash continua esperando a pessoa");
+  await foto("9b-voltaram");
+  await ed.locator(".lr-par:not(.espera)").first().getByRole("button", { name: "✏️ Corrigir no Lightroom" }).click();
+  await ed.getByRole("button", { name: "▶ Já corrigi, continuar" }).waitFor();
   ok(!(await ed.getByRole("button", { name: "▶ Continuar de onde parou" }).count()), "o robô para e espera a pessoa corrigir");
   await foto("9-parado-para-corrigir");
   await ed.locator(".lr-par:not(.espera)").first().getByRole("button", { name: "✕ Separar esta" }).click();
@@ -7049,6 +7060,8 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await ed.getByText("2 separadas").waitFor({ timeout: 60000 });
   await pg.evaluate(() => (window.__manchas = { [window.__aberta]: 3 }));
   await ed.getByRole("button", { name: "▶ Já corrigi, continuar" }).click();
+  await ed.getByRole("progressbar").first().waitFor();
+  ok((await naTela()).includes(antesDeCair.split(",").at(-1)), "ao continuar, as fotos que já estavam na tela não somem");
   await ed.getByText("Pronto. As fotos em alta estão na pasta EDITADA").waitFor({ timeout: 60000 });
   await ed.getByRole("button", { name: "Escolher outra pasta" }).waitFor();
   const fim = await pg.evaluate(() => ({ alta: Object.keys(window.__alta).filter(u => window.__alta[u]).length, fora: Object.values(window.__bandeira), corrigida: window.__alta[window.__aberta] }));

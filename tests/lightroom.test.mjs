@@ -5,6 +5,7 @@ import { alturaDoCorte, oQueMudou, APRENDE_CORTE, ajusteCor, corte, soNivel, geo
 import { tracos, lerParede } from "../js/lr-linhas.js";
 import { prontos, respostas, desdeAMarca, salvamentoCortado, tabela, olharPasta, pastaDasOriginais } from "../js/lr-robo.js";
 import { numeroDigitado, quantasEntram, respostaImportar } from "../js/lr-quantas.js";
+import { comEsta } from "../js/lr-vistas.js";
 import { separarFotos, espalhadas, contaDaFoto, corteDeAntes, quantoFalta, comoEsta, corrigidaDepois, estaFora, semFlash } from "../js/lr-fotos.js";
 
 const rosto = o => ({ h: 200, cx: 400, cy: 400, olho: 0, ...o });
@@ -208,4 +209,12 @@ test("quantas fotos de cada vez: número digitado, limite e resposta do robô", 
   assert.deepEqual(respostaImportar("IMPORTAR: 5 novas, 0 ja estavam, 0 com erro"), { ruins: 0, fora: 0 });
   const f = n => ({ uuid: n, arquivo: `E:\\F\\MG_${n}.JPG`, existe: "sim", copia: "false" });
   assert.deepEqual(separarFotos([f("1000"), f("998"), f("999")], {}).novas.map(x => x.uuid), ["998", "999", "1000"]);
+});
+
+test("fotos que voltam para a tela: guarda as últimas e nunca perde a que espera decisão", () => {
+  const f = u => ({ uuid: u });
+  const nomes = l => l.map(x => x.uuid).join("");
+  assert.equal(nomes(comEsta([f("a"), f("b"), f("c")], f("d"), () => false, 3)), "bcd");
+  assert.equal(nomes(comEsta([f("a"), f("b"), f("c")], f("d"), x => x.uuid === "a", 3)), "acd");
+  assert.equal(nomes(comEsta([f("a"), f("b")], f("a"), () => false, 3)), "ba");
 });

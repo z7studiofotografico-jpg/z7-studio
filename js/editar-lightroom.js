@@ -8,6 +8,7 @@ import * as R from "./lr-robo.js";
 import { barraDe } from "./lr-barra.js";
 import { escolhaDe, opcoesDe, respostaImportar } from "./lr-quantas.js";
 import { aprenderCom } from "./lr-ensinar.js";
+import { guardarVista, vistasDe, porNaTela } from "./lr-vistas.js";
 import { marcar, avisarSeparadas } from "./lr-separar.js";
 import { linhaPedido, SEM_CORTE } from "./lr-conta.js";
 import {
@@ -371,6 +372,7 @@ export function abrirEditarLightroom() {
           conta.textContent = t.join(" · ");
           ens.hidden = !fotos.prontas.length;
           if (!pares.childElementCount) [tit, quantas, barra.no, aviso].forEach(x => (x.hidden = true));
+          if (!pares.childElementCount) await mostrarVistas();
         }
         // a janela do Windows escolhe a pasta; o robô acha onde ela fica e coloca no Lightroom as fotos que faltam
         async function escolher() {
@@ -528,7 +530,7 @@ export function abrirEditarLightroom() {
           return i;
         };
         // o cartão de uma foto: antes e depois (ou só como saiu, quando o flash não bateu) e o que dá para fazer com ela
-        async function par(f, ...imagens) {
+        async function par(f, imagens, nova = true) {
           // copia para a memória: o arquivo da prévia é apagado logo depois
           const l = await Promise.all(imagens.map(async x => new Blob([await x.arrayBuffer()], { type: "image/jpeg" })));
           const c = el("div", "lr-par");
@@ -549,7 +551,7 @@ export function abrirEditarLightroom() {
           );
           const pintar = () => {
             const { ficou } = separadas[chave(f)] || {};
-            const semLuz = l.length === 1;
+            const semLuz = l.length === 1 && !editadas[f.uuid];
             c.classList.toggle("espera", ficou === "espera");
             nota.textContent =
               ficou === "espera"
@@ -576,7 +578,16 @@ export function abrirEditarLightroom() {
           };
           pintar();
           c.append(nota, fs, el("small", "", nome), bs);
-          pares.prepend(c);
+          c.dataset.uuid = f.uuid;
+          porNaTela(pares, c);
+          if (nova) await guardarVista(d, pasta, f, l, x => (separadas[chave(x)] || {}).ficou === "espera");
+        }
+        // a página recarregou ou o trabalho parou: as fotos que já tinham aparecido voltam para a tela
+        async function mostrarVistas() {
+          for (const { f, imagens } of await vistasDe(d, pasta)) if (editadas[f.uuid] || separadas[chave(f)]) await par(f, imagens, false);
+          if (!pares.childElementCount || (trab.etapa === "editar" && !trab.parado)) return;
+          tit.textContent = "Fotos para você olhar";
+          tit.hidden = false;
         }
         const desfazer = f =>
           travar(async () => {
@@ -684,8 +695,8 @@ export function abrirEditarLightroom() {
           await anotar({ ...trab, grupo: undefined });
           const [antes, depois] = [await R.exportadas(d, "app-antes"), await R.exportadas(d, "app-depois")];
           for (const f of amostras)
-            if (feitas[f.uuid] && antes.get(f.uuid) && depois.get(f.uuid)) await par(f, antes.get(f.uuid), depois.get(f.uuid));
-          for (const f of escuras) await par(f, previas.get(f.uuid));
+            if (feitas[f.uuid] && antes.get(f.uuid) && depois.get(f.uuid)) await par(f, [antes.get(f.uuid), depois.get(f.uuid)]);
+          for (const f of escuras) await par(f, [previas.get(f.uuid)]);
           await Promise.all(["app-previa", "app-antes", "app-depois"].map(s => R.limpar(d, s)));
         }
 
@@ -714,8 +725,6 @@ export function abrirEditarLightroom() {
             await anotar({ ...trab, grupo: g.map(f => f.uuid) });
             await grupo(g, op, espalhadas(g, amostras), aprendido, (x, t) => anda(ja + i + x * g.length, ja + l.length, t));
             anda(ja + Math.min(i + LOTE, l.length), ja + l.length, "Grupo de fotos pronto");
-            // ficam as últimas 12, e as sem flash até a pessoa dizer o que fazer
-            [...pares.querySelectorAll(".lr-par:not(.espera)")].slice(12).forEach(x => x.remove());
           }
         }
         async function salvarEmAlta() {
@@ -775,7 +784,6 @@ export function abrirEditarLightroom() {
           [tit, quantas, aviso].forEach(x => (x.hidden = false));
           tit.textContent = "Editando as fotos";
           quantas.textContent = aviso.textContent = "";
-          pares.replaceChildren();
           return travar(async () => {
             if (!continuando)
               await anotar(novo ? { etapa: "editar", pasta, op, ...novo, grupo: trab.grupo } : { ...trab, op, parado: undefined });
