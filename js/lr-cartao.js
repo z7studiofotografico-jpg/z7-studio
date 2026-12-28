@@ -1,0 +1,87 @@
+// Os cartões da tela "Editar no Lightroom": o antes e depois de cada foto e, à parte, as que têm erro, com o erro embaixo.
+import { el } from "./ui.js";
+import * as U from "./util.js";
+import { chave, nomeFoto } from "./lr-fotos.js";
+import { ERROS } from "./lr-erros.js";
+
+// copia para a memória: o arquivo da prévia é apagado logo depois
+export const naMemoria = imagens => Promise.all(imagens.map(async x => new Blob([await x.arrayBuffer()], { type: "image/jpeg" })));
+export const oErro = e => ((e && e.erros) || []).map(k => ERROS[k].texto).join(" · ");
+
+// o cartão de uma foto: antes e depois (ou só como saiu, quando o flash não bateu) e o que dá para fazer com ela.
+// com: { separadas, editada(f), url(blob), ficar(f, ficou), corrigir(f), consertar(f), desfazer(f), erro(e) }
+export function cartao(f, blobs, com) {
+  const c = el("div", "lr-par");
+  const uma = blobs.length === 1;
+  const fs = el("div", "lr-fs" + (uma ? " uma" : ""));
+  const nome = nomeFoto(f);
+  fs.append(
+    ...blobs.map((b, i) => {
+      const img = el("img");
+      img.alt = uma ? nome : `${nome} ${i ? "depois" : "antes"}`;
+      img.src = com.url(b);
+      return img;
+    })
+  );
+  const nota = el("p", "lr-nota");
+  const bs = el("div", "lr-par-bts");
+  const bt = (t, k, faz) => U.mkBtn(t, "btn-sm" + k, faz);
+  const ficar = ficou => void com.ficar(f, ficou).then(pintar).catch(com.erro);
+  const des = bt(
+    "Desfazer nesta foto",
+    " lr-desfaz",
+    () =>
+      void com
+        .desfazer(f)
+        .then(() => ((des.textContent = "Desfeita"), (des.disabled = true)))
+        .catch(com.erro)
+  );
+  function pintar() {
+    const { ficou } = com.separadas()[chave(f)] || {};
+    const semLuz = uma && !com.editada(f);
+    c.classList.toggle("espera", ficou === "espera");
+    nota.textContent =
+      ficou === "espera"
+        ? "Parece que o flash não bateu. O robô não editou esta foto."
+        : ficou === "fora"
+          ? "Separada: saiu do lote. O original continua na pasta."
+          : semLuz
+            ? "Ela entra na próxima vez que você tocar em Editar."
+            : "";
+    nota.hidden = !nota.textContent;
+    bs.replaceChildren(
+      ...(ficou === "espera"
+        ? [bt("✕ Separar esta", " btn-primary", () => ficar("fora")), bt("Manter", "", () => ficar("manter"))]
+        : ficou === "fora"
+          ? [bt("Juntar de novo", "", () => ficar("manter"))]
+          : semLuz
+            ? []
+            : [
+                bt("🔧 Consertar", " lr-livre", () => void com.consertar(f)),
+                bt("✏️ Corrigir no Lightroom", "", () => void com.corrigir(f).catch(com.erro)),
+                bt("✕ Separar esta", "", () => ficar("fora")),
+                des
+              ])
+    );
+  }
+  pintar();
+  c.append(nota, fs, el("small", "", nome), bs);
+  c.dataset.uuid = f.uuid;
+  return c;
+}
+
+// a foto com erro: a foto, o erro que o robô achou e o nome. Tocar nela abre o conserto.
+export function cartaoErro(f, e, url, abrir) {
+  const c = el("button", "lr-erro");
+  c.type = "button";
+  c.dataset.uuid = f.uuid;
+  if (url) {
+    const img = el("img");
+    img.alt = "";
+    img.src = url;
+    c.append(img);
+  }
+  c.append(el("b", "", oErro(e)), el("small", "", nomeFoto(f)));
+  c.onclick = () => abrir(f);
+  return c;
+}

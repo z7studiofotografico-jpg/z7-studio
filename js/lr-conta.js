@@ -14,20 +14,24 @@ const meio = l => {
 // ---------- cor ----------
 // rostos: [{h, L, p95, croma}] do maior para o menor; exp e hl: como a foto está no Lightroom.
 // aprendido: a média do que a pessoa muda depois do robô (ver aprender()).
-export function ajusteCor(rostos, exp, hl, aprendido = {}) {
+// o que a pele das pessoas principais diz: a luz que o rosto pede (crua, sem limite), quanto falta de luz e a força do laranja
+export function medidas(rostos) {
   const g = rostos.length ? rostos.filter(f => f.h > 0.68 * rostos[0].h) : [];
-  let e = exp;
-  let luz = 0.08;
-  let k = 1 / 6;
-  let am = -3;
-  if (g.length) {
-    // grupo de 3 ou mais: o segundo rosto mais claro manda, para um rosto só não escurecer todos
-    const o = q => g.map(f => f[q]).sort((a, b) => b - a)[g.length > 2 ? 1 : 0];
-    luz = lim(Math.min(0.25 - (o("L") - 68) / 70, 0.25 - (o("p95") - 85) / 55), 0.02, 0.14);
-    e = exp + lim((58 - (meio(g.map(f => f.L)) - 70 * (0.25 - luz))) / 38, 0, 0.3);
-    k = lim((meio(g.map(f => f.croma)) - 25) / 12, 0, 1);
-    am = -8 * k;
-  }
+  if (!g.length) return null;
+  // grupo de 3 ou mais: o segundo rosto mais claro manda, para um rosto só não escurecer todos
+  const o = q => g.map(f => f[q]).sort((a, b) => b - a)[g.length > 2 ? 1 : 0];
+  const luz = lim(Math.min(0.25 - (o("L") - 68) / 70, 0.25 - (o("p95") - 85) / 55), 0.02, 0.14);
+  const claridade = L => L - 70 * (0.25 - luz); // como o rosto fica depois de mudar a luz dele
+  const croma = meio(g.map(f => f.croma));
+  return { luz, claro: claridade(o("L")), falta: (58 - claridade(meio(g.map(f => f.L)))) / 38, croma };
+}
+
+export function ajusteCor(rostos, exp, hl, aprendido = {}) {
+  const m = medidas(rostos);
+  const luz = m ? m.luz : 0.08;
+  const e = m ? exp + lim(m.falta, 0, 0.3) : exp;
+  const k = m ? lim((m.croma - 25) / 12, 0, 1) : 1 / 6;
+  const am = m ? -8 * k : -3;
   const r = {
     Exposure2012: e,
     Highlights2012: hl,
@@ -168,7 +172,7 @@ export function soNivel(fundo, W, H) {
 
 // rostos: [{h,cx,cy,olho}], corpos: [[{x,y,v}×33]] em pixels da foto como está; parede e fundo: de lr-linhas.js
 // desce: quanto a pessoa costuma baixar o corte (aprendido.CorteY)
-export function corte({ W, H, rostos, corpos = [], parede, fundo }, desce = 0, parte = 1) {
+export function corte({ W, H, rostos, corpos = [], parede, fundo }, desce = 0, parte = 1, giroMax = 6) {
   let p = 0;
   if (parede && Math.abs(parede.abre) > 0.6) p = ((-lim(parede.abre, -7, 7) / GRAU) * parte * Math.max(W, H)) / W;
   const { ir } = perspectiva(p, W, H);
@@ -198,7 +202,8 @@ export function corte({ W, H, rostos, corpos = [], parede, fundo }, desce = 0, p
     }
   }
   if (Math.abs(ang) < 0.25) ang = 0;
-  ang = lim(ang, -6, 6);
+  const torta = Math.abs(ang) - 6; // passou do que ele endireita sozinho
+  ang = lim(ang, -giroMax, giroMax);
   const m = moldura(W, H, ang, p);
   const hm = meio(S.map(f => f.h));
   let x0 = W;
@@ -270,8 +275,10 @@ export function corte({ W, H, rostos, corpos = [], parede, fundo }, desce = 0, p
   }
   // endireitar tudo cortaria pé ou alguém da ponta: endireita só uma parte
   if (p && parte > 0.3 && (pe - t - h > 0.5 || Math.max(l - x0, x1 - l - w) > 0.02 * W))
-    return corte({ W, H, rostos, corpos, parede, fundo }, desce, parte - 0.25);
-  return { ang, p, fonte: parede ? "parede" : "corpo", escala: w / W, cantos: m.cantos(l, t, w, h) };
+    return corte({ W, H, rostos, corpos, parede, fundo }, desce, parte - 0.25, giroMax);
+  // quanto do corpo de alguém ficou de fora (parte da foto)
+  const corta = Math.max((l - x0) / W, (x1 - l - w) / W, (pe - t - h) / H, 0);
+  return { ang, p, fonte: parede ? "parede" : "corpo", escala: w / W, cantos: m.cantos(l, t, w, h), corta, torta };
 }
 
 // O Lightroom guarda corte e perspectiva no arquivo ANTES do giro da foto (orientation); a lente acima de 31 mm diminui o efeito.

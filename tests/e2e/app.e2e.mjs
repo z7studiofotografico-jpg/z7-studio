@@ -6715,6 +6715,196 @@ await cenario("Entrega pelo site: os cards do PR não têm mais o botão (fica t
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 
+// o olhar (rosto e corpo) usa um modelo da internet: aqui ele responde que não achou ninguém, ou um rosto claro demais
+const olharFalso = pg =>
+  pg.route("**/js/lr-olhar.js", r =>
+    r.fulfill({ contentType: "text/javascript", body: "export const olharFoto = async () => { await new Promise(r => setTimeout(r, 30)); return { W: 90, H: 60, rostos: [], corpos: [], parede: null, fundo: null, pele: window.__claras-- > 0 ? [{ h: 200, L: 90, p95: 98, croma: 25 }] : [], luz: window.__escuras-- > 0 ? { media: 5, p95: 23 } : { media: 70, p95: 180 } }; };" })
+  );
+// o robô de mentira (o Lightroom não abre aqui) mora em Músicas › Z7 Robo e responde a cada pedido, com o andamento
+const roboFalso = async () => {
+  const musicas = await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas", { create: true });
+  window.showDirectoryPicker = async o => ((window.__picker = o), musicas);
+  window.__ligaRobo = async () => {
+    const d = await musicas.getDirectoryHandle("Z7 Robo", { create: true });
+    const por = async (p, n, t) => {
+      const w = await (await p.getFileHandle(n, { create: true })).createWritable();
+      await w.write(t);
+      await w.close();
+    };
+    const ler = async n => (await (await d.getFileHandle(n)).getFile()).text();
+    const h = "2026-12-26 11:00:00 ";
+    let reg = h + "Robo ligado\n";
+    await por(d, "registro.txt", reg);
+    await por(d, "vivo.txt", window.__versao || "2.6");
+    const jpg = await new Promise(r => Object.assign(document.createElement("canvas"), { width: 90, height: 60 }).toBlob(r, "image/jpeg"));
+    const ids = Array.from({ length: 30 }, (_, i) => "u" + i);
+    window.__pedidos = [];
+    window.__alta = {};
+    window.__cat = 0; // quantas das 30 já entraram no Lightroom
+    // "Corrigir no Lightroom" vem fora da fila
+    setInterval(async () => {
+      const u = await ler("abrir.txt").catch(() => "");
+      if (!u) return;
+      window.__aberta = u.trim();
+      await d.removeEntry("abrir.txt").catch(() => {});
+      await por(d, "aberta.txt", "ok");
+    }, 300);
+    for (let i = 0; i < 7; i++) window.__alta["u" + i] = 1; // 7 já estavam salvas em alta
+    for (;;) {
+      await new Promise(r => setTimeout(r, 100));
+      const t = await ler("pedido.txt").catch(() => "");
+      if (window.__reg) [reg, window.__reg] = [window.__reg, ""];
+      // sinal de vida, como o robô de verdade
+      await por(d, "vivo.txt", window.__versao || "2.6");
+      if (!t) continue;
+      await d.removeEntry("pedido.txt");
+      await por(d, "vivo.txt", window.__versao || "2.6");
+      for (const l of t.trim().split("\n")) {
+        const p = l.split("\t");
+        if (p[0] === "MARCA") {
+          reg += `${h}INICIO ${l}\n${h}FIM ${p.join(": ")}\n`;
+          await por(d, "registro.txt", reg);
+          continue;
+        }
+        window.__pedidos.push(p[0]);
+        if (p[0] === "SEPARAR") for (const x of (await ler(p[1])).trim().split("\n")) (window.__bandeira ||= {})[x.split("\t")[0]] = x.split("\t")[1];
+        // queda: o Lightroom fecha no meio deste pedido e abre de novo; o pedido se perde
+        if (window.__cair === p[0]) {
+          window.__cair = "";
+          reg += `${h}INICIO ${l}\n${h}Robo ligado\n`;
+          await por(d, "registro.txt", reg);
+          break;
+        }
+        for (let k = 1; k <= 2; k++) {
+          await por(d, "andamento.txt", `${p[0]}\t${k}\t3\n`);
+          await new Promise(r => setTimeout(r, window.__passo || 1100));
+        }
+        if (p[0] === "ACHAR") {
+          window.__provas = await ler(p[1]);
+          await por(d, p[2], "E:\\Fotos\\Colegio Exemplo\\FORMATURA\nE:\\Fotos\\Colegio Exemplo - Copia\\FORMATURA\n");
+        }
+        let fim = "30 exportadas, 0 com erro";
+        if (p[0] === "IMPORTAR") {
+          const n = Math.min(Number(p[2]), ids.length - window.__cat);
+          window.__cat += n;
+          fim = `${n} novas, ${window.__cat - n} ja estavam, 0 com erro, ${ids.length - window.__cat} faltam`;
+        }
+        if (p[0] === "LISTAR") await por(d, p[1], "n\tuuid\tarquivo\texiste\tcopia\tmanchas\n" + ids.slice(0, window.__cat).map((u, i) => `${i}\t${u}\tE:\\F\\${u}.JPG\tsim\tfalse\t${(window.__manchas || {})[u] || 0}`).join("\n") + "\n");
+        // em alta: guarda quantas vezes cada foto foi salva, para o teste ver que nenhuma é refeita
+        if (p[0] === "FALTAM") await por(d, p[2], (await ler(p[1])).split("\n").filter(u => u && !window.__alta[u]).join("\n") + "\n");
+        if (p[0] === "EDITADA") for (const u of (await ler(p[1])).trim().split("\n")) window.__alta[u] = (window.__alta[u] || 0) + 1;
+        if (p[0] === "TROCAR") for (const u of (await ler(p[1])).trim().split("\n")) window.__alta[u] = 0;
+        if (p[0] === "AJUSTAR") window.__ajustou = await ler(p[1]);
+        if (p[0] === "AJUSTES") {
+          const cs = { largura: 90, altura: 60, focal: 30, orientation: "AB", RostoLuz: 0.02, RostoTextura: 0, Exposure2012: 0.5, SaturationAdjustmentOrange: -5, IncrementalTemperature: -6, CropLeft: 0.1, CropTop: 0.1, CropRight: 0.9, CropBottom: 0.9, CropAngle: 0 };
+          await por(d, p[2], ["uuid", ...Object.keys(cs)].join("\t") + "\n" + (await ler(p[1])).trim().split("\n").map(u => [u, ...Object.values(cs)].join("\t")).join("\n") + "\n");
+        }
+        if (p[0] === "MANCHAS") window.__tirou = await ler(p[1]);
+        if (p[0] === "DESFAZER") window.__desfez = await ler(p[1]);
+        if (p[0] === "EXPORTAR") {
+          const us = (await ler(p[1])).trim().split("\n");
+          const s = await d.getDirectoryHandle(p[2], { create: true });
+          for (const u of us) await por(s, u + ".jpg", window.__jpg || jpg);
+          await por(d, p[2] + ".tsv", us.map(u => `${u}\tok\tC:\\x\\${u}.jpg`).join("\n") + "\n");
+        }
+        reg += `${h}INICIO ${l}\n${h}FIM ${p[0]}: ${fim}\n`;
+        await por(d, "registro.txt", reg);
+      }
+    }
+  };
+};
+
+await cenario("Editar no Lightroom (28/12/2026): o erro embaixo da foto e a janela de consertar", async () => {
+  const { pg, erros } = await abrir(ADRIANO, migrar(base));
+  await pg.locator("#tileCadastrar").click();
+  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "📷 Do ensaio até a pasta do aluno" }).click();
+  const ca = pg.locator(".sheet").filter({ hasText: "Quatro passos, na ordem" }).last();
+  await olharFalso(pg);
+  await pg.evaluate(roboFalso);
+  await pg.evaluate(() => void window.__ligaRobo());
+  await pg.waitForFunction(() => window.__pedidos);
+  await pg.setViewportSize({ width: 1240, height: 950 });
+  const ed = pg.locator(".sheet:visible").filter({ hasText: "1️⃣ Editar no Lightroom" }).last();
+  const foto = async n => process.env.FOTOS && (await ed.locator(".panel").screenshot({ path: process.env.FOTOS + `/lightroom-${n}.png` }));
+  if (process.env.AMOSTRA) await pg.evaluate(async b => (window.__jpg = await (await fetch("data:image/jpeg;base64," + b)).blob()), (await import("node:fs")).readFileSync(process.env.AMOSTRA).toString("base64"));
+  const guardado = n =>
+    pg.evaluate(async n => {
+      const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo");
+      return JSON.parse(await (await (await d.getFileHandle(n)).getFile()).text());
+    }, n);
+  // 28 já estavam prontas antes de o robô saber apontar erro
+  await pg.evaluate(async () => {
+    const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo");
+    const prontas = Object.fromEntries(Array.from({ length: 28 }, (_, i) => ["u" + i, { dia: "2026-12-28", feito: {} }]));
+    for (const [n, x] of [["editadas.json", prontas], ["trabalho.json", { etapa: "pasta", pasta: "E:\\F" }]]) {
+      const w = await (await d.getFileHandle(n, { create: true })).createWritable();
+      await w.write(JSON.stringify(x));
+      await w.close();
+    }
+    Object.assign(window, { __cat: 30, __claras: 3, __passo: 150 });
+  });
+  await ca.getByRole("button", { name: "Editar no Lightroom" }).click();
+  await ed.getByRole("button", { name: "Ligar ao Lightroom" }).click();
+  await ed.getByRole("button", { name: "🔎 Procurar erros nas prontas (28)" }).click();
+  await ed.getByText(/Procurando erros: \d+ de 28 fotos/).waitFor();
+  await ed.getByText("3 fotos precisam de você").waitFor({ timeout: 60000 });
+  ok(!(await pg.evaluate(() => window.__pedidos.includes("ESTILO"))), "procurar erros não edita nada de novo");
+  ok((await ed.locator(".lr-erro").count()) === 3 && (await ed.locator(".lr-erro", { hasText: "Rosto claro demais" }).count()) === 3, "embaixo de cada foto, o erro que o robô achou");
+  ok((await ed.locator(".btn-primary:visible").allTextContents()).join() === "🔧 Ver uma por uma" && !(await ed.locator(".lr-par:visible").count()), "só as fotos com erro na tela e um botão vermelho");
+  await foto("10-com-erro");
+  await ed.getByRole("button", { name: "🔧 Ver uma por uma" }).click();
+  const co = pg.locator(".sheet:visible").filter({ hasText: "🔧 Consertar a foto" }).last();
+  const fotoC = async n => process.env.FOTOS && (await co.locator(".panel").screenshot({ path: process.env.FOTOS + `/lightroom-${n}.png` }));
+  await co.getByText("Foto 1 de 3").waitFor();
+  await co.getByText("Já escureci o rosto. Veja se ficou bom.").waitFor();
+  const boa = co.getByRole("button", { name: "✓ Ficou boa" });
+  ok((await co.getByRole("button", { name: "Luz do rosto: Escurecer" }).getAttribute("aria-pressed")) === "true", "abre na aba do erro, com o conserto já marcado");
+  await pg.waitForFunction(() => document.querySelector(".lr-cmp-d")?.naturalWidth > 0);
+  await fotoC("11-consertar");
+  await co.getByRole("button", { name: "Luz do rosto: Escurecer" }).click();
+  await co.getByRole("button", { name: "Luz do rosto: Escurecer" }).click();
+  await co.getByText("Consertando no Lightroom…").waitFor();
+  await fotoC("12-barra");
+  await pg.waitForFunction(() => /RostoLuz=-0.08\b/.test(window.__ajustou), null, { timeout: 20000 });
+  ok(true, "dois toques viram um pedido só, somado ao que a foto já tinha");
+  await co.getByLabel("Ou escreva o que quer").fill("xis");
+  await co.getByRole("button", { name: "Fazer" }).click();
+  await co.getByText("Não entendi.").waitFor();
+  await co.getByLabel("Ou escreva o que quer").fill("mais branco e menos laranja");
+  await co.getByLabel("Ou escreva o que quer").press("Enter");
+  await pg.waitForFunction(() => /Exposure2012=0.65\b/.test(window.__ajustou) && /SaturationAdjustmentOrange=-10\b/.test(window.__ajustou), null, { timeout: 20000 });
+  ok(true, "entende o que a pessoa escreve");
+  for (const [i, a] of ["Luz", "Cor", "Corte", "Detalhe", "Rosto"].entries()) {
+    await co.getByRole("button", { name: a, exact: true }).click();
+    if (i < 4) await fotoC("13-aba-" + a);
+  }
+  await co.getByRole("button", { name: "Corte", exact: true }).click();
+  await co.getByRole("button", { name: "Girar: para a direita" }).click();
+  await pg.waitForFunction(() => /CropAngle=-0.5\b/.test(window.__ajustou), null, { timeout: 20000 });
+  await pg.waitForFunction(() => !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 20000 });
+  await co.getByRole("button", { name: "Rosto", exact: true }).click();
+  await co.getByRole("button", { name: "Espinha e mancha: Tirar" }).click();
+  await co.locator(".lr-pontos").click({ position: { x: 20, y: 20 } });
+  await co.locator(".lr-pontos").click({ position: { x: 40, y: 30 } });
+  await fotoC("14-espinha");
+  await co.getByRole("button", { name: "Tirar 2 espinhas" }).click();
+  await pg.waitForFunction(() => (window.__tirou || "").trim().split("\n").length === 2, null, { timeout: 20000 });
+  ok(true, "tirar espinha: manda ao Lightroom os dois lugares tocados");
+  await pg.waitForFunction(() => !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 20000 });
+  await boa.click();
+  await co.getByText("Foto 2 de 3").waitFor();
+  ok((await guardado("consertos.json")).claro[0].extra.RostoLuz === -0.1, "Ficou boa: guarda o jeito da pessoa para aprender");
+  await co.getByRole("button", { name: "Deixar como era" }).click();
+  await co.getByText("Foto 3 de 3").waitFor({ timeout: 20000 });
+  ok(/RostoLuz=0.22\b/.test(await pg.evaluate(() => window.__ajustou)), "Deixar como era: tira o conserto");
+  await boa.click();
+  await co.waitFor({ state: "hidden" });
+  ok(!(await ed.locator(".lr-erro").count()) && !(await ed.getByText("precisam de você").count()), "conferidas: saem da tela");
+  await ed.getByRole("button", { name: "Salvar as corrigidas (3)" }).waitFor();
+  await foto("15-conferidas");
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
+
 await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir as pastas dos alunos", async () => {
   const { pg, erros } = await abrir(ADRIANO, migrar(base));
   await pg.locator("#tileCadastrar").click();
@@ -6723,10 +6913,7 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await ca.getByRole("button", { name: "Editar no Lightroom" }).waitFor();
   ok((await ca.getByRole("button", { name: "Conferir", exact: true }).count()) === 1, "tem o Conferir as pastas");
   if (process.env.FOTOS) await ca.locator(".panel").screenshot({ path: process.env.FOTOS + "/cadastro-auto.png" });
-  // o olhar (rosto e corpo) usa um modelo da internet: aqui ele só responde que não achou ninguém
-  await pg.route("**/js/lr-olhar.js", r =>
-    r.fulfill({ contentType: "text/javascript", body: "export const olharFoto = async () => { await new Promise(r => setTimeout(r, 30)); return { W: 90, H: 60, rostos: [], corpos: [], parede: null, fundo: null, pele: [], luz: window.__escuras-- > 0 ? { media: 5, p95: 23 } : { media: 70, p95: 180 } }; };" })
-  );
+  await olharFalso(pg);
   await ca.getByRole("button", { name: "Editar no Lightroom" }).click();
   const ed = pg.locator(".sheet:visible").filter({ hasText: "1️⃣ Editar no Lightroom" }).last();
   await pg.setViewportSize({ width: 1100, height: 900 });
@@ -6734,93 +6921,7 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await ed.getByRole("button", { name: "Ligar ao Lightroom" }).waitFor();
   ok(!(await ed.getByText("Copiar o endereço").count()), "a primeira vez não pede mais para copiar endereço");
   await foto("1-primeira-vez");
-  // o robô de mentira (o Lightroom não abre aqui) mora em Músicas › Z7 Robo e responde a cada pedido, com o andamento
-  await pg.evaluate(async () => {
-    const musicas = await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas", { create: true });
-    window.showDirectoryPicker = async o => ((window.__picker = o), musicas);
-    window.__ligaRobo = async () => {
-      const d = await musicas.getDirectoryHandle("Z7 Robo", { create: true });
-      const por = async (p, n, t) => {
-        const w = await (await p.getFileHandle(n, { create: true })).createWritable();
-        await w.write(t);
-        await w.close();
-      };
-      const ler = async n => (await (await d.getFileHandle(n)).getFile()).text();
-      const h = "2026-12-26 11:00:00 ";
-      let reg = h + "Robo ligado\n";
-      await por(d, "registro.txt", reg);
-      await por(d, "vivo.txt", window.__versao || "2.5");
-      const jpg = await new Promise(r => Object.assign(document.createElement("canvas"), { width: 90, height: 60 }).toBlob(r, "image/jpeg"));
-      const ids = Array.from({ length: 30 }, (_, i) => "u" + i);
-      window.__pedidos = [];
-      window.__alta = {};
-      window.__cat = 0; // quantas das 30 já entraram no Lightroom
-      // "Corrigir no Lightroom" vem fora da fila
-      setInterval(async () => {
-        const u = await ler("abrir.txt").catch(() => "");
-        if (!u) return;
-        window.__aberta = u.trim();
-        await d.removeEntry("abrir.txt").catch(() => {});
-        await por(d, "aberta.txt", "ok");
-      }, 300);
-      for (let i = 0; i < 7; i++) window.__alta["u" + i] = 1; // 7 já estavam salvas em alta
-      for (;;) {
-        await new Promise(r => setTimeout(r, 100));
-        const t = await ler("pedido.txt").catch(() => "");
-        if (window.__reg) [reg, window.__reg] = [window.__reg, ""];
-        // sinal de vida, como o robô de verdade
-        await por(d, "vivo.txt", window.__versao || "2.5");
-        if (!t) continue;
-        await d.removeEntry("pedido.txt");
-        await por(d, "vivo.txt", window.__versao || "2.5");
-        for (const l of t.trim().split("\n")) {
-          const p = l.split("\t");
-          if (p[0] === "MARCA") {
-            reg += `${h}INICIO ${l}\n${h}FIM ${p.join(": ")}\n`;
-            await por(d, "registro.txt", reg);
-            continue;
-          }
-          window.__pedidos.push(p[0]);
-          if (p[0] === "SEPARAR") for (const x of (await ler(p[1])).trim().split("\n")) (window.__bandeira ||= {})[x.split("\t")[0]] = x.split("\t")[1];
-          // queda: o Lightroom fecha no meio deste pedido e abre de novo; o pedido se perde
-          if (window.__cair === p[0]) {
-            window.__cair = "";
-            reg += `${h}INICIO ${l}\n${h}Robo ligado\n`;
-            await por(d, "registro.txt", reg);
-            break;
-          }
-          for (let k = 1; k <= 2; k++) {
-            await por(d, "andamento.txt", `${p[0]}\t${k}\t3\n`);
-            await new Promise(r => setTimeout(r, window.__passo || 1100));
-          }
-          if (p[0] === "ACHAR") {
-            window.__provas = await ler(p[1]);
-            await por(d, p[2], "E:\\Fotos\\Colegio Exemplo\\FORMATURA\nE:\\Fotos\\Colegio Exemplo - Copia\\FORMATURA\n");
-          }
-          let fim = "30 exportadas, 0 com erro";
-          if (p[0] === "IMPORTAR") {
-            const n = Math.min(Number(p[2]), ids.length - window.__cat);
-            window.__cat += n;
-            fim = `${n} novas, ${window.__cat - n} ja estavam, 0 com erro, ${ids.length - window.__cat} faltam`;
-          }
-          if (p[0] === "LISTAR") await por(d, p[1], "n\tuuid\tarquivo\texiste\tcopia\tmanchas\n" + ids.slice(0, window.__cat).map((u, i) => `${i}\t${u}\tE:\\F\\${u}.JPG\tsim\tfalse\t${(window.__manchas || {})[u] || 0}`).join("\n") + "\n");
-          // em alta: guarda quantas vezes cada foto foi salva, para o teste ver que nenhuma é refeita
-          if (p[0] === "FALTAM") await por(d, p[2], (await ler(p[1])).split("\n").filter(u => u && !window.__alta[u]).join("\n") + "\n");
-          if (p[0] === "EDITADA") for (const u of (await ler(p[1])).trim().split("\n")) window.__alta[u] = (window.__alta[u] || 0) + 1;
-          if (p[0] === "TROCAR") for (const u of (await ler(p[1])).trim().split("\n")) window.__alta[u] = 0;
-          if (p[0] === "DESFAZER") window.__desfez = await ler(p[1]);
-          if (p[0] === "EXPORTAR") {
-            const us = (await ler(p[1])).trim().split("\n");
-            const s = await d.getDirectoryHandle(p[2], { create: true });
-            for (const u of us) await por(s, u + ".jpg", jpg);
-            await por(d, p[2] + ".tsv", us.map(u => `${u}\tok\tC:\\x\\${u}.jpg`).join("\n") + "\n");
-          }
-          reg += `${h}INICIO ${l}\n${h}FIM ${p[0]}: ${fim}\n`;
-          await por(d, "registro.txt", reg);
-        }
-      }
-    };
-  });
+  await pg.evaluate(roboFalso);
   const barra = ed.getByRole("progressbar");
   // anota tudo o que a barra já disse: há etapas rápidas demais para o teste olhar na hora
   await pg.evaluate(() => {
@@ -6854,14 +6955,14 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   const bPasta = ed.getByRole("button", { name: "Escolher a pasta do colégio" });
   ok(await bPasta.isDisabled(), "robô antigo: pede para reabrir o Lightroom antes de escolher");
   await pg.evaluate(async () => {
-    window.__versao = "2.5";
+    window.__versao = "2.6";
     const raiz = await navigator.storage.getDirectory();
     const por = async (p, n, t) => {
       const w = await (await p.getFileHandle(n, { create: true })).createWritable();
       await w.write(t);
       await w.close();
     };
-    await por(await (await raiz.getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo"), "vivo.txt", "2.5");
+    await por(await (await raiz.getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo"), "vivo.txt", "2.6");
     const f = await raiz.getDirectoryHandle("FORMATURA", { create: true });
     await por(await f.getDirectoryHandle("LUCIANA", { create: true }), "a.JPG", "12345");
     await por(await f.getDirectoryHandle("ROBERTO", { create: true }), "b.JPG", "123");

@@ -10,6 +10,8 @@ import { ligarLightroom } from "./lr-ligar.js";
 import { escolhaDe, opcoesDe, respostaImportar } from "./lr-quantas.js";
 import { aprenderCom } from "./lr-ensinar.js";
 import { guardarVista, vistasDe, porNaTela } from "./lr-vistas.js";
+import { cartao, naMemoria } from "./lr-cartao.js";
+import { errosDe, temErro } from "./lr-pendentes.js";
 import { marcar, avisarSeparadas } from "./lr-separar.js";
 import { linhaPedido, SEM_CORTE } from "./lr-conta.js";
 import {
@@ -95,7 +97,11 @@ export function abrirEditarLightroom() {
         const escolha = escolhaDe(() => botoes());
         const bts = el("div", "lr-bts");
         const bCorrigi = U.mkBtn("▶ Já corrigi, continuar", "btn-primary", () => void continuarCorrigida().catch(erro));
-        bts.append(bTudo, bSalvar, bOutra, bCorrigi);
+        // as fotos em que o robô achou erro: uma por uma, ou procurar nas que já estavam prontas
+        const bUma = U.mkBtn("🔧 Ver uma por uma", "btn-primary", () => erros.abrir());
+        const bProcurar = U.mkBtn("", "", () => void procurarErros().catch(erro));
+        const bVer = U.mkBtn("", "", () => ((verOutras = !verOutras), botoes()));
+        bts.append(bUma, bTudo, bSalvar, bOutra, bCorrigi, bProcurar);
         const trilha = el("ol", "lr-trilha");
         const etapas = ["Pasta", "Fotos", "Editar"].map(x => el("li", "", x));
         trilha.append(...etapas);
@@ -152,6 +158,8 @@ export function abrirEditarLightroom() {
         let corrigidas = []; // as que a pessoa corrigiu no Lightroom depois de salvas em alta
         let separadas = {}; // as que saíram do lote (lr-fotos.js)
         let corrigindo = null; // a foto que a pessoa está corrigindo no Lightroom; o robô espera
+        let procurando = false; // olhando as que já estavam prontas
+        let verOutras = false;
         let ligado = false;
         let velho = false;
         let fora = 0; // fotos da pasta que ainda não entraram no Lightroom
@@ -168,6 +176,20 @@ export function abrirEditarLightroom() {
         const fim = () => anotar(trab.grupo ? { grupo: trab.grupo } : {});
         // o passo em que a pessoa está: [número, título, o que fazer, botão]
         const passo = () => {
+          const x = passoDoLote();
+          const n = erros.pendentes().length;
+          if (procurando) return [3, "Procurando erros", "", null];
+          if (!n || ocupado || corrigindo || ![bTudo, bPasta].includes(x[3])) return x;
+          const boas = fotos.prontas.length - n;
+          return [
+            3,
+            n === 1 ? "1 foto precisa de você" : `${plural(n, "", "fotos precisam de você")}`,
+            boas ? (boas === 1 ? "A outra ficou boa." : `As outras ${boas.toLocaleString("pt-BR")} ficaram boas.`) : "",
+            bUma,
+            x[3]
+          ];
+        };
+        const passoDoLote = () => {
           if (corrigindo)
             return [
               3,
@@ -207,7 +229,8 @@ export function abrirEditarLightroom() {
             : [1, "Nenhuma foto aqui", "Não há fotos para editar nesta pasta. Escolha outra.", bPasta];
         };
         const mostrarPasso = () => {
-          const [n, t, x, b] = passo();
+          const [n, t, x, b, depois] = passo();
+          const p = depois || b;
           if (passoTit.textContent !== t) passoTit.textContent = t;
           passoTxt.textContent = !ocupado
             ? x
@@ -220,12 +243,25 @@ export function abrirEditarLightroom() {
             if (i + 1 === n) e.setAttribute("aria-current", "step");
             else e.removeAttribute("aria-current");
           });
-          bTudo.hidden = b !== bTudo || ocupado;
+          bTudo.hidden = p !== bTudo || ocupado;
+          bTudo.classList.toggle("btn-primary", b === bTudo);
+          bUma.hidden = b !== bUma;
           bOutra.hidden = bTudo.hidden || !trab.parado;
-          escolha.no.hidden = bTudo.hidden || !!trab.parado || !resta();
-          bSalvar.hidden = escolha.no.hidden || !caixas.alta.checked || !fotos.prontas.length || (salvo && !corrigidas.length);
+          const falta = !bTudo.hidden && !trab.parado && resta() > 0;
+          escolha.no.hidden = !falta || b === bUma;
+          bSalvar.hidden = !falta || !caixas.alta.checked || !fotos.prontas.length || (salvo && !corrigidas.length);
           bCorrigi.hidden = !corrigindo || ocupado;
-          bts.hidden = bTudo.hidden && bCorrigi.hidden;
+          const olhar = ocupado || corrigindo || !pasta ? 0 : erros.porOlhar().length;
+          bProcurar.hidden = !olhar;
+          bProcurar.textContent = `🔎 Procurar erros nas prontas (${olhar.toLocaleString("pt-BR")})`;
+          bts.hidden = [...bts.children].every(b => b.hidden);
+          // com foto esperando, só as com erro ficam na tela; as outras aparecem se a pessoa quiser
+          const so = b === bUma;
+          erros.no.hidden = !erros.no.childElementCount;
+          bVer.hidden = !so || !pares.childElementCount;
+          bVer.textContent = verOutras ? "Esconder as outras fotos" : "Ver as outras fotos";
+          pares.hidden = so && !verOutras;
+          vazio.hidden = !!(erros.no.childElementCount || pares.childElementCount);
           bPasta.hidden = ocupado || volta;
           bPasta.classList.toggle("btn-primary", b === bPasta);
           bPasta.textContent = pasta || n === 2 ? "Escolher outra pasta" : "📁 Escolher a pasta do colégio";
@@ -236,7 +272,7 @@ export function abrirEditarLightroom() {
           escolha.ha(resta());
           const q = escolha.valor();
           bTudo.disabled = !pode || !(trab.parado || (resta() ? q : caixas.alta.checked && fotos.prontas.length));
-          bSalvar.disabled = bOutra.disabled = !pode;
+          bSalvar.disabled = bOutra.disabled = bUma.disabled = bProcurar.disabled = !pode;
           const n = x => x.length.toLocaleString("pt-BR");
           const salvar = corrigidas.length ? `Salvar as corrigidas (${n(corrigidas)})` : `Salvar em alta (${n(fotos.prontas)})`;
           bSalvar.textContent = salvar;
@@ -323,16 +359,20 @@ export function abrirEditarLightroom() {
           await R.pedir(d, [["LISTAR", "app-lista.tsv", pasta]], (a, b) => andar("Contando as fotos da pasta…", a, b));
           editadas = await R.lerJson(d, "editadas.json");
           fotos = separarFotos(R.tabela(await R.ler(d, "app-lista.tsv")), editadas, separadas);
-          corrigidas = fotos.prontas.filter(f => corrigidaDepois(f, editadas[f.uuid]));
+          corrigidas = fotos.prontas.filter(f => editadas[f.uuid].trocar || corrigidaDepois(f, editadas[f.uuid]));
           const t = resta() ? [] : [plural(0, "foto para editar", "fotos para editar")]; // o que falta já está no passo
           if (fotos.prontas.length && !resta()) t.push(plural(fotos.prontas.length, "já editada", "já editadas"));
-          if (corrigidas.length) t.push(plural(corrigidas.length, "corrigida por você", "corrigidas por você"));
+          if (corrigidas.length) {
+            const dela = corrigidas.some(f => editadas[f.uuid].trocar) ? ", falta salvar" : " por você";
+            t.push(plural(corrigidas.length, "corrigida", "corrigidas") + dela);
+          }
           if (fotos.separadas) t.push(plural(fotos.separadas, "separada", "separadas"));
           if (fotos.semOriginal) t.push(plural(fotos.semOriginal, "sem o arquivo original", "sem o arquivo original"));
           conta.textContent = t.join(" · ");
           ens.hidden = !fotos.prontas.length;
           if (!pares.childElementCount) [tit, quantas, barra.no, aviso].forEach(x => (x.hidden = true));
           if (!pares.childElementCount) await mostrarVistas();
+          erros.pintar();
         }
         // a janela do Windows escolhe a pasta; o robô acha onde ela fica e coloca no Lightroom as fotos que faltam
         async function escolher() {
@@ -434,7 +474,7 @@ export function abrirEditarLightroom() {
         }
         const olharVida = async () => {
           ligado = await R.vivo(d);
-          velho = ligado && (await R.versao(d)) < 2.5;
+          velho = ligado && (await R.versao(d)) < 2.6;
           lig.className = "lr-lig" + (ligado && !velho ? " on" : "");
           // o robô só acorda na tela Biblioteca: se o Lightroom abrir em Revelação, ele não liga (visto em 27/12/2026)
           ligTxt.textContent = velho
@@ -482,69 +522,58 @@ export function abrirEditarLightroom() {
           quantas.textContent = `${Math.floor(feitas).toLocaleString("pt-BR")} de ${plural(total, "foto", "fotos")}${f ? " · " + nomeFoto(f) : ""}${falta ? " · " + falta : ""}`;
           barra.mostrar(t, feitas, total);
         };
-        const imagem = (arq, alt) => {
-          const i = el("img");
-          i.alt = alt;
-          i.src = URL.createObjectURL(arq);
-          urls.push(i.src);
-          return i;
+        const url = b => {
+          urls.push(URL.createObjectURL(b));
+          return urls.at(-1);
         };
-        // o cartão de uma foto: antes e depois (ou só como saiu, quando o flash não bateu) e o que dá para fazer com ela
+        const erros = errosDe({
+          d,
+          url,
+          pasta: () => pasta,
+          editadas: () => editadas,
+          separadas: () => separadas,
+          prontas: () => fotos.prontas,
+          travar,
+          corrigir,
+          separar,
+          espera: x => esperaPessoa(x),
+          mudou: f => corrigidas.some(x => x.uuid === f.uuid) || corrigidas.push(f),
+          fim: () => botoes(),
+          mostrar: (...x) => agora.mostrar(...x),
+          parou: () => parar,
+          erro
+        });
+        dir.insertBefore(erros.no, pares);
+        dir.insertBefore(bVer, pares);
+        const procurarErros = async () => {
+          parar = false;
+          procurando = true;
+          await erros.procurar().finally(() => (procurando = false));
+          await travar(listar);
+        };
         async function par(f, imagens, nova = true) {
-          // copia para a memória: o arquivo da prévia é apagado logo depois
-          const l = await Promise.all(imagens.map(async x => new Blob([await x.arrayBuffer()], { type: "image/jpeg" })));
-          const c = el("div", "lr-par");
-          const fs = el("div", "lr-fs" + (l.length === 1 ? " uma" : ""));
-          const nome = nomeFoto(f);
-          fs.append(...l.map((b, i) => imagem(b, l.length === 1 ? nome : `${nome} ${i ? "depois" : "antes"}`)));
-          const nota = el("p", "lr-nota");
-          const bs = el("div", "lr-par-bts");
-          const bt = (t, k, f) => U.mkBtn(t, "btn-sm" + k, f);
-          const ficar = ficou => void separar([f], ficou).then(pintar).catch(erro);
-          const des = bt(
-            "Desfazer nesta foto",
-            " lr-desfaz",
-            () =>
-              void desfazer(f)
-                .then(() => ((des.textContent = "Desfeita"), (des.disabled = true)))
-                .catch(erro)
-          );
-          const pintar = () => {
-            const { ficou } = separadas[chave(f)] || {};
-            const semLuz = l.length === 1 && !editadas[f.uuid];
-            c.classList.toggle("espera", ficou === "espera");
-            nota.textContent =
-              ficou === "espera"
-                ? "Parece que o flash não bateu. O robô não editou esta foto."
-                : ficou === "fora"
-                  ? "Separada: saiu do lote. O original continua na pasta."
-                  : semLuz
-                    ? "Ela entra na próxima vez que você tocar em Editar."
-                    : "";
-            nota.hidden = !nota.textContent;
-            bs.replaceChildren(
-              ...(ficou === "espera"
-                ? [bt("✕ Separar esta", " btn-primary", () => ficar("fora")), bt("Manter", "", () => ficar("manter"))]
-                : ficou === "fora"
-                  ? [bt("Juntar de novo", "", () => ficar("manter"))]
-                  : semLuz
-                    ? []
-                    : [
-                        bt("✏️ Corrigir no Lightroom", "", () => void corrigir(f).catch(erro)),
-                        bt("✕ Separar esta", "", () => ficar("fora")),
-                        des
-                      ])
-            );
+          const l = await naMemoria(imagens);
+          const com = {
+            url,
+            erro,
+            corrigir,
+            desfazer,
+            separadas: () => separadas,
+            editada: f => editadas[f.uuid],
+            ficar: (f, ficou) => separar([f], ficou),
+            consertar: f => erros.abrir([f])
           };
-          pintar();
-          c.append(nota, fs, el("small", "", nome), bs);
-          c.dataset.uuid = f.uuid;
-          porNaTela(pares, c);
-          if (nova) await guardarVista(d, pasta, f, l, x => (separadas[chave(x)] || {}).ficou === "espera");
+          porNaTela(pares, cartao(f, l, com));
+          if (nova) await guardarVista(d, pasta, f, l, esperaPessoa);
         }
+        const esperaPessoa = x => (separadas[chave(x)] || {}).ficou === "espera" || temErro(editadas[x.uuid]);
         // a página recarregou ou o trabalho parou: as fotos que já tinham aparecido voltam para a tela
         async function mostrarVistas() {
-          for (const { f, imagens } of await vistasDe(d, pasta)) if (editadas[f.uuid] || separadas[chave(f)]) await par(f, imagens, false);
+          for (const { f, imagens } of await vistasDe(d, pasta)) {
+            if (temErro(editadas[f.uuid])) await erros.por(f, imagens);
+            else if (editadas[f.uuid] || separadas[chave(f)]) await par(f, imagens, false);
+          }
+          erros.pintar();
           if (!pares.childElementCount || (trab.etapa === "editar" && !trab.parado)) return;
           tit.textContent = "Fotos para você olhar";
           tit.hidden = false;
@@ -591,6 +620,8 @@ export function abrirEditarLightroom() {
             botoes();
             throw e;
           }
+          erros.resolvida(f);
+          await erros.gravar();
           if (trab.parado) await trabalhar(null);
         }
 
@@ -623,6 +654,7 @@ export function abrirEditarLightroom() {
           const previas = await R.exportadas(d, "app-previa");
           const feitas = {};
           const escuras = [];
+          const olhadas = [];
           let i = 0;
           for (const f of l) {
             const arq = previas.get(f.uuid);
@@ -631,32 +663,37 @@ export function abrirEditarLightroom() {
             if (escura) escuras.push(f);
             else if (visto) feitas[f.uuid] = contaDaFoto(agora.get(f.uuid) || f, visto, op, aprendido);
             if (feitas[f.uuid] && op.reto && !("CropLeft" in feitas[f.uuid])) Object.assign(feitas[f.uuid], corteDeAntes(f));
+            if (feitas[f.uuid]) olhadas.push([agora.get(f.uuid) || f, visto]);
             aoAndar(0.7 + (0.2 * ++i) / l.length, "Olhando o rosto e a posição de cada pessoa", f);
           }
           const ks = Object.keys(feitas);
           if (!ks.length && !escuras.length) throw new Error("O Lightroom não conseguiu abrir estas fotos.");
           // sem flash: a foto volta para como estava e espera a pessoa dizer se fica
           if (escuras.length) await R.escrever(d, "app-desfazer.txt", escuras.map(f => f.uuid).join("\n") + "\n");
+          const comErro = await erros.doGrupo(olhadas, feitas, op);
           await R.escrever(d, "app-ajustes.txt", ks.map(k => linhaPedido(k, feitas[k])).join("\n") + "\n");
-          const fim = ["Gravando a cor e o corte no Lightroom", "Montando o antes e depois"];
-          aoAndar(0.9, fim[0]);
+          const fim = [
+            [["AJUSTAR", "app-ajustes.txt", "Robo Z7"], "Gravando a cor e o corte no Lightroom"],
+            [["EXPORTAR", "app-amostra.txt", "app-depois", 900, 85], "Montando o antes e depois"],
+            ...(escuras.length ? [[["DESFAZER", "app-desfazer.txt"], "Montando o antes e depois"]] : []),
+            ...comErro.pedidos.map(p => [p, "Consertando as fotos com erro"])
+          ];
+          aoAndar(0.9, fim[0][1]);
           await R.pedir(
             d,
-            [
-              ["AJUSTAR", "app-ajustes.txt", "Robo Z7"],
-              ["EXPORTAR", "app-amostra.txt", "app-depois", 900, 85],
-              ...(escuras.length ? [["DESFAZER", "app-desfazer.txt"]] : [])
-            ],
-            (a, b, k) => aoAndar(0.9 + 0.05 * Math.min(2, k + (b ? a / b : 0)), fim[Math.min(k, 1)])
+            fim.map(x => x[0]),
+            (a, b, k) => aoAndar(0.9 + (0.1 * (k + (b ? a / b : 0))) / fim.length, fim[Math.min(k, fim.length - 1)][1])
           );
           if (escuras.length) await separar(escuras, "espera");
-          ks.forEach(k => (editadas[k] = { dia: U.todayStr(), feito: feitas[k] }));
+          ks.forEach(k => (editadas[k] = { dia: U.todayStr(), ...comErro.ficha(k) }));
           await R.escrever(d, "editadas.json", JSON.stringify(editadas));
           await anotar({ ...trab, grupo: undefined });
           const [antes, depois] = [await R.exportadas(d, "app-antes"), await R.exportadas(d, "app-depois")];
           for (const f of amostras)
-            if (feitas[f.uuid] && antes.get(f.uuid) && depois.get(f.uuid)) await par(f, [antes.get(f.uuid), depois.get(f.uuid)]);
+            if (feitas[f.uuid] && !comErro.tem(f) && antes.get(f.uuid) && depois.get(f.uuid))
+              await par(f, [antes.get(f.uuid), depois.get(f.uuid)]);
           for (const f of escuras) await par(f, [previas.get(f.uuid)]);
+          await comErro.mostrar();
           await Promise.all(["app-previa", "app-antes", "app-depois"].map(s => R.limpar(d, s)));
         }
 
@@ -721,9 +758,10 @@ export function abrirEditarLightroom() {
             );
             ruins += (r.match(/(\d+) com erro/g) || []).reduce((s, x) => s + parseInt(x), 0);
             // guarda como cada foto estava ao ser salva: se a pessoa corrigir depois, o app percebe
-            for (const u of g)
-              if (agoraEsta.has(u)) editadas[u].alta = comoEsta(agoraEsta.get(u));
-              else delete editadas[u].alta;
+            for (const u of g) {
+              const { alta: _, trocar: __, ...e } = editadas[u];
+              editadas[u] = { ...e, salva: true, ...(agoraEsta.has(u) ? { alta: comoEsta(agoraEsta.get(u)) } : null) };
+            }
             await R.escrever(d, "editadas.json", JSON.stringify(editadas));
           }
           if (parar) return;

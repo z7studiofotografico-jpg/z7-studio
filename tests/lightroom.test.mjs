@@ -5,6 +5,8 @@ import { alturaDoCorte, oQueMudou, APRENDE_CORTE, ajusteCor, corte, soNivel, geo
 import { tracos, lerParede } from "../js/lr-linhas.js";
 import { ler, insistir, ateOFim, prontos, respostas, desdeAMarca, salvamentoCortado, tabela, olharPasta, pastaDasOriginais } from "../js/lr-robo.js";
 import { numeroDigitado, quantasEntram, respostaImportar } from "../js/lr-quantas.js";
+import { acharErros, acharErrosPronta, decidir, guardarResposta, jeitoNovo, oQueSabe } from "../js/lr-erros.js";
+import { ABAS, entender, mudarCorte, noArquivo, valores } from "../js/lr-ajustes.js";
 import { comEsta } from "../js/lr-vistas.js";
 import { separarFotos, espalhadas, contaDaFoto, corteDeAntes, quantoFalta, comoEsta, corrigidaDepois, estaFora, semFlash } from "../js/lr-fotos.js";
 
@@ -219,7 +221,82 @@ test("fotos que voltam para a tela: guarda as últimas e nunca perde a que esper
   assert.equal(nomes(comEsta([f("a"), f("b")], f("a"), () => false, 3)), "ba");
 });
 
-test("arquivo mexido na hora da leitura: tenta de novo e, se insistir, o trabalho continua em vez de parar", async () => {
+const pele = o => [{ h: 200, L: 66, p95: 82, croma: 25, ...o }];
+const visto = (o, p) => ({ W: 800, H: 1200, rostos: [rosto()], corpos: [], parede: null, fundo: null, pele: pele(p), ...o });
+const tudo = { reto: true, rosto: true, pele: true };
+test("erro da foto: rosto claro, foto escura, pele laranja e foto torta; a boa não é apontada", () => {
+  const f = { orientation: "AB", focal: "30" };
+  const quais = v => acharErros(f, v, SEM_CORTE, tudo).map(x => x[0]);
+  assert.deepEqual(quais(visto()), []);
+  assert.deepEqual(quais(visto({}, { L: 92, p95: 98 })), ["claro"]);
+  assert.deepEqual(quais(visto({}, { L: 38, p95: 50 })), ["escura"]);
+  assert.deepEqual(quais(visto({}, { croma: 50 })), ["laranja"]);
+  assert.deepEqual(quais(visto({ parede: { giro: 9, abre: 0 } })), ["torta"]);
+  const [[, g]] = acharErros(f, visto({ parede: { giro: 9, abre: 0 } }), SEM_CORTE, tudo);
+  assert.equal(g.CropAngle, 9);
+  assert.deepEqual(acharErrosPronta({ pele: [] }), []);
+  assert.deepEqual(acharErrosPronta({ pele: pele({ L: 60 }) }), []);
+  assert.ok(acharErrosPronta({ pele: pele({ L: 80 }) })[0][1].RostoLuz < 0);
+});
+
+test("aprende com as respostas: 3 iguais e resolve sozinho; opinião dividida volta a perguntar", () => {
+  const achou = [["claro", { RostoLuz: -0.1 }]];
+  let g = {};
+  assert.deepEqual(decidir(achou, g), { conserto: { RostoLuz: -0.1 }, erros: ["claro"], sabia: [] });
+  for (const v of [-0.05, -0.05, -0.1]) g = guardarResposta(g, "claro", { extra: { RostoLuz: v } });
+  assert.deepEqual(decidir(achou, g), { conserto: { RostoLuz: -0.15 }, erros: [], sabia: ["claro"] });
+  g = guardarResposta(g, "claro", { extra: { RostoLuz: 0.1 } });
+  assert.deepEqual(decidir(achou, g).erros, ["claro"]);
+  for (let i = 0; i < 3; i++) g = guardarResposta(g, "claro", { nao: true });
+  assert.deepEqual(decidir(achou, g), { conserto: {}, erros: [], sabia: [] });
+  assert.equal(oQueSabe([{ extra: {} }, { extra: {} }]), null);
+  assert.equal(oQueSabe([1, 2, 3].map(() => ({ extra: { CropTop: 0.1 } }))), null);
+  const r = v => ({ extra: { SaturationAdjustmentOrange: v } });
+  assert.deepEqual(jeitoNovo([r(-3), r(-5), r(-4)], { Exposure2012: 0.1 }), { Exposure2012: 0.1, SaturationAdjustmentOrange: -4 });
+  assert.equal(jeitoNovo([r(-3), r(5), r(-4)], {}), null);
+});
+
+test("escrever o que quer: entende o pedido do Adriano, a queixa e o que não conhece", () => {
+  assert.deepEqual(entender("mais branco, menos laranja mais escuro"), [["foto", 1], ["laranja", -1], ["foto", -1]]);
+  assert.deepEqual(entender("Rosto mais escuro e muito mais quente"), [["luzRosto", -1], ["temperatura", 2]]);
+  assert.deepEqual(entender("tira a espinha"), [["espinha", 0]]);
+  assert.deepEqual(entender("está muito laranja"), [["laranja", -2]]);
+  assert.deepEqual(entender("bom dia"), []);
+  const sao = new Set(Object.values(ABAS).flat().map(x => x[0]));
+  assert.ok(entender("gira para a direita, sem corte, linhas do fundo, menos névoa, granulado").every(([q]) => sao.has(q)));
+});
+
+test("ajustes: soma ao que a foto já tem, respeita o limite e pula o que ela não tem", () => {
+  assert.deepEqual(valores({ Exposure2012: 0.47, Highlights2012: -95, Whites2012: 0 }, { foto: 2, branco: -1, tom: 1 }), {
+    Exposure2012: 0.77,
+    Highlights2012: -100,
+    Whites2012: -5
+  });
+});
+
+test("corte na janela: girar e voltar dá no mesmo, não sai da foto e a foto em pé troca os lados", () => {
+  const c = { CropLeft: 0.1, CropTop: 0.05, CropRight: 0.9, CropBottom: 0.85, CropAngle: 0 };
+  const f = { W: 6000, H: 4000, orientation: "AB" };
+  const { HasCrop, ...volta } = mudarCorte(mudarCorte(c, f, { girar: 3 }), f, { girar: -3 });
+  assert.equal(HasCrop, true);
+  assert.deepEqual(volta, c);
+  assert.ok(mudarCorte(c, f, { dy: 0.02 }).CropTop < c.CropTop);
+  const emPe = mudarCorte(c, { ...f, orientation: "DA" }, { dx: 0.02 });
+  assert.ok(emPe.CropTop < c.CropTop && emPe.CropLeft === c.CropLeft);
+  const cheia = mudarCorte({ CropLeft: 0, CropTop: 0, CropRight: 1, CropBottom: 1, CropAngle: 0 }, f, { girar: 5, zoom: 1.2 });
+  assert.ok(["CropLeft", "CropTop", "CropRight", "CropBottom"].every(k => cheia[k] >= 0 && cheia[k] <= 1));
+});
+
+test("espinha: o toque na foto cortada vira o lugar certo no arquivo", () => {
+  const c = { CropLeft: 0.2, CropTop: 0.1, CropRight: 0.8, CropBottom: 0.7, CropAngle: 0 };
+  const em = (o, u, v) => (({ x, y }) => [x, y])(noArquivo({ u, v }, c, { W: 6000, H: 4000, orientation: o }));
+  assert.deepEqual(em("AB", 0, 0), [0.2, 0.1]);
+  assert.deepEqual(em("AB", 0.5, 1), [0.5, 0.7]);
+  assert.deepEqual(em("DA", 0, 0), [0.8, 0.1]); // em cima, à esquerda, na foto em pé
+  assert.deepEqual(em("BC", 0, 0), [0.2, 0.7]);
+});
+
+test("arquivo mexido na hora da leitura: tenta de novo em vez de parar o trabalho", async () => {
   let n = 0;
   const erro = nome => Object.assign(new Error(nome), { name: nome });
   const d = { getFileHandle: async () => ({ getFile: async () => ({ text: async () => (n++ < 2 ? Promise.reject(erro("NotReadableError")) : "ok") }) }) };

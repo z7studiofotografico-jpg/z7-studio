@@ -1,0 +1,112 @@
+// 🔎 O erro que o robô acha em cada foto e o conserto que ele propõe (28/12/2026, pedido do Adriano). Só números, sem tela.
+// Ele também aprende com as respostas: depois de 3 iguais, conserta sozinho (ou deixa como está) e para de perguntar.
+import { medidas, corte, geometria, APRENDE, SEM_CORTE } from "./lr-conta.js";
+import { num } from "./lr-fotos.js";
+
+const lim = (v, a, b) => Math.min(b, Math.max(a, v));
+const red = v => Math.round(v * 1e6) / 1e6;
+// texto: o que aparece embaixo da foto; fiz: o que a janela de conserto diz; aba e botão que já abrem marcados
+export const ERROS = {
+  cortada: { texto: "Alguém cortado na foto", fiz: "Já abri mais o corte.", aba: "Corte", marca: { distancia: 1 } },
+  torta: { texto: "Foto torta", fiz: "Já endireitei.", aba: "Corte", marca: {} },
+  claro: { texto: "Rosto claro demais", fiz: "Já escureci o rosto.", aba: "Rosto", marca: { luzRosto: -1 } },
+  escura: { texto: "Foto escura", fiz: "Já clareei a foto.", aba: "Luz", marca: { foto: 1 } },
+  laranja: { texto: "Pele laranja demais", fiz: "Já tirei um pouco do laranja.", aba: "Rosto", marca: { peleLaranja: -1 } }
+};
+export const LIMITE = { corta: 0.03, claro: 71, falta: 0.55, croma: 43, cromaPronta: 36 };
+
+export const diferenca = (de, para) => Object.fromEntries(Object.keys(para).map(c => [c, red(num(para[c]) - num(de[c]))]));
+export const somar = (a, b) => {
+  const r = { ...a };
+  for (const [c, v] of Object.entries(b || {})) if (typeof v === "number") r[c] = red(num(r[c]) + v);
+  return r;
+};
+
+// visto: do lr-olhar; feito: o que o robô ia gravar. Devolve [[qual erro, conserto]] (conserto: campo → quanto somar)
+export function acharErros(foto, visto, feito, op) {
+  const r = [];
+  if (op.reto && visto.rostos.length) {
+    const c = corte(visto);
+    if (c.corta > LIMITE.corta) r.push(["cortada", diferenca(feito, SEM_CORTE)]);
+    else if (c.torta > 0) {
+      const g = geometria(corte(visto, 0, 1, 12), foto.orientation, num(foto.focal));
+      if (g) delete g.HasCrop;
+      if (g) r.push(["torta", diferenca(feito, g)]);
+    }
+  }
+  const m = medidas(visto.pele);
+  if (m && op.rosto) {
+    if (m.claro > LIMITE.claro) r.push(["claro", { RostoLuz: -red(lim((m.claro - 66) / 70, 0.03, 0.2)) }]);
+    else if (m.falta > LIMITE.falta) r.push(["escura", { Exposure2012: red(lim(m.falta - 0.3, 0.1, 0.8)) }]);
+  }
+  if (m && op.pele && m.croma > LIMITE.croma)
+    r.push(["laranja", { SaturationAdjustmentOrange: -Math.round(lim((m.croma - 37) / 2, 3, 10)), IncrementalTemperature: -2 }]);
+  return r;
+}
+
+// A foto que já está pronta (editada antes de o robô saber apontar erro): olha como ela ficou, sem editar de novo.
+export function acharErrosPronta(visto) {
+  const r = [];
+  const g = visto.pele.filter(f => f.h > 0.68 * visto.pele[0].h);
+  if (!g.length) return r;
+  const maior = q => g.map(f => f[q]).sort((a, b) => b - a)[g.length > 2 ? 1 : 0];
+  const L = meio(g.map(f => f.L));
+  const croma = meio(g.map(f => f.croma));
+  if (maior("L") > LIMITE.claro) r.push(["claro", { RostoLuz: -red(lim((maior("L") - 66) / 70, 0.03, 0.2)) }]);
+  else if ((58 - L) / 38 > LIMITE.falta - 0.3) r.push(["escura", { Exposure2012: red(lim((58 - L) / 38, 0.1, 0.8)) }]);
+  if (croma > LIMITE.cromaPronta)
+    r.push([
+      "laranja",
+      { SaturationAdjustmentOrange: -Math.round(lim((croma - LIMITE.cromaPronta) / 2 + 3, 3, 10)), IncrementalTemperature: -2 }
+    ]);
+  return r;
+}
+
+// ---------- o que ele aprende com cada resposta ----------
+// guardado: { erro: [as últimas respostas] }; resposta: { extra: o que a pessoa mudou além do conserto } ou { nao: true } (deixou como era)
+const VEZES = 3;
+const perto = c => (APRENDE[c] ? APRENDE[c][0] : /^Rosto/.test(c) ? 0.02 : /^Crop/.test(c) ? 0.004 : 1);
+const meio = l => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
+
+export const guardarResposta = (guardado, erro, resposta) => ({ ...guardado, [erro]: [...(guardado[erro] || []), resposta].slice(-VEZES) });
+
+// null: ainda pergunta. { nao: true }: deixa a foto como está. { extra }: conserta sozinho, somando o jeito da pessoa
+export function oQueSabe(respostas) {
+  const l = (respostas || []).slice(-VEZES);
+  if (l.length < VEZES) return null;
+  if (l.every(x => x.nao)) return { nao: true };
+  if (l.some(x => x.nao)) return null;
+  const extra = {};
+  for (const c of new Set(l.flatMap(x => Object.keys(x.extra)))) {
+    const v = l.map(x => x.extra[c] || 0);
+    if (v.every(x => Math.abs(x) < perto(c))) continue;
+    // cada um para um lado, ou corte (que muda de foto para foto): ainda não dá para fazer sozinho
+    if (/^Crop|^Persp/.test(c) || !v.every(x => Math.abs(x) >= perto(c) && Math.sign(x) === Math.sign(v[0]))) return null;
+    extra[c] = red(meio(v));
+  }
+  return { extra };
+}
+
+// separa o que ele já sabe resolver do que ainda precisa da pessoa.
+// conserto: tudo o que somar; erros: os que ele mostra; sabia: os que resolveu sozinho
+export function decidir(achados, guardado) {
+  const r = { conserto: {}, erros: [], sabia: [] };
+  for (const [erro, conserto] of achados) {
+    const sabe = oQueSabe(guardado[erro]);
+    if (!sabe) r.erros.push(erro);
+    else if (sabe.nao) continue;
+    else r.sabia.push(erro);
+    r.conserto = somar(somar(r.conserto, conserto), sabe && sabe.extra);
+  }
+  return r;
+}
+
+// foto sem erro que a pessoa mudou mesmo assim: 3 vezes para o mesmo lado vira o jeito dele em todas as próximas
+export function jeitoNovo(respostas, ajustes) {
+  const sabe = oQueSabe(respostas);
+  const l = Object.entries((sabe && sabe.extra) || {}).filter(([c]) => APRENDE[c]);
+  if (!l.length) return null;
+  const novo = { ...ajustes };
+  for (const [c, v] of l) novo[c] = Math.round(lim(num(novo[c]) + v, -APRENDE[c][1], APRENDE[c][1]) * 1000) / 1000;
+  return novo;
+}

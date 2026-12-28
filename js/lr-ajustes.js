@@ -1,0 +1,250 @@
+// 🎚️ Os ajustes da janela "Consertar a foto" (28/12/2026): os botões de cada aba, as palavras que a pessoa pode escrever e a
+// conta do corte. Só números, sem tela.
+const lim = (v, a, b) => Math.min(b, Math.max(a, v));
+const red = v => Math.round(v * 1e6) / 1e6;
+
+// [qual, nome, botão da esquerda (-1), botão da direita (+1), quanto cada toque para a direita soma]
+export const ABAS = {
+  Luz: [
+    ["foto", "Foto", "Escurecer", "Clarear", { Exposure2012: 0.15 }],
+    ["contraste", "Contraste", "Menos", "Mais", { Contrast2012: 8 }],
+    ["branco", "Branco estourado", "Recuperar", "Soltar", { Highlights2012: 12, Whites2012: 5 }],
+    ["sombras", "Sombras", "Escurecer", "Clarear", { Shadows2012: 12 }],
+    ["preto", "Preto", "Mais fundo", "Mais leve", { Blacks2012: 8 }],
+    ["nevoa", "Névoa", "Tirar", "Pôr", { Dehaze: -8 }]
+  ],
+  Cor: [
+    ["temperatura", "Temperatura", "Mais fria", "Mais quente", { IncrementalTemperature: 4 }],
+    ["tom", "Tom", "Mais verde", "Mais rosa", { IncrementalTint: 4 }],
+    ["cor", "Cor", "Menos", "Mais", { Vibrance: 8 }],
+    ["laranja", "Laranja", "Menos", "Mais", { SaturationAdjustmentOrange: 5 }],
+    ["vermelho", "Vermelho", "Menos", "Mais", { SaturationAdjustmentRed: 6 }],
+    ["amarelo", "Amarelo", "Menos", "Mais", { SaturationAdjustmentYellow: 8 }]
+  ],
+  Rosto: [
+    ["luzRosto", "Luz do rosto", "Escurecer", "Clarear", { RostoLuz: 0.05 }],
+    ["pele", "Pele", "Mais lisa", "Mais natural", { RostoTextura: 0.15 }],
+    ["peleLaranja", "Pele laranja", "Menos", "Mais", { SaturationAdjustmentOrange: 3, IncrementalTemperature: 1 }],
+    ["espinha", "Espinha e mancha", "Tirar"]
+  ],
+  Corte: [
+    ["girar", "Girar", "↺", "↻"],
+    ["altura", "Altura", "Subir", "Descer"],
+    ["lado", "Lado", "Esquerda", "Direita"],
+    ["distancia", "Distância", "Aproximar", "Afastar"],
+    ["linhas", "Linhas do fundo", "Endireitar"],
+    ["semCorte", "Corte", "Tirar o corte"]
+  ],
+  Detalhe: [
+    ["nitidez", "Nitidez", "Menos", "Mais", { Sharpness: 10 }],
+    ["granulado", "Granulado", "Tirar", "Voltar", { LuminanceSmoothing: -12, ColorNoiseReduction: -10 }],
+    ["textura", "Textura", "Menos", "Mais", { Texture: 8 }]
+  ]
+};
+const POR = Object.fromEntries(
+  Object.values(ABAS)
+    .flat()
+    .map(x => [x[0], x])
+);
+export const abaDe = qual => Object.keys(ABAS).find(a => ABAS[a].some(x => x[0] === qual));
+export const camposDe = qual => Object.keys(POR[qual][4] || {});
+
+const FAIXA = {
+  Exposure2012: [-4, 4],
+  RostoLuz: [-0.5, 0.5],
+  RostoTextura: [-1, 1],
+  Sharpness: [0, 150],
+  LuminanceSmoothing: [0, 100],
+  ColorNoiseReduction: [0, 100]
+};
+// base: como a foto está (campo → valor); toques: qual → quantos (negativo = botão da esquerda)
+export function valores(base, toques, mais = {}) {
+  const soma = {};
+  const por = (c, v) => (soma[c] = (soma[c] || 0) + v);
+  for (const [q, n] of Object.entries(toques)) for (const [c, passo] of Object.entries(POR[q][4] || {})) por(c, n * passo);
+  for (const [c, v] of Object.entries(mais)) por(c, v);
+  const r = {};
+  for (const [c, v] of Object.entries(soma)) {
+    if (base[c] === undefined) continue; // o Lightroom não tem este ajuste nesta foto
+    const x = lim(base[c] + v, ...(FAIXA[c] || [-100, 100]));
+    r[c] = /^Exposure|^Rosto/.test(c) ? Math.round(x * 1000) / 1000 : Math.round(x) + 0;
+  }
+  return r;
+}
+
+// ---------- corte ----------
+// c: { CropLeft, CropTop, CropRight, CropBottom, CropAngle }, como o Lightroom guarda: dois cantos do corte já girado, no
+// arquivo ANTES de virar a foto em pé. W e H: tamanho desse arquivo. folga: borda que a perspectiva deixa vazia.
+function meioELados(c, W, H) {
+  const r = -c.CropAngle / 57.29578;
+  const dx = (c.CropRight - c.CropLeft) * W;
+  const dy = (c.CropBottom - c.CropTop) * H;
+  return {
+    x: ((c.CropLeft + c.CropRight) / 2) * W,
+    y: ((c.CropTop + c.CropBottom) / 2) * H,
+    w: dx * Math.cos(r) - dy * Math.sin(r),
+    h: dx * Math.sin(r) + dy * Math.cos(r)
+  };
+}
+// monta de novo o corte, menor ou mais para dentro se sair da foto
+function montar({ x, y, w, h }, ang, W, H, folga = 0) {
+  const r = -ang / 57.29578;
+  const [c, s] = [Math.cos(r), Math.sin(r)];
+  const larg = (Math.abs(w * c) + Math.abs(h * s)) / W;
+  const alt = (Math.abs(w * s) + Math.abs(h * c)) / H;
+  const cabe = 1 - 2 * folga;
+  const e = Math.min(1, cabe / larg, cabe / alt);
+  const px = lim(x / W, folga + (larg * e) / 2, 1 - folga - (larg * e) / 2);
+  const py = lim(y / H, folga + (alt * e) / 2, 1 - folga - (alt * e) / 2);
+  const dx = ((w * c + h * s) * e) / W / 2;
+  const dy = ((-w * s + h * c) * e) / H / 2;
+  return {
+    HasCrop: true,
+    CropLeft: red(px - dx),
+    CropTop: red(py - dy),
+    CropRight: red(px + dx),
+    CropBottom: red(py + dy),
+    CropAngle: red(ang)
+  };
+}
+// girar: graus; dx e dy: para onde a PESSOA anda na tela (parte da foto); zoom: menor que 1 aproxima
+export function mudarCorte(c, foto, { girar = 0, dx = 0, dy = 0, zoom = 1 }) {
+  const { W, H, orientation, folga = 0 } = foto;
+  const m = meioELados(c, W, H);
+  const faz = q => montar(q, lim(c.CropAngle + girar, -45, 45), W, H, folga);
+  // a pessoa para a direita = o corte para a esquerda; na foto em pé os lados trocam
+  const [ax, ay] = orientation === "DA" ? [dy, -dx] : orientation === "BC" ? [-dy, dx] : [-dx, -dy];
+  const anda = q => faz({ ...q, x: q.x + ax * W, y: q.y + ay * H });
+  const novo = anda({ ...m, w: m.w * zoom, h: m.h * zoom });
+  // sem espaço para andar: aproxima um pouco e anda
+  const parou = (dx || dy) && Math.hypot(novo.CropLeft - c.CropLeft, novo.CropTop - c.CropTop) < 0.002;
+  return parou ? anda({ ...m, w: m.w * 0.94, h: m.h * 0.94 }) : novo;
+}
+export const PASSO_CORTE = {
+  girar: n => ({ girar: -0.5 * n }), // no Lightroom, ângulo positivo vira para a esquerda
+  altura: n => ({ dy: 0.02 * n }),
+  lado: n => ({ dx: 0.02 * n }),
+  distancia: n => ({ zoom: n < 0 ? 0.95 : 1 / 0.95 })
+};
+
+// ---------- as palavras ----------
+const limpo = t =>
+  t
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+const MENOS = /\b(menos|tir|remov|diminu|reduz|baix)/;
+// [palavra, qual, para que lado vai o "mais"]; a primeira que combinar vale
+const PALAVRAS = [
+  [/espinha|mancha|cravo|acne/, "espinha", 0],
+  [/(tir|sem)\w* (o )?corte|foto inteira/, "semCorte", 0],
+  [/linha|fundo torto|parede/, "linhas", 0],
+  [/pele.*(lis|suav)|lisa/, "pele", -1, 1],
+  [/pele.*natural|natural/, "pele", 1, 1],
+  [/(rosto|cara|pele).*(escur|estour)|escur\w* (o |a )?(rosto|cara|pele)/, "luzRosto", -1],
+  [/(rosto|cara|pele).*(clar|luz|branc)|(clar\w*|luz) (o |a |do |da )?(rosto|cara|pele)/, "luzRosto", 1],
+  [/pele.*laranja|laranja.*pele/, "peleLaranja", 1],
+  [/estourad|estouro/, "branco", -1, 1],
+  [/sombra.*escur|escur.*sombra/, "sombras", -1],
+  [/sombra/, "sombras", 1],
+  [/contraste/, "contraste", 1],
+  [/nevoa|neblina/, "nevoa", 1],
+  [/laranja/, "laranja", 1],
+  [/vermelh/, "vermelho", 1],
+  [/amarel/, "amarelo", 1],
+  [/quente/, "temperatura", 1],
+  [/fri[ao]|azul/, "temperatura", -1],
+  [/verde/, "tom", -1],
+  [/rosa|magenta/, "tom", 1],
+  [/granulad|ruido|grao/, "granulado", 1],
+  [/nitid/, "nitidez", 1],
+  [/textura/, "textura", 1],
+  [/preto/, "preto", -1],
+  [/(gir|vir|rod)\w*.*esquerda/, "girar", -1],
+  [/(gir|vir|rod)\w*.*direita/, "girar", 1],
+  [/aproxim|mais perto|zoom/, "distancia", -1],
+  [/afast|longe|abr\w+ (o )?corte/, "distancia", 1],
+  [/sub(ir|a|e)\b|para cima/, "altura", -1],
+  [/desc|para baixo/, "altura", 1],
+  [/esquerda/, "lado", -1],
+  [/direita/, "lado", 1],
+  [/escur/, "foto", -1],
+  [/clar|branc|luz|ilumin/, "foto", 1],
+  [/\bcor(es)?\b|colorid|viv[ao]/, "cor", 1]
+];
+// "mais branco, menos laranja, muito mais escuro" → [["foto", 1], ["laranja", -1], ["foto", -2]]
+export function entender(texto) {
+  const partes = limpo(texto)
+    .replace(/(?<!muito |bem |pouco )\b(muito |bem |pouco |um pouco )?(mais|menos|tir[ae]r?)\b/g, "|$&")
+    .split(/\||[,;.\n]|\b e \b|\bmas\b/)
+    .map(x => x.trim())
+    .filter(Boolean);
+  const r = [];
+  let antes = ""; // "rosto mais escuro": a primeira parte diz de quem se fala
+  for (const parte of partes) {
+    const p = `${antes} ${parte}`.trim();
+    const achou = PALAVRAS.find(([re]) => re.test(p));
+    antes = achou ? "" : p;
+    if (!achou) continue;
+    const [, qual, lado, fixo] = achou;
+    const forca = /\bmuito|\bbem /.test(p) ? 2 : 1;
+    // "está laranja" é queixa: o conserto é para o outro lado
+    const contra = MENOS.test(p) || (/\b(esta|ta|ficou)\b/.test(p) && !/\bmais\b/.test(p));
+    r.push([qual, lado * forca * (!fixo && contra ? -1 : 1) + 0]);
+  }
+  return r;
+}
+
+// ---------- a foto no arquivo ----------
+// linha do Lightroom → tamanho do arquivo antes de virar a foto em pé, e a borda vazia que a perspectiva deixa
+export function fotoDe(x) {
+  const [a, b] = [Number(x.largura), Number(x.altura)];
+  const emPe = x.orientation === "DA" || x.orientation === "BC";
+  const pv = Number(x.PerspectiveVertical) || 0;
+  const ph = Number(x.PerspectiveHorizontal) || 0;
+  return {
+    W: emPe ? Math.max(a, b) : a,
+    H: emPe ? Math.min(a, b) : b,
+    orientation: x.orientation,
+    lente: Number(x.focal) ? Math.min(1, 30.9 / Number(x.focal)) : 1,
+    folga: 0.002 * Math.max(Math.abs(pv), Math.abs(ph))
+  };
+}
+// p da perspectiva, como o lr-conta usa, a partir do que está no Lightroom
+const perspectivaDe = ({ orientation, pv = 0, ph = 0, lente = 1 }) =>
+  ((orientation === "DA" ? ph : orientation === "BC" ? -ph : -pv) * lente) / 100;
+
+// ponto tocado na foto cortada (u e v de 0 a 1, na tela) → lugar no arquivo (0 a 1), antes de corte, giro e perspectiva
+export function noArquivo({ u, v }, c, foto) {
+  const { W, H, orientation } = foto;
+  const m = meioELados(c, W, H);
+  const [a, b] = orientation === "DA" ? [1 - v, u] : orientation === "BC" ? [v, 1 - u] : [u, v];
+  const r = -c.CropAngle / 57.29578;
+  const [X, Y] = [(a - 0.5) * m.w, (b - 0.5) * m.h];
+  let x = m.x + X * Math.cos(r) + Y * Math.sin(r);
+  let y = m.y - X * Math.sin(r) + Y * Math.cos(r);
+  const p = perspectivaDe(foto);
+  if (p) {
+    // a perspectiva é medida na foto como a pessoa vê
+    const L = Math.max(W, H);
+    const emX = orientation === "DA" ? -(x - W / 2) : orientation === "BC" ? x - W / 2 : y - H / 2;
+    const z = 1 - (p * emX) / L;
+    x = (x - W / 2) / z + W / 2;
+    y = (y - H / 2) / z + H / 2;
+  }
+  return { x: red(lim(x / W, 0, 1)), y: red(lim(y / H, 0, 1)), raio: red((0.012 * Math.max(m.w, m.h)) / Math.max(W, H)) };
+}
+
+// o que ainda está torto no fundo da foto como ela está agora; null quando não há linha segura
+export function endireitar(visto, c, foto) {
+  const l = visto.parede || (visto.fundo && visto.fundo.certeza >= 0.5 ? visto.fundo : null);
+  if (!l) return null;
+  const novo = mudarCorte(c, foto, { girar: lim(l.giro, -8, 8) });
+  const abre = lim(l.abre || 0, -7, 7);
+  if (Math.abs(abre) <= 0.6 || !visto.parede) return novo;
+  const [Wv, Hv] = foto.orientation === "AB" ? [foto.W, foto.H] : [foto.H, foto.W];
+  const v = ((-abre / 57.29578) * Math.max(Wv, Hv) * 100) / Wv / (foto.lente || 1);
+  return foto.orientation === "AB"
+    ? { ...novo, PerspectiveVertical: Math.round((foto.pv || 0) - v) }
+    : { ...novo, PerspectiveHorizontal: Math.round((foto.ph || 0) + (foto.orientation === "DA" ? v : -v)) };
+}
