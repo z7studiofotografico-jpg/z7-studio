@@ -31,6 +31,7 @@ export const ABAS = {
     ["espinha", "Espinha e mancha", "Tirar"]
   ],
   Corte: [
+    ["formato", "Formato", "Em pé", "Deitada"],
     ["girar", "Girar", "↺", "↻"],
     ["altura", "Altura", "Subir", "Descer"],
     ["lado", "Lado", "Esquerda", "Direita"],
@@ -89,6 +90,11 @@ function meioELados(c, W, H) {
     h: dx * Math.sin(r) + dy * Math.cos(r)
   };
 }
+// ponto da foto como a pessoa vê (0 a 1) → distância do meio do corte, em pontos, no arquivo antes de virar a foto
+function lugarNoCorte({ u, v }, m, orientation) {
+  const [a, b] = orientation === "DA" ? [1 - v, u] : orientation === "BC" ? [v, 1 - u] : [u, v];
+  return { X: (a - 0.5) * m.w, Y: (b - 0.5) * m.h };
+}
 // monta de novo o corte, menor ou mais para dentro se sair da foto
 function montar({ x, y, w, h }, ang, W, H, folga = 0) {
   const r = -ang / 57.29578;
@@ -123,6 +129,50 @@ export function mudarCorte(c, foto, { girar = 0, dx = 0, dy = 0, zoom = 1 }) {
   const parou = (dx || dy) && Math.hypot(novo.CropLeft - c.CropLeft, novo.CropTop - c.CropTop) < 0.002;
   return parou ? anda({ ...m, w: m.w * 0.94, h: m.h * 0.94 }) : novo;
 }
+// a foto toda, já reta: o maior corte que cabe com o giro de agora
+export const corteInteiro = (c, { W, H, folga = 0 }) => montar({ x: W / 2, y: H / 2, w: W, h: H }, c.CropAngle, W, H, folga);
+const viradaNoArquivo = o => o === "DA" || o === "BC";
+// moldura { u, v, l, a }: canto, largura e altura de 0 a 1, na foto do corte c como a pessoa vê → o corte novo
+export function cortarNaMoldura(c, foto, { u, v, l, a }) {
+  const { W, H, orientation, folga = 0 } = foto;
+  const m = meioELados(c, W, H);
+  const { X, Y } = lugarNoCorte({ u: u + l / 2, v: v + a / 2 }, m, orientation);
+  const r = -c.CropAngle / 57.29578;
+  const [w, h] = viradaNoArquivo(orientation) ? [a, l] : [l, a];
+  return montar(
+    { x: m.x + X * Math.cos(r) + Y * Math.sin(r), y: m.y - X * Math.sin(r) + Y * Math.cos(r), w: w * m.w, h: h * m.h },
+    c.CropAngle,
+    W,
+    H,
+    folga
+  );
+}
+// o contrário: onde o corte de agora aparece na foto do corte c (os dois com o mesmo giro)
+export function molduraDoCorte(agora, c, { W, H, orientation }) {
+  const [m, n] = [meioELados(c, W, H), meioELados(agora, W, H)];
+  const r = -c.CropAngle / 57.29578;
+  const [dx, dy] = [n.x - m.x, n.y - m.y];
+  const [a, b] = [(dx * Math.cos(r) - dy * Math.sin(r)) / m.w + 0.5, (dx * Math.sin(r) + dy * Math.cos(r)) / m.h + 0.5];
+  const [x, y] = orientation === "DA" ? [b, 1 - a] : orientation === "BC" ? [1 - b, a] : [a, b];
+  const [l, h] = viradaNoArquivo(orientation) ? [n.h / m.h, n.w / m.w] : [n.w / m.w, n.h / m.h];
+  return { u: x - l / 2, v: y - h / 2, l, a: h };
+}
+// tamanho da foto do corte c, em pontos, como a pessoa vê
+export function pontosDoCorte(c, { W, H, orientation }) {
+  const m = meioELados(c, W, H);
+  return viradaNoArquivo(orientation) ? [m.h, m.w] : [m.w, m.h];
+}
+// o maior tamanho de papel (cm) que o corte aguenta com 200 pontos por polegada; "" quando nem 10x15 dá
+export function papelDoCorte(largura, altura) {
+  const [maior, menor] = [Math.max(largura, altura), Math.min(largura, altura)].map(x => x / 78.74);
+  const cabe = [
+    [20, 30],
+    [15, 20],
+    [13, 18],
+    [10, 15]
+  ].find(([a, b]) => menor >= a * 0.98 && maior >= b * 0.98);
+  return cabe ? cabe.join("x") : "";
+}
 export const PASSO_CORTE = {
   girar: n => ({ girar: -0.5 * n }), // no Lightroom, ângulo positivo vira para a esquerda
   altura: n => ({ dy: 0.02 * n }),
@@ -142,6 +192,8 @@ const PALAVRAS = [
   [/espinha|mancha|cravo|acne/, "espinha", 0],
   [/(tir|sem)\w* (o )?corte|foto inteira/, "semCorte", 0],
   [/linha|fundo torto|parede/, "linhas", 0],
+  [/\b(em|de) pe\b|vertical/, "formato", -1, 1],
+  [/deitad|horizontal/, "formato", 1, 1],
   [/pele.*(lis|suav)|lisa/, "pele", -1, 1],
   [/pele.*natural|natural/, "pele", 1, 1],
   [/(rosto|cara|pele).*(escur|estour)|escur\w* (o |a )?(rosto|cara|pele)/, "luzRosto", -1],
@@ -221,9 +273,8 @@ const perspectivaDe = ({ orientation, pv = 0, ph = 0, lente = 1 }) =>
 export function noArquivo({ u, v }, c, foto) {
   const { W, H, orientation } = foto;
   const m = meioELados(c, W, H);
-  const [a, b] = orientation === "DA" ? [1 - v, u] : orientation === "BC" ? [v, 1 - u] : [u, v];
   const r = -c.CropAngle / 57.29578;
-  const [X, Y] = [(a - 0.5) * m.w, (b - 0.5) * m.h];
+  const { X, Y } = lugarNoCorte({ u, v }, m, orientation);
   let x = m.x + X * Math.cos(r) + Y * Math.sin(r);
   let y = m.y - X * Math.sin(r) + Y * Math.cos(r);
   const p = perspectivaDe(foto);

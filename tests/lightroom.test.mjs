@@ -28,7 +28,21 @@ import {
 } from "../js/lr-robo.js";
 import { numeroDigitado, quantasEntram, respostaImportar } from "../js/lr-quantas.js";
 import { acharErros, acharErrosPronta, decidir, guardarResposta, jeitoNovo, oQueSabe } from "../js/lr-erros.js";
-import { ABAS, entender, mudarCorte, noArquivo, peleParecida, rostosNoArquivo, valores } from "../js/lr-ajustes.js";
+import {
+  ABAS,
+  corteInteiro,
+  cortarNaMoldura,
+  entender,
+  molduraDoCorte,
+  mudarCorte,
+  noArquivo,
+  papelDoCorte,
+  peleParecida,
+  pontosDoCorte,
+  rostosNoArquivo,
+  valores
+} from "../js/lr-ajustes.js";
+import { comecar } from "../js/lr-moldura.js";
 import { comEsta } from "../js/lr-vistas.js";
 import {
   separarFotos,
@@ -384,6 +398,44 @@ test("corte na janela: girar e voltar dá no mesmo, não sai da foto e a foto em
   assert.ok(emPe.CropTop < c.CropTop && emPe.CropLeft === c.CropLeft);
   const cheia = mudarCorte({ CropLeft: 0, CropTop: 0, CropRight: 1, CropBottom: 1, CropAngle: 0 }, f, { girar: 5, zoom: 1.2 });
   assert.ok(["CropLeft", "CropTop", "CropRight", "CropBottom"].every(k => cheia[k] >= 0 && cheia[k] <= 1));
+});
+
+test("em pé ou deitada: a moldura vira o corte certo, com giro e com a foto virada", () => {
+  for (const orientation of ["AB", "DA", "BC"])
+    for (const CropAngle of [0, 2.5, -4]) {
+      const f = { W: 6000, H: 4000, orientation };
+      const inteiro = corteInteiro({ CropAngle }, f);
+      assert.ok(["CropLeft", "CropTop", "CropRight", "CropBottom"].every(k => inteiro[k] >= 0 && inteiro[k] <= 1));
+      const [L, A] = pontosDoCorte(inteiro, f);
+      assert.equal(L > A, orientation === "AB");
+      const a = 0.4;
+      const m = { u: 0.1, v: 0.3, l: ((2 / 3) * a * A) / L, a };
+      const novo = cortarNaMoldura(inteiro, f, m);
+      assert.equal(novo.CropAngle, CropAngle);
+      const [l2, a2] = pontosDoCorte(novo, f);
+      assert.ok(Math.abs(l2 / a2 - 2 / 3) < 0.001, "fica em pé, 2 por 3");
+      const volta = molduraDoCorte(novo, inteiro, f);
+      for (const k of ["u", "v", "l", "a"]) assert.ok(Math.abs(volta[k] - m[k]) < 0.001, `${orientation} ${CropAngle} ${k}`);
+      // o meio da moldura e o meio do corte são o mesmo lugar no arquivo
+      const [x, y] = [noArquivo({ u: m.u + m.l / 2, v: m.v + m.a / 2 }, inteiro, f), noArquivo({ u: 0.5, v: 0.5 }, novo, f)];
+      assert.ok(Math.hypot(x.x - y.x, x.y - y.y) < 0.001);
+    }
+  assert.deepEqual([papelDoCorte(2667, 4000), papelDoCorte(1200, 1800), papelDoCorte(900, 600)], ["20x30", "15x20", ""]);
+  assert.deepEqual(entender("em pé"), [["formato", -1]]);
+  assert.deepEqual(entender("mais claro, quero deitada"), [
+    ["foto", 1],
+    ["formato", 1]
+  ]);
+});
+
+test("em pé ou deitada: a moldura começa com o rosto inteiro dentro", () => {
+  const cheio = { u: 0, v: 0, l: 1, a: 1 };
+  const m = comecar(-1, cheio, [6000, 4000], [{ h: 200, alto: 0.2, u: 0.7, v: 0.4 }]);
+  assert.ok(Math.abs(m.u + m.l / 2 - 0.7) < 0.001 && m.a === 1);
+  const d = comecar(1, cheio, [4000, 6000], [{ h: 200, alto: 0.1, u: 0.5, v: 0.2 }]);
+  assert.ok(d.l === 1 && d.v <= 0.061 && d.v >= 0, "não corta a cabeça da foto em pé");
+  const fora = comecar(-1, cheio, [6000, 4000], [{ h: 200, alto: 0.2, u: 0.99, v: 0.4 }]);
+  assert.ok(fora.u + fora.l <= 1.000001);
 });
 
 test("espinha: o toque na foto cortada vira o lugar certo no arquivo", () => {

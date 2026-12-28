@@ -6796,7 +6796,7 @@ const roboFalso = async () => {
         if (p[0] === "TROCAR") for (const u of (await ler(p[1])).trim().split("\n")) window.__alta[u] = 0;
         if (p[0] === "AJUSTAR") window.__ajustou = await ler(p[1]);
         if (p[0] === "AJUSTES") {
-          const cs = { largura: 90, altura: 60, focal: 30, orientation: "AB", RostoLuz: 0.02, RostoTextura: 0, temRosto: 1, Exposure2012: 0.5, SaturationAdjustmentOrange: -5, IncrementalTemperature: -6, CropLeft: 0.1, CropTop: 0.1, CropRight: 0.9, CropBottom: 0.9, CropAngle: 0 };
+          const cs = { largura: 6000, altura: 4000, focal: 30, orientation: "AB", RostoLuz: 0.02, RostoTextura: 0, temRosto: 1, Exposure2012: 0.5, SaturationAdjustmentOrange: -5, IncrementalTemperature: -6, CropLeft: 0.1, CropTop: 0.1, CropRight: 0.9, CropBottom: 0.9, CropAngle: 0 };
           await por(d, p[2], ["uuid", ...Object.keys(cs)].join("\t") + "\n" + (await ler(p[1])).trim().split("\n").map(u => [u, ...Object.values(cs)].join("\t")).join("\n") + "\n");
         }
         if (p[0] === "MANCHAS") window.__tirou = await ler(p[1]);
@@ -6882,6 +6882,48 @@ await cenario("Editar no Lightroom (28/12/2026): o erro embaixo da foto e a jane
   await co.getByRole("button", { name: "Corte", exact: true }).click();
   await co.getByRole("button", { name: "Girar: para a direita" }).click();
   await pg.waitForFunction(() => /CropAngle=-0.5\b/.test(window.__ajustou), null, { timeout: 20000 });
+  await pg.waitForFunction(() => !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 20000 });
+  // em pé ou deitada: a moldura em cima da foto inteira
+  const corteNoLr = () => pg.evaluate(() => ["CropLeft", "CropTop", "CropRight", "CropBottom", "CropAngle"].map(c => new RegExp(c + "=([^\\s]+)").exec(window.__ajustou)[1]).join());
+  const corteAntes = await corteNoLr();
+  await co.getByRole("button", { name: "Formato: Em pé" }).click();
+  await co.getByText("Abrindo a foto inteira…").waitFor();
+  const caixa = co.locator(".lr-mold-caixa");
+  await caixa.waitFor({ timeout: 20000 });
+  ok((await corteNoLr()) === corteAntes, "olhar a foto inteira não muda o corte que ela tem no Lightroom");
+  const [c1, i1] = [await caixa.boundingBox(), await co.locator(".lr-mold > img").boundingBox()];
+  ok(c1.height > c1.width && c1.x >= i1.x - 1 && c1.x + c1.width <= i1.x + i1.width + 1, "a moldura em pé começa dentro da foto");
+  await fotoC("16-moldura-em-pe");
+  await pg.mouse.move(c1.x + c1.width / 2, c1.y + c1.height / 2);
+  await pg.mouse.down();
+  await pg.mouse.move(c1.x + c1.width / 2 - 40, c1.y + c1.height / 2, { steps: 4 });
+  await pg.mouse.up();
+  const c2 = await caixa.boundingBox();
+  ok(Math.abs(c1.x - 40 - c2.x) < 2 && Math.abs(c1.width - c2.width) < 2, "arrastar leva a moldura, sem mudar o tamanho");
+  await pg.mouse.move(c2.x + c2.width - 2, c2.y + c2.height - 2);
+  await pg.mouse.down();
+  await pg.mouse.move(c2.x + c2.width - 40, c2.y + c2.height - 60, { steps: 4 });
+  await pg.mouse.up();
+  const c3 = await caixa.boundingBox();
+  ok(c3.height < c2.height - 30 && Math.abs(c3.x - c2.x) < 2 && Math.abs(c3.width / c3.height - c2.width / c2.height) < 0.03, "puxar o canto diminui e continua em pé");
+  await co.getByRole("button", { name: "Deitada", exact: true }).click();
+  const c4 = await caixa.boundingBox();
+  ok(c4.width > c4.height, "dá para trocar para deitada ali mesmo");
+  await fotoC("17-moldura-deitada");
+  await co.getByRole("button", { name: "Voltar", exact: true }).click();
+  ok((await co.locator(".lr-cmp").isVisible()) && !(await caixa.isVisible()), "Voltar: a foto fica como estava");
+  await co.getByRole("button", { name: "Formato: Em pé" }).click();
+  await caixa.waitFor({ timeout: 20000 });
+  await co.getByRole("button", { name: "Cortar", exact: true }).click();
+  await pg.waitForFunction(
+    () => {
+      const v = Object.fromEntries((window.__ajustou || "").trim().split("\t").slice(1).map(x => x.split("=")));
+      return Math.abs(((v.CropRight - v.CropLeft) * 90) / ((v.CropBottom - v.CropTop) * 60) - 2 / 3) < 0.05;
+    },
+    null,
+    { timeout: 20000 }
+  );
+  ok((await co.getByRole("button", { name: "Formato: Em pé" }).getAttribute("aria-pressed")) === "true", "Cortar: manda ao Lightroom o corte em pé");
   await pg.waitForFunction(() => !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 20000 });
   await co.getByRole("button", { name: "Rosto", exact: true }).click();
   await co.getByRole("button", { name: "Espinha e mancha: Tirar" }).click();

@@ -19,8 +19,13 @@ import {
   fotoDe,
   rostosNoArquivo,
   peleParecida,
+  corteInteiro,
+  cortarNaMoldura,
+  molduraDoCorte,
+  pontosDoCorte,
   PASSO_CORTE
 } from "./lr-ajustes.js";
+import { criarMoldura } from "./lr-moldura.js";
 
 const ESPERA = 600; // junta os toques seguidos num pedido só
 const LADO = 1400;
@@ -81,7 +86,8 @@ export function abrirConserto(com) {
       tela.pontos
     );
     const palco = el("div", "lr-cons-foto");
-    palco.append(tela.cmp);
+    tela.moldura = criarMoldura({ aoCortar: cortar, aoVoltar: () => modoMoldura(false) });
+    palco.append(tela.cmp, tela.moldura.camada);
     tela.lado = el("div", "lr-cons-lado");
     grade.append(palco, tela.lado);
     corpo.append(tela.conta, grade);
@@ -158,7 +164,7 @@ export function abrirConserto(com) {
       tela.desmarcar,
       U.mkBtn("Voltar", "", () => modoEspinha(false))
     );
-    tela.lado.append(tela.erro, tela.fiz, tela.barra.no, tela.falha, tela.normal, tela.espinha);
+    tela.lado.append(tela.erro, tela.fiz, tela.barra.no, tela.falha, tela.normal, tela.espinha, tela.moldura.painel);
   }
 
   function abrirFoto() {
@@ -186,6 +192,7 @@ export function abrirConserto(com) {
     tela.puxa.value = 50;
     tela.cmp.style.setProperty("--x", "50%");
     modoEspinha(false);
+    modoMoldura(false);
     pintar();
     tela.cmp.hidden = true;
     const minha = f;
@@ -207,9 +214,9 @@ export function abrirConserto(com) {
     tela.depois.alt = nomeFoto(f) + " consertada";
     tela.cmp.hidden = false;
   }
-  async function exportar(antes, texto) {
+  async function exportar(antes, texto, depois = []) {
     await R.limpar(d, "app-um");
-    await pedir([...antes, ["EXPORTAR", "app-um.txt", "app-um", LADO, 90]], texto);
+    await pedir([...antes, ["EXPORTAR", "app-um.txt", "app-um", LADO, 90], ...depois], texto);
     const x = (await R.exportadas(d, "app-um")).get(f.uuid);
     if (!x) throw new Error("O Lightroom não conseguiu abrir esta foto.");
     const r = await naMemoria([x]);
@@ -245,6 +252,7 @@ export function abrirConserto(com) {
   function tocar(q, n) {
     tela.falha.textContent = "";
     if (q === "espinha") return modoEspinha(true);
+    if (q === "formato") return void escolherMoldura(Math.sign(n));
     toques[q] = (toques[q] || 0) + n;
     if (PASSO_CORTE[q] || q === "linhas" || q === "semCorte") filaCorte.push([q, n]);
     mexeu();
@@ -288,6 +296,56 @@ export function abrirConserto(com) {
     return g.getImageData(0, 0, c.width, c.height);
   }
 
+  // ---------- em pé ou deitada ----------
+  // Num pedido só: abre o corte, tira a imagem da foto inteira e devolve o corte como estava. Assim nada muda se a pessoa voltar.
+  async function escolherMoldura(lado) {
+    clearTimeout(relogio);
+    const minha = f;
+    const texto = "Abrindo a foto inteira…";
+    await rodar(async () => {
+      await gravar();
+      tela.barra.mostrar(texto);
+      if (!base) await lerBase();
+      const ficha = base.ficha;
+      const inteiro = corteInteiro(corteAgora, ficha);
+      const so = c => linhaPedido(f.uuid, { HasCrop: true, ...Object.fromEntries(CAMPOS_CORTE.map(k => [k, c[k]])) }) + "\n";
+      await R.escrever(d, "app-um-inteira.txt", so(inteiro));
+      await R.escrever(d, "app-um-volta.txt", so(corteAgora));
+      const volta = [["AJUSTAR", "app-um-volta.txt", "Robo Z7"]];
+      let b;
+      try {
+        [b] = await exportar([["AJUSTAR", "app-um-inteira.txt", "Robo Z7"]], texto, volta);
+      } catch (x) {
+        await pedir(volta, texto);
+        throw x;
+      }
+      tela.barra.mostrar("Achando o rosto…");
+      const { olharFoto } = await import("./lr-olhar.js");
+      // sem rosto, a moldura começa no meio do corte de agora
+      const visto = await olharFoto(b).catch(() => null);
+      if (minha !== f || !aberta) return;
+      tela.moldura.abrir(lado, {
+        url: com.url(b),
+        pontos: pontosDoCorte(inteiro, ficha),
+        agora: molduraDoCorte(corteAgora, inteiro, ficha),
+        rostos: (visto && visto.pele) || []
+      });
+      tela.inteiro = inteiro;
+      modoMoldura(true);
+    });
+  }
+  function cortar(moldura, lado) {
+    filaCorte.push(["formato", cortarNaMoldura(tela.inteiro, base.ficha, moldura)]);
+    toques.formato = lado;
+    modoMoldura(false);
+    mexeu();
+  }
+  function modoMoldura(liga) {
+    tela.normal.hidden = tela.fiz.hidden = tela.cmp.hidden = liga;
+    tela.moldura.camada.hidden = tela.moldura.painel.hidden = !liga;
+    tela.erro.hidden = liga || !tela.erro.textContent;
+  }
+
   // leva para o Lightroom tudo o que foi tocado até agora e traz a foto pronta
   async function gravar() {
     if (!sujo) return;
@@ -313,7 +371,9 @@ export function abrirConserto(com) {
             const de = noArquivo(peleParecida(img, p, n), corteAgora, ficha);
             pontos.push([f.uuid, ...Object.values(noArquivo(p, corteAgora, ficha)), de.x, de.y]);
           }
-        } else if (q === "semCorte") {
+        } else if (q === "formato") Object.assign(vals, n);
+        else if (q === "semCorte") {
+          delete toques.formato;
           const { CropConstrainToWarp: _, ...inteira } = SEM_CORTE;
           Object.assign(vals, inteira);
           corteAgora = Object.fromEntries(CAMPOS_CORTE.map(c => [c, SEM_CORTE[c]]));

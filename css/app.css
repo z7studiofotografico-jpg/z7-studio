@@ -5194,6 +5194,63 @@ button.cad-op {
   border-radius: 50%;
   box-shadow: 0 0 0 2px #c8101e;
 }
+/* cortar em pé ou deitada: a foto inteira, escura fora da moldura */
+.lr-mold {
+  position: relative;
+  overflow: hidden;
+  line-height: 0;
+}
+.lr-mold[hidden] {
+  display: none;
+}
+.lr-mold > img {
+  max-width: 100%;
+  max-height: 70vh;
+}
+.lr-mold-caixa {
+  position: absolute;
+  box-sizing: border-box;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 4000px #000a;
+  cursor: move;
+  touch-action: none;
+}
+.lr-mold-caixa:focus-visible {
+  outline: 3px solid var(--accent);
+}
+.lr-mold-caixa > i {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: -22px;
+  touch-action: none;
+}
+.lr-mold-caixa > i::after {
+  content: "";
+  position: absolute;
+  inset: 11px;
+  border: 3px solid var(--accent);
+  border-radius: 50%;
+  background: #fff;
+}
+.lr-mold-par {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.lr-mold-par [aria-pressed="true"] {
+  border: 2px solid var(--accent);
+  color: var(--accent);
+}
+.lr-mold-aviso {
+  margin: 4px 0 12px;
+  color: #a8420a;
+  font-weight: 600;
+}
+.lr-mold-aviso:empty {
+  display: none;
+}
 .lr-cons-lado .btn {
   justify-content: center;
 }
