@@ -4010,6 +4010,28 @@ button.cad-op {
   max-height: 42vh;
   color: #fff;
 }
+.af-palco img {
+  cursor: zoom-in;
+}
+/* a foto da ficha já mostra a pessoa: do lado ficam as outras fotos dela, maiores */
+.so-minis .na-rosto {
+  display: none;
+}
+.so-minis .na-fotos {
+  grid-template-columns: repeat(2, 1fr);
+}
+.so-minis .na-fotos img {
+  height: 120px;
+}
+.af-nomes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 10px;
+}
+.af-nomes img {
+  height: 130px;
+  object-fit: cover;
+}
 .af-corre {
   width: 100%;
 }

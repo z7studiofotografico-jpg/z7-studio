@@ -477,12 +477,12 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
         const docs = [];
         for (const [i, g] of grupos.entries()) {
           barra.mostrar(`Guardando o aluno ${i + 1} de ${grupos.length}`, i, grupos.length);
-          const melhor = g.fotos
-            .filter(n => !g.fichas.includes(n))
-            .concat(g.fichas)
-            .map(n => porNome.get(n))
-            .map(f => ({ f, r: maiorRosto(f) }))
-            .sort((x, y) => (y.r ? y.r.box.w * y.r.box.h : 0) - (x.r ? x.r.box.w * x.r.box.h : 0))[0];
+          // o rosto de quem segura a ficha; nas outras fotos o maior rosto pode ser o de um parente
+          const caras = l => l.map(n => porNome.get(n)).map(f => ({ f, r: maiorRosto(f) }));
+          const segura = caras(g.fichas).filter(x => x.r);
+          const melhor = (segura.length ? segura : caras([...g.fotos.filter(n => !g.fichas.includes(n)), ...g.fichas])).sort(
+            (x, y) => (y.r ? y.r.box.w * y.r.box.h : 0) - (x.r ? x.r.box.w * x.r.box.h : 0)
+          )[0];
           const pasta = `Aluno ${p2(i + 1)} (${(g.fichas[0] || g.fotos[0])
             .split("/")
             .pop()

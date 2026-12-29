@@ -8771,6 +8771,9 @@ await cenario("✂️ Só separar as fotos (28/12/2026): escreve um nome, cria a
   await ca.locator(".ens-aviso").filter({ hasText: "falta dar nome a 1 pessoa" }).getByRole("button", { name: "Continuar" }).click();
   await cf.getByText("Pessoa 3 de 3").waitFor();
   await cf.getByRole("button", { name: "← Voltar" }).click();
+  await cf.getByText("Esta pessoa saiu da lista.").waitFor();
+  await cf.getByRole("button", { name: "Trazer de volta" }).click();
+  await cf.getByText("Esta pessoa saiu da lista.").waitFor({ state: "detached" });
   await cf.getByText("Pessoa 2 de 3, 2 fotos").waitFor();
   ok(true, "quem saiu da lista sem querer volta com as fotos");
   // a pessoa decide o que é ficha: não é esta, passa as fotos e escolhe outra
@@ -8785,7 +8788,7 @@ await cenario("✂️ Só separar as fotos (28/12/2026): escreve um nome, cria a
   await cf.getByRole("button", { name: "É a ficha", exact: true }).click();
   await pg.getByRole("button", { name: "Passar", exact: true }).click();
   await cf.getByText("Pessoa 2 de 3, 3 fotos").waitFor();
-  await cf.getByText("A foto da ficha. Toque para ver grande.").waitFor();
+  await cf.getByText("A foto da ficha. Toque nela para ver de perto.").waitFor();
   if (process.env.FOTOS) await cf.locator(".panel").screenshot({ path: process.env.FOTOS + "/so-5-ficha.png" });
   // volta à primeira e arruma o nome
   await cf.getByRole("button", { name: "← Voltar" }).click();
@@ -8823,6 +8826,103 @@ await cenario("✂️ Só separar as fotos (28/12/2026): escreve um nome, cria a
   await sp.getByRole("button", { name: "📁 Escolher a pasta das fotos" }).click();
   await sp.getByText("Nenhuma foto nessa pasta.").waitFor();
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
+
+await cenario("✂️ Dar nome a 95 pessoas (29/12/2026): cada nome na pessoa certa, Voltar sem recomeçar e lupa na ficha", async () => {
+  const { pg, erros } = await abrir(ADRIANO, migrar(base));
+  await pg.setViewportSize({ width: 1240, height: 760 });
+  // 95 pessoas com 2 fotos; as 10 primeiras já com nome, dado antes de existir o Voltar (só a pasta a criar)
+  await pg.evaluate(async () => {
+    const pasta = await (await navigator.storage.getDirectory()).getDirectoryHandle("FESTA", { create: true });
+    const c = Object.assign(document.createElement("canvas"), { width: 800, height: 1200 });
+    const x = c.getContext("2d");
+    const peso = "data:image/jpeg;base64," + "A".repeat(500000);
+    const S = await import("./js/so-separar.js");
+    const F = await import("./js/fichas-separar.js");
+    await F.guardarPasta(F.chavePasta("Festa", 0, "FESTA"), pasta);
+    const { FS } = S.semCadastro({});
+    const fichas = [];
+    for (let n = 1; n <= 95; n++) {
+      const fotos = [`f${n}a.jpg`, `f${n}b.jpg`];
+      const minis = [];
+      for (const [k, nome] of fotos.entries()) {
+        x.fillStyle = `hsl(${n * 37} 50% ${k ? 60 : 35}%)`;
+        x.fillRect(0, 0, 800, 1200);
+        x.fillStyle = "#fff";
+        if (!k) x.fillRect(250, 600, 300, 380);
+        x.fillStyle = "#111";
+        x.font = "bold 60px sans-serif";
+        x.fillText((k ? "foto " : "ficha ") + n, 290, 780);
+        const w = await (await pasta.getFileHandle(nome, { create: true })).createWritable();
+        await w.write(await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.8)));
+        await w.close();
+        const m = Object.assign(document.createElement("canvas"), { width: 73, height: 110 });
+        m.getContext("2d").drawImage(c, 0, 0, 73, 110);
+        minis.push(m.toDataURL("image/jpeg", 0.7));
+      }
+      const f = { escola: "Festa", ano: 0, instId: "", colNome: "avulsos", origem: "FESTA", pasta: `Aluno ${n}`, fotos, minis, fichas: [fotos[0]], arquivo: fotos[0], img: peso, rosto: minis[1], n, total: 95, status: "nova" };
+      if (n <= 10) {
+        await FS.setDoc(FS.doc(null, "avulsos", "p" + n), { id: "p" + n, nome: "NOME " + n, nomeBusca: "NOME " + n, escola: "Festa", ano: 0 });
+        await FS.setDoc(FS.doc(null, "pastasFotos", "f" + n), { escola: "Festa", ano: null, colNome: "avulsos", alunoId: "p" + n, codigo: "", nome: "NOME " + n, fotos, ficha: fotos[0], fichas: [fotos[0]], origem: "FESTA", n, status: "a criar" });
+      } else {
+        await FS.setDoc(FS.doc(null, "fichas", "f" + n), f);
+        fichas.push({ id: "f" + n, ...f });
+      }
+    }
+    window.__pastas = async () => Object.fromEntries((await FS.getDocs({ col: "pastasFotos", onde: [] })).docs.map(d => [d.data().nome, d.data().fotos.join()]));
+    const { abrirNomear } = await import("./js/nomear-alunos.js");
+    await abrirNomear({ me: "", handleErr: e => console.error(e) }, { escola: "Festa", ano: 0, instId: "", colNome: "avulsos", fichas });
+  });
+  const cf = pg.locator(".sheet").filter({ hasText: "Qual é o nome desta pessoa?" });
+  const nome = cf.getByLabel("Nome da pessoa");
+  const pessoa = n => cf.getByText(`Pessoa ${n} de 95, 2 fotos`).waitFor();
+  const conf = () => cf.getByRole("button", { name: /^Confirmar e/ });
+  await pessoa(11);
+  const t0 = Date.now();
+  for (let n = 11; n <= 20; n++) {
+    await pessoa(n);
+    ok((await nome.inputValue()) === "", `pessoa ${n} começa sem nome`);
+    await nome.fill("Nome " + n);
+    await conf().click();
+  }
+  await pessoa(21);
+  ok(Date.now() - t0 < 10000, "10 nomes seguidos sem demora: " + (Date.now() - t0) + " ms");
+  await nome.fill("Rascunho");
+  for (const n of [20, 19, 18]) {
+    await cf.getByRole("button", { name: "← Voltar" }).click();
+    await pessoa(n);
+    ok((await nome.inputValue()).toUpperCase() === "NOME " + n, `Voltar mostra o nome da pessoa ${n}`);
+  }
+  await nome.fill("Corrigida 18");
+  await cf.getByRole("button", { name: "Confirmar e ir para a pessoa 21" }).click();
+  await pessoa(21);
+  ok((await nome.inputValue()) === "Rascunho", "corrigiu uma e continuou de onde parou, sem passar pelas outras de novo");
+  await cf.locator(".af-palco img").waitFor();
+  await pg.waitForFunction(() => document.querySelector(".af-palco img").naturalHeight === 1200);
+  ok(true, "a foto da ficha aparece inteira");
+  if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/n95-1.png" });
+  await cf.locator(".af-palco img").click();
+  await pg.locator(".lr-lupa-palco.perto").waitFor();
+  ok(/Arraste para andar/.test(await pg.locator(".lr-lupa-nota").textContent()), "tocar na ficha abre a lupa");
+  if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/n95-2.png" });
+  await pg.keyboard.press("Escape");
+  await pessoa(21);
+  // os nomes já dados, também os de antes
+  await cf.getByRole("button", { name: "📋 Nomes já dados (20)" }).click();
+  const nd = pg.locator(".sheet").filter({ hasText: "Confira o nome com a foto" });
+  await pg.waitForFunction(() => [...document.querySelectorAll(".af-nomes img")].every(x => x.naturalWidth > 0));
+  await pg.waitForTimeout(300);
+  if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/n95-3.png" });
+  await nd.getByRole("button", { name: /Nome 4 / }).click();
+  await pessoa(4);
+  ok((await nome.inputValue()).toUpperCase() === "NOME 4", "abre um nome dado antes do Voltar existir");
+  await nome.fill("Corrigida 4");
+  await conf().click();
+  await pessoa(21);
+  const p = await pg.evaluate(() => window.__pastas());
+  const certo = Array.from({ length: 20 }, (_, k) => k + 1).every(n => p[(n === 4 || n === 18 ? "CORRIGIDA " : "NOME ") + n] === `f${n}a.jpg,f${n}b.jpg`);
+  ok(certo && Object.keys(p).length === 20, "cada nome ficou com as fotos da própria pessoa: " + Object.keys(p).length);
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ").slice(0, 300) : ""));
 });
 
 await cenario("📂 Separar os alunos: nomes, pastas e aluno que faltou (23/12/2026)", async () => {
@@ -8963,10 +9063,12 @@ await cenario("📂 Separar os alunos: nomes, pastas e aluno que faltou (23/12/2
   await cf.getByText("Aluno 2 de 2, 2 fotos").waitFor();
   await cf.getByRole("button", { name: "← Voltar" }).click();
   await cf.getByText("Aluno 1 de 2, 3 fotos").waitFor();
+  await cf.getByRole("button", { name: "Trazer de volta" }).click();
+  await cf.getByText("Esta pessoa saiu da lista.").waitFor({ state: "detached" });
   await cf.getByRole("button", { name: "Não é a ficha" }).click();
   await cf.getByText(/Foto 1 de 5 · _MG_0910\.JPG · já está aqui/).waitFor();
   await cf.getByRole("button", { name: "É a ficha", exact: true }).click();
-  await cf.getByText("A foto da ficha. Toque para ver grande.").waitFor();
+  await cf.getByText("A foto da ficha. Toque nela para ver de perto.").waitFor();
   const volta = (await store())[f1[0]];
   ok(volta && volta.status === "nova" && volta.fotos.join() === f1[1].fotos.join() && volta.arquivo === "_MG_0910.JPG" && volta.img, "tirou sem querer: volta com as fotos e a ficha");
   await cf.getByLabel("Nome do aluno").fill("Maria Eduarda Ferreira dos Santos Silva");

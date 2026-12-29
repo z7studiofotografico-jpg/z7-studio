@@ -20,8 +20,10 @@ function pedir(modo, f) {
     };
   });
 }
-const tudo = async () => {
-  const [chaves, valores] = await Promise.all([pedir("readonly", s => s.getAllKeys()), pedir("readonly", s => s.getAll())]);
+// só a parte pedida: as fichas têm as fotos dentro, e ler todas a cada nome deixava o botão lento
+const tudo = async col => {
+  const so = IDBKeyRange.bound(col + "/", col + "/\uffff");
+  const [chaves, valores] = await Promise.all([pedir("readonly", s => s.getAllKeys(so)), pedir("readonly", s => s.getAll(so))]);
   return chaves.map((k, i) => [k, valores[i]]);
 };
 const doc = (_, col, id) => ({ col, id, chave: `${col}/${id}` });
@@ -33,7 +35,7 @@ const FS = {
   query: (c, ...onde) => ({ col: c.col, onde: [...c.onde, ...onde] }),
   getDoc: async ref => foto(ref, await pedir("readonly", s => s.get(ref.chave))),
   getDocs: async ({ col, onde }) => {
-    const l = (await tudo()).filter(([k, x]) => k.startsWith(col + "/") && onde.every(([c, v]) => x[c] === v));
+    const l = (await tudo(col)).filter(([, x]) => onde.every(([c, v]) => x[c] === v));
     return { docs: l.map(([k, x]) => foto(doc(null, col, k.slice(col.length + 1)), x)) };
   },
   setDoc: (ref, x) => pedir("readwrite", s => s.put(x, ref.chave)),
@@ -89,6 +91,11 @@ export async function desfazerNome(f, fila) {
   return true;
 }
 // quem já tem nome e ainda não tem pasta, e quem foi tirado da lista: o "Voltar" chega neles. Quem já tem pasta sai da gaveta
+// a pasta desta pessoa ainda não foi criada: dá para mudar o nome
+export async function semPasta(f) {
+  const x = (await FS.getDoc(doc(null, COLECAO, f.pastaId))).data();
+  return !!x && x.status === "a criar";
+}
 export async function jaVistas(g) {
   const { docs } = await FS.getDocs({
     col: "fichas",
@@ -101,6 +108,21 @@ export async function jaVistas(g) {
     const p = (await FS.getDoc(doc(null, COLECAO, d.data().pastaId))).data();
     if (p && p.status === "a criar") l.push({ ...d.data(), id: d.id });
     else await FS.deleteDoc(d.ref);
+  }
+  // os nomes dados antes de existir o "Voltar" só têm a pasta a criar
+  const tem = new Set([...l.map(x => x.pastaId), ...g.fichas.map(x => x.id)]);
+  const pastas = await FS.getDocs({
+    col: COLECAO,
+    onde: [
+      ["escola", g.escola],
+      ["status", "a criar"]
+    ]
+  });
+  for (const d of pastas.docs.filter(d => !tem.has(d.id))) {
+    const { fotos, fichas, ficha, n, nome, origem } = d.data();
+    const total = (g.fichas[0] || {}).total;
+    const de = { id: d.id, pastaId: d.id, escola: g.escola, instId: "", ano: g.ano, colNome: AVULSO, origem, pasta: "" };
+    l.push({ ...de, fotos, fichas, arquivo: ficha, img: "", rosto: "", minis: [], n, total, status: "confirmada", nomeFinal: nome });
   }
   return l;
 }

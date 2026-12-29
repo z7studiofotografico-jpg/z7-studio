@@ -1,8 +1,9 @@
 // 🔎 A foto da ficha embaixo do nome (28/12/2026, pedido do Adriano): a pessoa passa as fotos da pasta, na ordem em que foram
 // tiradas, e diz o que é ficha e o que não é. O app também procura a próxima foto com um papel branco.
-import { el } from "./ui.js";
+import { el, sheet, title } from "./ui.js";
 import * as U from "./util.js";
 import { barraDe } from "./lr-barra.js";
+import { abrirLupa } from "./lr-lupa.js";
 import { natural, chavePasta, guardarPasta, lerPasta, liberar } from "./fichas-separar.js";
 import { lerFoto } from "./separar-alunos.js";
 
@@ -54,8 +55,8 @@ async function fotosDe(f) {
 }
 
 // O lugar da ficha, embaixo do nome: mostra a que o app achou, ou as fotos para passar. Quem decide é a pessoa.
-// deQuem(nome) diz com quem a foto está; ficha(nome, arquivo, mini) guarda; naoE() tira a que está. As duas devolvem true se mudou.
-export function lugarDaFicha(C, f, { deQuem, ficha, naoE }) {
+// inteira() avisa que a foto da ficha apareceu inteira. deQuem(nome) diz com quem a foto está; ficha(nome, arquivo, mini) guarda; naoE() tira a que está. As duas devolvem true se mudou.
+export function lugarDaFicha(C, f, { deQuem, ficha, naoE, inteira }) {
   const no = el("div", "af");
   let viva = true;
   let url = "";
@@ -70,12 +71,30 @@ export function lugarDaFicha(C, f, { deQuem, ficha, naoE }) {
   };
   const tentar = fn => fn().catch(e => C.handleErr(e));
 
-  function achada() {
+  // tocar abre a lupa no ponto tocado
+  const comLupa = (img, arq, nome) => {
+    img.onclick = ev => {
+      const r = img.getBoundingClientRect();
+      const ponto = [(ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height];
+      void tentar(async () => abrirLupa({ nome, reduzida: await arq(), ponto }));
+    };
+  };
+  // A foto inteira, com a pessoa segurando a ficha: o recorte guardado às vezes pega um pedaço branco do cenário.
+  async function achada() {
     limpar();
-    const im = el("img", "ficha-foto");
-    im.src = f.img;
+    const palco = el("div", "af-palco");
+    const im = el("img");
     im.alt = "Foto da ficha";
-    im.onclick = () => im.classList.toggle("grande");
+    palco.append(im);
+    const x = f.arquivo && (await semPerguntar(f)) ? ((await fotosDe(f)) || []).find(y => y.nome === f.arquivo) : null;
+    const arq = x && (await x.h.getFile().catch(() => null));
+    if (!viva) return;
+    if (arq) {
+      url = URL.createObjectURL(arq);
+      inteira();
+    } else if (!f.img) return convite();
+    im.src = arq ? url : f.img;
+    comLupa(im, async () => arq || (await (await fetch(f.img)).blob()), "Foto da ficha");
     const nao = U.mkBtn("Não é a ficha", "", () =>
       tentar(async () => {
         const era = f.arquivo;
@@ -84,7 +103,7 @@ export function lugarDaFicha(C, f, { deQuem, ficha, naoE }) {
         nao.disabled = false;
       })
     );
-    no.append(el("small", null, "A foto da ficha. Toque para ver grande."), im, nao);
+    no.append(el("small", null, "🔍 A foto da ficha. Toque nela para ver de perto."), palco, nao);
   }
   function convite() {
     limpar();
@@ -109,6 +128,7 @@ export function lugarDaFicha(C, f, { deQuem, ficha, naoE }) {
     const palco = el("div", "af-palco");
     const img = el("img");
     palco.append(img);
+    comLupa(img, () => fotos[i].h.getFile(), "Foto");
     const corre = el("input", "af-corre");
     Object.assign(corre, { type: "range", min: 0, max: ultima });
     corre.setAttribute("aria-label", "Passar rápido");
@@ -181,7 +201,7 @@ export function lugarDaFicha(C, f, { deQuem, ficha, naoE }) {
     await ir(i);
   }
 
-  if (f.img) achada();
+  if (f.img || f.arquivo) void tentar(achada);
   else {
     convite();
     void semPerguntar(f).then(
@@ -196,4 +216,46 @@ export function lugarDaFicha(C, f, { deQuem, ficha, naoE }) {
       limpar();
     }
   };
+}
+
+// 📋 Nomes já dados: cada nome com a foto da ficha dele, para conferir de uma vez. Tocar abre a pessoa para corrigir.
+export function nomesDados(pessoas, abrir) {
+  sheet(
+    "📋 Nomes já dados",
+    (p, close) => {
+      p.append(el("p", "hint", "Confira o nome com a foto. Está errado? Toque nele para corrigir."));
+      const grade = el("div", "af-nomes");
+      const semFoto = [];
+      for (const f of pessoas) {
+        const b = el("button", "faltou-foto");
+        b.type = "button";
+        const im = el("img");
+        im.alt = "";
+        const n = f.arquivo || f.fotos[0];
+        const mini = (f.minis || [])[f.fotos.indexOf(n)];
+        if (mini) im.src = mini;
+        else semFoto.push([f, n, im]);
+        b.append(im, el("b", null, title(f.nomeFinal)), el("small", null, `Pessoa ${f.n || "?"}`));
+        b.onclick = () => (close(), abrir(f));
+        grade.append(b);
+      }
+      const pe = el("div", "panel-actions");
+      pe.append(U.mkBtn("Fechar", "", close));
+      const barra = barraDe();
+      p.append(barra.no, grade, pe);
+      // os nomes dados antes de hoje não têm a miniatura guardada: lê da pasta, uma por vez
+      void (async () => {
+        for (const [k, [f, n, im]] of semFoto.entries()) {
+          if (!p.isConnected && k) return;
+          if (!(await semPerguntar(f))) return;
+          barra.mostrar(`Abrindo a foto ${k + 1} de ${semFoto.length}`, k, semFoto.length);
+          const x = ((await fotosDe(f)) || []).find(y => y.nome === n);
+          if (x) im.src = (await lerFoto(x, false)).mini;
+        }
+      })()
+        .catch(e => console.warn("[Z7] nomes dados", e))
+        .finally(() => barra.esconder());
+    },
+    { div: true, wide: true }
+  );
 }

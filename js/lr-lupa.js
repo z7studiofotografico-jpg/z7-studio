@@ -56,8 +56,9 @@ function buscar(d, f, reduzida, mostrar, serve) {
   return p;
 }
 
+// sem d (a pasta do robô), a foto que chega já é a de verdade: a da ficha, na janela dos nomes.
 // ponto: onde a pessoa tocou, [u, v] de 0 a 1. acao: { texto, faz }, o botão que leva ao conserto
-export function abrirLupa({ d, f, reduzida, ponto = [0.5, 0.4], acao }) {
+export function abrirLupa({ d, f, nome = nomeFoto(f), reduzida, ponto = [0.5, 0.4], acao }) {
   const urls = [];
   const url = b => (urls.push(URL.createObjectURL(b)), urls.at(-1));
   let aberta = true;
@@ -69,7 +70,7 @@ export function abrirLupa({ d, f, reduzida, ponto = [0.5, 0.4], acao }) {
   palco.setAttribute("role", "group");
   palco.setAttribute("aria-label", "Foto de perto. Use as setas para andar.");
   const img = el("img");
-  img.alt = nomeFoto(f) + " de perto";
+  img.alt = nome + " de perto";
   img.draggable = false;
   palco.append(img);
   const barra = barraDe();
@@ -86,7 +87,7 @@ export function abrirLupa({ d, f, reduzida, ponto = [0.5, 0.4], acao }) {
     p => {
       const corpo = el("div", "lr-lupa");
       const cab = el("div", "lr-lupa-cab");
-      cab.append(el("b", "", nomeFoto(f)), niveis);
+      cab.append(el("b", "", nome), niveis);
       corpo.append(cab, palco, barra.no, nota);
       const pe = el("div", "panel-actions");
       if (acao) pe.append(U.mkBtn(acao.texto, "", () => (fechar(), acao.faz())));
@@ -156,13 +157,17 @@ export function abrirLupa({ d, f, reduzida, ponto = [0.5, 0.4], acao }) {
     ev.preventDefault();
     if (vezes) andar(...p);
   };
-  img.onload = arrumar;
+  img.onload = () => {
+    if (!d) lado = Math.max(img.naturalWidth, img.naturalHeight);
+    arrumar();
+  };
   img.src = url(reduzida);
   olho.observe(palco);
   desenhoNovo(palco);
   por(1);
   palco.focus({ preventScroll: true });
 
+  if (!d) return void (nota.textContent = "Arraste para andar. Toque na foto para ver inteira.");
   nota.textContent = "Por enquanto é a foto reduzida: espere a barra para ver o granulado.";
   barra.mostrar("Buscando a foto no tamanho real…");
   void buscar(d, f, reduzida, barra.mostrar, () => aberta)
