@@ -187,7 +187,10 @@ export function abrirArrumar(C, dir, comOrdem, x, aoFechar) {
           `${fotos(n)} com ${giga(pesadas.reduce((t, f) => t + f.peso, 0))}. O tamanho para imprimir continua o mesmo.`
         );
         if (comOrdem)
-          corpo.append(el("p", "hint", "Só nas pastas já separadas: alunos, SEM ID e PROFESSORES. As fotos soltas ficam como estão."));
+          corpo.append(
+            el("p", null, "✅ Arruma todas as pastas: alunos, SEM ID e PROFESSORES."),
+            el("p", null, "🔒 Não mexe nas originais da câmera nem nas fotos soltas.")
+          );
         if (n) {
           barra.mostrar("Preparando um exemplo para você comparar…");
           // o exemplo é a mais pesada: se nela está bom, nas outras também
