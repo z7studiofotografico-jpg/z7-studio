@@ -6302,6 +6302,29 @@ button.cad-op {
   max-width: 820px;
   margin: 0 auto;
 }
+.leve-corpo {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.leve-par {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  max-width: 1540px;
+}
+.leve-par figure {
+  margin: 0;
+}
+.leve-par canvas {
+  display: block;
+  width: 100%;
+  border-radius: 10px;
+}
+.leve-par figcaption {
+  margin-top: 6px;
+  font-weight: 600;
+}
 .fg-fim {
   margin: 2px 0 6px;
   font-size: 17px;

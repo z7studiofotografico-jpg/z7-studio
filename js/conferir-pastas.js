@@ -146,6 +146,9 @@ export function abrirConferirPastas(C, continuar, jaDir) {
       const bGrupo = U.mkBtn("👥 Fotos em grupo", "", () =>
         import("./fotos-grupo.js").then(m => m.abrirFotosEmGrupo(C, E.dir, () => void abrirPasta(E.dir))).catch(C.handleErr)
       );
+      const bLeve = U.mkBtn("🪶 Deixar as fotos leves", "", () =>
+        import("./foto-leve.js").then(m => m.abrirFotoLeve(C, E.leves, () => void abrirPasta(E.dir))).catch(C.handleErr)
+      );
       const tam = el("label", "cp-tam");
       const regua = el("input");
       Object.assign(regua, { type: "range", min: 200, max: 700, step: 20 });
@@ -156,7 +159,7 @@ export function abrirConferirPastas(C, continuar, jaDir) {
       };
       tam.append(document.createTextNode("Tamanho das fotos "), regua);
       const acoes = el("div", "cp-topo");
-      acoes.append(bPasta, bRostos, bGrupo, tam, soProblemas, resumo);
+      acoes.append(bPasta, bRostos, bGrupo, bLeve, tam, soProblemas, resumo);
       // de um lado os alunos, do outro as fotos do aluno escolhido
       const corpo = el("div", "cp-corpo");
       const falta = el("div", "ens-aviso");
@@ -172,7 +175,7 @@ export function abrirConferirPastas(C, continuar, jaDir) {
       const bSeguir = U.mkBtn("Continuar: conferir os rostos →", "btn-primary fg-seguir", () => (E.rostosFeitos ? close() : void rostos()));
       pe.append(U.mkBtn("Fechar", "", close), bSeguir);
       p.append(acoes, comeco, barra.no, diz, falta, corpo, pe);
-      const depois = [bSeguir, bRostos, bGrupo, tam, soProblemas, corpo];
+      const depois = [bSeguir, bRostos, bGrupo, bLeve, tam, soProblemas, corpo];
       depois.forEach(x => (x.hidden = true));
       const SOBRA = "📷 Fotos sem dono";
       const E = { dir: null, alunos: [], rep: new Map(), estranhas: new Map(), ok: new Set(), rostosFeitos: false, sel: "" };
@@ -226,7 +229,7 @@ export function abrirConferirPastas(C, continuar, jaDir) {
         }
       }
       async function ler(dir) {
-        E.dir = dir;
+        E.dir = E.leves = dir;
         E.sel = "";
         E.ok = new Set();
         depois.forEach(x => (x.hidden = true));
