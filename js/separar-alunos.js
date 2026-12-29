@@ -10,7 +10,7 @@ import { escolher } from "./confirmar.js";
 import { barraDe } from "./lr-barra.js";
 import { rostosDaFoto, abrirImagem, carregar } from "./rostos-motor.js";
 import { montarAlunos } from "./rostos-separar.js";
-import { AVULSO, semCadastro, nomeDoTrabalho, pastasJaFeitas, fotosComNome } from "./so-separar.js";
+import { AVULSO, semCadastro, nomeDoTrabalho, pastasJaFeitas, fotosComNome, numerosComNome } from "./so-separar.js";
 import { separarPorFicha, chavePasta, guardarPasta, arquivoDaPasta, natural, liberar, anoDaPasta, enderecoDe } from "./fichas-separar.js";
 
 const FOTO = /\.(jpe?g|png|webp|heic|cr2|cr3|nef|arw)$/i;
@@ -380,7 +380,7 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
         prog.textContent = "";
         barra.mostrar("Contando as fotos…");
         try {
-          const feitas = await pastasJaFeitas(dir.name).catch(() => new Set());
+          const feitas = await pastasJaFeitas(dir).catch(() => new Set());
           partes = (await partesDaPasta(dir)).filter(x => !feitas.has(x.rotulo.replace("Pasta ", "")));
         } catch (e) {
           return C.handleErr(e);
@@ -412,7 +412,7 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
         let arqs = partes.filter(x => x.usar).flatMap(x => x.fotos);
         if (!dir || !arqs.length) return U.toast("Escolha a pasta das fotos.");
         if (so) {
-          const ja = await fotosComNome(dir.name);
+          const ja = await fotosComNome(dir);
           arqs = arqs.filter(x => !ja.has(x.nome));
           if (!arqs.length) return U.toast("Todas essas fotos já têm nome. Falta só criar as pastas.");
         }
@@ -469,8 +469,11 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
         const velhas = await FS.getDocs(
           FS.query(FS.collection(db, "fichas"), FS.where("escola", "==", inst.nome), FS.where("ano", "==", a))
         );
-        for (const d of velhas.docs)
-          if (d.data().origem === dir.name && d.data().colNome === destino) await FS.deleteDoc(d.ref || FS.doc(db, "fichas", d.id));
+        // só separando, quem já tem nome fica, e os novos continuam a numeração dele
+        const daqui = velhas.docs.filter(d => d.data().origem === dir.name && d.data().colNome === destino);
+        const ficam = daqui.filter(d => destino === AVULSO && d.data().status === "confirmada");
+        const jaTem = destino === AVULSO ? Math.max(0, ...(await numerosComNome(inst.nome, dir.name))) : 0;
+        for (const d of daqui) if (!ficam.includes(d)) await FS.deleteDoc(d.ref || FS.doc(db, "fichas", d.id));
         const porNome = new Map(fotos.map(f => [f.nome, f]));
         const handle = new Map(arqs.map(f => [f.nome, f.h]));
         const agora = new Date().toISOString();
@@ -483,7 +486,7 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
           const melhor = (segura.length ? segura : caras([...g.fotos.filter(n => !g.fichas.includes(n)), ...g.fichas])).sort(
             (x, y) => (y.r ? y.r.box.w * y.r.box.h : 0) - (x.r ? x.r.box.w * x.r.box.h : 0)
           )[0];
-          const pasta = `Aluno ${p2(i + 1)} (${(g.fichas[0] || g.fotos[0])
+          const pasta = `Aluno ${p2(jaTem + i + 1)} (${(g.fichas[0] || g.fotos[0])
             .split("/")
             .pop()
             .replace(/\.[^.]+$/, "")})`;
@@ -501,8 +504,8 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
             rosto: await retrato(handle.get(melhor.f.nome), melhor.r),
             minis: g.fotos.slice(0, 24).map(n => porNome.get(n).mini),
             duasFichas: g.duasFichas,
-            n: i + 1,
-            total: grupos.length,
+            n: jaTem + i + 1,
+            total: jaTem + grupos.length,
             status: "nova",
             fotos: g.fotos,
             origem: dir.name,

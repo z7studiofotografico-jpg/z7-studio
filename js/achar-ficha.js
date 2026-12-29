@@ -4,7 +4,7 @@ import { el, sheet, title } from "./ui.js";
 import * as U from "./util.js";
 import { barraDe } from "./lr-barra.js";
 import { abrirLupa } from "./lr-lupa.js";
-import { natural, chavePasta, guardarPasta, lerPasta, liberar } from "./fichas-separar.js";
+import { natural, chavePasta, arquivoDaPasta, guardarPasta, lerPasta, liberar, pastaViva } from "./fichas-separar.js";
 import { lerFoto } from "./separar-alunos.js";
 
 const IMG = /\.(jpe?g|png|webp)$/i;
@@ -17,10 +17,12 @@ export const comecarEm = (nomes, fotos) => Math.max(0, nomes.findIndex(n => foto
 async function pastaDasFotos(f) {
   const chave = chavePasta(f.escola, f.ano, f.origem);
   const dir = await lerPasta(chave);
-  if (dir && typeof dir.entries === "function" && (await liberar(dir).catch(() => false))) return dir;
+  if (dir && typeof dir.entries === "function" && (await liberar(dir).catch(() => false)) && (await pastaViva(dir))) return dir;
   U.toast(`Escolha a pasta “${f.origem}”.`);
   const nova = await window.showDirectoryPicker({ id: "z7-ensaio", mode: "readwrite" }).catch(() => null);
-  if (nova && nova.name !== f.origem) return void U.toast(`Essa é a pasta “${nova.name}”. Escolha a “${f.origem}”.`);
+  // a pasta pode ter mudado de nome: o que vale é ter as fotos desta pessoa
+  if (nova && !(await arquivoDaPasta(nova, f.fotos[0]).catch(() => null)))
+    return void U.toast(`As fotos não estão na pasta “${nova.name}”. Escolha a “${f.origem}”.`);
   if (nova) await guardarPasta(chave, nova);
   return nova;
 }
@@ -42,7 +44,7 @@ async function semPerguntar(f) {
   if (guardada && guardada.chave === chaveDe(f)) return true;
   const dir = await lerPasta(chavePasta(f.escola, f.ano, f.origem)).catch(() => null);
   if (!dir || typeof dir.entries !== "function") return false;
-  return !dir.queryPermission || (await dir.queryPermission({ mode: "readwrite" })) === "granted";
+  return (!dir.queryPermission || (await dir.queryPermission({ mode: "readwrite" })) === "granted") && pastaViva(dir);
 }
 async function fotosDe(f) {
   const chave = chaveDe(f);
@@ -86,7 +88,9 @@ export function lugarDaFicha(C, f, { deQuem, ficha, naoE, inteira }) {
     const im = el("img");
     im.alt = "Foto da ficha";
     palco.append(im);
-    const x = f.arquivo && (await semPerguntar(f)) ? ((await fotosDe(f)) || []).find(y => y.nome === f.arquivo) : null;
+    // a pasta não abre mais? Fica o recorte guardado
+    const fotos = f.arquivo && (await semPerguntar(f)) ? await fotosDe(f).catch(() => null) : null;
+    const x = (fotos || []).find(y => y.nome === f.arquivo);
     const arq = x && (await x.h.getFile().catch(() => null));
     if (!viva) return;
     if (arq) {
@@ -193,6 +197,8 @@ export function lugarDaFicha(C, f, { deQuem, ficha, naoE, inteira }) {
     }
     tecla = ev => {
       const passo = { ArrowLeft: -1, ArrowRight: 1 }[ev.key];
+      // com a lupa ou uma pergunta aberta na frente, a seta é dela
+      if (no.closest(".sheet") !== [...document.querySelectorAll(".sheet")].at(-1)) return;
       if (!passo || procurando || /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName)) return;
       ev.preventDefault();
       void ir(i + passo);

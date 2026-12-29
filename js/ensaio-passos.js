@@ -80,11 +80,11 @@ export function abrirEnsaio(C) {
       pe.append(l1);
       p.append(barra.no, avisos, grade, pe, U.mkBtn("Fechar", "", close));
 
-      function aviso(tit, sub, bt, fn) {
+      function aviso(tit, sub, bt, fn, outro) {
         const a = el("div", "ens-aviso");
         const t = el("div");
         t.append(el("b", null, tit), el("span", null, sub));
-        a.append(t, U.mkBtn(bt, "btn-primary", fn));
+        a.append(t, ...(outro ? [outro] : []), U.mkBtn(bt, "btn-primary", fn));
         avisos.append(a);
       }
       async function montar() {
@@ -143,7 +143,12 @@ export function abrirEnsaio(C) {
                   )
                 )
                 .catch(e => C.handleErr(e))
-                .finally(() => barra.esconder())
+                .finally(() => barra.esconder()),
+            // antes de criar ainda dá para corrigir um nome
+            x.colNome === AVULSO &&
+              U.mkBtn("Conferir os nomes", "", () =>
+                nomear({ escola: x.escola, ano: Number(x.ano) || 0, instId: "", colNome: AVULSO, fichas: [], origens: [x.origem] })
+              )
           );
         });
         // sem nada parado, o destaque é do passo 1; com aluno sem nome, é do aviso de cima

@@ -162,3 +162,23 @@ test("só separar: o nome do trabalho vem da pasta", async () => {
   assert.equal(nomeDoTrabalho("EDITADA"), "");
   assert.equal(nomeDoTrabalho("E:\\2026"), "2026");
 });
+
+test("duas pessoas com o nome abreviado igual não caem na mesma pasta; a mesma pessoa continua na dela", async () => {
+  const { nomesDasPastas } = await import("../js/fichas-separar.js");
+  const a = { alunoId: "1", nome: "MARIA EDUARDA FERREIRA DOS SANTOS SILVA" };
+  const b = { alunoId: "2", nome: "MARIA EDUARDA FERNANDES DOS SANTOS SILVA" };
+  const c = { alunoId: "3", nome: "BIA SOUZA" };
+  const m = nomesDasPastas([a, b, c]);
+  assert.equal(m.get(a), a.nome);
+  assert.equal(m.get(b), b.nome);
+  assert.equal(m.get(c), "BIA SOUZA");
+  const curta = "MARIA EDUARDA F. S. SILVA";
+  assert.equal(nomesDasPastas([a]).get(a), curta);
+  assert.equal(nomesDasPastas([b], [{ ...a, pasta: curta }]).get(b), b.nome);
+  assert.equal(nomesDasPastas([a], [{ ...a, pasta: curta }]).get(a), curta);
+});
+test("juntar duas pessoas: cada miniatura continua com a foto dela", async () => {
+  const { somarFotos } = await import("../js/nomear-alunos.js");
+  const j = somarFotos({ fotos: ["a", "b", "c"], minis: ["A"] }, { fotos: ["d"], minis: ["D"], fichas: ["d"] });
+  assert.deepEqual(j, { fotos: ["a", "b", "c", "d"], fichas: ["d"], minis: ["A", "", "", "D"] });
+});

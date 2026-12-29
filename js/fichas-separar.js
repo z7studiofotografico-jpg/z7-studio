@@ -60,9 +60,9 @@ export function abreviarNome(nome, max = MAX_NOME) {
   return junto().slice(0, max).trim();
 }
 // "26CIEP336-01" + "Davi Siqueira Soares" → "26 -CIEP336- 01 - DAVI SIQUEIRA SOARES" (sem caracteres que o Windows recusa)
-export function nomePasta(codigo, nome) {
+export function nomePasta(codigo, nome, max = MAX_NOME) {
   const c = lerCodigo(codigo || "");
-  const curto = abreviarNome(nome).replace(/[. ]+$/, "");
+  const curto = abreviarNome(nome, max).replace(/[. ]+$/, "");
   if (!c) return curto;
   return `${c.aa != null ? p2(c.aa) + " " : ""}-${c.sigla}- ${p2(c.n)} - ${curto}`;
 }
@@ -144,6 +144,17 @@ export async function liberar(h) {
   if (h.queryPermission && (await h.queryPermission(o)) === "granted") return true;
   return !h.requestPermission || (await h.requestPermission(o)) === "granted";
 }
+// a pasta guardada ainda abre? Renomeada ou mudada de lugar, o navegador só descobre ao usar
+export async function pastaViva(dir) {
+  if (!dir || typeof dir.getDirectoryHandle !== "function") return false;
+  if (typeof dir.entries !== "function") return true;
+  try {
+    await dir.entries().next();
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
 // ---------- 2) na conferência: guarda a pasta a criar do aluno confirmado ----------
 export async function guardarPastaPendente(C, f, aluno) {
   if (!f || !Array.isArray(f.fotos) || !f.fotos.length) return;
@@ -221,6 +232,20 @@ const existe = async (d, nome) => {
   }
 };
 
+// Sem código na frente, duas pessoas podem dar na mesma pasta depois de abreviar o nome: aí vai o nome inteiro. A mesma
+// pessoa continua na pasta que já é dela. itens e feitas: as pastas a criar e as criadas → Map(item → nome) (puro)
+export function nomesDasPastas(itens, feitas = []) {
+  const curto = x => nomePasta(x.codigo, x.nome);
+  const outra = (x, y) => y.alunoId !== x.alunoId && (y.pasta || curto(y)) === curto(x);
+  return new Map(
+    itens.map(x => {
+      if (x.codigo) return [x, curto(x)];
+      const dela = feitas.find(y => y.alunoId === x.alunoId && y.pasta);
+      return [x, dela ? dela.pasta : [...itens, ...feitas].some(y => outra(x, y)) ? nomePasta("", x.nome, 120) : curto(x)];
+    })
+  );
+}
+
 // ---------- 3) criar as pastas dos alunos (depois da conferência) ----------
 export async function criarPastas(C, depois, aviso, so = () => true) {
   let itens;
@@ -242,7 +267,7 @@ export async function criarPastas(C, depois, aviso, so = () => true) {
   for (const [k, lista] of porOrigem) {
     const ex = lista[0];
     let dir = await lerPasta(k);
-    if (!dir || typeof dir.getDirectoryHandle !== "function" || !(await liberar(dir).catch(() => false))) {
+    if (!dir || !(await liberar(dir).catch(() => false)) || !(await pastaViva(dir))) {
       U.toast(`Escolha a pasta “${ex.origem}” (${title(ex.escola)}).`);
       try {
         dir = await window.showDirectoryPicker({ id: "z7-ensaio", mode: "readwrite" });
@@ -253,12 +278,30 @@ export async function criarPastas(C, depois, aviso, so = () => true) {
         continue;
       await guardarPasta(k, dir);
     }
+    const jaFeitas = lista.some(x => !x.codigo)
+      ? (await C.FS.getDocs(C.FS.query(C.FS.collection(C.db, COLECAO), C.FS.where("origem", "==", ex.origem)))).docs
+          .map(d => d.data())
+          .filter(x => x.status === "feita" && x.escola === ex.escola)
+      : [];
+    const nomeDa = nomesDasPastas(lista, jaFeitas);
+    const antes = feitas;
     for (const x of lista) {
       aviso && aviso(feitas + 1, itens.length);
-      const pasta = nomePasta(x.codigo, x.nome);
+      const pasta = nomeDa.get(x);
       try {
-        const destino = await dir.getDirectoryHandle(pasta, { create: true });
         const nomes = nomesDasFotos(pasta, x.fotos, x.ficha, x.fichas);
+        // nenhuma foto dela nesta pasta: não cria pasta vazia, e o nome continua esperando
+        const pronta = await dir.getDirectoryHandle(pasta).catch(() => null);
+        let tem = false;
+        for (const [antigo, novo] of nomes) {
+          const o = await lugarDaFoto(dir, antigo).catch(() => null);
+          if ((tem = (o && (await existe(o.d, o.nome))) || (!!pronta && (await existe(pronta, novo))))) break;
+        }
+        if (!tem) {
+          erros.push(`${x.nome}: as fotos não estão nesta pasta`);
+          continue;
+        }
+        const destino = pronta || (await dir.getDirectoryHandle(pasta, { create: true }));
         let livre = nomes.length;
         for (const par of nomes) {
           const [antigo, novo] = par;
@@ -272,10 +315,10 @@ export async function criarPastas(C, depois, aviso, so = () => true) {
         }
         const refAluno = C.FS.doc(C.db, x.colNome, x.alunoId);
         // ele já tinha fotos nessa pasta: a lista do app soma, não troca
-        const antes = livre > nomes.length ? ((await C.FS.getDoc(refAluno)).data() || {}).fotosArquivos || [] : [];
+        const jaTinha = livre > nomes.length ? ((await C.FS.getDoc(refAluno)).data() || {}).fotosArquivos || [] : [];
         await C.FS.updateDoc(refAluno, {
           fotosPasta: pasta,
-          fotosArquivos: [...new Set([...antes, ...nomes.map(n => n[1])])],
+          fotosArquivos: [...new Set([...jaTinha, ...nomes.map(n => n[1])])],
           atualizadoEm: new Date().toISOString()
         }).catch(e => erros.push(`${x.nome}: ${e.message || e}`));
         await C.FS.updateDoc(C.FS.doc(C.db, COLECAO, x.id), { status: "feita", pasta, feitaEm: new Date().toISOString() });
@@ -284,6 +327,8 @@ export async function criarPastas(C, depois, aviso, so = () => true) {
         erros.push(`${x.nome}: ${e.message || e}`);
       }
     }
+    // escolheu a pasta errada: na próxima vez pergunta de novo
+    if (feitas === antes) await guardarPasta(k, null);
   }
   U.toast(`✅ ${feitas} pasta${feitas === 1 ? "" : "s"}, ${fotos} fotos no lugar.` + (erros.length ? ` ${erros.length} aviso(s).` : ""));
   if (erros.length) console.warn("[Z7] criar pastas", erros);

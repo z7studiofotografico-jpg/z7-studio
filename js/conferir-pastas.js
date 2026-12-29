@@ -4,12 +4,15 @@
 //   2) Rostos: compara o rosto de cada foto com o rosto do aluno (a "média" das fotos dele). Foto que não parece o
 //      aluno fica marcada, e se parecer outro aluno da turma o app diz quem.
 //   3) Faltou um aluno (23/12/2026): em "Mover para…", "➕ Aluno novo" cadastra e cria a pasta dele.
+// (29/12/2026, pedido do Adriano) janela da tela inteira: os alunos de um lado e as fotos grandes do outro, um aluno por
+// vez. Tocar na foto abre a lupa; arrastar a foto para o nome de outro aluno também move.
 // Para cada foto marcada: ✅ Está certo · ➡ Mover para outro aluno (ou _conferir) · 🗑 Apagar a repetida.
 // Mover = copia para a outra pasta e tira desta. Nada muda sem você tocar e confirmar.
 import { el, sheet } from "./ui.js";
 import * as U from "./util.js";
 import { confirmar } from "./confirmar.js";
 import { barraDe } from "./lr-barra.js";
+import { abrirLupa } from "./lr-lupa.js";
 import { liberar } from "./fichas-separar.js";
 import { rostosDaFoto, abrirImagem } from "./rostos-motor.js";
 import { centro, parecido, maisParecido } from "./rostos-separar.js";
@@ -56,12 +59,23 @@ export function acharEstranhas(alunos) {
   return out;
 }
 
+// a chave de cada foto. Só lê por dentro as que têm o mesmo tamanho de outra: as demais não podem ser repetidas
+async function darChaves(fotos, passo) {
+  const porTamanho = new Map();
+  for (const f of fotos) {
+    passo();
+    const file = await f.fh.getFile();
+    f.chave = file.size + ":" + f.nome;
+    (porTamanho.get(file.size) || porTamanho.set(file.size, []).get(file.size)).push([f, file]);
+  }
+  for (const l of porTamanho.values()) if (l.length > 1) for (const [f, file] of l) f.chave = await chaveDoArquivo(file);
+}
 async function chaveDoArquivo(file) {
   const pedaco = await file.slice(0, 65536).arrayBuffer();
   const h = await crypto.subtle.digest("SHA-1", pedaco);
   return file.size + ":" + [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
-async function miniatura(file, lado = 160) {
+async function miniatura(file, lado = 700) {
   try {
     return (await abrirImagem(file, lado)).toDataURL("image/jpeg", 0.75);
   } catch (_) {
@@ -86,17 +100,11 @@ export function abrirConferirPastas(C) {
   sheet(
     "🔎 Conferir as pastas dos alunos",
     (p, close) => {
-      p.append(
-        el(
-          "p",
-          "hint",
-          "Escolha a pasta do colégio (a que tem uma pasta por aluno). O app acha as fotos repetidas e as que não parecem ser do aluno. Você decide cada uma: está certo, mover para o aluno certo ou apagar a repetida. Faltou um aluno? Em “Mover para…”, escolha “Aluno novo”."
-        )
-      );
+      p.classList.add("cp-janela");
       const diz = el("p", "rr-prog");
+      diz.setAttribute("role", "status");
       const barra = barraDe();
-      const resumo = el("div");
-      const lista = el("div", "cp-lista");
+      const resumo = el("span", "cp-resumo");
       const soProblemas = el("label", "cp-filtro");
       const cx = el("input");
       cx.type = "checkbox";
@@ -104,14 +112,59 @@ export function abrirConferirPastas(C) {
       soProblemas.append(cx, document.createTextNode(" Mostrar só os alunos com algo para conferir"));
       cx.onchange = () => desenhar();
       const bPasta = U.mkBtn("📁 Escolher a pasta do colégio", "btn-primary", () => escolher());
-      const bRostos = U.mkBtn("🙂 Conferir os rostos também (demora mais)", "", () => rostos());
-      bRostos.hidden = true;
-      const acoes = el("div", "actions");
-      acoes.append(bPasta, bRostos);
-      p.append(acoes, barra.no, diz, resumo, soProblemas, lista, U.mkBtn("Fechar", "", close));
-      soProblemas.hidden = true;
+      const bRostos = U.mkBtn("🙂 Conferir os rostos", "", () => rostos());
+      const tam = el("label", "cp-tam");
+      const regua = el("input");
+      Object.assign(regua, { type: "range", min: 200, max: 700, step: 20 });
+      regua.value = localStorage.getItem("z7-cp-tamanho") || 340;
+      regua.oninput = () => {
+        corpo.style.setProperty("--cp-lado", regua.value + "px");
+        localStorage.setItem("z7-cp-tamanho", regua.value);
+      };
+      tam.append(document.createTextNode("Tamanho das fotos "), regua);
+      const acoes = el("div", "cp-topo");
+      acoes.append(bPasta, bRostos, tam, soProblemas, resumo);
+      // de um lado os alunos, do outro as fotos do aluno escolhido
+      const corpo = el("div", "cp-corpo");
+      const nomes = el("nav", "cp-nomes");
+      nomes.setAttribute("aria-label", "Alunos");
+      const lista = el("div", "cp-lista");
+      corpo.append(nomes, lista);
+      regua.oninput();
+      const comeco = el("p", "hint", "Escolha a pasta do colégio, a que tem uma pasta por aluno. Nada muda sem você tocar.");
+      const pe = el("div", "panel-actions");
+      pe.append(U.mkBtn("Fechar", "", close));
+      p.append(acoes, comeco, barra.no, diz, corpo, pe);
+      const depois = [bRostos, tam, soProblemas, corpo];
+      depois.forEach(x => (x.hidden = true));
       const SOBRA = "📷 Fotos sem dono";
-      const E = { dir: null, alunos: [], rep: new Map(), estranhas: new Map(), ok: new Set(), rostosFeitos: false };
+      const E = { dir: null, alunos: [], rep: new Map(), estranhas: new Map(), ok: new Set(), rostosFeitos: false, sel: "" };
+
+      // as fotos abrem uma por vez, e só as que estão na tela: abrir todas juntas travava a janela
+      const fila = [];
+      let abrindo = false;
+      const olho = new IntersectionObserver(
+        l =>
+          l.forEach(x => {
+            if (!x.isIntersecting) return;
+            olho.unobserve(x.target);
+            fila.push(x.target);
+            void abrirFila();
+          }),
+        { rootMargin: "300px" }
+      );
+      async function abrirFila() {
+        if (abrindo) return;
+        abrindo = true;
+        while (fila.length) {
+          const im = fila.shift();
+          if (!im.isConnected) continue;
+          im.foto.mini ||= await im.foto.fh.getFile().then(miniatura, () => "");
+          if (im.foto.mini) im.src = im.foto.mini;
+          else im.alt = "Esta foto não abriu: " + im.foto.nome;
+        }
+        abrindo = false;
+      }
 
       async function escolher() {
         let dir;
@@ -121,12 +174,28 @@ export function abrirConferirPastas(C) {
           return;
         }
         if (!(await liberar(dir).catch(() => false))) return U.toast("Sem permissão para mexer nesta pasta.");
+        bPasta.disabled = true;
+        try {
+          await ler(dir);
+        } catch (e) {
+          diz.textContent = "Não consegui ler esta pasta. Confira se o disco está ligado e escolha de novo.";
+          console.warn("[Z7] conferir pastas", e);
+        } finally {
+          barra.esconder();
+          bPasta.disabled = false;
+        }
+      }
+      async function ler(dir) {
         E.dir = dir;
+        E.sel = "";
+        E.ok = new Set();
+        depois.forEach(x => (x.hidden = true));
         E.alunos = [];
         E.rep = new Map();
         E.estranhas = new Map();
         E.rostosFeitos = false;
         diz.textContent = "";
+        barra.mostrar("Contando as fotos…");
         const subs = [];
         let editada = null;
         for await (const [nome, h] of dir.entries())
@@ -134,41 +203,44 @@ export function abrirConferirPastas(C) {
             /^editada/i.test(nome) ? (editada = editada || h) : subs.push({ nome, h });
         subs.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
         if (!subs.length)
-          return (diz.textContent = "Não achei pastas de alunos aqui. Escolha a pasta do colégio, a que tem uma pasta por aluno.");
-        let i = 0;
-        for (const s of subs) {
-          barra.mostrar(`Lendo as pastas: ${++i} de ${subs.length} · ${s.nome}`, i - 1, subs.length);
-          const fotos = await fotosDoAluno(s.h);
-          for (const f of fotos) f.chave = await chaveDoArquivo(await f.fh.getFile());
-          const a = { nome: s.nome, h: s.h, fotos };
-          E.alunos.push(a);
-          acharRepetidas(fotos).forEach(r => E.rep.set(a.nome + "|" + r.nome, r));
-        }
+          return (diz.textContent =
+            "Ainda não há pastas de alunos aqui. Se faltou criar, volte ao passo 2 e aperte “Criar as pastas”. Se já criou, escolha a pasta do colégio.");
+        for (const s of subs) E.alunos.push({ nome: s.nome, h: s.h, fotos: await fotosDoAluno(s.h) });
         // o que sobrou depois de separar (na EDITADA ou solto na pasta) aparece aqui para ir para o aluno certo
         // (com a EDITADA, as fotos soltas são as originais da câmera: ficam de fora)
         const sobra = await fotosDoAluno(editada || dir);
+        const total = E.alunos.reduce((t, a) => t + a.fotos.length, 0);
+        let n = 0;
+        for (const a of E.alunos) {
+          await darChaves(a.fotos, () => barra.mostrar(`Lendo as fotos: ${++n} de ${total} · ${a.nome}`, n - 1, total));
+          acharRepetidas(a.fotos).forEach(r => E.rep.set(a.nome + "|" + r.nome, r));
+        }
         if (sobra.length) E.alunos.unshift({ nome: SOBRA, h: editada || dir, fotos: sobra, sobra: true });
         diz.textContent = "";
         barra.esconder();
-        bRostos.hidden = false;
-        soProblemas.hidden = false;
+        depois.forEach(x => (x.hidden = false));
+        comeco.textContent = "Toque na foto para ver de perto. Está no aluno errado? Arraste para o nome certo, ou use “Mover para”.";
         desenhar();
       }
       async function rostos() {
         bRostos.disabled = true;
         const total = E.alunos.reduce((t, a) => t + a.fotos.length, 0);
-        let n = 0;
+        let n = 0,
+          falhas = 0;
+        barra.mostrar("Abrindo o reconhecimento de rosto…");
         for (const a of E.alunos) {
           const embs = [];
           for (const f of a.fotos) {
-            barra.mostrar(`Conferindo os rostos: ${++n} de ${total} · ${a.nome}`, n - 1, total);
+            if (!p.isConnected) return;
+            if (n++) barra.mostrar(`Conferindo os rostos: ${n} de ${total} · ${a.nome}`, n - 1, total);
             if (f.emb === undefined) {
               try {
                 const { rostos: rs } = await rostosDaFoto(await f.fh.getFile());
                 const bons = (rs || []).filter(r => r.emb);
                 f.emb = bons.length ? bons.reduce((x, y) => (x.box.w * x.box.h >= y.box.w * y.box.h ? x : y)).emb : null;
-              } catch (_) {
-                f.emb = null;
+              } catch (e) {
+                falhas++;
+                console.warn("[Z7] rosto", e);
               }
             }
             // a foto do evento (com outros alunos) não entra na média do aluno
@@ -176,11 +248,13 @@ export function abrirConferirPastas(C) {
           }
           a.centro = a.sobra ? null : rostoDoAluno(embs);
         }
+        barra.esconder();
+        bRostos.disabled = false;
+        if (total && falhas === total)
+          return (diz.textContent = "O reconhecimento de rosto não abriu. Confira a internet e toque de novo em “Conferir os rostos”.");
         compararRostos();
         E.rostosFeitos = true;
         diz.textContent = "";
-        barra.esconder();
-        bRostos.disabled = false;
         bRostos.textContent = "🙂 Conferir os rostos de novo";
         desenhar();
       }
@@ -214,39 +288,85 @@ export function abrirConferirPastas(C) {
           f => !E.ok.has(a.nome + "|" + f.nome) && (E.rep.has(a.nome + "|" + f.nome) || E.estranhas.has(a.nome + "|" + f.nome))
         );
       }
+      const conta = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
       function desenhar() {
-        lista.textContent = "";
-        resumo.textContent = "";
-        const nRep = [...E.rep.keys()].filter(k => !E.ok.has(k)).length,
-          nEst = [...E.estranhas.keys()].filter(k => !E.ok.has(k)).length;
-        const k = el("div", "stats central-kpis");
-        [
-          ["Alunos", E.alunos.filter(a => !a.sobra).length],
-          ["Fotos", E.alunos.reduce((t, a) => t + a.fotos.length, 0)],
-          ["Repetidas", nRep],
-          ["Não parecem o aluno", E.rostosFeitos ? nEst : "—"]
-        ].forEach(([t, v]) => {
-          const d = el("div", "kpi");
-          d.append(el("b", "", String(v)), el("small", "", t));
-          k.append(d);
-        });
-        resumo.append(k);
-        if (!E.rostosFeitos)
-          resumo.append(
-            el("p", "hint", "As repetidas já estão abaixo. Para achar foto de outro aluno, toque em “🙂 Conferir os rostos também”.")
-          );
+        const falta = m => [...m.keys()].filter(k => !E.ok.has(k)).length;
+        const alunos = E.alunos.filter(a => !a.sobra);
+        resumo.textContent = [
+          conta(alunos.length, "aluno", "alunos"),
+          conta(
+            E.alunos.reduce((t, a) => t + a.fotos.length, 0),
+            "foto",
+            "fotos"
+          ),
+          conta(falta(E.rep), "repetida", "repetidas"),
+          ...(E.rostosFeitos ? [conta(falta(E.estranhas), "não parece o aluno", "não parecem o aluno")] : [])
+        ].join(" · ");
         const vis = cx.checked ? E.alunos.filter(a => problemas(a).length) : E.alunos;
-        if (!vis.length) lista.append(el("div", "empty", "Tudo certo nas pastas ✓"));
-        vis.forEach(a => lista.append(cartaoAluno(a)));
+        // terminou um aluno: abre o que vem depois dele
+        const de = E.alunos.findIndex(a => a.nome === E.sel);
+        const a = vis.find(x => x.nome === E.sel) || vis.find(x => E.alunos.indexOf(x) > de) || vis[0];
+        const mudou = a && a.nome !== E.sel;
+        E.sel = a ? a.nome : "";
+        pintarNomes(vis);
+        nomes.hidden = !vis.length;
+        olho.disconnect();
+        lista.replaceChildren();
+        if (!a) {
+          lista.append(
+            el("div", "empty", "Tudo certo nas pastas ✓"),
+            el("p", "hint", E.rostosFeitos ? "" : "Para achar foto de outro aluno, toque em “🙂 Conferir os rostos”.")
+          );
+          return;
+        }
+        lista.append(cartaoAluno(a, vis));
+        if (mudou) {
+          lista.scrollTop = 0;
+          nomes.querySelector("[aria-current]").scrollIntoView({ block: "nearest" });
+        }
       }
-      function cartaoAluno(a) {
-        const c = el("article", "card cp-aluno");
+      function pintarNomes(l) {
+        const rolou = nomes.scrollTop;
+        nomes.replaceChildren(...l.map(x => nomeAluno(x, x.nome === E.sel)));
+        nomes.scrollTop = rolou;
+      }
+      const abrir = a => ((E.sel = a.nome), desenhar(), (lista.scrollTop = 0));
+      function nomeAluno(a, atual) {
+        const n = problemas(a).length;
+        const b = el("button", "cp-nome" + (n ? " cp-tem" : ""));
+        b.type = "button";
+        if (atual) b.setAttribute("aria-current", "true");
+        b.append(el("b", null, a.nome), el("small", null, conta(a.fotos.length, "foto", "fotos") + (n ? ` · ${n} para conferir` : "")));
+        b.onclick = () => abrir(a);
+        // soltar uma foto aqui: ela vem para este aluno
+        if (!a.sobra) {
+          b.ondragover = ev => E.puxa && E.puxa.a !== a && (ev.preventDefault(), b.classList.add("cp-solta"));
+          b.ondragleave = () => b.classList.remove("cp-solta");
+          b.ondrop = ev => {
+            ev.preventDefault();
+            b.classList.remove("cp-solta");
+            const { a: de, f } = E.puxa || {};
+            if (f) void perguntarEMover(de, f, a.nome);
+          };
+        }
+        return b;
+      }
+      async function perguntarEMover(a, f, alvo) {
+        if (!(await confirmar("Mover a foto?", `Mover “${f.nome}” de ${a.nome} para ${alvo}?`))) return false;
+        await mover(a, f, alvo);
+        desenhar();
+        return true;
+      }
+      function cartaoAluno(a, vis) {
+        const c = el("article", "cp-aluno");
         const probs = problemas(a);
-        const top = el("div", "card-top");
-        top.append(
-          el("h3", "name", a.nome),
-          el("span", "stage", `${a.fotos.length} fotos${probs.length ? " · " + probs.length + " para conferir" : ""}`)
-        );
+        const top = el("div", "cp-cab");
+        const k = vis.indexOf(a);
+        const antes = U.mkBtn("← Aluno anterior", "", () => abrir(vis[k - 1]));
+        const prox = U.mkBtn("Próximo aluno →", "", () => abrir(vis[k + 1]));
+        antes.disabled = !k;
+        prox.disabled = k === vis.length - 1;
+        top.append(el("h3", "name", a.nome), antes, prox);
         c.append(top);
         const reps = probs.filter(f => E.rep.has(a.nome + "|" + f.nome));
         if (reps.length > 1)
@@ -265,7 +385,9 @@ export function abrirConferirPastas(C) {
             })
           );
         const g = el("div", "cp-grade");
-        (cx.checked ? probs : a.fotos).forEach(f => g.append(cartaoFoto(a, f)));
+        // todas as fotos do aluno ficam à vista, as que têm algo primeiro: dá para comparar o rosto
+        const outras = a.fotos.filter(f => !probs.includes(f));
+        (a.sobra ? probs : [...probs, ...outras]).forEach(f => g.append(cartaoFoto(a, f)));
         c.append(g);
         return c;
       }
@@ -276,14 +398,27 @@ export function abrirConferirPastas(C) {
         const box = el("figure", "cp-foto" + (rep || est ? " cp-alerta" : ""));
         const im = el("img");
         im.alt = f.nome;
-        im.loading = "lazy";
-        f.fh
-          .getFile()
-          .then(miniatura)
-          .then(src => src && (im.src = src));
-        im.onclick = async () => {
-          const u = URL.createObjectURL(await f.fh.getFile());
-          window.open(u, "_blank");
+        im.foto = f;
+        if (f.mini) im.src = f.mini;
+        else olho.observe(im);
+        im.title = "Toque para ver de perto";
+        im.onclick = async ev => {
+          const q = im.getBoundingClientRect();
+          const ponto = [(ev.clientX - q.left) / q.width, (ev.clientY - q.top) / q.height];
+          try {
+            abrirLupa({ nome: f.nome, reduzida: await f.fh.getFile(), ponto });
+          } catch (_) {
+            U.toast("Esta foto não abriu.");
+          }
+        };
+        // enquanto arrasta, todos os alunos aparecem do lado
+        im.ondragstart = () => {
+          E.puxa = { a, f };
+          setTimeout(() => E.puxa && pintarNomes(E.alunos));
+        };
+        im.ondragend = () => {
+          E.puxa = null;
+          pintarNomes(cx.checked ? E.alunos.filter(x => problemas(x).length) : E.alunos);
         };
         box.append(im, el("figcaption", "", f.nome));
         if (rep) box.append(el("small", "cp-motivo", "🔁 repetida de " + rep.igualA));
@@ -295,54 +430,52 @@ export function abrirConferirPastas(C) {
               est.pareceCom ? `🙂 parece ser ${est.pareceCom}` : `🙂 não parece ser este aluno (${Math.round(est.nota * 100)}%)`
             )
           );
-        // (vendo todas as fotos, qualquer uma pode mudar de aluno)
-        if (rep || est || a.sobra || !cx.checked) {
-          const bts = el("div", "cp-bts");
-          if (rep || est || a.sobra)
-            bts.append(
-              U.mkBtn("✅ Certo", "btn-sm", () => {
-                E.ok.add(k);
-                desenhar();
-              })
-            );
-          const destino = el("select");
-          destino.setAttribute("aria-label", "Mover para");
-          destino.append(new Option("➡ Mover para…", ""), new Option("➕ Aluno novo…", "_novo"), new Option("📂 _conferir", "_conferir"));
-          E.alunos.filter(b => b !== a && !b.sobra).forEach(b => destino.append(new Option(b.nome, b.nome)));
-          if (est && est.pareceCom) {
-            destino.value = est.pareceCom;
-            bts.append(U.mkBtn("➡ Mover para este aluno", "btn-sm", () => void levar(est.pareceCom)));
-          }
-          const levar = async alvo => {
-            if (!alvo) return;
-            if (alvo === "_novo") {
-              const novo = await (await import("./aluno-novo-pasta.js")).alunoNovo(C, E.dir);
-              if (!novo) return (destino.value = "");
-              alvo = novo.nome;
-              if (!E.alunos.some(b => b.nome === alvo)) E.alunos.push({ nome: alvo, h: novo.h, fotos: [] });
-              await mover(a, f, alvo);
-              // as outras fotos dele, na mesma pasta, passam a aparecer com o nome certo
-              const b = E.alunos.find(x => x.nome === alvo);
-              if (!b.centro && f.emb) b.centro = f.emb;
-              if (E.rostosFeitos) compararRostos();
-              return desenhar();
-            }
-            if (!(await confirmar("Mover a foto?", `Mover “${f.nome}” de ${a.nome} para ${alvo}?`))) return (destino.value = "");
-            await mover(a, f, alvo);
-            desenhar();
-          };
-          destino.onchange = () => void levar(destino.value);
-          bts.append(destino);
-          if (rep)
-            bts.append(
-              U.mkBtn("🗑 Apagar", "btn-sm btn-danger", async () => {
-                if (!(await confirmar("Apagar a repetida?", `Apagar “${f.nome}”? A igual (${rep.igualA}) fica.`, { perigo: true }))) return;
-                await apagar(a, f);
-                desenhar();
-              })
-            );
-          box.append(bts);
+        // qualquer foto pode mudar de aluno
+        const bts = el("div", "cp-bts");
+        if (rep || est || a.sobra)
+          bts.append(
+            U.mkBtn("✅ Certo", "btn-sm", () => {
+              E.ok.add(k);
+              desenhar();
+            })
+          );
+        const destino = el("select");
+        destino.setAttribute("aria-label", "Mover para");
+        destino.append(new Option("➡ Mover para…", ""), new Option("➕ Aluno novo…", "_novo"), new Option("📂 _conferir", "_conferir"));
+        E.alunos.filter(b => b !== a && !b.sobra).forEach(b => destino.append(new Option(b.nome, b.nome)));
+        if (est && est.pareceCom) {
+          destino.value = est.pareceCom;
+          bts.append(U.mkBtn("➡ Mover para este aluno", "btn-sm", () => void levar(est.pareceCom)));
         }
+        const levar = async alvo => {
+          if (!alvo) return;
+          if (alvo === "_novo") {
+            const novo = await (await import("./aluno-novo-pasta.js")).alunoNovo(C, E.dir);
+            if (!novo) return (destino.value = "");
+            alvo = novo.nome;
+            if (!E.alunos.some(b => b.nome === alvo)) E.alunos.push({ nome: alvo, h: novo.h, fotos: [] });
+            await mover(a, f, alvo);
+            // as outras fotos dele, na mesma pasta, passam a aparecer com o nome certo
+            const b = E.alunos.find(x => x.nome === alvo);
+            if (!b.centro && f.emb) b.centro = f.emb;
+            if (E.rostosFeitos) compararRostos();
+            E.sel = alvo;
+            if (!problemas(b).length) cx.checked = false;
+            return desenhar();
+          }
+          if (!(await perguntarEMover(a, f, alvo))) destino.value = "";
+        };
+        destino.onchange = () => void levar(destino.value);
+        bts.append(destino);
+        if (rep)
+          bts.append(
+            U.mkBtn("🗑 Apagar", "btn-sm btn-danger", async () => {
+              if (!(await confirmar("Apagar a repetida?", `Apagar “${f.nome}”? A igual (${rep.igualA}) fica.`, { perigo: true }))) return;
+              await apagar(a, f);
+              desenhar();
+            })
+          );
+        box.append(bts);
         return box;
       }
       async function apagar(a, f) {
@@ -377,13 +510,13 @@ export function abrirConferirPastas(C) {
           E.rep.delete(a.nome + "|" + f.nome);
           E.estranhas.delete(a.nome + "|" + f.nome);
           const b = E.alunos.find(x => x.nome === alvo);
-          if (b) b.fotos.push({ nome, dir: destino, fh: nh, emb: f.emb, chave: f.chave });
+          if (b) b.fotos.push({ nome, dir: destino, fh: nh, emb: f.emb, chave: f.chave, mini: f.mini });
           U.toast("Foto movida para " + alvo);
         } catch (e) {
           U.toast("Não consegui mover: " + (e.message || e));
         }
       }
     },
-    { div: true, wide: true }
+    { div: true, wide: true, fixa: true }
   );
 }

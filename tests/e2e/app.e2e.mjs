@@ -8814,6 +8814,37 @@ await cenario("✂️ Só separar as fotos (28/12/2026): escreve um nome, cria a
   await cf.getByLabel("Nome da pessoa").fill("Caio Lima");
   await cf.getByRole("button", { name: "Confirmar e ir para o próximo" }).click();
   await cf.getByText("✅ Todos têm nome").waitFor();
+  // a pasta só é criada com o toque: antes, dá para conferir e corrigir
+  await cf.getByText("Confira os nomes. Se está tudo certo").waitFor();
+  ok(!/BIA SOUZA/.test(await arvore()), "nenhuma pasta criada sem o toque");
+  await cf.getByRole("button", { name: "Fechar" }).click();
+  await ca.locator(".ens-aviso").getByRole("button", { name: "Conferir os nomes" }).click();
+  await cf.getByRole("button", { name: "📋 Conferir os nomes" }).click();
+  await pg.locator(".af-nomes").getByRole("button", { name: /Caio Lima/ }).click();
+  await cf.getByLabel("Nome da pessoa").fill("Caio Limma");
+  await cf.getByRole("button", { name: "← Voltar" }).click();
+  await pg.getByRole("button", { name: "Trocar", exact: true }).click();
+  await cf.getByText("Pessoa 2 de 3").waitFor();
+  await cf.getByRole("button", { name: "📋 Nomes já dados" }).click();
+  await pg.locator(".af-nomes").getByRole("button", { name: /Caio Limma/ }).click();
+  await cf.getByLabel("Nome da pessoa").fill("Caio Lima");
+  await cf.getByRole("button", { name: /^Confirmar e/ }).click();
+  ok(true, "depois de fechar, ainda dá para conferir e corrigir os nomes");
+  // pasta errada: não cria pasta vazia nem perde os nomes, e pergunta a pasta de novo
+  await pg.evaluate(async () => {
+    const F = await import("./js/fichas-separar.js");
+    const outra = await (await navigator.storage.getDirectory()).getDirectoryHandle("OUTRA", { create: true });
+    await F.guardarPasta(F.chavePasta("Festa da Ana", 0, "2026-12-28 - FESTA DA ANA"), outra);
+  });
+  await cf.getByRole("button", { name: "📁 Criar as pastas (2)" }).click();
+  await cf.getByText("as fotos não estão nesta pasta").waitFor();
+  const vazia = await pg.evaluate(async () => {
+    const l = [];
+    for await (const [n] of (await (await navigator.storage.getDirectory()).getDirectoryHandle("OUTRA")).entries()) l.push(n);
+    return l.join();
+  });
+  ok(vazia === "", "pasta errada: nada é criado, e os nomes continuam esperando");
+  await cf.getByRole("button", { name: "📁 Criar as pastas (2)" }).click();
   await cf.getByText("2 pastas criadas, com 6 fotos").waitFor({ timeout: 15000 });
   const a = await arvore();
   ok(a === ["BIA SOUZA/BIA SOUZA (1).jpg", "BIA SOUZA/BIA SOUZA (2).jpg", "BIA SOUZA/BIA SOUZA (3).jpg", "BIA SOUZA/BIA SOUZA (4).jpg", "BIA SOUZA/BIA SOUZA (5).jpg", "CAIO LIMA/CAIO LIMA (1).jpg"].join("|"), "uma pasta por pessoa, só com o nome: " + a);
@@ -8919,9 +8950,117 @@ await cenario("✂️ Dar nome a 95 pessoas (29/12/2026): cada nome na pessoa ce
   await nome.fill("Corrigida 4");
   await conf().click();
   await pessoa(21);
+  // olhar, desistir e trocar a ficha não tiram o nome de ninguém
+  await cf.getByRole("button", { name: "← Voltar" }).click();
+  await pessoa(20);
+  await cf.getByRole("button", { name: "São duas pessoas, dividir" }).click();
+  await pg.locator(".sheet").last().getByRole("button", { name: "Cancelar" }).click();
+  await cf.getByRole("button", { name: "Não é a ficha" }).click();
+  await cf.getByRole("button", { name: "Não é a ficha →" }).waitFor();
+  await cf.getByRole("button", { name: "← Voltar" }).click();
+  await pessoa(19);
+  await cf.getByRole("button", { name: "Confirmar e ir para a pessoa 21" }).click();
+  await pessoa(21);
+  await cf.getByRole("button", { name: "← Voltar" }).click();
+  await pessoa(20);
+  await cf.getByRole("button", { name: "Não é a ficha →" }).waitFor();
+  ok((await nome.inputValue()).toUpperCase() === "NOME 20", "a ficha recusada não volta, e o nome continua");
+  // a seta com a lupa aberta anda na lupa, não passa a foto de trás
+  const onde = await cf.locator(".af-diz").textContent();
+  await cf.locator(".af-palco img").click();
+  await pg.locator(".lr-lupa-palco.perto").waitFor();
+  await pg.keyboard.press("ArrowRight");
+  await pg.keyboard.press("Escape");
+  ok((await cf.locator(".af-diz").textContent()) === onde, "a seta na lupa não troca a foto");
+  await cf.getByRole("button", { name: "Confirmar e ir para o próximo" }).click();
+  await pessoa(21);
+  // o que foi escrito fica, mesmo deixando para depois
+  await cf.getByRole("button", { name: "Deixar para depois" }).click();
+  await pessoa(22);
+  // juntar com alguém que ganhou nome antes do Voltar existir
+  await cf.getByRole("button", { name: "📋 Nomes já dados" }).click();
+  await nd.getByRole("button", { name: /Nome 7 / }).click();
+  await pessoa(7);
+  await cf.getByRole("button", { name: "É o mesmo do anterior, juntar" }).click();
+  await pg.getByRole("button", { name: "Juntar", exact: true }).click();
+  await pessoa(22);
+  await cf.getByRole("button", { name: "← Voltar" }).click();
+  await pessoa(21);
+  ok((await nome.inputValue()) === "Rascunho", "deixou para depois: o que foi escrito continua");
   const p = await pg.evaluate(() => window.__pastas());
+  ok(p["NOME 6"] === "f6a.jpg,f6b.jpg,f7a.jpg,f7b.jpg" && !p["NOME 7"], "juntar soma as fotos numa pasta só: " + p["NOME 6"]);
+  p["NOME 6"] = "f6a.jpg,f6b.jpg";
+  p["NOME 7"] = "f7a.jpg,f7b.jpg";
   const certo = Array.from({ length: 20 }, (_, k) => k + 1).every(n => p[(n === 4 || n === 18 ? "CORRIGIDA " : "NOME ") + n] === `f${n}a.jpg,f${n}b.jpg`);
   ok(certo && Object.keys(p).length === 20, "cada nome ficou com as fotos da própria pessoa: " + Object.keys(p).length);
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ").slice(0, 300) : ""));
+});
+
+await cenario("🔎 Conferir as pastas (29/12/2026): janela grande, fotos grandes, a barra anda foto por foto", async () => {
+  const { pg, erros } = await abrir(ADRIANO, migrar(base));
+  await pg.setViewportSize({ width: 1400, height: 850 });
+  await pg.evaluate(async () => {
+    const raiz = await (await navigator.storage.getDirectory()).getDirectoryHandle("COLEGIO", { create: true });
+    const c = Object.assign(document.createElement("canvas"), { width: 800, height: 1200 });
+    const x = c.getContext("2d");
+    for (const [k, [aluno, n]] of [["ANA UM", 40], ["BIA DOIS", 5], ["CAIO TRES", 3]].entries()) {
+      const d = await raiz.getDirectoryHandle(aluno, { create: true });
+      for (let i = 1; i <= n; i++) {
+        x.fillStyle = `hsl(${k * 120 + 20} 45% ${30 + i}%)`;
+        x.fillRect(0, 0, 800, 1200);
+        x.fillStyle = "#fff";
+        x.font = "bold 90px sans-serif";
+        x.fillText(aluno.split(" ")[0] + " " + (aluno === "BIA DOIS" && i === 5 ? 1 : i), 220, 600);
+        if (aluno === "BIA DOIS" && i === 5) {
+          x.fillStyle = `hsl(${k * 120 + 20} 45% 31%)`;
+          x.fillRect(0, 0, 800, 1200);
+          x.fillStyle = "#fff";
+          x.fillText("BIA 1", 220, 600);
+        }
+        const w = await (await d.getFileHandle(`${aluno} (${i}).jpg`, { create: true })).createWritable();
+        await w.write(await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.8)));
+        await w.close();
+      }
+    }
+    window.showDirectoryPicker = async () => raiz;
+    window.__disse = [];
+    new MutationObserver(() => {
+      const t = document.querySelector(".cp-janela .lr-agora:not([hidden]) span");
+      if (t && window.__disse.at(-1) !== t.textContent) window.__disse.push(t.textContent);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+    (await import("./js/conferir-pastas.js")).abrirConferirPastas({ handleErr: e => console.error(e) });
+  });
+  const cp = pg.locator(".sheet").filter({ hasText: "Conferir as pastas dos alunos" }).last();
+  await cp.getByRole("button", { name: "📁 Escolher a pasta do colégio" }).click();
+  await cp.locator("h3", { hasText: "BIA DOIS" }).waitFor();
+  const disse = await pg.evaluate(() => window.__disse);
+  ok(disse.some(x => /Lendo as fotos: \d+ de 48 · ANA UM/.test(x)), "a barra conta as fotos: " + disse.slice(0, 4).join(" | "));
+  ok((await cp.locator(".cp-motivo").textContent()).includes("repetida de BIA DOIS (1).jpg"), "acha a repetida");
+  await pg.waitForFunction(() => [...document.querySelectorAll(".cp-foto img")].slice(0, 3).every(x => x.naturalWidth > 400));
+  const larg = await cp.locator(".cp-foto img").first().evaluate(x => x.getBoundingClientRect());
+  ok(larg.width >= 320 && larg.height >= 380, `fotos grandes: ${Math.round(larg.width)} x ${Math.round(larg.height)}`);
+  if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/conferir-1.png" });
+  await cp.locator(".cp-foto img").nth(1).click();
+  await pg.locator(".lr-lupa-palco.perto").waitFor();
+  await pg.keyboard.press("Escape");
+  ok(await cp.isVisible(), "tocar na foto abre a lupa, sem sair da janela");
+  await cp.locator(".cp-foto").first().getByRole("button", { name: "🗑 Apagar" }).click();
+  await pg.locator(".sheet").last().getByRole("button").filter({ hasText: "Sim" }).click();
+  await cp.getByText("Tudo certo nas pastas").waitFor();
+  await cp.getByText("Mostrar só os alunos").click();
+  await cp.locator("h3", { hasText: "ANA UM" }).waitFor();
+  await cp.getByRole("button", { name: "Próximo aluno →" }).click();
+  await cp.locator("h3", { hasText: "BIA DOIS" }).waitFor();
+  // arrastar para o nome certo
+  await cp.locator(".cp-foto", { hasText: "BIA DOIS (2).jpg" }).locator("img").dragTo(cp.locator(".cp-nome", { hasText: "CAIO TRES" }));
+  await pg.getByText("Mover “BIA DOIS (2).jpg” de BIA DOIS para CAIO TRES?").waitFor();
+  await pg.locator(".sheet").last().getByRole("button").filter({ hasText: "Sim" }).click();
+  await cp.locator(".cp-nome", { hasText: "CAIO TRES" }).getByText("4 fotos").waitFor();
+  ok(true, "arrastar a foto para o nome move para o aluno certo");
+  await cp.getByLabel("Tamanho das fotos").fill("560");
+  if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/conferir-2.png" });
+  await pg.setViewportSize({ width: 420, height: 900 });
+  if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/conferir-3.png" });
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ").slice(0, 300) : ""));
 });
 
@@ -9109,6 +9248,7 @@ await cenario("📂 Separar os alunos: nomes, pastas e aluno que faltou (23/12/2
   const cp = pg.locator(".sheet").filter({ hasText: "Conferir as pastas dos alunos" }).last();
   await cp.getByRole("button", { name: "📁 Escolher a pasta do colégio" }).click();
   await cp.getByText("Mostrar só os alunos").click();
+  await cp.locator(".cp-nome", { hasText: "MARIA EDUARDA" }).click();
   await cp.locator("figure", { hasText: "INTRUSA.JPG" }).locator("select").selectOption("_novo");
   const an = pg.locator(".sheet").filter({ hasText: "➕ Aluno novo" }).last();
   await an.getByLabel("Nome do aluno").fill("Rui Que Faltou");

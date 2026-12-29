@@ -2,7 +2,7 @@
 // cadastrar colégio nem aluno. As telas são as mesmas do passo 2; o que muda é onde elas anotam o que falta: em vez do
 // banco do app, uma gaveta neste computador, com os mesmos comandos. Nada daqui vai para o cadastro.
 import * as U from "./util.js";
-import { COLECAO, guardarPastaPendente } from "./fichas-separar.js";
+import { COLECAO, chavePasta, guardarPastaPendente, lerPasta } from "./fichas-separar.js";
 
 export const AVULSO = "avulsos";
 const BANCO = "z7-so-separar";
@@ -68,88 +68,105 @@ export async function anotarPessoa(C, { f, nome, achado }) {
 
 // Voltar para uma pessoa que já tinha nome: tira as fotos dela da pasta a criar. Devolve false se a pasta já foi criada.
 export async function desfazerNome(f, fila) {
-  const ref = doc(null, COLECAO, f.pastaId);
+  const { pastaId } = f;
+  const ref = doc(null, COLECAO, pastaId);
   const x = (await FS.getDoc(ref)).data();
   if (!x || x.status !== "a criar") return false;
+  // primeiro a pessoa volta a ficar aberta: se o computador desligar no meio, ela não some
+  Object.assign(f, { status: "nova", lido: { nome: x.nome }, pastaId: "" });
+  await FS.setDoc(doc(null, "fichas", f.id), f);
   const sem = l => (l || []).filter(n => !f.fotos.includes(n));
   const fotos = sem(x.fotos);
-  await FS.deleteDoc(ref);
   // as de outra pessoa que foi junta com esta continuam, em outro lugar: o desta vai ser usado de novo
   if (fotos.length) {
     const novo = `${f.id}-${Date.now().toString(36)}`;
     await FS.setDoc(doc(null, COLECAO, novo), { ...x, fotos, fichas: sem(x.fichas), ficha: sem([x.ficha])[0] || "" });
-    for (const o of fila.filter(q => q !== f && q.pastaId === f.pastaId)) {
+    for (const o of fila.filter(q => q !== f && q.pastaId === pastaId)) {
       o.pastaId = novo;
       await FS.setDoc(doc(null, "fichas", o.id), o);
     }
   }
+  await FS.deleteDoc(ref);
   // o nome só sai se mais ninguém está usando
   const usa = await FS.getDocs({ col: COLECAO, onde: [["alunoId", x.alunoId]] });
   if (!usa.docs.length) await FS.deleteDoc(doc(null, AVULSO, x.alunoId));
-  Object.assign(f, { status: "nova", lido: { nome: x.nome }, pastaId: "" });
-  await FS.setDoc(doc(null, "fichas", f.id), f);
   return true;
 }
-// quem já tem nome e ainda não tem pasta, e quem foi tirado da lista: o "Voltar" chega neles. Quem já tem pasta sai da gaveta
+// muda a foto da ficha de quem já tem nome, sem mexer no nome. false = a pasta já foi criada
+export async function mudarFicha(f, novo) {
+  const ref = doc(null, COLECAO, f.pastaId);
+  const x = (await FS.getDoc(ref)).data();
+  if (!x || x.status !== "a criar") return false;
+  const fotos = [...new Set([...x.fotos, ...(novo.fotos || [])])];
+  const fichas = [...new Set([...(x.fichas || []).filter(n => !(f.fichas || []).includes(n)), ...novo.fichas])];
+  await FS.updateDoc(ref, { fotos, fichas, ficha: novo.arquivo });
+  return true;
+}
 // a pasta desta pessoa ainda não foi criada: dá para mudar o nome
 export async function semPasta(f) {
   const x = (await FS.getDoc(doc(null, COLECAO, f.pastaId))).data();
   return !!x && x.status === "a criar";
 }
+// quem já tem nome e ainda não tem pasta, e quem foi tirado da lista: o "Voltar" chega neles. Quem já tem pasta sai da gaveta
 export async function jaVistas(g) {
-  const { docs } = await FS.getDocs({
-    col: "fichas",
-    onde: [["escola", g.escola]]
-  });
+  const daqui = d => g.origens.includes(d.data().origem);
+  const fichas = await FS.getDocs({ col: "fichas", onde: [["escola", g.escola]] });
   const l = [];
-  for (const d of docs) {
-    if (d.data().status === "descartada") l.push({ ...d.data(), id: d.id });
-    if (d.data().status !== "confirmada") continue;
-    const p = (await FS.getDoc(doc(null, COLECAO, d.data().pastaId))).data();
-    if (p && p.status === "a criar") l.push({ ...d.data(), id: d.id });
-    else await FS.deleteDoc(d.ref);
+  for (const d of fichas.docs.filter(daqui)) {
+    const f = { ...d.data(), id: d.id };
+    if (f.status === "descartada" || (f.status === "confirmada" && (await semPasta(f)))) l.push(f);
+    else if (f.status === "confirmada") await FS.deleteDoc(d.ref);
   }
-  // os nomes dados antes de existir o "Voltar" só têm a pasta a criar
-  const tem = new Set([...l.map(x => x.pastaId), ...g.fichas.map(x => x.id)]);
-  const pastas = await FS.getDocs({
-    col: COLECAO,
-    onde: [
-      ["escola", g.escola],
-      ["status", "a criar"]
-    ]
-  });
-  for (const d of pastas.docs.filter(d => !tem.has(d.id))) {
+  // os nomes dados antes de existir o "Voltar" só têm a pasta a criar: a ficha deles é feita de novo
+  const temPasta = new Set(l.map(x => x.pastaId));
+  const ids = new Set([...l, ...g.fichas].map(x => x.id));
+  const pastas = await FS.getDocs({ col: COLECAO, onde: [["escola", g.escola]] });
+  for (const d of pastas.docs.filter(d => daqui(d) && d.data().status === "a criar" && !temPasta.has(d.id))) {
     const { fotos, fichas, ficha, n, nome, origem } = d.data();
-    const total = (g.fichas[0] || {}).total;
-    const de = { id: d.id, pastaId: d.id, escola: g.escola, instId: "", ano: g.ano, colNome: AVULSO, origem, pasta: "" };
-    l.push({ ...de, fotos, fichas, arquivo: ficha, img: "", rosto: "", minis: [], n, total, status: "confirmada", nomeFinal: nome });
+    const f = {
+      ...{ id: ids.has(d.id) ? d.id + "-nome" : d.id, pastaId: d.id, status: "confirmada", nomeFinal: nome },
+      ...{ escola: g.escola, instId: "", ano: g.ano, colNome: AVULSO, origem, pasta: "", n, total: (g.fichas[0] || {}).total || 0 },
+      ...{ fotos, fichas, arquivo: ficha, img: "", rosto: "", minis: [] }
+    };
+    await FS.setDoc(doc(null, "fichas", f.id), f);
+    l.push(f);
   }
   return l;
 }
 
+// Outro trabalho pode ter uma pasta com o mesmo nome ("EDITADA"): vale só o que é desta. Sem como saber, vale.
+async function destaPasta(docs, dir) {
+  const mesma = new Map();
+  for (const { escola, ano, origem } of docs.map(d => d.data())) {
+    const k = chavePasta(escola, ano, origem);
+    if (mesma.has(k)) continue;
+    const h = await lerPasta(k);
+    mesma.set(k, !h || !h.isSameEntry || (await h.isSameEntry(dir).catch(() => true)));
+  }
+  return docs.map(d => d.data()).filter(x => mesma.get(chavePasta(x.escola, x.ano, x.origem)));
+}
+const daPasta = async (dir, status) => {
+  const onde = [
+    ["origem", dir.name],
+    ["status", status]
+  ];
+  return destaPasta((await FS.getDocs({ col: COLECAO, onde })).docs, dir);
+};
 // as fotos de quem já tem nome, esperando a pasta: separar de novo a mesma pasta não mexe nelas
-export async function fotosComNome(origem) {
-  const { docs } = await FS.getDocs({
-    col: COLECAO,
-    onde: [
-      ["origem", origem],
-      ["status", "a criar"]
-    ]
-  });
-  return new Set(docs.flatMap(d => d.data().fotos));
+export const fotosComNome = async dir => new Set((await daPasta(dir, "a criar")).flatMap(x => x.fotos));
+
+// os números de quem já tem nome neste trabalho
+export async function numerosComNome(escola, origem) {
+  const onde = [
+    ["escola", escola],
+    ["origem", origem],
+    ["status", "a criar"]
+  ];
+  return (await FS.getDocs({ col: COLECAO, onde })).docs.map(d => d.data().n || 0);
 }
 
 // as pastas que este app já criou dentro desta: não entram de novo na leitura
-export async function pastasJaFeitas(origem) {
-  const { docs } = await FS.getDocs({
-    col: COLECAO,
-    onde: [
-      ["origem", origem],
-      ["status", "feita"]
-    ]
-  });
-  return new Set(docs.map(d => d.data().pasta));
-}
+export const pastasJaFeitas = async dir => new Set((await daPasta(dir, "feita")).map(x => x.pasta));
 
 // "E:\\…\\2026-12-19 - FESTA DA ANA\\EDITADA" → "FESTA DA ANA": o nome do trabalho, para a pessoa só conferir (puro)
 export function nomeDoTrabalho(caminho) {

@@ -8,8 +8,8 @@ import { barraDe } from "./lr-barra.js";
 import { lerCodigo } from "./aluno-id.js";
 import { siglaDoColegio } from "./cadastro-regras.js";
 import { CAMPOS, ORDEM_CONF, acharExistente, resumoAntecipado, dadosDaPasta, confirmar, fotoDaFicha, idFicha } from "./fichas.js";
-import { esquecerPasta, lugarDaFicha } from "./achar-ficha.js";
-import { AVULSO, anotarPessoa, jaVistas, desfazerNome, semCadastro, semPasta } from "./so-separar.js";
+import { esquecerPasta, lugarDaFicha, nomesDados } from "./achar-ficha.js";
+import { AVULSO, anotarPessoa, jaVistas, desfazerNome, mudarFicha, semCadastro, semPasta } from "./so-separar.js";
 import { COLECAO, pastasACriar, criarPastas, chavePasta, lerPasta, liberar } from "./fichas-separar.js";
 
 const NA_FRENTE = ["turma", "numero", "mae", "celMae"]; // os outros ficam em "Mais dados da ficha"
@@ -39,6 +39,16 @@ export function dividirFicha(f, marcadas) {
     return { fotos, fichas, arquivo: fichas[0] || "", minis: idx.map(i => (f.minis || [])[i] || "") };
   };
   return [parte(false), parte(true)];
+}
+
+// junta f com quem veio antes. As miniaturas andam com as fotos pela posição, e só as primeiras têm: completa antes (puro)
+export function somarFotos(ant, f) {
+  const minis = Array.from(ant.fotos, (_, k) => (ant.minis || [])[k] || "");
+  return {
+    fotos: [...ant.fotos, ...f.fotos],
+    fichas: [...(ant.fichas || []), ...(f.fichas || [])],
+    minis: [...minis, ...(f.minis || [])]
+  };
 }
 
 // tudo o que a gravação precisa saber do colégio: quem já está no app, os números usados, a sigla e o contrato
@@ -106,14 +116,15 @@ export async function ehOMesmo(D, f, lido) {
   return r ? { achado: r === "sim" ? p : null } : null;
 }
 
-// g = { escola, ano, instId, colNome, fichas: [...] }
+// g = { escola, ano, instId, colNome, fichas: [...] }. Só separar: fichas vazia e origens = conferir os nomes de quem já tem
 export async function abrirNomear(C, g, depois) {
   const avulso = g.colNome === AVULSO;
   if (avulso) C = semCadastro(C);
   const { FS, db } = C;
   // no toque de "Continuar" o navegador deixa pedir a pasta das fotos: assim a foto da ficha já aparece inteira
   if (avulso) {
-    const dir = await lerPasta(chavePasta(g.escola, g.ano, g.fichas[0].origem)).catch(() => null);
+    g.origens ||= [...new Set(g.fichas.map(f => f.origem))];
+    const dir = await lerPasta(chavePasta(g.escola, g.ano, g.origens[0])).catch(() => null);
     if (dir) await liberar(dir).catch(() => false);
   }
   let D, pendentes;
@@ -122,10 +133,14 @@ export async function abrirNomear(C, g, depois) {
   } catch (e) {
     return C.handleErr(e);
   }
-  const doGrupo = x => x.escola === g.escola && Number(x.ano) === Number(g.ano) && x.colNome === g.colNome;
+  const doGrupo = x =>
+    x.escola === g.escola && Number(x.ano) === Number(g.ano) && x.colNome === g.colNome && (!avulso || g.origens.includes(x.origem));
   const antigas = avulso ? await jaVistas(g).catch(() => []) : [];
   const fila = [...g.fichas, ...antigas].sort(
-    (a, b) => (a.n || 0) - (b.n || 0) || a.pasta.localeCompare(b.pasta, "pt-BR", { numeric: true })
+    (a, b) =>
+      (avulso ? a.origem.localeCompare(b.origem) : 0) ||
+      (a.n || 0) - (b.n || 0) ||
+      a.pasta.localeCompare(b.pasta, "pt-BR", { numeric: true })
   );
   const aberta = f => f.status === "nova" || f.status === "lida";
   let i = 0;
@@ -150,7 +165,8 @@ export async function abrirNomear(C, g, depois) {
       };
       // o aluno anterior: o que acabou de ser confirmado, um que ficou para depois, ou o da vez passada
       const anterior = f => {
-        for (let k = i - 1; k >= 0; k--) if (fila[k].status !== "descartada" && fila[k].status !== "juntada") return fila[k];
+        for (let k = i - 1; k >= 0; k--)
+          if (!["descartada", "juntada", "com pasta"].includes(fila[k].status)) return fila[k].origem === f.origem ? fila[k] : null;
         const x = f.n && pendentes.find(q => doGrupo(q) && q.origem === f.origem && q.n === f.n - 1);
         return x ? { status: "confirmada", pastaId: x.id, nomeFinal: x.nome } : null;
       };
@@ -163,6 +179,7 @@ export async function abrirNomear(C, g, depois) {
         if (k < 0) return U.toast("As pastas de antes já foram criadas.");
         await irPara(k, voltar);
       }
+      const verNomes = l => nomesDados(l, x => void irPara(fila.indexOf(x)).catch(C.handleErr));
       // abre alguém já visto. Só olhar não muda nada: o nome dado continua valendo
       async function irPara(k, senao) {
         const x = fila[k];
@@ -184,6 +201,7 @@ export async function abrirNomear(C, g, depois) {
         // as fotos que outra pessoa pegou ficam com ela
         const pegas = f.fotos.filter(n => dono(n));
         if (pegas.length === f.fotos.length) return U.toast("As fotos já estão com outra pessoa."), false;
+        if (pegas.includes(f.arquivo)) f.img = "";
         Object.assign(f, dividirFicha(f, pegas)[0], { status: "nova" });
         const { id, ...d } = f;
         await FS.setDoc(FS.doc(db, "fichas", id), d);
@@ -403,11 +421,7 @@ export async function abrirNomear(C, g, depois) {
 
         // os botões
         const ant = anterior(f);
-        const bDiv = U.mkBtn(
-          avulso ? "São duas pessoas, dividir" : "São dois alunos, dividir",
-          "",
-          ocupado(async () => (await reabrir(f)) && dividir(f))
-        );
+        const bDiv = U.mkBtn(avulso ? "São duas pessoas, dividir" : "São dois alunos, dividir", "", () => dividir(f));
         bDiv.hidden = nFotos < 2;
         const bJun = U.mkBtn(
           "É o mesmo do anterior, juntar",
@@ -417,28 +431,47 @@ export async function abrirNomear(C, g, depois) {
         bJun.hidden = !ant || !nFotos;
         const falta = fila[queFalta(f)];
         const longe = !!falta && fila.indexOf(falta) !== i + 1;
+        // grava o nome escrito. false = a pessoa desistiu, e nada mudou
+        const gravarNome = async () => {
+          const dados = Object.fromEntries(Object.entries(ins).map(([k, x]) => [k, x.value.trim()]));
+          if (!dados.nome) return U.toast(avulso ? "Digite o nome da pessoa." : "Digite o nome do aluno."), false;
+          if (!mudouNome()) return true;
+          const eu = f.status === "confirmada" ? U.chave(f.nomeFinal) : "";
+          const outros = eu ? { ...D, existentes: D.existentes.filter(x => x.nomeBusca !== eu) } : D;
+          const quem = escolhido ? { achado: escolhido } : await ehOMesmo(outros, f, dados);
+          if (!quem || !(await reabrir(f))) return false;
+          const r = await gravarAluno(C, D, g, { f, lido: dados, extra: extra && extra.ler(), achado: quem.achado });
+          f.nomeFinal = dados.nome;
+          U.toast(`✅ ${r.codigo ? r.codigo + " · " : ""}${title(dados.nome)}`);
+          return true;
+        };
+        const mudouNome = () => f.status !== "confirmada" || ins.nome.value.trim().toUpperCase() !== f.nomeFinal.toUpperCase();
+        // vai sair daqui sem confirmar: o que foi escrito não se perde
+        const antesDeSair = async () => {
+          if (f.status === "confirmada") {
+            const novo = ins.nome.value.trim();
+            if (!novo || !mudouNome()) return true;
+            const sim = await perguntar("Trocar o nome?", `De ${title(f.nomeFinal)} para ${title(novo)}.`, {
+              sim: "Trocar",
+              nao: "Deixar como estava"
+            });
+            return !sim || gravarNome();
+          }
+          guardarDigitado();
+          if (avulso && aberta(f) && f.lido.nome) await FS.updateDoc(FS.doc(db, "fichas", f.id), { lido: f.lido });
+          return true;
+        };
         const bOk = U.mkBtn(
           longe
             ? `Confirmar e ir para ${avulso ? "a pessoa" : "o aluno"} ${falta.n || fila.indexOf(falta) + 1}`
             : "Confirmar e ir para o próximo",
           "btn-primary",
-          ocupado(async () => {
-            const dados = Object.fromEntries(Object.entries(ins).map(([k, x]) => [k, x.value.trim()]));
-            if (!dados.nome) return U.toast(avulso ? "Digite o nome da pessoa." : "Digite o nome do aluno.");
-            if (f.status === "confirmada" && dados.nome.toUpperCase() === f.nomeFinal.toUpperCase()) return proximo(f);
-            if (!(await reabrir(f))) return;
-            const quem = escolhido ? { achado: escolhido } : await ehOMesmo(D, f, dados);
-            if (!quem) return;
-            const r = await gravarAluno(C, D, g, { f, lido: dados, extra: extra && extra.ler(), achado: quem.achado });
-            f.nomeFinal = dados.nome;
-            U.toast(`✅ ${r.codigo ? r.codigo + " · " : ""}${title(dados.nome)}`);
-            proximo(f);
-          })
+          ocupado(async () => (await gravarNome()) && proximo(f))
         );
         const bVoltar = U.mkBtn(
           "← Voltar",
           "",
-          ocupado(() => (guardarDigitado(), voltar()))
+          ocupado(async () => (await antesDeSair()) && voltar())
         );
         bVoltar.hidden = deAntes() < 0;
         const linha = el("div", "na-linha");
@@ -448,7 +481,11 @@ export async function abrirNomear(C, g, depois) {
         const comNome = fila.filter(x => x.status === "confirmada");
         const outras = el("div", "na-outras");
         outras.append(
-          U.mkBtn("Deixar para depois", "btn-sm", () => (paraDepois.add(f), proximo(f))),
+          U.mkBtn(
+            "Deixar para depois",
+            "btn-sm",
+            ocupado(async () => (await antesDeSair()) && (paraDepois.add(f), proximo(f)))
+          ),
           U.mkBtn(
             fora ? "Trazer de volta" : avulso ? "Tirar da lista" : "Não é aluno",
             "btn-sm",
@@ -468,14 +505,19 @@ export async function abrirNomear(C, g, depois) {
               proximo(f);
             })
           ),
-          U.mkBtn("Parar por aqui", "btn-sm", sair)
+          U.mkBtn(
+            "Parar por aqui",
+            "btn-sm",
+            ocupado(async () => (await antesDeSair()) && sair())
+          )
         );
         if (avulso && comNome.length)
           outras.append(
-            U.mkBtn(`📋 Nomes já dados (${comNome.length})`, "btn-sm", () => {
-              guardarDigitado();
-              void import("./achar-ficha.js").then(m => m.nomesDados(comNome, x => void irPara(fila.indexOf(x)).catch(C.handleErr)));
-            })
+            U.mkBtn(
+              `📋 Nomes já dados (${comNome.length})`,
+              "btn-sm",
+              ocupado(async () => (await antesDeSair()) && verNomes(comNome))
+            )
           );
         corpo.append(linha, outras);
         p.scrollTop = 0;
@@ -485,6 +527,7 @@ export async function abrirNomear(C, g, depois) {
       async function juntar(f, ant) {
         const de = title(ant.nomeFinal || ant.pasta || "");
         if (!(await perguntar("Juntar com o anterior?", `As ${f.fotos.length} fotos deste vão para ${de}.`, { sim: "Juntar" }))) return;
+        if (!["confirmada", "nova", "lida"].includes(ant.status)) return U.toast("A pasta do anterior já foi criada.");
         if (!(await reabrir(f))) return;
         if (ant.status === "confirmada") {
           const ref = FS.doc(db, COLECAO, ant.pastaId || ant.id);
@@ -496,16 +539,12 @@ export async function abrirNomear(C, g, depois) {
             fichas: [...new Set([...(x.data().fichas || []), ...(f.fichas || [])])]
           });
           if (ant.fotos) {
-            for (const k of ["fotos", "fichas", "minis"]) ant[k] = [...(ant[k] || []), ...(f[k] || [])];
-            if (avulso) await FS.updateDoc(FS.doc(db, "fichas", ant.id), { fotos: ant.fotos, fichas: ant.fichas, minis: ant.minis });
+            const j = somarFotos(ant, f);
+            if (avulso) await FS.updateDoc(FS.doc(db, "fichas", ant.id), j);
+            Object.assign(ant, j);
           }
         } else {
-          const j = {
-            fotos: [...ant.fotos, ...f.fotos],
-            fichas: [...(ant.fichas || []), ...(f.fichas || [])],
-            minis: [...(ant.minis || []), ...(f.minis || [])],
-            duasFichas: false
-          };
+          const j = { ...somarFotos(ant, f), duasFichas: false };
           if (!ant.img && f.img) (j.img = f.img), (j.arquivo = f.arquivo || "");
           await FS.updateDoc(FS.doc(db, "fichas", ant.id), j);
           Object.assign(ant, j);
@@ -520,6 +559,8 @@ export async function abrirNomear(C, g, depois) {
         const nomeDe = x => (x.status === "confirmada" && x.nomeFinal ? title(x.nomeFinal) : `${avulso ? "Pessoa" : "Aluno"} ${x.n}`);
         const gravar = async novo => {
           antes();
+          // quem já tem nome continua com ele: muda só a foto da ficha
+          if (f.status === "confirmada" && !(await mudarFicha(f, novo))) return U.toast("A pasta dessa pessoa já foi criada."), false;
           await FS.updateDoc(FS.doc(db, "fichas", f.id), novo);
           Object.assign(f, novo);
           return true;
@@ -530,14 +571,15 @@ export async function abrirNomear(C, g, depois) {
             return x === f ? "já está aqui" : x ? "está com " + nomeDe(x) : "sem dono";
           },
           naoE: async () =>
-            (await reabrir(f)) && gravar({ img: "", semPapel: true, fichas: (f.fichas || []).filter(x => x !== f.arquivo) }),
+            (f.status === "confirmada" || (await reabrir(f))) &&
+            gravar({ img: "", arquivo: "", semPapel: true, fichas: (f.fichas || []).filter(x => x !== f.arquivo) }),
           ficha: async (n, arq, mini) => {
             const o = dono(n);
             if (o && o !== f) {
               const txt = `Ela está com ${nomeDe(o)}. Vai passar para ${nomeDe(f)}.`;
               if (!(await perguntar("Passar esta foto?", txt, { sim: "Passar" }))) return false;
             }
-            if (!(await reabrir(f))) return false;
+            if (f.status === "confirmada" ? !(await semPasta(f)) : !(await reabrir(f))) return false;
             const { img } = await fotoDaFicha(arq);
             await tirarDosOutros(n, f);
             const tem = f.fotos.includes(n);
@@ -619,6 +661,7 @@ export async function abrirNomear(C, g, depois) {
         );
       }
       async function gravarDivisao(f, marcadas) {
+        if (!(await reabrir(f))) return;
         const [fica, vai] = dividirFicha(f, marcadas);
         const dir = await lerPasta(chavePasta(f.escola, f.ano, f.origem));
         const { fichaDaPasta, retratoDaPasta } = await import("./separar-alunos.js");
@@ -659,6 +702,8 @@ export async function abrirNomear(C, g, depois) {
           ocupado(() => voltar())
         );
         if (deAntes() >= 0) linha.append(bVolta);
+        const comNome = fila.filter(x => x.status === "confirmada");
+        if (avulso && comNome.length) linha.append(U.mkBtn(`📋 Conferir os nomes (${comNome.length})`, "", () => verNomes(comNome)));
         const itens = (await pastasACriar(C).catch(() => [])).filter(doGrupo);
         if (!itens.length) return linha.append(bFim);
         const criar = async () => {
@@ -681,6 +726,8 @@ export async function abrirNomear(C, g, depois) {
         };
         const bCriar = U.mkBtn(`📁 Criar as pastas (${itens.length})`, "btn-primary", () => void criar());
         linha.append(bFim, bCriar);
+        // só separando, os nomes se conferem antes: depois da pasta criada não tem mais volta
+        if (avulso) return void (diz.textContent = "Confira os nomes. Se está tudo certo, aperte “Criar as pastas”.");
         const dirs = await Promise.all([...new Set(itens.map(x => x.origem))].map(o => lerPasta(chavePasta(g.escola, g.ano, o))));
         const livres = await Promise.all(
           dirs.map(async d => !!d && !!d.queryPermission && (await d.queryPermission({ mode: "readwrite" })) === "granted")
