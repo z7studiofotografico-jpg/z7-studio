@@ -6217,17 +6217,27 @@ button.cad-op {
 .fgv h3 {
   margin: 14px 0 8px;
 }
+.fgv.lendo {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 22px;
+}
+.fgv.lendo h3 {
+  margin-top: 0;
+}
 .fgv-agora {
-  display: flex;
-  align-items: center;
-  gap: 14px;
+  position: sticky;
+  top: 0;
+  align-self: start;
+  display: grid;
+  gap: 8px;
 }
 .fgv-agora[hidden] {
   display: none;
 }
 .fgv-agora img {
-  width: 150px;
-  height: 100px;
+  width: 100%;
+  height: 62vh;
   object-fit: contain;
   border-radius: 8px;
   background: #1c1a1c;
@@ -6237,7 +6247,7 @@ button.cad-op {
 }
 .fgv-grade {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(290px, 100%), 1fr));
   gap: 14px;
 }
 .fgv-foto {
@@ -6258,7 +6268,7 @@ button.cad-op {
 }
 .fgv-img {
   width: 100%;
-  height: 180px;
+  aspect-ratio: 3 / 2;
   object-fit: contain;
   border-radius: 6px;
   background: #1c1a1c;
@@ -6448,6 +6458,15 @@ button.cad-op {
   .fg-foto {
     grid-template-columns: minmax(0, 1fr);
     height: auto;
+  }
+  .fgv.lendo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fgv-agora {
+    position: static;
+  }
+  .fgv-agora img {
+    height: 40vh;
   }
   .fg-quadro img {
     max-height: 45vh;

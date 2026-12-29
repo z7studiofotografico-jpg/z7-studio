@@ -146,7 +146,7 @@ export function abrirFotosEmGrupo(C, jaDir) {
             x.w = r.canvas.width;
             x.a = r.canvas.height;
             x.mini = miniDe(r.canvas);
-            mural.olhando(x.mini, foto.nome, dono >= 0 ? `Pasta ${alunos[dono].nome}` : "Foto solta na EDITADA");
+            mural.olhando(miniDe(r.canvas, 1300), foto.nome, dono >= 0 ? `Pasta ${alunos[dono].nome}` : "Foto solta na EDITADA");
             // o rosto que aparece ao lado do nome do aluno
             if (dono >= 0 && !alunos[dono].prof && !alunos[dono].cara && r.rostos.length)
               alunos[dono].cara = recorte(r.canvas, r.rostos.reduce((q, y) => (q.box.w * q.box.h >= y.box.w * y.box.h ? q : y)).box);

@@ -12,7 +12,7 @@ export function dizerDestino({ dono, destinos, feita, lendo }) {
   if (!destinos.some(d => d.certo)) return "Talvez vá para";
   return `Vai ${tambem}para`;
 }
-export function miniDe(canvas, largura = 420) {
+export function miniDe(canvas, largura = 640) {
   const k = Math.min(1, largura / canvas.width);
   const c = Object.assign(document.createElement("canvas"), { width: Math.round(canvas.width * k), height: Math.round(canvas.height * k) });
   c.getContext("2d").drawImage(canvas, 0, 0, c.width, c.height);
@@ -30,7 +30,9 @@ export function vitrine() {
   const titulo = el("h3");
   const vazio = el("p", "hint", "As fotos com mais de um aluno vão aparecer aqui, com o nome de quem vai receber.");
   const grade = el("div", "fgv-grade");
-  no.append(agora, titulo, vazio, grade);
+  const lado = el("div");
+  lado.append(titulo, vazio, grade);
+  no.append(agora, lado);
   const cartoes = new Map(); // foto → { b, sinal }
 
   // x = { foto, mini, dono, destinos: [{ nome, cara, certo }], feita, lendo, abrir }. Sem destino, sai da tela
@@ -81,6 +83,7 @@ export function vitrine() {
     // a foto que está sendo lida neste momento
     olhando(mini, nome, pasta) {
       agora.hidden = !mini;
+      no.classList.toggle("lendo", !!mini);
       if (!mini) return;
       imAgora.src = mini;
       txAgora.replaceChildren(el("b", null, "Olhando agora"), el("span", null, nome), el("small", null, pasta));
