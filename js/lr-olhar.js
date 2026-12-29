@@ -4,12 +4,12 @@ import { tracos, lerParede, lerFundo } from "./lr-linhas.js";
 
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/";
 const MODELOS = new URL("../modelos/", import.meta.url).href;
-const OVAL = [
+export const OVAL = [
   10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93,
   234, 127, 162, 21, 54, 103, 67, 109
 ];
 // olhos e boca não são pele
-const FORA = [
+export const FORA = [
   [33, 246, 161, 160, 159, 158, 157, 173, 133, 155, 154, 153, 145, 144, 163, 7],
   [362, 398, 384, 385, 386, 387, 388, 466, 263, 249, 390, 373, 374, 380, 381, 382],
   [61, 185, 40, 39, 37, 0, 267, 269, 270, 409, 291, 375, 321, 405, 314, 17, 84, 181, 91, 146]
@@ -34,20 +34,20 @@ export function ligarOlhar(base = {}) {
   return pronto;
 }
 
-function tela(w, h) {
+export function tela(w, h) {
   const c = document.createElement("canvas");
   c.width = Math.max(1, Math.round(w));
   c.height = Math.max(1, Math.round(h));
   return [c, c.getContext("2d", { willReadFrequently: true })];
 }
-function recorte(f, x, y, w, h, W = w, H = h) {
+export function recorte(f, x, y, w, h, W = w, H = h) {
   const [c, g] = tela(W, H);
   g.imageSmoothingQuality = "high";
   g.drawImage(f, x, y, w, h, 0, 0, c.width, c.height);
   return c;
 }
 
-function acharRostos(m, f, W, H) {
+export function acharRostos(m, f, W, H) {
   const L = Math.min(W, H);
   const areas = [[0, 0, W, H]];
   for (let i = 0; i < 3; i++) {

@@ -7180,13 +7180,25 @@ await cenario("Entrega pelo site: os cards do PR não têm mais o botão (fica t
 });
 
 // o olhar (rosto e corpo) usa um modelo da internet: aqui ele responde que não achou ninguém, ou um rosto claro demais
-const olharFalso = pg =>
-  pg.route("**/js/lr-olhar.js", r =>
+const olharFalso = async pg => {
+  // as espinhas também: ele "acha" as que o teste disser
+  await pg.route("**/js/lr-espinhas.js", async r => {
+    const { readFileSync } = await import("node:fs");
+    const body = readFileSync("js/lr-espinhas.js", "utf8")
+      .replace(/^import .*$/m, "")
+      .replace(
+        "export async function acharEspinhas(",
+        "export const acharEspinhas = async (_, g) => ((window.__gosto = g), await new Promise(r => setTimeout(r, 300)), window.__espinhas || { rostos: [], pontos: [] });\nasync function deVerdade("
+      );
+    await r.fulfill({ contentType: "text/javascript", body });
+  });
+  await pg.route("**/js/lr-olhar.js", r =>
     r.fulfill({
       contentType: "text/javascript",
       body: "export const olharFoto = async () => { await new Promise(r => setTimeout(r, 30)); return { W: 90, H: 60, rostos: [], corpos: [], parede: null, fundo: null, pele: window.__claras-- > 0 ? [{ h: 200, L: 90, p95: 98, croma: 25, u: 0.5, v: 0.4, alto: 0.2 }] : [], luz: window.__escuras-- > 0 ? { media: 5, p95: 23 } : { media: 70, p95: 180 } }; };"
     })
   );
+};
 // o robô de mentira (o Lightroom não abre aqui) mora em Músicas › Z7 Robo e responde a cada pedido, com o andamento
 const roboFalso = async () => {
   const musicas = await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas", { create: true });
@@ -7543,6 +7555,18 @@ await cenario("Editar no Lightroom (28/12/2026): o erro embaixo da foto e a jane
   const co = pg.locator(".sheet:visible").filter({ hasText: "🔧 Consertar a foto" }).last();
   const fotoC = async n =>
     process.env.FOTOS && (await co.locator(".panel").screenshot({ path: process.env.FOTOS + `/lightroom-${n}.png` }));
+  const fotoL = async n => process.env.FOTOS && (await pg.screenshot({ path: process.env.FOTOS + `/lightroom-${n}.png` }));
+  await pg.evaluate(
+    () =>
+      (window.__espinhas = {
+        rostos: [{ u: 0.5, v: 0.5, alto: 0.6 }],
+        pontos: [
+          { u: 0.4, v: 0.45, raio: 0.01, medida: [3, 4, 0, 0], certeza: 0.8 },
+          { u: 0.6, v: 0.45, raio: 0.012, medida: [2, 6, 1, 0], certeza: 0.7 },
+          { u: 0.5, v: 0.3, raio: 0.012, medida: [1, 1, 1, 3], certeza: 0.1 }
+        ]
+      })
+  );
   await co.getByText("Foto 1 de 3").waitFor();
   await co.getByText("Já escureci o rosto. Veja se ficou bom.").waitFor();
   const boa = co.getByRole("button", { name: "✓ Ficou boa" });
@@ -7638,10 +7662,28 @@ await cenario("Editar no Lightroom (28/12/2026): o erro embaixo da foto e a jane
   await pg.waitForFunction(() => !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 20000 });
   await co.getByRole("button", { name: "Rosto", exact: true }).click();
   await co.getByRole("button", { name: "Espinha e mancha: Tirar" }).click();
-  await co.locator(".lr-pontos").click({ position: { x: 20, y: 20 } });
-  await co.locator(".lr-pontos").click({ position: { x: 40, y: 30 } });
-  await fotoC("14-espinha");
-  await co.getByRole("button", { name: "Tirar 2 espinhas" }).click();
+  // abre de perto, com as que ele achou já marcadas: tocar tira a marca errada e põe a que faltou
+  const lu = pg
+    .locator(".sheet:visible")
+    .filter({ has: pg.locator(".lr-lupa") })
+    .last();
+  const tocarEm = async (u, v) => {
+    const b = await lu.locator("img").evaluate(i => {
+      const r = i.getBoundingClientRect();
+      return [r.left, r.top, r.width, r.height];
+    });
+    await pg.mouse.click(b[0] + u * b[2], b[1] + v * b[3]);
+  };
+  await lu.getByText("Procurando as espinhas…").waitFor({ timeout: 30000 });
+  await lu.getByText("Marquei 2 espinhas.").waitFor();
+  ok((await lu.locator(".lr-marcas b").count()) === 2, "o robô já traz marcadas as espinhas que achou, e só elas");
+  await fotoL("14-espinha");
+  await tocarEm(0.6, 0.45);
+  await lu.getByRole("button", { name: "Tirar 1 espinha" }).waitFor();
+  await tocarEm(0.5, 0.6);
+  await lu.getByRole("button", { name: "Bem de perto" }).click();
+  ok((await lu.locator(".lr-marcas b").count()) === 2, "tocar numa marca tira; tocar na pele põe outra, e aproximar não perde");
+  await lu.getByRole("button", { name: "Tirar 2 espinhas" }).click();
   await pg.waitForFunction(
     () =>
       (window.__tirou || "")
@@ -7651,14 +7693,22 @@ await cenario("Editar no Lightroom (28/12/2026): o erro embaixo da foto e a jane
     null,
     { timeout: 20000 }
   );
-  ok(true, "tirar espinha: manda ao Lightroom os dois lugares tocados");
+  ok(true, "tirar espinha: manda ao Lightroom os dois lugares marcados");
+  ok(
+    JSON.stringify((await guardado("espinhas.json")).exemplos) === "[[3,4,0,0,1],[2,6,1,0,0]]",
+    "aprende: a que ficou é espinha, a que a pessoa desmarcou não é"
+  );
   await pg.waitForFunction(() => !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 20000 });
   await boa.click();
   await co.getByText("Foto 2 de 3").waitFor();
   ok((await guardado("consertos.json")).claro[0].extra.RostoLuz === -0.1, "Ficou boa: guarda o jeito da pessoa para aprender");
   await co.getByRole("button", { name: "Espinha e mancha: Tirar" }).click();
-  await co.locator(".lr-pontos").click({ position: { x: 30, y: 30 } });
-  await co.getByRole("button", { name: "Tirar 1 espinha" }).click();
+  await pg.evaluate(() => (window.__espinhas = null));
+  await lu.getByText("Toque em cada espinha para marcar.").waitFor({ timeout: 30000 });
+  ok(await pg.evaluate(() => window.__gosto[1] !== 0.95), "na foto seguinte ele já procura com o que aprendeu");
+  ok(await lu.getByRole("button", { name: "Tirar", exact: true }).isDisabled(), "sem marca não há o que tirar");
+  await tocarEm(0.5, 0.5);
+  await lu.getByRole("button", { name: "Tirar 1 espinha" }).click();
   await pg.waitForFunction(() => window.__tirou.trim().split("\n").length === 1 && !document.querySelector(".lr-cons-boa").disabled, null, {
     timeout: 20000
   });

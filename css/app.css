@@ -5319,27 +5319,6 @@ button.cad-op {
 .lr-cmp:focus-within > i::after {
   outline: 3px solid var(--accent);
 }
-.lr-pontos {
-  position: absolute;
-  inset: 0;
-  display: none;
-  cursor: crosshair;
-}
-.lr-cmp.marcando .lr-pontos {
-  display: block;
-}
-.lr-cmp.marcando > :is(.lr-cmp-a, i, span, input) {
-  display: none;
-}
-.lr-pontos b {
-  position: absolute;
-  width: 30px;
-  height: 30px;
-  margin: -15px;
-  border: 3px solid #fff;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px #c8101e;
-}
 /* ver de perto: a foto no tamanho real */
 .lr-fs img {
   cursor: zoom-in;
@@ -5401,6 +5380,23 @@ button.cad-op {
   left: 0;
   max-width: none;
   user-select: none;
+}
+.lr-lupa-palco.marcando {
+  cursor: crosshair;
+}
+.lr-marcas {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.lr-marcas b {
+  position: absolute;
+  box-sizing: border-box;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #c8101e;
+  transform: translate(-50%, -50%);
 }
 .lr-lupa-nota {
   margin: 0;

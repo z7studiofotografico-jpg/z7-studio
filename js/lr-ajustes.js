@@ -270,7 +270,7 @@ const perspectivaDe = ({ orientation, pv = 0, ph = 0, lente = 1 }) =>
   ((orientation === "DA" ? ph : orientation === "BC" ? -ph : -pv) * lente) / 100;
 
 // ponto tocado na foto cortada (u e v de 0 a 1, na tela) → lugar no arquivo (0 a 1), antes de corte, giro e perspectiva
-export function noArquivo({ u, v }, c, foto) {
+export function noArquivo({ u, v, raio = RAIO_ESPINHA }, c, foto) {
   const { W, H, orientation } = foto;
   const m = meioELados(c, W, H);
   const r = -c.CropAngle / 57.29578;
@@ -286,7 +286,7 @@ export function noArquivo({ u, v }, c, foto) {
     x = (x - W / 2) / z + W / 2;
     y = (y - H / 2) / z + H / 2;
   }
-  return { x: red(lim(x / W, 0, 1)), y: red(lim(y / H, 0, 1)), raio: red((RAIO_ESPINHA * Math.max(m.w, m.h)) / Math.max(W, H)) };
+  return { x: red(lim(x / W, 0, 1)), y: red(lim(y / H, 0, 1)), raio: red((raio * Math.max(m.w, m.h)) / Math.max(W, H)) };
 }
 
 // onde está cada rosto principal, para o Lightroom mudar só a luz e a pele dele: "x,y,raio x,raio y;..." no arquivo.
@@ -313,7 +313,7 @@ export function rostosNoArquivo(pele, linha, minimo = 0) {
 export const RAIO_ESPINHA = 0.008;
 export function peleParecida(img, p, outros = []) {
   const { data, width: w, height: h } = img;
-  const r = Math.max(2, RAIO_ESPINHA * Math.max(w, h));
+  const r = Math.max(2, (p.raio || RAIO_ESPINHA) * Math.max(w, h));
   const [px, py] = [p.u * w, p.v * h];
   const media = (x, y, de, ate) => {
     const v = [];

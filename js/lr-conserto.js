@@ -27,6 +27,7 @@ import {
 } from "./lr-ajustes.js";
 import { criarMoldura } from "./lr-moldura.js";
 import { abrirLupa } from "./lr-lupa.js";
+import { criarMarcas } from "./lr-marcas.js";
 
 const ESPERA = 600; // junta os toques seguidos num pedido só
 const LADO = 1400;
@@ -37,7 +38,7 @@ export function abrirConserto(com) {
   let qual = 0;
   let aberta = true;
   let relogio = 0;
-  let f, e, base, toques, inicial, corteAgora, filaCorte, manchas, tirou, vals, sujo, foto, aba;
+  let f, e, base, toques, inicial, corteAgora, filaCorte, tirou, vals, sujo, foto, aba;
   let indo = null;
   const tela = {};
   const fechar = sheet("🔧 Consertar a foto", montar, {
@@ -86,16 +87,13 @@ export function abrirConserto(com) {
         verDePerto(ondeTocou(q, tela.cmp));
       };
     };
-    tela.pontos = el("div", "lr-pontos");
-    tela.pontos.onclick = marcarPonto;
     tela.cmp.append(
       tela.depois,
       tela.antes,
       tela.risca,
       el("span", "lr-cmp-t1", "Antes"),
       el("span", "lr-cmp-t2", "Consertada"),
-      tela.puxa,
-      tela.pontos
+      tela.puxa
     );
     const palco = el("div", "lr-cons-foto");
     tela.moldura = criarMoldura({ aoCortar: cortar, aoVoltar: () => modoMoldura(false) });
@@ -160,24 +158,7 @@ export function abrirConserto(com) {
       U.mkBtn("✏️ Corrigir no Lightroom", "", () => void sair(com.corrigir, true)),
       links
     );
-    // tirar espinha: tocar em cada uma na foto
-    tela.espinha = el("div");
-    tela.tirar = U.mkBtn("Tirar", "btn-primary lr-cons-boa", () => {
-      filaCorte.push(["espinha", [...manchas]]);
-      modoEspinha(false);
-      mexeu();
-    });
-    tela.desmarcar = U.mkBtn("Desmarcar a última", "", () => {
-      manchas.pop();
-      pintarPontos();
-    });
-    tela.espinha.append(
-      el("p", "lr-passo-txt", "1. Toque em cada espinha na foto.\n2. Depois aperte Tirar."),
-      tela.tirar,
-      tela.desmarcar,
-      U.mkBtn("Voltar", "", () => modoEspinha(false))
-    );
-    tela.lado.append(tela.erro, tela.fiz, tela.barra.no, tela.falha, tela.normal, tela.espinha, tela.moldura.painel);
+    tela.lado.append(tela.erro, tela.fiz, tela.barra.no, tela.falha, tela.normal, tela.moldura.painel);
   }
 
   function abrirFoto() {
@@ -188,7 +169,6 @@ export function abrirConserto(com) {
     corteAgora = null;
     filaCorte = [];
     vals = {};
-    manchas = [];
     tirou = false;
     toques = {};
     inicial = {};
@@ -204,7 +184,6 @@ export function abrirConserto(com) {
     tela.boa.textContent = qual + 1 < fotos.length ? "✓ Ficou boa, próxima" : "✓ Ficou boa";
     tela.puxa.value = 50;
     tela.cmp.style.setProperty("--x", "50%");
-    modoEspinha(false);
     modoMoldura(false);
     pintar();
     tela.cmp.hidden = true;
@@ -229,6 +208,15 @@ export function abrirConserto(com) {
       tocar("granulado", -1);
     };
     abrirLupa({ d, f, reduzida: foto, ponto, acao: { texto: "Tirar o granulado", faz: tirar } });
+  }
+  // de perto, com as espinhas que o robô achou já marcadas
+  function verEspinhas() {
+    if (!foto || indo || sujo) return U.toast("Espere a barra terminar.");
+    const marcas = criarMarcas(d, l => {
+      filaCorte.push(["espinha", l]);
+      mexeu();
+    });
+    abrirLupa({ d, f, reduzida: foto, marcas });
   }
   function mostrarFoto(b) {
     foto = b;
@@ -273,7 +261,7 @@ export function abrirConserto(com) {
 
   function tocar(q, n) {
     tela.falha.textContent = "";
-    if (q === "espinha") return modoEspinha(true);
+    if (q === "espinha") return verEspinhas();
     if (q === "formato") return void escolherMoldura(Math.sign(n));
     toques[q] = (toques[q] || 0) + n;
     if (PASSO_CORTE[q] || q === "linhas" || q === "semCorte") filaCorte.push([q, n]);
@@ -422,7 +410,6 @@ export function abrirConserto(com) {
       if (lugar.Rostos) base.temRosto = 1;
       if (pontos.length) tirou = true;
       if (minha === f && aberta) mostrarFoto(b);
-      if (pontos.length) manchas = [];
     } catch (x) {
       sujo = true;
       filaCorte = [...fila, ...filaCorte];
@@ -517,31 +504,5 @@ export function abrirConserto(com) {
     );
     if (foco) tela.linhas.querySelector(`[data-ajuste="${foco}"]`)?.focus();
     tela.boa.disabled = tela.era.disabled = ocupado || tela.cmp.hidden;
-  }
-  function modoEspinha(liga) {
-    if (liga && (!foto || indo || sujo)) return U.toast("Espere a barra terminar.");
-    if (!liga) manchas = [];
-    tela.normal.hidden = liga;
-    tela.espinha.hidden = !liga;
-    tela.fiz.hidden = tela.perto.hidden = liga;
-    tela.cmp.classList.toggle("marcando", liga);
-    pintarPontos();
-  }
-  function marcarPonto(ev) {
-    const r = tela.pontos.getBoundingClientRect();
-    manchas.push({ u: (ev.clientX - r.left) / r.width, v: (ev.clientY - r.top) / r.height });
-    pintarPontos();
-  }
-  function pintarPontos() {
-    tela.pontos.replaceChildren(
-      ...manchas.map(p => {
-        const o = el("b");
-        o.style.left = p.u * 100 + "%";
-        o.style.top = p.v * 100 + "%";
-        return o;
-      })
-    );
-    tela.tirar.textContent = manchas.length ? `Tirar ${manchas.length} ${manchas.length === 1 ? "espinha" : "espinhas"}` : "Tirar";
-    tela.tirar.disabled = tela.desmarcar.disabled = !manchas.length;
   }
 }

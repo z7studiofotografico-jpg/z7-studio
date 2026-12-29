@@ -14,6 +14,7 @@ import {
   SEM_CORTE
 } from "../js/lr-conta.js";
 import { tracos, lerParede } from "../js/lr-linhas.js";
+import { pontinhos, aprenderGosto, guardarExemplos, GOSTO } from "../js/lr-espinhas.js";
 import {
   ler,
   insistir,
@@ -627,4 +628,38 @@ test("ver de perto: o ponto tocado fica no meio e não sobra vazio na beirada", 
   assert.deepEqual(lugarDaFoto([1000, 600], [6000, 4000], [0.5, 0.5]), [-2500, -1700]);
   assert.deepEqual(lugarDaFoto([1000, 600], [6000, 4000], [0, 1]), [0, -3400]);
   assert.deepEqual(lugarDaFoto([1000, 600], [900, 600], [0.1, 0.9]), [50, 0], "menor que a tela: no meio");
+});
+
+test("espinha: acha o pontinho vermelho na pele e não a risca nem o que está fora do rosto", () => {
+  const [w, h] = [240, 240];
+  const data = new Uint8ClampedArray(w * h * 4);
+  const masc = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const bola = (a, b) => Math.hypot(x - a, y - b) < 4;
+      const cor = bola(80, 80) || bola(215, 80) ? [185, 95, 85] : Math.abs(y - 150) < 3 ? [150, 100, 80] : [205, 160, 135];
+      data.set([...cor, 255], (y * w + x) * 4);
+      masc[y * w + x] = x < 190 ? 1 : 0;
+    }
+  const l = pontinhos({ data, width: w, height: h }, masc, 400);
+  assert.equal(l.length, 1, JSON.stringify(l));
+  assert.ok(Math.hypot(l[0].x - 80, l[0].y - 80) < 3);
+  assert.ok(l[0].medida[0] > 3 && l[0].medida[3] === 0);
+});
+
+test("espinha: aprende o gosto de quem conserta, sem esquecer o começo", () => {
+  const chance = (w, x) => 1 / (1 + Math.exp(-(w[0] + x.reduce((s, v, i) => s + v * w[i + 1], 0))));
+  const pinta = [1, 7, 0, 0]; // escura e pouco vermelha: a pessoa sempre deixa
+  const fraca = [2.2, 2, 0, 0]; // vermelha e fraca: a pessoa sempre tira
+  assert.deepEqual(aprenderGosto([]), GOSTO);
+  assert.ok(chance(GOSTO, pinta) > 0.5 && chance(GOSTO, fraca) < 0.5);
+  const oito = Array.from({ length: 8 }, () => [
+    [...pinta, 0],
+    [...fraca, 1]
+  ]).flat();
+  const w = aprenderGosto(oito);
+  assert.ok(chance(w, pinta) < 0.5 && chance(w, fraca) > 0.5, JSON.stringify(w));
+  const um = aprenderGosto([[...pinta, 0]]);
+  assert.ok(chance(um, [4, 5, 0, 0]) > 0.5, "um exemplo só não vira tudo");
+  assert.equal(guardarExemplos(oito, Array(400).fill([0, 0, 0, 0, 1])).length, 300);
 });

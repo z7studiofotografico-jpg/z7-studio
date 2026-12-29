@@ -58,7 +58,8 @@ function buscar(d, f, reduzida, mostrar, serve) {
 
 // sem d (a pasta do robô), a foto que chega já é a de verdade: a da ficha, na janela dos nomes.
 // ponto: onde a pessoa tocou, [u, v] de 0 a 1. acao: { texto, faz }, o botão que leva ao conserto
-export function abrirLupa({ d, f, nome = nomeFoto(f), reduzida, ponto = [0.5, 0.4], acao }) {
+// marcas: ver lr-marcas.js; com elas, tocar na foto marca em vez de aproximar
+export function abrirLupa({ d, f, nome = nomeFoto(f), reduzida, ponto = [0.5, 0.4], acao, marcas }) {
   const urls = [];
   const url = b => (urls.push(URL.createObjectURL(b)), urls.at(-1));
   let aberta = true;
@@ -73,6 +74,8 @@ export function abrirLupa({ d, f, nome = nomeFoto(f), reduzida, ponto = [0.5, 0.
   img.alt = nome + " de perto";
   img.draggable = false;
   palco.append(img);
+  if (marcas) palco.append(marcas.camada);
+  palco.classList.toggle("marcando", !!marcas);
   const barra = barraDe();
   const nota = el("p", "lr-lupa-nota");
   nota.setAttribute("role", "status");
@@ -90,6 +93,7 @@ export function abrirLupa({ d, f, nome = nomeFoto(f), reduzida, ponto = [0.5, 0.
       cab.append(el("b", "", nome), niveis);
       corpo.append(cab, palco, barra.no, nota);
       const pe = el("div", "panel-actions");
+      if (marcas) pe.append(...marcas.botoes);
       if (acao) pe.append(U.mkBtn(acao.texto, "", () => (fechar(), acao.faz())));
       pe.append(U.mkBtn("Fechar", "", () => fechar()));
       p.append(corpo, pe);
@@ -118,6 +122,7 @@ export function abrirLupa({ d, f, nome = nomeFoto(f), reduzida, ponto = [0.5, 0.
     const [x, y] = lugarDaFoto(tela(), t, centro);
     Object.assign(img.style, { width: t[0] + "px", height: t[1] + "px", transform: `translate(${x}px, ${y}px)` });
     palco.classList.toggle("perto", vezes > 0);
+    if (marcas) marcas.arrumar(t, [x, y]);
   }
   function por(n, onde) {
     vezes = n;
@@ -148,8 +153,20 @@ export function abrirLupa({ d, f, nome = nomeFoto(f), reduzida, ponto = [0.5, 0.
       palco.onpointermove = palco.onpointerup = null;
       if (andou) return;
       const r = img.getBoundingClientRect();
-      por(vezes ? 0 : 1, [lim((x - r.left) / r.width, 0, 1), lim((y - r.top) / r.height, 0, 1)]);
+      const onde = [lim((x - r.left) / r.width, 0, 1), lim((y - r.top) / r.height, 0, 1)];
+      if (marcas) marcas.tocar(onde);
+      else por(vezes ? 0 : 1, onde);
     };
+  };
+  // a rodinha do mouse aproxima e afasta, no lugar para onde a pessoa aponta
+  let girou = 0;
+  palco.onwheel = ev => {
+    ev.preventDefault();
+    const n = lim(vezes - Math.sign(ev.deltaY), 0, 2);
+    if (n === vezes || Date.now() - girou < 250) return;
+    girou = Date.now();
+    const r = img.getBoundingClientRect();
+    por(n, [lim((ev.clientX - r.left) / r.width, 0, 1), lim((ev.clientY - r.top) / r.height, 0, 1)]);
   };
   palco.onkeydown = ev => {
     const p = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] }[ev.key];
@@ -164,11 +181,14 @@ export function abrirLupa({ d, f, nome = nomeFoto(f), reduzida, ponto = [0.5, 0.
   img.src = url(reduzida);
   olho.observe(palco);
   desenhoNovo(palco);
+  if (marcas) marcas.ligar({ fechar: () => fechar(), ir: onde => por(vezes || 1, onde) });
   por(1);
   palco.focus({ preventScroll: true });
 
   if (!d) return void (nota.textContent = "Arraste para andar. Toque na foto para ver inteira.");
-  nota.textContent = "Por enquanto é a foto reduzida: espere a barra para ver o granulado.";
+  nota.textContent = marcas
+    ? "Espere a barra: eu procuro as espinhas e marco para você."
+    : "Por enquanto é a foto reduzida: espere a barra para ver o granulado.";
   barra.mostrar("Buscando a foto no tamanho real…");
   void buscar(d, f, reduzida, barra.mostrar, () => aberta)
     .then(async b => {
@@ -181,6 +201,7 @@ export function abrirLupa({ d, f, nome = nomeFoto(f), reduzida, ponto = [0.5, 0.
       img.src = u;
       palco.classList.add("real");
       nota.textContent = "Foto no tamanho real. Arraste para andar. Toque nela para ver inteira.";
+      if (marcas) nota.textContent = await marcas.olhar(b, barra.mostrar);
     })
     .catch(e => {
       console.warn("[Z7] ver de perto", e);
