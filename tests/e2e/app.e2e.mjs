@@ -10093,6 +10093,24 @@ await cenario("🔎 Conferir as pastas (29/12/2026): janela grande, fotos grande
   await pg.locator(".sheet").last().getByRole("button").filter({ hasText: "Sim" }).click();
   await cp.locator(".cp-nome", { hasText: "CAIO TRES" }).getByText("4 fotos").waitFor();
   ok(true, "arrastar a foto para o nome move para o aluno certo");
+  // professores: a pasta aparece no "Mover para", nasce se faltar e recebe a foto
+  await cp.locator(".cp-nome", { hasText: "BIA DOIS" }).click();
+  const deBia = cp.locator(".cp-foto", { hasText: "BIA DOIS (3).jpg" });
+  if (process.env.FOTOS) {
+    await deBia.locator("select").evaluate(x => (x.size = x.options.length));
+    await deBia.screenshot({ path: process.env.FOTOS + "/conferir-prof.png" });
+    await deBia.locator("select").evaluate(x => (x.size = 0));
+  }
+  await deBia.locator("select").selectOption("PROFESSORES");
+  await pg.getByText("Mover “BIA DOIS (3).jpg” de BIA DOIS para PROFESSORES?").waitFor();
+  await pg.locator(".sheet").last().getByRole("button").filter({ hasText: "Sim" }).click();
+  await cp.locator(".cp-nome", { hasText: "PROFESSORES" }).getByText("1 foto").waitFor();
+  ok(/^3 alunos/.test(await cp.locator(".cp-resumo").textContent()), "PROFESSORES recebe a foto e não conta como aluno");
+  await cp.locator(".cp-nome", { hasText: "PROFESSORES" }).click();
+  await cp.locator(".cp-foto select").selectOption("BIA DOIS");
+  await pg.locator(".sheet").last().getByRole("button").filter({ hasText: "Sim" }).click();
+  await cp.locator(".cp-nome", { hasText: "PROFESSORES" }).getByText("0 fotos").waitFor();
+  ok(true, "e de PROFESSORES a foto volta para o aluno");
   await cp.getByLabel("Tamanho das fotos").fill("560");
   if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/conferir-2.png" });
   await pg.setViewportSize({ width: 420, height: 900 });

@@ -22,6 +22,7 @@ import { centro, parecido, maisParecido } from "./rostos-separar.js";
 // a foto com outros alunos: do evento, ou a cópia da foto em grupo
 const deGrupo = nome => nome.startsWith("evento/") || ehCopia(nome);
 const FOTO = /\.(jpe?g|png|webp)$/i;
+const PROF = /^professor(es|as)?$/i;
 export const LIMIAR = 0.42; // abaixo disso: não parece o aluno
 export const OUTRO = 0.5; // parece outro aluno quando passa disso e fica bem acima do próprio
 
@@ -259,16 +260,19 @@ export function abrirConferirPastas(C, continuar, jaDir) {
         diz.textContent = "";
         barra.mostrar("Contando as fotos…");
         const subs = [];
+        const profs = [];
         let editada = null;
         const nasPastas = [];
         for await (const [nome, h] of dir.entries())
-          if (h.kind === "directory" && !nome.startsWith("_") && !/^(professores|evento)$/i.test(nome))
-            /^editada/i.test(nome) ? (editada = editada || h) : subs.push({ nome, h });
+          if (h.kind === "directory" && !nome.startsWith("_") && !/^evento$/i.test(nome))
+            /^editada/i.test(nome) ? (editada = editada || h) : (PROF.test(nome) ? profs : subs).push({ nome, h });
         subs.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
         if (!subs.length)
           return (diz.textContent =
             "Ainda não há pastas de alunos aqui. Se faltou criar, volte ao passo 2 e aperte “Criar as pastas”. Se já criou, escolha a pasta das fotos.");
-        for (const s of subs) E.alunos.push({ nome: s.nome, h: s.h, fotos: await fotosDoAluno(s.h) });
+        // PROFESSORES é pasta como as outras, mas tem gente misturada: não entra na conferência dos rostos
+        for (const s of [...subs, ...profs])
+          E.alunos.push({ nome: s.nome, h: s.h, fotos: await fotosDoAluno(s.h), prof: PROF.test(s.nome) });
         // o que sobrou depois de separar (na EDITADA ou solto na pasta) aparece aqui para ir para o aluno certo
         // (com a EDITADA, as fotos soltas são as originais da câmera: ficam de fora)
         // as de quem ainda não tem nome não são sobra: esperam o passo 2
@@ -296,8 +300,6 @@ export function abrirConferirPastas(C, continuar, jaDir) {
           await darChaves(a.fotos, () => barra.mostrar(`Lendo as fotos: ${++n} de ${total} · ${a.nome}`, n - 1, total));
           acharRepetidas(a.fotos).forEach(r => E.rep.set(a.nome + "|" + r.nome, r));
         }
-        for await (const [nome, h] of dir.entries())
-          if (h.kind === "directory" && /^professores$/i.test(nome)) nasPastas.push(...(await fotosDoAluno(h)));
         E.alunos.forEach(a => nasPastas.push(...a.fotos));
         let k = 0;
         const sobra = await semCopia(semNomes, nasPastas, () =>
@@ -314,11 +316,12 @@ export function abrirConferirPastas(C, continuar, jaDir) {
       }
       async function rostos() {
         bRostos.disabled = bSeguir.disabled = true;
-        const total = E.alunos.reduce((t, a) => t + a.fotos.length, 0);
+        const comRosto = E.alunos.filter(a => !a.prof);
+        const total = comRosto.reduce((t, a) => t + a.fotos.length, 0);
         let n = 0,
           falhas = 0;
         barra.mostrar("Abrindo o reconhecimento de rosto…");
-        for (const a of E.alunos) {
+        for (const a of comRosto) {
           const embs = [];
           for (const f of a.fotos) {
             if (!p.isConnected) return;
@@ -351,7 +354,9 @@ export function abrirConferirPastas(C, continuar, jaDir) {
       function compararRostos() {
         E.estranhas = new Map(
           acharEstranhas(
-            E.alunos.filter(a => !a.sobra).map(a => ({ nome: a.nome, centro: a.centro, fotos: a.fotos.filter(f => !deGrupo(f.nome)) }))
+            E.alunos
+              .filter(a => !a.sobra && !a.prof)
+              .map(a => ({ nome: a.nome, centro: a.centro, fotos: a.fotos.filter(f => !deGrupo(f.nome)) }))
           ).map(x => [x.aluno + "|" + x.foto, x])
         );
         const com = E.alunos.filter(a => a.centro);
@@ -379,7 +384,7 @@ export function abrirConferirPastas(C, continuar, jaDir) {
       const conta = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
       function desenhar() {
         const falta = m => [...m.keys()].filter(k => !E.ok.has(k)).length;
-        const alunos = E.alunos.filter(a => !a.sobra);
+        const alunos = E.alunos.filter(a => !a.sobra && !a.prof);
         resumo.textContent = [
           conta(alunos.length, "aluno", "alunos"),
           conta(
@@ -531,7 +536,10 @@ export function abrirConferirPastas(C, continuar, jaDir) {
         const destino = el("select");
         destino.setAttribute("aria-label", "Mover para");
         destino.append(new Option("➡ Mover para…", ""), new Option("➕ Aluno novo…", "_novo"), new Option("📂 _conferir", "_conferir"));
-        E.alunos.filter(b => b !== a && !b.sobra).forEach(b => destino.append(new Option(b.nome, b.nome)));
+        // professores em cima, para achar sem rolar a lista; a pasta nasce aqui se ainda não existe
+        const prof = E.alunos.find(b => b.prof);
+        if (!a.prof) destino.append(new Option("👩‍🏫 PROFESSORES", prof ? prof.nome : "PROFESSORES"));
+        E.alunos.filter(b => b !== a && !b.sobra && !b.prof).forEach(b => destino.append(new Option(b.nome, b.nome)));
         if (est && est.pareceCom) {
           destino.value = est.pareceCom;
           bts.append(U.mkBtn("➡ Mover para este aluno", "btn-sm", () => void levar(est.pareceCom)));
@@ -579,6 +587,8 @@ export function abrirConferirPastas(C, continuar, jaDir) {
       }
       async function mover(a, f, alvo) {
         try {
+          if (PROF.test(alvo) && !E.alunos.some(b => b.nome === alvo))
+            E.alunos.push({ nome: alvo, h: await E.dir.getDirectoryHandle(alvo, { create: true }), fotos: [], prof: true });
           const destino =
             alvo === "_conferir" ? await E.dir.getDirectoryHandle("_conferir", { create: true }) : E.alunos.find(b => b.nome === alvo).h;
           const file = await f.fh.getFile();
