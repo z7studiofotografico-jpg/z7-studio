@@ -86,6 +86,23 @@ async function miniatura(file, lado = 700) {
     return "";
   }
 }
+// a foto solta que já tem cópia na pasta de alguém (foto em grupo) não está sem dono
+async function semCopia(soltas, nasPastas, passo) {
+  const porTamanho = new Map();
+  for (const f of nasPastas.filter(x => ehCopia(x.nome))) {
+    const t = (await f.fh.getFile()).size;
+    (porTamanho.get(t) || porTamanho.set(t, []).get(t)).push(f);
+  }
+  const fica = [];
+  for (const f of soltas) {
+    passo();
+    const file = await f.fh.getFile();
+    let tem = false;
+    for (const c of porTamanho.get(file.size) || []) tem ||= (await chaveDoArquivo(await c.fh.getFile())) === (await chaveDoArquivo(file));
+    if (!tem) fica.push(f);
+  }
+  return fica;
+}
 // as fotos de uma pasta de aluno (a pasta e a subpasta "evento")
 async function fotosDoAluno(h) {
   const out = [];
@@ -107,8 +124,8 @@ async function semNome(C, origem) {
   return l.flat().filter(f => f.status === "nova" || f.status === "lida");
 }
 
-// continuar(ficha): volta para o passo 2, no trabalho dessa pessoa
-export function abrirConferirPastas(C, continuar) {
+// continuar(ficha): volta para o passo 2, no trabalho dessa pessoa. jaDir: a pasta que a tela de antes já tinha aberta
+export function abrirConferirPastas(C, continuar, jaDir) {
   if (!window.showDirectoryPicker) return U.toast("Use o Chrome ou o Edge no computador para conferir as pastas.");
   sheet(
     "🔎 Conferir as pastas dos alunos",
@@ -127,7 +144,7 @@ export function abrirConferirPastas(C, continuar) {
       const bPasta = U.mkBtn("📁 Escolher a pasta do colégio", "btn-primary", () => escolher());
       const bRostos = U.mkBtn("🙂 Conferir os rostos", "", () => rostos());
       const bGrupo = U.mkBtn("👥 Fotos em grupo", "", () =>
-        import("./fotos-grupo.js").then(m => m.abrirFotosEmGrupo(C, E.dir)).catch(C.handleErr)
+        import("./fotos-grupo.js").then(m => m.abrirFotosEmGrupo(C, E.dir, () => void abrirPasta(E.dir))).catch(C.handleErr)
       );
       const tam = el("label", "cp-tam");
       const regua = el("input");
@@ -151,9 +168,11 @@ export function abrirConferirPastas(C, continuar) {
       regua.oninput();
       const comeco = el("p", "hint", "Escolha a pasta do colégio, a que tem uma pasta por aluno. Nada muda sem você tocar.");
       const pe = el("div", "panel-actions");
-      pe.append(U.mkBtn("Fechar", "", close));
+      // sempre um botão só para seguir: conferir os rostos e, depois, terminar
+      const bSeguir = U.mkBtn("Continuar: conferir os rostos →", "btn-primary fg-seguir", () => (E.rostosFeitos ? close() : void rostos()));
+      pe.append(U.mkBtn("Fechar", "", close), bSeguir);
       p.append(acoes, comeco, barra.no, diz, falta, corpo, pe);
-      const depois = [bRostos, bGrupo, tam, soProblemas, corpo];
+      const depois = [bSeguir, bRostos, bGrupo, tam, soProblemas, corpo];
       depois.forEach(x => (x.hidden = true));
       const SOBRA = "📷 Fotos sem dono";
       const E = { dir: null, alunos: [], rep: new Map(), estranhas: new Map(), ok: new Set(), rostosFeitos: false, sel: "" };
@@ -191,6 +210,9 @@ export function abrirConferirPastas(C, continuar) {
         } catch (_) {
           return;
         }
+        await abrirPasta(dir);
+      }
+      async function abrirPasta(dir) {
         if (!(await liberar(dir).catch(() => false))) return U.toast("Sem permissão para mexer nesta pasta.");
         bPasta.disabled = true;
         try {
@@ -217,6 +239,7 @@ export function abrirConferirPastas(C, continuar) {
         barra.mostrar("Contando as fotos…");
         const subs = [];
         let editada = null;
+        const nasPastas = [];
         for await (const [nome, h] of dir.entries())
           if (h.kind === "directory" && !nome.startsWith("_") && !/^(professores|evento)$/i.test(nome))
             /^editada/i.test(nome) ? (editada = editada || h) : subs.push({ nome, h });
@@ -231,7 +254,7 @@ export function abrirConferirPastas(C, continuar) {
         const esperam = await semNome(C, dir.name);
         const deQuem = new Set(esperam.flatMap(f => f.fotos || []));
         const todas = await fotosDoAluno(editada || dir);
-        const sobra = todas.filter(f => !deQuem.has(editada ? `${editada.name}/${f.nome}` : f.nome));
+        const semNomes = todas.filter(f => !deQuem.has(editada ? `${editada.name}/${f.nome}` : f.nome));
         falta.hidden = !esperam.length;
         if (esperam.length) {
           const t = el("div");
@@ -240,7 +263,7 @@ export function abrirConferirPastas(C, continuar) {
             el(
               "span",
               null,
-              `São ${conta(todas.length - sobra.length, "foto", "fotos")}. Elas aparecem aqui depois que a pasta for criada.`
+              `São ${conta(todas.length - semNomes.length, "foto", "fotos")}. Elas aparecem aqui depois que a pasta for criada.`
             )
           );
           falta.replaceChildren(t);
@@ -252,15 +275,24 @@ export function abrirConferirPastas(C, continuar) {
           await darChaves(a.fotos, () => barra.mostrar(`Lendo as fotos: ${++n} de ${total} · ${a.nome}`, n - 1, total));
           acharRepetidas(a.fotos).forEach(r => E.rep.set(a.nome + "|" + r.nome, r));
         }
+        for await (const [nome, h] of dir.entries())
+          if (h.kind === "directory" && /^professores$/i.test(nome)) nasPastas.push(...(await fotosDoAluno(h)));
+        E.alunos.forEach(a => nasPastas.push(...a.fotos));
+        let k = 0;
+        const sobra = await semCopia(semNomes, nasPastas, () =>
+          barra.mostrar(`Vendo as fotos soltas: ${++k} de ${semNomes.length}`, k - 1, semNomes.length)
+        );
         if (sobra.length) E.alunos.unshift({ nome: SOBRA, h: editada || dir, fotos: sobra, sobra: true });
         diz.textContent = "";
         barra.esconder();
         depois.forEach(x => (x.hidden = false));
+        bPasta.classList.remove("btn-primary");
+        bPasta.textContent = "📁 Trocar de pasta";
         comeco.textContent = "Toque na foto para ver de perto. Está no aluno errado? Arraste para o nome certo, ou use “Mover para”.";
         desenhar();
       }
       async function rostos() {
-        bRostos.disabled = true;
+        bRostos.disabled = bSeguir.disabled = true;
         const total = E.alunos.reduce((t, a) => t + a.fotos.length, 0);
         let n = 0,
           falhas = 0;
@@ -286,7 +318,7 @@ export function abrirConferirPastas(C, continuar) {
           a.centro = a.sobra ? null : rostoDoAluno(embs);
         }
         barra.esconder();
-        bRostos.disabled = false;
+        bRostos.disabled = bSeguir.disabled = false;
         if (total && falhas === total)
           return (diz.textContent = "O reconhecimento de rosto não abriu. Confira a internet e toque de novo em “Conferir os rostos”.");
         compararRostos();
@@ -337,6 +369,7 @@ export function abrirConferirPastas(C, continuar) {
           conta(falta(E.rep), "repetida", "repetidas"),
           ...(E.rostosFeitos ? [conta(falta(E.estranhas), "não parece o aluno", "não parecem o aluno")] : [])
         ].join(" · ");
+        bSeguir.textContent = E.rostosFeitos ? "✅ Terminei este trabalho" : "Continuar: conferir os rostos →";
         const vis = cx.checked ? E.alunos.filter(a => problemas(a).length) : E.alunos;
         // terminou um aluno: abre o que vem depois dele
         const de = E.alunos.findIndex(a => a.nome === E.sel);
@@ -350,7 +383,7 @@ export function abrirConferirPastas(C, continuar) {
         if (!a) {
           lista.append(
             el("div", "empty", "Tudo certo nas pastas ✓"),
-            el("p", "hint", E.rostosFeitos ? "" : "Para achar foto de outro aluno, toque em “🙂 Conferir os rostos”.")
+            el("p", "hint", E.rostosFeitos ? "Este trabalho está pronto." : "Falta só ver se tem foto de um aluno na pasta de outro.")
           );
           return;
         }
@@ -551,6 +584,7 @@ export function abrirConferirPastas(C, continuar) {
           U.toast("Não consegui mover: " + (e.message || e));
         }
       }
+      if (jaDir) void abrirPasta(jaDir);
     },
     { div: true, wide: true, fixa: true }
   );

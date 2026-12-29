@@ -6302,6 +6302,19 @@ button.cad-op {
   max-width: 820px;
   margin: 0 auto;
 }
+.fg-fim {
+  margin: 2px 0 6px;
+  font-size: 17px;
+  font-weight: 600;
+}
+.panel-actions:has(.fg-seguir) {
+  align-items: center;
+}
+.fg-seguir {
+  margin-left: auto;
+  padding: 14px 28px;
+  font-size: 17px;
+}
 .fg-foto {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);

@@ -84,8 +84,8 @@ function recorte(canvas, b, lado = 120) {
   return c.toDataURL("image/jpeg", 0.85);
 }
 
-// jaDir: a pasta que a tela de trás já tem aberta
-export function abrirFotosEmGrupo(C, jaDir) {
+// jaDir: a pasta que a tela de trás já tem aberta. seguir(pasta): o próximo passo, conferir as pastas
+export function abrirFotosEmGrupo(C, jaDir, seguir) {
   if (!window.showDirectoryPicker) return U.toast("Use o Chrome ou o Edge no computador.");
   let viva = true;
   sheet(
@@ -95,7 +95,9 @@ export function abrirFotosEmGrupo(C, jaDir) {
       const barra = barraDe();
       const corpo = el("div", "fg-corpo");
       const pe = el("div", "panel-actions");
-      pe.append(U.mkBtn("Fechar", "", close));
+      const bSeguir = U.mkBtn("", "btn-primary fg-seguir", () => {});
+      bSeguir.hidden = true;
+      pe.append(U.mkBtn("Fechar", "", close), bSeguir);
       p.append(barra.no, corpo, pe);
       let alunos = [];
       let raiz = null; // a pasta que tem as pastas dos alunos
@@ -266,6 +268,20 @@ export function abrirFotosEmGrupo(C, jaDir) {
         if (!lista.length) no.append(el("h3", null, "Não achei foto com mais de um aluno."));
         else if (!duvida.length) no.append(el("h3", null, "✅ Fotos em grupo prontas"));
         else no.append(el("h3", null, `Achei ${conta(lista.length, "foto em grupo", "fotos em grupo")}`));
+        // sempre um botão só para seguir: responder o que falta ou ir para o próximo passo
+        bSeguir.hidden = !lista.length && !semAluno.length;
+        bSeguir.disabled = false;
+        bSeguir.textContent = duvida.length ? `Responder ${conta(duvida.length, "foto", "fotos")} →` : "Continuar: conferir as pastas →";
+        bSeguir.onclick = async () => {
+          if (duvida.length) return andar(duvida, 0, true);
+          bSeguir.disabled = true;
+          bSeguir.textContent = "Terminando as cópias…";
+          await fila;
+          if (!viva) return;
+          close();
+          seguir(raiz);
+        };
+        if (lista.length && !duvida.length) no.append(el("p", "fg-fim", "Esta parte acabou. Aperte “Continuar” embaixo."));
         no.append(
           el(
             "p",
@@ -313,6 +329,7 @@ export function abrirFotosEmGrupo(C, jaDir) {
       function andar(l, i, soDuvida) {
         while (soDuvida && l[i] && l[i].feita) i++;
         const x = l[i];
+        bSeguir.hidden = true;
         if (!x) return resumo();
         const no = el("div", "fg-foto");
         const palco = el("div", "fg-palco");

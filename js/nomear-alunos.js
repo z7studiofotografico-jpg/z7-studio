@@ -822,9 +822,10 @@ export async function abrirNomear(C, g, depois) {
         };
         const bCriar = U.mkBtn(`📁 Criar as pastas (${itens.length})`, "btn-primary", () => void criar());
         // a foto com dois alunos ou a da turma: uma cópia para a pasta de cada um
+        const conferir = d => (sair(), import("./conferir-pastas.js").then(m => m.abrirConferirPastas(C, null, d)).catch(C.handleErr));
         const bGrupo = U.mkBtn("👥 Fotos em grupo", "btn-primary", async () => {
           const dir = await lerPasta(chavePasta(g.escola, g.ano, itens[0].origem)).catch(() => null);
-          import("./fotos-grupo.js").then(m => m.abrirFotosEmGrupo(C, dir)).catch(C.handleErr);
+          import("./fotos-grupo.js").then(m => m.abrirFotosEmGrupo(C, dir, conferir)).catch(C.handleErr);
         });
         bGrupo.hidden = true;
         linha.append(bFim, bCriar, bGrupo);
