@@ -8821,12 +8821,14 @@ await cenario("✂️ Só separar as fotos (28/12/2026): escreve um nome, cria a
   await ca.locator(".ens-aviso").getByRole("button", { name: "Conferir os nomes" }).click();
   await cf.getByRole("button", { name: "📋 Conferir os nomes" }).click();
   await pg.locator(".af-nomes").getByRole("button", { name: /Caio Lima/ }).click();
+  await cf.getByText("Pessoa 3 de 3").waitFor();
   await cf.getByLabel("Nome da pessoa").fill("Caio Limma");
   await cf.getByRole("button", { name: "← Voltar" }).click();
   await pg.getByRole("button", { name: "Trocar", exact: true }).click();
   await cf.getByText("Pessoa 2 de 3").waitFor();
   await cf.getByRole("button", { name: "📋 Nomes já dados" }).click();
   await pg.locator(".af-nomes").getByRole("button", { name: /Caio Limma/ }).click();
+  await cf.getByText("Pessoa 3 de 3").waitFor();
   await cf.getByLabel("Nome da pessoa").fill("Caio Lima");
   await cf.getByRole("button", { name: /^Confirmar e/ }).click();
   ok(true, "depois de fechar, ainda dá para conferir e corrigir os nomes");
@@ -9022,16 +9024,30 @@ await cenario("🔎 Conferir as pastas (29/12/2026): janela grande, fotos grande
         await w.close();
       }
     }
+    // uma sobra de verdade e duas fotos de quem ainda não tem nome
+    const ed = await raiz.getDirectoryHandle("EDITADA", { create: true });
+    for (const n of ["s1.jpg", "p1.jpg", "p2.jpg"]) {
+      const w = await (await ed.getFileHandle(n, { create: true })).createWritable();
+      await w.write(await new Promise(ok => c.toBlob(ok, "image/jpeg", 0.8)));
+      await w.close();
+    }
+    const { FS } = (await import("./js/so-separar.js")).semCadastro({});
+    await FS.setDoc(FS.doc(null, "fichas", "x1"), { escola: "Festa", ano: 0, colNome: "avulsos", origem: "COLEGIO", status: "nova", n: 1, total: 1, fotos: ["EDITADA/p1.jpg", "EDITADA/p2.jpg"] });
     window.showDirectoryPicker = async () => raiz;
     window.__disse = [];
     new MutationObserver(() => {
       const t = document.querySelector(".cp-janela .lr-agora:not([hidden]) span");
       if (t && window.__disse.at(-1) !== t.textContent) window.__disse.push(t.textContent);
     }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
-    (await import("./js/conferir-pastas.js")).abrirConferirPastas({ handleErr: e => console.error(e) });
+    (await import("./js/conferir-pastas.js")).abrirConferirPastas({ handleErr: e => console.error(e) }, f => (window.__continuou = f.id));
   });
   const cp = pg.locator(".sheet").filter({ hasText: "Conferir as pastas dos alunos" }).last();
   await cp.getByRole("button", { name: "📁 Escolher a pasta do colégio" }).click();
+  await cp.locator("h3", { hasText: "Fotos sem dono" }).waitFor();
+  ok((await cp.locator(".cp-foto").count()) === 1 && (await cp.getByText("s1.jpg").isVisible()), "só a sobra de verdade aparece sem dono");
+  ok(/Falta dar nome a 1 pessoa.*São 2 fotos/.test(await cp.locator(".ens-aviso").textContent()), "as de quem ainda não tem nome ficam separadas, com o aviso");
+  if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/conferir-0.png" });
+  await cp.getByRole("button", { name: "✅ Certo" }).click();
   await cp.locator("h3", { hasText: "BIA DOIS" }).waitFor();
   const disse = await pg.evaluate(() => window.__disse);
   ok(disse.some(x => /Lendo as fotos: \d+ de 48 · ANA UM/.test(x)), "a barra conta as fotos: " + disse.slice(0, 4).join(" | "));
@@ -9048,6 +9064,7 @@ await cenario("🔎 Conferir as pastas (29/12/2026): janela grande, fotos grande
   await pg.locator(".sheet").last().getByRole("button").filter({ hasText: "Sim" }).click();
   await cp.getByText("Tudo certo nas pastas").waitFor();
   await cp.getByText("Mostrar só os alunos").click();
+  await cp.locator(".cp-nome", { hasText: "ANA UM" }).click();
   await cp.locator("h3", { hasText: "ANA UM" }).waitFor();
   await cp.getByRole("button", { name: "Próximo aluno →" }).click();
   await cp.locator("h3", { hasText: "BIA DOIS" }).waitFor();
@@ -9061,6 +9078,8 @@ await cenario("🔎 Conferir as pastas (29/12/2026): janela grande, fotos grande
   if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/conferir-2.png" });
   await pg.setViewportSize({ width: 420, height: 900 });
   if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/conferir-3.png" });
+  await cp.getByRole("button", { name: "Continuar dando nome" }).click();
+  ok((await pg.evaluate(() => window.__continuou)) === "x1", "o botão leva de volta para dar os nomes");
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ").slice(0, 300) : ""));
 });
 

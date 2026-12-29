@@ -14,6 +14,7 @@ import { confirmar } from "./confirmar.js";
 import { barraDe } from "./lr-barra.js";
 import { abrirLupa } from "./lr-lupa.js";
 import { liberar } from "./fichas-separar.js";
+import { semCadastro } from "./so-separar.js";
 import { rostosDaFoto, abrirImagem } from "./rostos-motor.js";
 import { centro, parecido, maisParecido } from "./rostos-separar.js";
 
@@ -95,7 +96,16 @@ async function fotosDoAluno(h) {
   return out;
 }
 
-export function abrirConferirPastas(C) {
+// quem já foi separado nesta pasta e ainda não tem nome (passo 2): as fotos dele têm dono, só falta o nome
+async function semNome(C, origem) {
+  const ler = async ({ FS, db }) =>
+    (await FS.getDocs(FS.query(FS.collection(db, "fichas"), FS.where("origem", "==", origem)))).docs.map(d => ({ ...d.data(), id: d.id }));
+  const l = await Promise.all([ler(semCadastro(C)).catch(() => []), C.FS ? ler(C).catch(() => []) : []]);
+  return l.flat().filter(f => f.status === "nova" || f.status === "lida");
+}
+
+// continuar(ficha): volta para o passo 2, no trabalho dessa pessoa
+export function abrirConferirPastas(C, continuar) {
   if (!window.showDirectoryPicker) return U.toast("Use o Chrome ou o Edge no computador para conferir as pastas.");
   sheet(
     "🔎 Conferir as pastas dos alunos",
@@ -126,6 +136,8 @@ export function abrirConferirPastas(C) {
       acoes.append(bPasta, bRostos, tam, soProblemas, resumo);
       // de um lado os alunos, do outro as fotos do aluno escolhido
       const corpo = el("div", "cp-corpo");
+      const falta = el("div", "ens-aviso");
+      falta.hidden = true;
       const nomes = el("nav", "cp-nomes");
       nomes.setAttribute("aria-label", "Alunos");
       const lista = el("div", "cp-lista");
@@ -134,7 +146,7 @@ export function abrirConferirPastas(C) {
       const comeco = el("p", "hint", "Escolha a pasta do colégio, a que tem uma pasta por aluno. Nada muda sem você tocar.");
       const pe = el("div", "panel-actions");
       pe.append(U.mkBtn("Fechar", "", close));
-      p.append(acoes, comeco, barra.no, diz, corpo, pe);
+      p.append(acoes, comeco, barra.no, diz, falta, corpo, pe);
       const depois = [bRostos, tam, soProblemas, corpo];
       depois.forEach(x => (x.hidden = true));
       const SOBRA = "📷 Fotos sem dono";
@@ -151,7 +163,7 @@ export function abrirConferirPastas(C) {
             fila.push(x.target);
             void abrirFila();
           }),
-        { rootMargin: "300px" }
+        { root: lista, rootMargin: "400px" }
       );
       async function abrirFila() {
         if (abrindo) return;
@@ -190,6 +202,7 @@ export function abrirConferirPastas(C) {
         E.sel = "";
         E.ok = new Set();
         depois.forEach(x => (x.hidden = true));
+        falta.hidden = true;
         E.alunos = [];
         E.rep = new Map();
         E.estranhas = new Map();
@@ -208,7 +221,25 @@ export function abrirConferirPastas(C) {
         for (const s of subs) E.alunos.push({ nome: s.nome, h: s.h, fotos: await fotosDoAluno(s.h) });
         // o que sobrou depois de separar (na EDITADA ou solto na pasta) aparece aqui para ir para o aluno certo
         // (com a EDITADA, as fotos soltas são as originais da câmera: ficam de fora)
-        const sobra = await fotosDoAluno(editada || dir);
+        // as de quem ainda não tem nome não são sobra: esperam o passo 2
+        const esperam = await semNome(C, dir.name);
+        const deQuem = new Set(esperam.flatMap(f => f.fotos || []));
+        const todas = await fotosDoAluno(editada || dir);
+        const sobra = todas.filter(f => !deQuem.has(editada ? `${editada.name}/${f.nome}` : f.nome));
+        falta.hidden = !esperam.length;
+        if (esperam.length) {
+          const t = el("div");
+          t.append(
+            el("b", null, `Falta dar nome a ${conta(esperam.length, "pessoa", "pessoas")}`),
+            el(
+              "span",
+              null,
+              `São ${conta(todas.length - sobra.length, "foto", "fotos")}. Elas aparecem aqui depois que a pasta for criada.`
+            )
+          );
+          falta.replaceChildren(t);
+          if (continuar) falta.append(U.mkBtn("Continuar dando nome", "btn-primary", () => (close(), continuar(esperam[0]))));
+        }
         const total = E.alunos.reduce((t, a) => t + a.fotos.length, 0);
         let n = 0;
         for (const a of E.alunos) {

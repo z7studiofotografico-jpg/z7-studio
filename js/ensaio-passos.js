@@ -42,6 +42,7 @@ export function abrirEnsaio(C) {
       avisos.setAttribute("aria-live", "polite");
       const barra = barraDe();
       const nomear = g => abrir("./nomear-alunos.js", m => m.abrirNomear(C, g, montar))();
+      let grupos = [];
       const acao = {
         editar: abrir("./editar-lightroom.js", m =>
           m.abrirEditarLightroom(ja =>
@@ -49,7 +50,12 @@ export function abrirEnsaio(C) {
           )
         ),
         separar: abrir("./separar-alunos.js", m => m.abrirSepararAlunos(C, nomear)),
-        conferir: abrir("./conferir-pastas.js", m => m.abrirConferirPastas(C)),
+        conferir: abrir("./conferir-pastas.js", m =>
+          m.abrirConferirPastas(C, f => {
+            const g = grupos.find(x => x.fichas.some(y => y.id === f.id));
+            if (g) nomear(g);
+          })
+        ),
         evento: abrir("./reconhecimento-rosto.js", m => m.abrirReconhecimento(C))
       };
       const grade = el("div", "ens-passos");
@@ -89,7 +95,7 @@ export function abrirEnsaio(C) {
       }
       async function montar() {
         const { FS, db } = C;
-        let grupos, pastas;
+        let pastas;
         try {
           const { pastasACriar } = await import("./fichas-separar.js");
           // os trabalhos "só separar" ficam neste computador; se não abrir, os do app aparecem do mesmo jeito
