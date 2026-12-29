@@ -8,7 +8,7 @@ import { barraDe } from "./lr-barra.js";
 import { abrirLupa } from "./lr-lupa.js";
 import { liberar, natural } from "./fichas-separar.js";
 import { rostosDaFoto } from "./rostos-motor.js";
-import { chaveDoArquivo } from "./conferir-pastas.js";
+import { marcaDaFoto } from "./foto-leve.js";
 import { pastaDeFora } from "./separar-alunos.js";
 import { miniDe, vitrine } from "./grupo-vitrine.js";
 import { ehCopia, moldesDoAluno, nomeDaCopia, quemEsta } from "./quem-esta.js";
@@ -244,11 +244,12 @@ export function abrirFotosEmGrupo(C, jaDir, seguir) {
       // as cópias desta foto que já estão nas pastas (abriu a tela duas vezes: não copia de novo)
       async function copiasDe(y, jaDito) {
         const file = await y.foto.h.getFile();
+        const marca = await marcaDaFoto(file);
         for (const [k, a] of alunos.entries()) {
           if (k === y.dono) continue;
           for (const c of a.copias) {
-            c.peso ??= (await c.h.getFile()).size;
-            if (c.peso !== file.size || (await chaveDoArquivo(await c.h.getFile())) !== (await chaveDoArquivo(file))) continue;
+            c.marca ??= await marcaDaFoto(await c.h.getFile());
+            if (c.marca !== marca) continue;
             y.copias.set(k, c.nome);
             y.resposta.set(k, true);
             break;

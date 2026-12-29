@@ -88,18 +88,14 @@ async function miniatura(file, lado = 700) {
 }
 // a foto solta que já tem cópia na pasta de alguém (foto em grupo) não está sem dono
 async function semCopia(soltas, nasPastas, passo) {
-  const porTamanho = new Map();
-  for (const f of nasPastas.filter(x => ehCopia(x.nome))) {
-    const t = (await f.fh.getFile()).size;
-    (porTamanho.get(t) || porTamanho.set(t, []).get(t)).push(f);
-  }
+  // pela marca, e não pelo tamanho: a cópia pode estar leve e a solta não
+  const { marcaDaFoto } = await import("./foto-leve.js");
+  const copias = new Set();
+  for (const f of nasPastas.filter(x => ehCopia(x.nome))) copias.add(await marcaDaFoto(await f.fh.getFile()));
   const fica = [];
   for (const f of soltas) {
     passo();
-    const file = await f.fh.getFile();
-    let tem = false;
-    for (const c of porTamanho.get(file.size) || []) tem ||= (await chaveDoArquivo(await c.fh.getFile())) === (await chaveDoArquivo(file));
-    if (!tem) fica.push(f);
+    if (!copias.size || !copias.has(await marcaDaFoto(await f.fh.getFile()))) fica.push(f);
   }
   return fica;
 }

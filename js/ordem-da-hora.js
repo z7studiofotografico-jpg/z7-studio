@@ -61,17 +61,25 @@ async function fichasPorPasta() {
   return m;
 }
 
-// as pastas das pessoas: as da própria pasta e as de dentro da EDITADA
+// as pastas das pessoas: as da própria pasta ou, se ela tiver uma EDITADA com pessoas, só as de lá. Pasta em que nenhuma
+// foto tem o nome dela não é de pessoa ("Cartão 1", "EXCLUIR").
+// SEM ID é aluno que ainda não foi identificado: vale como aluno (regra do Adriano, 29/12/2026)
 export async function pastasDasPessoas(raiz) {
   const l = [];
   for await (const [nome, h] of raiz.entries()) {
     if (h.kind !== "directory" || nome.startsWith("_")) continue;
-    if (/^editada/i.test(nome)) l.push(...(await pastasDasPessoas(h)));
-    else if (PROF.test(nome) || codigoDaPasta(nome) || !pastaDeFora(nome)) l.push({ nome, h });
+    if (/^editada/i.test(nome)) {
+      const dela = await pastasDasPessoas(h);
+      if (dela.length) return dela;
+    } else if (PROF.test(nome) || codigoDaPasta(nome) || !pastaDeFora(nome)) {
+      const fotos = [];
+      for await (const [n, f] of h.entries()) if (f.kind === "file" && FOTO.test(n)) fotos.push({ nome: n, h: f });
+      if (fotos.some(f => partir(f.nome)[0].startsWith(nome + " "))) l.push({ nome, h, fotos });
+    }
   }
   return l.sort((a, b) => natural(a.nome, b.nome));
 }
-// o que está fora de ordem → [{ nome, h, troca }]. Pasta com foto solta de câmera ("Cartão 1") não é de pessoa
+// o que está fora de ordem → [{ nome, h, troca }]
 export async function foraDeOrdem(raiz, andar = () => {}, segue = () => true) {
   const pastas = await pastasDasPessoas(raiz);
   const fichas = await fichasPorPasta();
@@ -79,11 +87,8 @@ export async function foraDeOrdem(raiz, andar = () => {}, segue = () => true) {
   for (const [i, p] of pastas.entries()) {
     if (!segue()) return [];
     andar(`Vendo a hora das fotos: ${p.nome}`, i, pastas.length);
-    const fotos = [];
-    for await (const [nome, h] of p.h.entries()) if (h.kind === "file" && FOTO.test(nome)) fotos.push({ nome, h });
-    if (!fotos.some(f => partir(f.nome)[0].startsWith(p.nome + " "))) continue;
-    for (const f of fotos) f.hora = await f.h.getFile().then(horaDaFoto, () => 0);
-    const troca = planoDaOrdem(p.nome, fotos, { fichas: fichas.get(p.nome), travada: !!codigoDaPasta(p.nome) });
+    for (const f of p.fotos) f.hora = await f.h.getFile().then(horaDaFoto, () => 0);
+    const troca = planoDaOrdem(p.nome, p.fotos, { fichas: fichas.get(p.nome), travada: !!codigoDaPasta(p.nome) });
     if (troca.size) sai.push({ ...p, troca });
   }
   return sai;

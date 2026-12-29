@@ -5,7 +5,8 @@ import { el, sheet } from "./ui.js";
 import * as U from "./util.js";
 import { escolher } from "./confirmar.js";
 import { barraDe } from "./lr-barra.js";
-import { foraDeOrdem, levarRespostas, porNaOrdem } from "./ordem-da-hora.js";
+import { chaveDoArquivo } from "./conferir-pastas.js";
+import { foraDeOrdem, levarRespostas, pastasDasPessoas, porNaOrdem } from "./ordem-da-hora.js";
 
 export const LIMITE = 4e6;
 // da melhor para a menor qualidade: fica a primeira que cabe no limite. Abaixo da última começa a aparecer no papel
@@ -50,7 +51,17 @@ export function comOsDados(novo, dados) {
 }
 export const doLightroom = dados => dados.some(s => s.tipo === 0xe1 && new TextDecoder("latin1").decode(s.bytes).includes("Lightroom"));
 
-const comeco = async file => dadosDoJpg(new Uint8Array(await file.slice(0, 1 << 20).arrayBuffer()));
+const comeco = async (file, ate = 1 << 20) => dadosDoJpg(new Uint8Array(await file.slice(0, ate).arrayBuffer()));
+// a marca da foto: a mesma na pesada e na leve, porque os dados que o Lightroom gravou passam iguais de uma para a outra
+export async function marcaDaFoto(file) {
+  const dados = await comeco(file, 1 << 18);
+  if (!doLightroom(dados)) return chaveDoArquivo(file);
+  const h = await crypto.subtle.digest(
+    "SHA-1",
+    await new Blob(dados.filter(s => s.tipo === 0xe1 || s.tipo === 0xed).map(s => s.bytes)).arrayBuffer()
+  );
+  return "lr:" + [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
 // a foto como está no arquivo: sem girar nem converter a cor
 const abrirCrua = f => createImageBitmap(f, { imageOrientation: "none", colorSpaceConversion: "none", premultiplyAlpha: "none" });
 
@@ -85,10 +96,13 @@ async function fotosDe(dir, onde = "") {
     else if (FOTO.test(nome)) l.push({ nome, h, onde });
   return l;
 }
-// só vê se tem o que arrumar → { pesadas, camera, ordem }. ordem: as pastas fora da ordem da hora (falso: não olha)
+// só vê se tem o que arrumar → { pesadas, camera, ordem }. comOrdem: só as pastas já separadas, sem as fotos soltas (29/12/2026,
+// pedido do Adriano). Sem ela, antes de separar, valem todas as fotos da pasta
 export async function oQueArrumar(dir, comOrdem, andar = () => {}, segue = () => true) {
   andar("Vendo o peso das fotos…");
-  const todas = await fotosDe(dir);
+  const todas = [];
+  if (comOrdem) for (const p of await pastasDasPessoas(dir)) todas.push(...(await fotosDe(p.h, p.nome)));
+  else todas.push(...(await fotosDe(dir)));
   const pesadas = [];
   let camera = 0;
   for (const [i, f] of todas.entries()) {
@@ -172,6 +186,8 @@ export function abrirArrumar(C, dir, comOrdem, x, aoFechar) {
           "Deixar leves, com até 4 MB",
           `${fotos(n)} com ${giga(pesadas.reduce((t, f) => t + f.peso, 0))}. O tamanho para imprimir continua o mesmo.`
         );
+        if (comOrdem)
+          corpo.append(el("p", "hint", "Só nas pastas já separadas: alunos, SEM ID e PROFESSORES. As fotos soltas ficam como estão."));
         if (n) {
           barra.mostrar("Preparando um exemplo para você comparar…");
           // o exemplo é a mais pesada: se nela está bom, nas outras também
@@ -233,7 +249,6 @@ export function abrirArrumar(C, dir, comOrdem, x, aoFechar) {
       }
       async function deixarLeves(l, erros) {
         // cópias da mesma foto (grupo) têm o mesmo peso: a conta é feita uma vez só para todas
-        const { chaveDoArquivo } = await import("./conferir-pastas.js");
         const iguais = new Map();
         for (const [i, f] of l.entries()) {
           if (!viva) return "";

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { planoDaOrdem } from "../js/ordem-da-hora.js";
+import { pastasDasPessoas, planoDaOrdem } from "../js/ordem-da-hora.js";
 import { ehCopia } from "../js/quem-esta.js";
 import { nomesDasFotos } from "../js/fichas-separar.js";
 
@@ -65,4 +65,30 @@ test("ao criar a pasta, os números já seguem a hora", () => {
     nomesDasFotos("P", [...horas.keys()], "1 (1).jpg", [], horas).map(x => x[0]),
     ["1 (1).jpg", "1 (3).jpg", "1 (2).jpg"]
   );
+});
+
+test("arruma só as pastas já separadas: alunos, SEM ID e PROFESSORES, nunca as fotos soltas", async () => {
+  const arq = nome => [nome, { kind: "file", name: nome }];
+  const pasta = (nome, ...l) => [
+    nome,
+    {
+      kind: "directory",
+      name: nome,
+      entries: async function* () {
+        yield* l;
+      }
+    }
+  ];
+  const editada = pasta(
+    "EDITADA",
+    arq("Solta (1).jpg"),
+    pasta("SEM ID 01", arq("SEM ID 01 (1).jpg")),
+    pasta("PROFESSORES", arq("PROFESSORES (1).jpg")),
+    pasta("ANA", arq("ANA (1).jpg")),
+    pasta("EXCLUIR", arq("SEM ID 01 (9).jpg"))
+  );
+  const escola = pasta("ESCOLA", arq("_MG_0001.JPG"), pasta("ID", arq("_MG_0002.JPG")), editada)[1];
+  const nomes = async d => (await pastasDasPessoas(d)).map(p => p.nome);
+  assert.deepEqual(await nomes(escola), ["ANA", "PROFESSORES", "SEM ID 01"]);
+  assert.deepEqual(await nomes(editada[1]), ["ANA", "PROFESSORES", "SEM ID 01"]);
 });
