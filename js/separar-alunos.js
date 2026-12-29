@@ -321,7 +321,8 @@ export async function escolhaDoColegio(C) {
 
 // aoGuardar(grupo) abre a tela dos nomes com os alunos que acabaram de ser separados
 // ja = { pasta: endereço, dir } quando vem do "Editar no Lightroom": abre com a pasta, o ano e o colégio já escolhidos
-export function abrirSepararAlunos(C, aoGuardar, ja) {
+// aoFechar: a janela de trás atualiza os avisos (quem começou de novo não vê mais o aviso velho)
+export function abrirSepararAlunos(C, aoGuardar, ja, aoFechar) {
   sheet(
     "2️⃣ Separar os alunos",
     async (p, close) => {
@@ -615,7 +616,7 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
         prog.textContent = `Toque em “Escolher a pasta das fotos” e escolha a pasta “${nome}”.`;
       }
     },
-    { div: true, wide: true, fixa: true }
+    { div: true, wide: true, fixa: true, onClose: () => aoFechar && aoFechar() }
   );
 }
 

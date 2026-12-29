@@ -7136,16 +7136,14 @@ await cenario("Central · Avulsas: os caídos do PR e da Formatura aparecem, com
       })
     )
   );
-  await pg
-    .context()
-    .route(/previas-api\/entrega\.php/, rt =>
-      rt.fulfill({
-        status: 200,
-        contentType: "application/json",
-        headers: { "access-control-allow-origin": "*" },
-        body: JSON.stringify({ entregas: [], lembrar: [], mudou: [] })
-      })
-    );
+  await pg.context().route(/previas-api\/entrega\.php/, rt =>
+    rt.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({ entregas: [], lembrar: [], mudou: [] })
+    })
+  );
   await ir(pg, "#agenda");
   await pg.getByRole("button", { name: "📤 Central de Entregas" }).click();
   const central = pg.locator(".sheet:visible").filter({ hasText: "Central de Entregas" }).last();
@@ -7402,14 +7400,12 @@ await cenario("Editar no Lightroom (28/12/2026): tocar na foto aproxima no taman
   );
   ok(true, "desenho velho na página: busca o novo sozinho");
   const medida = () =>
-    lu
-      .locator("img")
-      .evaluate(i => ({
-        w: Math.round(i.getBoundingClientRect().width * devicePixelRatio),
-        n: i.naturalWidth,
-        x: i.getBoundingClientRect().left,
-        y: i.getBoundingClientRect().top
-      }));
+    lu.locator("img").evaluate(i => ({
+      w: Math.round(i.getBoundingClientRect().width * devicePixelRatio),
+      n: i.naturalWidth,
+      x: i.getBoundingClientRect().left,
+      y: i.getBoundingClientRect().top
+    }));
   const m = await medida();
   ok(m.w === m.n && m.n > 3000, "um ponto da foto em cada ponto do monitor: " + JSON.stringify(m));
   if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/lightroom-32-real.png" });
@@ -10795,6 +10791,67 @@ await cenario("🎓 Colégio novo de Formatura sem ajuda: da pasta EDITADA até 
   ok(!Object.keys(s).some(k => k.startsWith("fichas/")), "depois da prévia, ninguém volta para a fila de dar nome");
   ok(Object.keys(s).filter(k => k.startsWith("formaturaAlunos/") && s[k].nome === "BIA EXEMPLO UM").length === 1, "aluno sem repetição");
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+});
+
+await cenario("✂️ Aviso velho de separação (29/12/2026): some ao começar de novo e dá para tirar", async () => {
+  const { pg, erros } = await abrir(ADRIANO, migrar(base));
+  await pg.evaluate(async () => {
+    const raiz = await (await navigator.storage.getDirectory()).getDirectoryHandle("EDITADA", { create: true });
+    const w = await (await raiz.getFileHandle("a.jpg", { create: true })).createWritable();
+    await w.write("x");
+    await w.close();
+    window.showDirectoryPicker = async () => raiz;
+    const S = await import("./js/so-separar.js");
+    const { FS } = S.semCadastro({});
+    const f = {
+      escola: "Festa",
+      ano: 0,
+      instId: "",
+      colNome: "avulsos",
+      pasta: "Aluno 1",
+      fotos: ["a.jpg"],
+      fichas: [],
+      n: 1,
+      total: 1,
+      status: "nova"
+    };
+    await FS.setDoc(FS.doc(null, "fichas", "v1"), { ...f, origem: "EDITADA" });
+    await FS.setDoc(FS.doc(null, "fichas", "v2"), { ...f, escola: "Outra Festa", origem: "OUTRA" });
+    await FS.setDoc(FS.doc(null, "pastasFotos", "p1"), {
+      escola: "Terceira",
+      ano: null,
+      colNome: "avulsos",
+      nome: "ANA",
+      fotos: ["a.jpg"],
+      origem: "TERCEIRA",
+      status: "a criar"
+    });
+  });
+  await pg.locator("#tileCadastrar").click();
+  await pg.locator(".sheet .cad-fotos").getByRole("button", { name: "📷 Do ensaio até a pasta do aluno" }).click();
+  const ca = pg.locator(".sheet").filter({ hasText: "Quatro passos, na ordem" });
+  const sp = pg.locator(".sheet").filter({ hasText: "O app junta as fotos de cada aluno pelo rosto" });
+  const aviso = t => ca.locator(".ens-aviso").filter({ hasText: t });
+  await aviso("Outra Festa").waitFor();
+  if (process.env.FOTOS) await ca.locator(".panel").screenshot({ path: process.env.FOTOS + "/aviso.png" });
+  await ca.getByRole("button", { name: "Separar", exact: true }).click();
+  await sp.getByRole("button", { name: "📁 Escolher a pasta das fotos" }).click();
+  await sp.getByRole("button", { name: "🔄 Começar de novo" }).click();
+  await pg.getByRole("button", { name: "Começar de novo", exact: true }).click();
+  await pg.getByText("Pronto. Agora aperte Separar.").waitFor();
+  await sp.getByRole("button", { name: "Fechar", exact: true }).click();
+  await pg.waitForFunction(() => document.querySelectorAll(".ens-aviso").length === 3);
+  ok((await aviso("Outra Festa").count()) === 1, "começou de novo: o aviso velho dessa pasta saiu, e o do outro trabalho ficou");
+  await aviso("Outra Festa").getByRole("button", { name: "Tirar aviso" }).click();
+  await pg.getByRole("button", { name: "Deixar", exact: true }).click();
+  ok((await aviso("Outra Festa").count()) === 1, "desistiu: o aviso fica");
+  for (const t of ["Outra Festa", "Terceira", "Colegio Alfa"]) {
+    await aviso(t).getByRole("button", { name: "Tirar aviso" }).click();
+    await pg.getByRole("button", { name: "Tirar", exact: true }).click();
+    await aviso(t).waitFor({ state: "detached" });
+  }
+  ok(!(await ca.locator(".ens-aviso").count()), "Tirar aviso: os avisos saem");
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ").slice(0, 300) : ""));
 });
 
 await browser.close();

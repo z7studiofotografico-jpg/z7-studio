@@ -4,6 +4,7 @@
 import { el, title, sheet } from "./ui.js";
 import * as U from "./util.js";
 import { barraDe } from "./lr-barra.js";
+import { confirmar } from "./confirmar.js";
 import { chaveGrupoCol } from "./fichas.js";
 import { AVULSO, semCadastro } from "./so-separar.js";
 
@@ -46,10 +47,10 @@ export function abrirEnsaio(C) {
       const acao = {
         editar: abrir("./editar-lightroom.js", m =>
           m.abrirEditarLightroom(ja =>
-            import("./separar-alunos.js").then(s => s.abrirSepararAlunos(C, nomear, ja)).catch(e => C.handleErr(e))
+            import("./separar-alunos.js").then(s => s.abrirSepararAlunos(C, nomear, ja, montar)).catch(e => C.handleErr(e))
           )
         ),
-        separar: abrir("./separar-alunos.js", m => m.abrirSepararAlunos(C, nomear)),
+        separar: abrir("./separar-alunos.js", m => m.abrirSepararAlunos(C, nomear, null, montar)),
         conferir: abrir("./conferir-pastas.js", m =>
           m.abrirConferirPastas(C, f => {
             const g = grupos.find(x => x.fichas.some(y => y.id === f.id));
@@ -86,13 +87,28 @@ export function abrirEnsaio(C) {
       pe.append(l1);
       p.append(barra.no, avisos, grade, pe, U.mkBtn("Fechar", "", close));
 
-      function aviso(tit, sub, bt, fn, outro) {
+      function aviso(tit, sub, bt, fn, ...outros) {
         const a = el("div", "ens-aviso");
         const t = el("div");
         t.append(el("b", null, tit), el("span", null, sub));
-        a.append(t, ...(outro ? [outro] : []), U.mkBtn(bt, "btn-primary", fn));
+        a.append(t, ...outros, U.mkBtn(bt, "btn-primary", fn));
         avisos.append(a);
       }
+      // o aviso sai só quando a pessoa quer: apaga as anotações, nunca as fotos nem os alunos cadastrados
+      const tirar = (col, itens, avulso, txt) =>
+        U.mkBtn("Tirar aviso", "", async ev => {
+          const bt = ev.currentTarget;
+          if (!(await confirmar("Tirar este aviso?", txt, { sim: "Tirar", nao: "Deixar" }))) return;
+          bt.disabled = true;
+          const { FS, db } = avulso ? semCadastro(C) : C;
+          try {
+            for (const x of itens) await FS.deleteDoc(FS.doc(db, col, x.id));
+            U.toast("Aviso tirado. As fotos continuam na pasta.");
+          } catch (e) {
+            C.handleErr(e);
+          }
+          await montar();
+        });
       async function montar() {
         const { FS, db } = C;
         let pastas;
@@ -123,7 +139,13 @@ export function abrirEnsaio(C) {
                 ? "Aluguel de becas"
                 : "Passo 2",
             "Continuar",
-            () => nomear(g)
+            () => nomear(g),
+            tirar(
+              "fichas",
+              g.fichas,
+              g.colNome === AVULSO,
+              `O app esquece ${n > 1 ? `as ${n} pessoas` : "a pessoa"} sem nome deste trabalho. Nenhuma foto é apagada. Para dar os nomes depois, é só separar a pasta de novo.`
+            )
           );
         });
         const porColegio = new Map();
@@ -151,10 +173,14 @@ export function abrirEnsaio(C) {
                 .catch(e => C.handleErr(e))
                 .finally(() => barra.esconder()),
             // antes de criar ainda dá para corrigir um nome
-            x.colNome === AVULSO &&
-              U.mkBtn("Conferir os nomes", "", () =>
-                nomear({ escola: x.escola, ano: Number(x.ano) || 0, instId: "", colNome: AVULSO, fichas: [], origens: [x.origem] })
-              )
+            ...(x.colNome === AVULSO
+              ? [
+                  U.mkBtn("Conferir os nomes", "", () =>
+                    nomear({ escola: x.escola, ano: Number(x.ano) || 0, instId: "", colNome: AVULSO, fichas: [], origens: [x.origem] })
+                  ),
+                  tirar("pastasFotos", l, true, "O app esquece os nomes já dados e não cria essas pastas. Nenhuma foto é apagada.")
+                ]
+              : [])
           );
         });
         // sem nada parado, o destaque é do passo 1; com aluno sem nome, é do aviso de cima
