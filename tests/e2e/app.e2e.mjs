@@ -37,7 +37,12 @@ const URLAPP = `http://localhost:${Number(process.env.PORTA) || 8790}/index.html
 // No GitHub usa o Chromium que o Playwright instala; aqui, o que já vem na máquina (se houver)
 const exe = process.env.CHROMIUM || (fs.existsSync("/opt/pw-browsers/chromium") ? "/opt/pw-browsers/chromium" : undefined);
 // (sem o idioma, o navegador troca o nome de arquivo com acento por "download")
-const browser = await chromium.launch({ executablePath: exe, args: ["--headless=new"], headless: false, env: { ...process.env, LANG: "C.UTF-8", LC_ALL: "C.UTF-8" } });
+const browser = await chromium.launch({
+  executablePath: exe,
+  args: ["--headless=new"],
+  headless: false,
+  env: { ...process.env, LANG: "C.UTF-8", LC_ALL: "C.UTF-8" }
+});
 let falhas = 0;
 const ok = (cond, msg) => {
   console.log((cond ? "  ✓ " : "  ✗ ") + msg);
@@ -58,11 +63,31 @@ const dia = n => {
   while (n > 0 && feriado(iso(d))) d.setDate(d.getDate() + 1);
   return iso(d);
 };
-const colHist = (nome, tipo, chave, alunos, vendas, total) => ({ nome, tipo, turma: null, chave, alunos, vendas, devolucoes: 0, dinheiro: 0, cartao: 0, boleto: total, total, beca: 0 });
+const colHist = (nome, tipo, chave, alunos, vendas, total) => ({
+  nome,
+  tipo,
+  turma: null,
+  chave,
+  alunos,
+  vendas,
+  devolucoes: 0,
+  dinheiro: 0,
+  cartao: 0,
+  boleto: total,
+  total,
+  beca: 0
+});
 const base = {
   "resumos/historico": {
     anos: {
-      2021: { ano: 2021, atualizadoEm: "", colegios: [colHist("CIEP 384 - GONÇALVES DIAS", "pr", "CIEP 384", 24, 14, 458000), colHist("COLEGIO ESTADUAL JOAO PAULO II", "formatura", "JOAO PAULO II", 58, 15, 1530500)] },
+      2021: {
+        ano: 2021,
+        atualizadoEm: "",
+        colegios: [
+          colHist("CIEP 384 - GONÇALVES DIAS", "pr", "CIEP 384", 24, 14, 458000),
+          colHist("COLEGIO ESTADUAL JOAO PAULO II", "formatura", "JOAO PAULO II", 58, 15, 1530500)
+        ]
+      },
       2022: { ano: 2022, atualizadoEm: "", colegios: [colHist("CIEP 384 - GONÇALVES DIAS - R. LAGOS", "pr", "CIEP 384", 46, 19, 765900)] }
     }
   },
@@ -1095,7 +1120,8 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
     const tab = await pg.textContent(".vdtab");
     ok(
       (tab.match(/Pedro/g) || []).length === 1 && /R\$ 87,00/.test(tab),
-      "Pedro aparece uma vez, comissão R$ 70 (PR Pix 20%) + R$ 17,00 (parcela antecipada 85 × 20%): " + tab.replace(/\s+/g, " ").slice(0, 160)
+      "Pedro aparece uma vez, comissão R$ 70 (PR Pix 20%) + R$ 17,00 (parcela antecipada 85 × 20%): " +
+        tab.replace(/\s+/g, " ").slice(0, 160)
     );
     // 💰 Comissões: todas as comissões da equipe numa tela
     // (02/12/2026) as Comissões saíram do Dashboard e foram para o card 💳 Pagamentos
@@ -1138,12 +1164,14 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
       ""
     );
     // um campo por modalidade (PR, Formatura, Aluguel): juntos, dão o saldo
-    const campos = await jp.getByLabel("Pagar agora (R$)").evaluateAll(l => l.map(i => Number(i.value.replace(/\./g, "").replace(",", "."))));
-    const somaPagar = campos.reduce((t, n) => t + n, 0).toFixed(2).replace(".", ",");
-    ok(
-      !!saldoPedro && somaPagar === saldoPedro,
-      "Pagar já vem com o saldo a pagar (" + saldoPedro + ")"
-    );
+    const campos = await jp
+      .getByLabel("Pagar agora (R$)")
+      .evaluateAll(l => l.map(i => Number(i.value.replace(/\./g, "").replace(",", "."))));
+    const somaPagar = campos
+      .reduce((t, n) => t + n, 0)
+      .toFixed(2)
+      .replace(".", ",");
+    ok(!!saldoPedro && somaPagar === saldoPedro, "Pagar já vem com o saldo a pagar (" + saldoPedro + ")");
     await jp.getByLabel("Observação").fill("comissão de teste");
     if (process.env.FOTOS) await jp.screenshot({ path: process.env.FOTOS + "/comissao-pagar.png" });
     await jp.getByRole("button", { name: "💸 Registrar pagamento" }).click();
@@ -1234,7 +1262,9 @@ await cenario("Adriano (admin), com os dados já atualizados no servidor", async
     await pg.locator(".vdareas").getByText("📈 Histórico").click();
     await calmo(pg);
     if (process.env.DEBUG) console.log("HIST:", (await pg.textContent("#vdCorpo")).slice(0, 300));
-    await pg.waitForFunction(() => /Ano a ano/.test(document.getElementById("vdCorpo").textContent), null, { timeout: 8000 }).catch(() => {});
+    await pg
+      .waitForFunction(() => /Ano a ano/.test(document.getElementById("vdCorpo").textContent), null, { timeout: 8000 })
+      .catch(() => {});
     s = await store();
     vt = await pg.textContent("#vdCorpo");
     ok(
@@ -2636,7 +2666,10 @@ await cenario("Qual é o nome deste aluno? (23/12/2026): sugestão, aluno repeti
   await cf.getByText("Todos os alunos têm nome").waitFor({ timeout: 8000 });
   const s = await store();
   const por = n => Object.entries(s).filter(([k, x]) => k.startsWith("repasse/") && x.nome === n);
-  ok(por("BIA JA CADASTRADA").length === 1 && por("CAIO NOVO UM").length === 1 && por("DAVI NOVO DOIS").length === 1, "nenhum aluno em dobro");
+  ok(
+    por("BIA JA CADASTRADA").length === 1 && por("CAIO NOVO UM").length === 1 && por("DAVI NOVO DOIS").length === 1,
+    "nenhum aluno em dobro"
+  );
   const pastas = Object.entries(s)
     .filter(([k]) => k.startsWith("pastasFotos/"))
     .map(([, x]) => x.nome + ":" + x.fotos.join())
@@ -2811,8 +2844,14 @@ await cenario("ID do ensaio na Agenda: estúdio e externo (22/12/2026)", async (
   await calmo(pg);
   const c = Object.values(await store()).find(x => x.cliente === "Clara Externa");
   ok(c && c.local === "externo" && c.codigo === "001-EXT-" + dia(3).slice(2, 4), "ensaio externo ganha o ID → " + (c && c.codigo));
-  ok(/001-EST-/.test(await pg.textContent("#viewAgenda")) && /001-EXT-/.test(await pg.textContent("#viewAgenda")), "os IDs aparecem na Agenda");
-  await pg.getByText("001-EST-" + aa).first().scrollIntoViewIfNeeded();
+  ok(
+    /001-EST-/.test(await pg.textContent("#viewAgenda")) && /001-EXT-/.test(await pg.textContent("#viewAgenda")),
+    "os IDs aparecem na Agenda"
+  );
+  await pg
+    .getByText("001-EST-" + aa)
+    .first()
+    .scrollIntoViewIfNeeded();
   if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/ensaio-codigo-agenda.png" });
   ok(erros.length === 0, "sem erros no console" + (erros.length ? ": " + erros.slice(0, 3).join(" | ") : ""));
 });
@@ -3317,7 +3356,10 @@ await cenario("Tempo de trabalho da equipe: conta na equipe e aparece para o adm
   const sh = a.pg.locator(".sheet:visible").last();
   await sh.getByText("Tempo de trabalho").waitFor({ timeout: 6000 });
   const l = sh.locator(".ativ-tempo", { hasText: "Pedro" });
-  ok(/hoje 1[12] min/.test(await l.textContent()) && /PR \d+ min · Instituições 2 min/.test(await l.textContent()), "admin: tempo de hoje e onde");
+  ok(
+    /hoje 1[12] min/.test(await l.textContent()) && /PR \d+ min · Instituições 2 min/.test(await l.textContent()),
+    "admin: tempo de hoje e onde"
+  );
   ok(/hoje sem uso/.test(await sh.locator(".ativ-tempo", { hasText: "Ana ·" }).textContent()), "quem não usou aparece como sem uso");
   ok(/Novas \(1\)/.test(await sh.textContent()), "o tempo não entra nas Novas");
   if (process.env.FOTOS) await a.pg.screenshot({ path: process.env.FOTOS + "/tempo-hoje.png" });
@@ -3342,7 +3384,12 @@ await cenario("Liberar o WhatsApp: o resultado fica na tela e o motivo da falha 
   await pg.route("https://z7studio.com.br/previas-api/wa-conectar.php", rt =>
     quedas-- > 0
       ? rt.abort()
-      : rt.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ ok: true, feito: site }) })
+      : rt.fulfill({
+          status: 200,
+          contentType: "application/json",
+          headers: { "access-control-allow-origin": "*" },
+          body: JSON.stringify({ ok: true, feito: site })
+        })
   );
   await pg.evaluate(() => {
     window.__resp = { authResponse: { code: "abc" } };
@@ -3943,7 +3990,12 @@ await cenario("Impressões: tamanhos e preços, o mesmo preço de Produtos e est
   );
   // o site (a loja usa estes preços)
   await pg.route(/previas-api\/entrega\.php/, r =>
-    r.fulfill({ status: r.request().method() === "OPTIONS" ? 204 : 200, headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" }, contentType: "application/json", body: '{"pedidos":[]}' })
+    r.fulfill({
+      status: r.request().method() === "OPTIONS" ? 204 : 200,
+      headers: { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*" },
+      contentType: "application/json",
+      body: '{"pedidos":[]}'
+    })
   );
   await ir(pg, "#impressoes");
   await pg.getByRole("button", { name: "Tamanhos e preços" }).click();
@@ -3951,8 +4003,21 @@ await cenario("Impressões: tamanhos e preços, o mesmo preço de Produtos e est
   await j.waitFor();
   ok((await j.locator(".imp-pr:not(.imp-pr-titulos)").count()) === 26, "os 12 tamanhos da A3 e os 14 do rolo");
   const c = n => j.getByLabel(n, { exact: true });
-  ok((await c("Preço: 10×15").inputValue()) === "5,00" && (await c("Preço: A4").inputValue()) === "", "o que já tinha preço aparece; o resto em branco");
-  ok(/1,00\s*4,00/.test((await j.locator(".imp-pr").filter({ has: pg.getByLabel("Preço: 10×15", { exact: true }) }).innerText()).replace(/\n/g, " ")), "custo e lucro do 10×15");
+  ok(
+    (await c("Preço: 10×15").inputValue()) === "5,00" && (await c("Preço: A4").inputValue()) === "",
+    "o que já tinha preço aparece; o resto em branco"
+  );
+  ok(
+    /1,00\s*4,00/.test(
+      (
+        await j
+          .locator(".imp-pr")
+          .filter({ has: pg.getByLabel("Preço: 10×15", { exact: true }) })
+          .innerText()
+      ).replace(/\n/g, " ")
+    ),
+    "custo e lucro do 10×15"
+  );
   await c("Preço mínimo: 10×15").fill("9");
   await j.getByRole("button", { name: "Salvar os preços" }).click();
   await pg.waitForFunction(() => /mínimo não pode ser maior/.test(document.body.textContent));
@@ -3978,20 +4043,58 @@ await cenario("Impressões: tamanhos e preços, o mesmo preço de Produtos e est
   ok(s["produtos/foto_60x150"].preco === 1250 && !s["produtos/foto_7x10"], "só grava o que mudou");
   await ir(pg, "#produtos");
   await pg.waitForFunction(() => /Quadro 30x40 com moldura/.test(document.querySelector("#viewProdutos").textContent));
-  ok(/89,90/.test(await pg.locator("#viewProdutos .card").filter({ hasText: /^Quadro 30x40 com moldura/ }).first().innerText()), "o mesmo preço em Produtos e estoque");
+  ok(
+    /89,90/.test(
+      await pg
+        .locator("#viewProdutos .card")
+        .filter({ hasText: /^Quadro 30x40 com moldura/ })
+        .first()
+        .innerText()
+    ),
+    "o mesmo preço em Produtos e estoque"
+  );
   ok(!erros.length, "sem erros: " + erros.join(" | "));
 });
 await cenario("Impressões: pedido pago na loja do site entra na fila e sai pronto para imprimir (23/12/2026)", async () => {
   const fs = await import("node:fs");
   const { pg, ctx, erros, store } = await abrir(
     ADRIANO,
-    migrar(Object.assign({}, base, { "ensaios/lj1": { data: "2026-12-01", cliente: "Cliente Exemplo", codigo: "001-EST-26", status: "confirmado" } }))
+    migrar(
+      Object.assign({}, base, {
+        "ensaios/lj1": { data: "2026-12-01", cliente: "Cliente Exemplo", codigo: "001-EST-26", status: "confirmado" }
+      })
+    )
   );
   const nsu = "abcdefghjkmn-ipxabcde1234";
   let pedidos = [
     {
-      nsu, codigo: "abcdefghjkmn", ref: "ensaios/lj1", cliente: "Cliente Exemplo", quem: "", tel: "21900000000", valor: 11000, forma: "pix", pagoEm: new Date().toISOString(),
-      itens: [{ foto: "aa11", nome: "foto 1.jpg", ext: "jpg", tam: "rolo40x60", deitada: false, borda: "branca", pb: false, texto: "Dezembro de 2026", x: 0, y: 0.05, w: 1, h: 0.9, qtd: 2, preco: 5500 }]
+      nsu,
+      codigo: "abcdefghjkmn",
+      ref: "ensaios/lj1",
+      cliente: "Cliente Exemplo",
+      quem: "",
+      tel: "21900000000",
+      valor: 11000,
+      forma: "pix",
+      pagoEm: new Date().toISOString(),
+      itens: [
+        {
+          foto: "aa11",
+          nome: "foto 1.jpg",
+          ext: "jpg",
+          tam: "rolo40x60",
+          deitada: false,
+          borda: "branca",
+          pb: false,
+          texto: "Dezembro de 2026",
+          x: 0,
+          y: 0.05,
+          w: 1,
+          h: 0.9,
+          qtd: 2,
+          preco: 5500
+        }
+      ]
     }
   ];
   const chamou = [];
@@ -4025,16 +4128,28 @@ await cenario("Impressões: pedido pago na loja do site entra na fila e sai pron
   await ir(pg, "#impressoes");
   const L = pg.locator("#impLista .imp-linha").filter({ hasText: "001-EST-26" });
   await L.waitFor();
-  ok(/Loja do site/.test(await L.innerText()) && /Foto 40×60 \(rolo\)\s*2/.test(await L.innerText()), "o pedido pago entra na fila com o código do ensaio");
+  ok(
+    /Loja do site/.test(await L.innerText()) && /Foto 40×60 \(rolo\)\s*2/.test(await L.innerText()),
+    "o pedido pago entra na fila com o código do ensaio"
+  );
   ok((await L.getByRole("button", { name: /Etiqueta|Montar a folha/ }).count()) === 0, "sem etiqueta: a loja é só com retirada");
   await L.getByRole("button", { name: "Abrir o pedido" }).click();
   const j = pg.locator(".loja-pedido");
   const bt = j.getByRole("button", { name: "Baixar pronta para imprimir" });
-  await pg.waitForFunction(() => { const b = [...document.querySelectorAll(".loja-pedido button")].find(x => /Baixar/.test(x.textContent)); return b && !b.disabled; });
-  ok(/Pago R\$ 110,00 no Pix/.test(await j.innerText()) && /borda branca, com texto/.test(await j.innerText()), "mostra quanto pagou e como o cliente montou");
+  await pg.waitForFunction(() => {
+    const b = [...document.querySelectorAll(".loja-pedido button")].find(x => /Baixar/.test(x.textContent));
+    return b && !b.disabled;
+  });
+  ok(
+    /Pago R\$ 110,00 no Pix/.test(await j.innerText()) && /borda branca, com texto/.test(await j.innerText()),
+    "mostra quanto pagou e como o cliente montou"
+  );
   if (process.env.FOTOS) await j.screenshot({ path: process.env.FOTOS + "/loja-pedido.png" });
   const [d] = await Promise.all([pg.waitForEvent("download"), bt.click()]);
-  ok(d.suggestedFilename() === "001-EST-26 - Cliente Exemplo - 40x60 - foto 1 - 2x.jpg", "o arquivo diz de quem é, o tamanho e quantas: " + d.suggestedFilename());
+  ok(
+    d.suggestedFilename() === "001-EST-26 - Cliente Exemplo - 40x60 - foto 1 - 2x.jpg",
+    "o arquivo diz de quem é, o tamanho e quantas: " + d.suggestedFilename()
+  );
   const b = fs.readFileSync(await d.path());
   if (process.env.FOTOS) fs.writeFileSync(process.env.FOTOS + "/loja-arte.jpg", b);
   let i = 2;
@@ -4042,7 +4157,10 @@ await cenario("Impressões: pedido pago na loja do site entra na fila e sai pron
   ok(b.readUInt16BE(14) === 200 && b.readUInt16BE(i + 7) === 3150 && b.readUInt16BE(i + 5) === 4724, "sai em 40×60 cm de verdade, 200 dpi");
   await j.getByRole("button", { name: "Fechar" }).click();
   await L.getByRole("button", { name: "Já imprimi" }).click();
-  await pg.locator("#impAbas").getByRole("tab", { name: /^Impresso 1/ }).click();
+  await pg
+    .locator("#impAbas")
+    .getByRole("tab", { name: /^Impresso 1/ })
+    .click();
   await L.getByRole("button", { name: "Avisar que está pronta" }).click();
   await pg.waitForFunction(() => /5521900000000/.test(window.__aberto || ""));
   ok(/est%C3%A3o%20prontas/.test(await pg.evaluate(() => window.__aberto)), "o aviso de que ficou pronta abre no WhatsApp do cliente");
@@ -4050,13 +4168,19 @@ await cenario("Impressões: pedido pago na loja do site entra na fila e sai pron
   await pg.locator(".sheet").last().getByRole("button", { name: "Sim" }).click();
   await pg.locator("#impAbas").getByRole("tab", { name: "Entregue 1" }).click();
   await L.waitFor();
-  ok(chamou.some(x => x[0] === "impressoEntregue" && x[1] === nsu), "o site fica sabendo da entrega");
+  ok(
+    chamou.some(x => x[0] === "impressoEntregue" && x[1] === nsu),
+    "o site fica sabendo da entrega"
+  );
   ok((await store())["privado/impressoes"].itens["loja_" + nsu].entregue, "a fila guarda a entrega");
   await pg.getByRole("button", { name: "Tamanhos e preços" }).click();
   await pg.getByLabel("Preço: 40×60 no rolo", { exact: true }).fill("55");
   await pg.getByRole("button", { name: "Salvar os preços" }).click();
   await pg.locator(".imp-precos").waitFor({ state: "detached" });
-  ok(chamou.some(x => x[0] === "precos" && x[1] === '{"rolo40x60":5500}'), "o preço salvo no app vai para a loja do site");
+  ok(
+    chamou.some(x => x[0] === "precos" && x[1] === '{"rolo40x60":5500}'),
+    "o preço salvo no app vai para a loja do site"
+  );
   ok(!erros.length, "sem erros: " + erros.join(" | "));
 });
 await cenario("Impressões: a fila vem do que foi vendido, cliente de fora, folha A3 e etiqueta (23/12/2026)", async () => {
@@ -4064,16 +4188,43 @@ await cenario("Impressões: a fila vem do que foi vendido, cliente de fora, folh
     A = String(Y).slice(-2),
     dia = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
   const al = (n, nome, x) =>
-    Object.assign({ escola: "COLEGIO ALFA", ano: Y, codigo: `${A}-ALFA-${n}`, nome, etapa: "PAGO", pagoEm: dia(-3), valor: 270, historico: [], respEmail: "" }, x);
+    Object.assign(
+      {
+        escola: "COLEGIO ALFA",
+        ano: Y,
+        codigo: `${A}-ALFA-${n}`,
+        nome,
+        etapa: "PAGO",
+        pagoEm: dia(-3),
+        valor: 270,
+        historico: [],
+        respEmail: ""
+      },
+      x
+    );
   const { pg, erros, store } = await abrir(
     ADRIANO,
     migrar(
       Object.assign({}, base, {
         "repasse/im1": al("001", "ALUNO EXEMPLO", { vendaComo: "completo" }),
-        "repasse/im2": al("002", "ALUNA EXEMPLO", { pagoEm: dia(-30), endereco: { rua: "Rua Um", numero: "1", cidade: "Nilopolis", cep: "26530170" } }),
+        "repasse/im2": al("002", "ALUNA EXEMPLO", {
+          pagoEm: dia(-30),
+          endereco: { rua: "Rua Um", numero: "1", cidade: "Nilopolis", cep: "26530170" }
+        }),
         "formaturaAlunos/im3": al("003", "OUTRO EXEMPLO", { vendaComo: "paspatur", pagoEm: dia(-1) }),
         "repasse/im4": al("004", "NAO VENDIDO", { etapa: "SEPARADO" }),
-        "alugueis/im5": { instId: "i1", instNome: "COLEGIO ALFA", ano: Y, codigo: `${A}-ALFA-005`, nome: "Beca Exemplo", status: "Produtos em produção", pacote: ["beca", "certificado"], produtos: [], historico: [], respEmail: "" },
+        "alugueis/im5": {
+          instId: "i1",
+          instNome: "COLEGIO ALFA",
+          ano: Y,
+          codigo: `${A}-ALFA-005`,
+          nome: "Beca Exemplo",
+          status: "Produtos em produção",
+          pacote: ["beca", "certificado"],
+          produtos: [],
+          historico: [],
+          respEmail: ""
+        },
         "ensaios/im6": { data: dia(3), cliente: "Ensaio Exemplo", status: "confirmado" }
       })
     )
@@ -4084,7 +4235,8 @@ await cenario("Impressões: a fila vem do que foi vendido, cliente de fora, folh
   const ordem = await pg.locator(".tile:visible b").allTextContents();
   const pos = n => ordem.indexOf(n);
   ok(
-    pos("Impressões") > 0 && ordem.slice(pos("Impressões")).join("|").startsWith("Impressões|Aluguel de becas|PR|Formaturas|Ensaios: funil de vendas"),
+    pos("Impressões") > 0 &&
+      ordem.slice(pos("Impressões")).join("|").startsWith("Impressões|Aluguel de becas|PR|Formaturas|Ensaios: funil de vendas"),
     "Início: Impressões, Aluguel de becas, PR, Formaturas e o funil dos ensaios"
   );
   ok(/em negociação, \d+ ensaios? marcados?/.test(await pg.textContent("#tFunil")), "o card do funil fala dos ensaios");
@@ -4096,7 +4248,10 @@ await cenario("Impressões: a fila vem do que foi vendido, cliente de fora, folh
   const da = n => L.filter({ hasText: n });
   ok(!/Vendido/.test(await nomes()), "só entra quem comprou");
   ok(/002/.test(await L.first().innerText()), "o prazo mais perto vem primeiro");
-  ok(/Porta-retrato 10×15\s*2/.test(await da(`${A}-ALFA-001`).innerText()) && /Kit Paspatur\s*1/.test(await da(`${A}-ALFA-001`).innerText()), "o que imprimir e quantos");
+  ok(
+    /Porta-retrato 10×15\s*2/.test(await da(`${A}-ALFA-001`).innerText()) && /Kit Paspatur\s*1/.test(await da(`${A}-ALFA-001`).innerText()),
+    "o que imprimir e quantos"
+  );
   if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/imp-fila.png", fullPage: true });
   await da(`${A}-ALFA-003`).getByRole("button", { name: "Passar para a frente" }).click();
   await pg.waitForFunction(() => /003/.test(document.querySelector("#impLista .imp-linha:not(.imp-titulos)").textContent));
@@ -4125,7 +4280,10 @@ await cenario("Impressões: a fila vem do que foi vendido, cliente de fora, folh
   const fs = await import("node:fs");
   const pasta = process.env.AMOSTRAS;
   const arquivos = pasta
-    ? fs.readdirSync(pasta).filter(f => /jpg$/.test(f)).map(f => pasta + "/" + f)
+    ? fs
+        .readdirSync(pasta)
+        .filter(f => /jpg$/.test(f))
+        .map(f => pasta + "/" + f)
     : [1, 2].map(n => ({ name: `foto${n}.jpg`, mimeType: "image/jpeg", buffer: Buffer.from(img, "base64") }));
   ok(await jan.getByRole("button", { name: /Baixar/ }).isDisabled(), "sem fotos não baixa");
   await jan.locator('input[aria-label="Fotos do aluno"]').setInputFiles(arquivos);
@@ -4145,7 +4303,10 @@ await cenario("Impressões: a fila vem do que foi vendido, cliente de fora, folh
   ok((await jan.locator(".fa3-mini").nth(1).getAttribute("aria-pressed")) === "true", "troca a foto da vaga escolhida");
   if (process.env.FOTOS) await jan.screenshot({ path: process.env.FOTOS + "/imp-kit.png" });
   const [d] = await Promise.all([pg.waitForEvent("download"), jan.getByRole("button", { name: "Baixar em alta" }).click()]);
-  ok(d.suggestedFilename() === `${A}-ALFA-001 - Aluno Exemplo - A3 kit paspatur.jpg`, "o arquivo leva o código e o nome: " + d.suggestedFilename());
+  ok(
+    d.suggestedFilename() === `${A}-ALFA-001 - Aluno Exemplo - A3 kit paspatur.jpg`,
+    "o arquivo leva o código e o nome: " + d.suggestedFilename()
+  );
   const b = fs.readFileSync(await d.path());
   if (process.env.FOTOS) fs.writeFileSync(process.env.FOTOS + "/imp-folha.jpg", b);
   ok(b.readUInt16BE(14) === 300, "300 dpi gravado no arquivo");
@@ -4164,7 +4325,10 @@ await cenario("Impressões: a fila vem do que foi vendido, cliente de fora, folh
   // etiqueta aqui, e não mais na janela do aluno
   await da(`${A}-ALFA-002`).getByRole("button", { name: "Etiqueta" }).click();
   const et = pg.locator(".sheet").last();
-  ok(/Rua Um, 1/.test(await et.locator(".etq").innerText()) && /ALFA-002/.test(await et.locator(".etq").innerText()), "a etiqueta sai com o endereço e o código");
+  ok(
+    /Rua Um, 1/.test(await et.locator(".etq").innerText()) && /ALFA-002/.test(await et.locator(".etq").innerText()),
+    "a etiqueta sai com o endereço e o código"
+  );
   await et.getByRole("button", { name: "Fechar" }).click();
   // já imprimi → impresso → já entreguei (muda também na venda)
   await da(`${A}-ALFA-002`).getByRole("button", { name: "Já imprimi" }).click();
@@ -4189,16 +4353,25 @@ await cenario("Impressões: a fila vem do que foi vendido, cliente de fora, folh
     pergunta = pg.locator(".sheet").last();
   ok(await entregues.isDisabled(), "sem ninguém escolhido o botão fica apagado");
   await da(`${A}-ALFA-003`).getByRole("checkbox").check();
-  ok(/1 escolhido/.test(await lote.innerText()) && (await lote.getByLabel("Escolher todos").evaluate(e => e.indeterminate)), "mostra quantos foram escolhidos");
+  ok(
+    /1 escolhido/.test(await lote.innerText()) && (await lote.getByLabel("Escolher todos").evaluate(e => e.indeterminate)),
+    "mostra quantos foram escolhidos"
+  );
   await pg.getByLabel("Buscar na fila").fill("005");
   await da(`${A}-ALFA-005`).getByRole("checkbox").check();
   await entregues.click();
-  ok(/Marcar 2 como entregues/.test(await pergunta.innerText()) && /1 não aparece na busca/.test(await pergunta.innerText()), "avisa quem está fora da busca");
+  ok(
+    /Marcar 2 como entregues/.test(await pergunta.innerText()) && /1 não aparece na busca/.test(await pergunta.innerText()),
+    "avisa quem está fora da busca"
+  );
   await pergunta.getByRole("button", { name: "Não" }).click();
   await pg.getByLabel("Buscar na fila").fill("");
   await lote.getByLabel("Escolher todos").check();
   await lote.getByLabel("Escolher todos").uncheck();
-  ok((await pg.locator("#impLista input:checked").count()) === 0 && (await entregues.isDisabled()), "Escolher todos marca e desmarca a lista");
+  ok(
+    (await pg.locator("#impLista input:checked").count()) === 0 && (await entregues.isDisabled()),
+    "Escolher todos marca e desmarca a lista"
+  );
   await da(`${A}-ALFA-005`).getByRole("checkbox").check();
   if (process.env.FOTOS) {
     await pg.waitForTimeout(3500);
@@ -4207,14 +4380,20 @@ await cenario("Impressões: a fila vem do que foi vendido, cliente de fora, folh
   await da(`${A}-ALFA-003`).getByRole("checkbox").check();
   await entregues.click();
   const conf = pg.locator(".sheet").last();
-  ok(/Marcar 2 como entregues/.test(await conf.innerText()) && /muda só esta fila/.test(await conf.innerText()), "pergunta antes, e diz o que muda: " + (await conf.innerText()).replace(/\s+/g, " "));
+  ok(
+    /Marcar 2 como entregues/.test(await conf.innerText()) && /muda só esta fila/.test(await conf.innerText()),
+    "pergunta antes, e diz o que muda: " + (await conf.innerText()).replace(/\s+/g, " ")
+  );
   if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/imp-lote.png" });
   await conf.getByRole("button", { name: "Sim" }).click();
   await aba("Entregue 3").click();
   const s2 = await store();
   ok(s2["formaturaAlunos/im3"].etapa === "ENTREGUE" && s2["formaturaAlunos/im3"].entregueEm, "a venda do lote também fica entregue");
   ok(s2["alugueis/im5"].status === "Produtos em produção" && !s2["alugueis/im5"].entregueEm, "o aluguel da beca não muda");
-  ok((await da(`${A}-ALFA-003`).getByRole("button", { name: "Voltar para impresso" }).count()) === 0, "a venda entregue não volta por aqui");
+  ok(
+    (await da(`${A}-ALFA-003`).getByRole("button", { name: "Voltar para impresso" }).count()) === 0,
+    "a venda entregue não volta por aqui"
+  );
   await da(`${A}-ALFA-005`).getByRole("button", { name: "Voltar para impresso" }).click();
   await aba("Impresso 1").waitFor();
   // só o escolhido muda, e trocar de aba limpa a escolha
@@ -4233,7 +4412,12 @@ await cenario("Impressões: a fila vem do que foi vendido, cliente de fora, folh
   await da(`001-IMP-${A}`).getByRole("button", { name: "Já entreguei" }).click();
   await pg.locator(".sheet").last().getByRole("button", { name: "Sim" }).click();
   await aba("Entregue 3").waitFor();
-  const faltam = (await pg.locator("#impAbas").getByRole("tab", { name: /Para imprimir/ }).innerText()).match(/\d+$/)[0];
+  const faltam = (
+    await pg
+      .locator("#impAbas")
+      .getByRole("tab", { name: /Para imprimir/ })
+      .innerText()
+  ).match(/\d+$/)[0];
   await ir(pg, "#home");
   ok((await pg.textContent("#tImpressoes")) === faltam + " para imprimir", "o Início mostra quantos faltam: " + faltam);
   if (process.env.FOTOS) {
@@ -4241,7 +4425,10 @@ await cenario("Impressões: a fila vem do que foi vendido, cliente de fora, folh
     await ir(pg, "#impressoes");
     await pg.waitForTimeout(500);
     ok((await pg.evaluate(() => document.documentElement.scrollWidth)) <= 390, "cabe no celular");
-    await pg.locator("#impAbas").getByRole("tab", { name: /Para imprimir/ }).click();
+    await pg
+      .locator("#impAbas")
+      .getByRole("tab", { name: /Para imprimir/ })
+      .click();
     await pg.screenshot({ path: process.env.FOTOS + "/imp-cel.png", fullPage: true });
     await L.first().scrollIntoViewIfNeeded();
     await L.first().getByRole("checkbox").check();
@@ -4258,12 +4445,37 @@ await cenario("Impressões: as fotos do aluno vêm sozinhas da pasta, menos a da
   const Y = new Date().getFullYear(),
     A = String(Y).slice(-2),
     dia = new Date().toISOString().slice(0, 10);
-  const al = (n, nome) => ({ escola: "COLEGIO ALFA", ano: Y, codigo: `${A}ALFA-${n}`, nome, etapa: "PAGO", pagoEm: dia, valor: 270, vendaComo: "paspatur", historico: [], respEmail: "" });
-  const { pg, erros } = await abrir(ADRIANO, migrar(Object.assign({}, base, { "repasse/fp1": al("01", "ALUNO DE EXEMPLO"), "repasse/fp2": al("02", "ALUNA DE EXEMPLO"), "config/repasse_meta": { escolasAno: { [`COLEGIO ALFA|${Y}`]: 2 } } })));
+  const al = (n, nome) => ({
+    escola: "COLEGIO ALFA",
+    ano: Y,
+    codigo: `${A}ALFA-${n}`,
+    nome,
+    etapa: "PAGO",
+    pagoEm: dia,
+    valor: 270,
+    vendaComo: "paspatur",
+    historico: [],
+    respEmail: ""
+  });
+  const { pg, erros } = await abrir(
+    ADRIANO,
+    migrar(
+      Object.assign({}, base, {
+        "repasse/fp1": al("01", "ALUNO DE EXEMPLO"),
+        "repasse/fp2": al("02", "ALUNA DE EXEMPLO"),
+        "config/repasse_meta": { escolasAno: { [`COLEGIO ALFA|${Y}`]: 2 } }
+      })
+    )
+  );
   await pg.setViewportSize({ width: 1280, height: 900 });
   const fs = await import("node:fs");
   const pasta = process.env.AMOSTRAS;
-  const reais = pasta ? fs.readdirSync(pasta).filter(f => /jpg$/.test(f)).map(f => fs.readFileSync(pasta + "/" + f).toString("base64")) : [];
+  const reais = pasta
+    ? fs
+        .readdirSync(pasta)
+        .filter(f => /jpg$/.test(f))
+        .map(f => fs.readFileSync(pasta + "/" + f).toString("base64"))
+    : [];
   // pastas de verdade do navegador (OPFS), no jeito das pastas do computador dele
   await pg.evaluate(
     async ([A, reais]) => {
@@ -4282,10 +4494,18 @@ await cenario("Impressões: as fotos do aluno vêm sozinhas da pasta, menos a da
         await w.write(b);
         await w.close();
       };
-      for (const [n, nome, k] of [["01", "ALUNO EXEMPLO", 5], ["02", "ALUNA EXEMPLO", 3]]) {
+      for (const [n, nome, k] of [
+        ["01", "ALUNO EXEMPLO", 5],
+        ["02", "ALUNA EXEMPLO", 3]
+      ]) {
         const p = `${A} -ALFA- ${n} - ${nome}`,
           d = await col.getDirectoryHandle(p, { create: true });
-        for (let i = 1; i <= k; i++) await por(d, `${p} (${i}).JPG`, i > 1 && reais.length ? await real(reais[i % reais.length]) : await cor(i === 1 ? "#eee" : "#3b6e" + i + "5"));
+        for (let i = 1; i <= k; i++)
+          await por(
+            d,
+            `${p} (${i}).JPG`,
+            i > 1 && reais.length ? await real(reais[i % reais.length]) : await cor(i === 1 ? "#eee" : "#3b6e" + i + "5")
+          );
         await por(d, `${p} - CERTIFICADO.jpg`, await cor("#fff"));
       }
       window.__escolheu = 0;
@@ -4299,7 +4519,10 @@ await cenario("Impressões: as fotos do aluno vêm sozinhas da pasta, menos a da
   const jan = pg.locator(".fa3");
   await jan.getByRole("button", { name: "Escolher a pasta dos colégios" }).click();
   await jan.getByText("4 fotos da pasta").waitFor();
-  ok((await jan.locator(".fa3-mini").count()) === 4 && /A da ficha ficou de fora/.test(await jan.innerText()), "vieram todas as fotos, menos a da ficha e a arte pronta");
+  ok(
+    (await jan.locator(".fa3-mini").count()) === 4 && /A da ficha ficou de fora/.test(await jan.innerText()),
+    "vieram todas as fotos, menos a da ficha e a arte pronta"
+  );
   ok(await jan.getByRole("button", { name: "Baixar em alta" }).isEnabled(), "a folha já está pronta para baixar");
   if (process.env.FOTOS) await jan.screenshot({ path: process.env.FOTOS + "/imp-pasta.png" });
   await jan.getByRole("button", { name: "Usar também a foto da ficha" }).click();
@@ -4326,7 +4549,15 @@ await cenario("Impressões: as fotos do aluno vêm sozinhas da pasta, menos a da
 });
 await cenario("Impressões: diploma e calendário ajustáveis (23/12/2026)", async () => {
   const Y = new Date().getFullYear();
-  const al = (n, nome) => ({ escola: "COLEGIO ALFA", ano: Y, codigo: `26ALFA-${n}`, nome, etapa: "SEPARADO", historico: [], respEmail: "" });
+  const al = (n, nome) => ({
+    escola: "COLEGIO ALFA",
+    ano: Y,
+    codigo: `26ALFA-${n}`,
+    nome,
+    etapa: "SEPARADO",
+    historico: [],
+    respEmail: ""
+  });
   const { pg, erros, store } = await abrir(
     ADRIANO,
     migrar(
@@ -4363,7 +4594,9 @@ await cenario("Impressões: diploma e calendário ajustáveis (23/12/2026)", asy
     c.getContext("2d").fillRect(80, 60, 140, 540);
     return c.toDataURL("image/png").split(",")[1];
   });
-  await dp.locator("#png").setInputFiles({ name: "26-ALFA-32- MARYA EZENPLO (4).png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
+  await dp
+    .locator("#png")
+    .setInputFiles({ name: "26-ALFA-32- MARYA EZENPLO (4).png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
   await dp.getByText("Os nomes vieram do cadastro.").waitFor();
   ok((await dp.locator("#nome").inputValue()) === "Maria de Exemplo", "o nome sai como está no sistema, pelo código da foto");
   await dp.locator("#alu").selectOption({ label: "Joao de Exemplo" });
@@ -4388,7 +4621,11 @@ await cenario("Impressões: diploma e calendário ajustáveis (23/12/2026)", asy
   await dp.getByText(/Modelo de calendário fixado/).waitFor();
   const g = (await store())["config/diploma_i1"];
   ok(
-    g && g.fixos.diploma.modelo === "moderno" && g.fixos.calendario.modelo === "calOndas" && !("nome" in g.fixos.diploma) && !("ano" in g.fixos.diploma),
+    g &&
+      g.fixos.diploma.modelo === "moderno" &&
+      g.fixos.calendario.modelo === "calOndas" &&
+      !("nome" in g.fixos.diploma) &&
+      !("ano" in g.fixos.diploma),
     "o colégio guarda um modelo de diploma e um de calendário, sem aluno e sem ano"
   );
   if (process.env.FOTO) {
@@ -4401,7 +4638,8 @@ await cenario("Impressões: diploma e calendário ajustáveis (23/12/2026)", asy
   await jan.getByRole("button", { name: "Fechar" }).click();
   [jan, dp] = await abrirColegio();
   ok(
-    (await dp.locator('[data-m="moderno"]').getAttribute("aria-pressed")) === "true" && (await dp.locator("#cor").inputValue()) === "#7d1f36",
+    (await dp.locator('[data-m="moderno"]').getAttribute("aria-pressed")) === "true" &&
+      (await dp.locator("#cor").inputValue()) === "#7d1f36",
     "ao abrir de novo, o modelo fixado volta com a cor"
   );
   ok(/📌/.test(await dp.locator('[data-m="calOndas"]').textContent()), "o modelo fixado fica marcado");
@@ -4437,16 +4675,25 @@ await cenario("Impressões: diploma e calendário ajustáveis (23/12/2026)", asy
   const topo = await dp.locator("#c").evaluate(c => c.getBoundingClientRect());
   ok(topo.top >= 0 && topo.top < 40 && topo.height > 150, "na tela estreita o desenho continua à vista enquanto a pessoa altera embaixo");
   await pg.setViewportSize({ width: 1440, height: 900 });
-  ok(await dp.locator('[data-m="turmaFormatura"] img').evaluate(i => i.complete && i.naturalWidth === 300), "cada modelo mostra a miniatura");
+  ok(
+    await dp.locator('[data-m="turmaFormatura"] img').evaluate(i => i.complete && i.naturalWidth === 300),
+    "cada modelo mostra a miniatura"
+  );
   await dp.locator("#tam").selectOption("50x60");
   const [q] = await Promise.all([pg.waitForEvent("download"), dp.locator("#baixar").click()]);
   const jq = fs.readFileSync(await q.path());
   let sof = 2;
   while (jq[sof + 1] !== 0xc0) sof += 2 + jq.readUInt16BE(sof + 2);
-  ok(jq.readUInt16BE(sof + 7) === 7087 && Math.abs(jq.readUInt16BE(sof + 5) - 5906) < 2 && jq.readUInt16BE(14) === 300, "o quadro 50 x 60 sai em 300 dpi: " + jq.readUInt16BE(sof + 7) + " x " + jq.readUInt16BE(sof + 5));
+  ok(
+    jq.readUInt16BE(sof + 7) === 7087 && Math.abs(jq.readUInt16BE(sof + 5) - 5906) < 2 && jq.readUInt16BE(14) === 300,
+    "o quadro 50 x 60 sai em 300 dpi: " + jq.readUInt16BE(sof + 7) + " x " + jq.readUInt16BE(sof + 5)
+  );
   if (process.env.FOTO) await pg.screenshot({ path: process.env.FOTO + "-quadro.png" });
   await dp.locator('[data-tipo="calendario"]').click();
-  ok((await dp.locator('[data-m="calOndas"]').getAttribute("aria-pressed")) === "true", "ao voltar para Calendário, abre o fixado do colégio");
+  ok(
+    (await dp.locator('[data-m="calOndas"]').getAttribute("aria-pressed")) === "true",
+    "ao voltar para Calendário, abre o fixado do colégio"
+  );
   ok((await dp.locator("#tam").inputValue()) === "A4", "o tamanho de quadro não fica no calendário");
   await dp.locator('[data-m="calInfantil"]').click();
   await dp.locator("#tam").selectOption("A3-4");
@@ -4727,7 +4974,21 @@ await cenario("Prévias antigas: o X exclui uma foto só e ela não volta para a
   Object.assign(d, {
     "config/app": Object.assign({}, d["config/app"], { drivePrevias: raiz }),
     "config/repasse_meta": { escolas: { "C.E. TESTE": 1 }, anos: { [Y]: 1 }, escolasAno: { ["C.E. TESTE|" + Y]: 1 } },
-    "repasse/an": { nome: "ALUNO ANTIGO", escola: "C.E. TESTE", ano: Y, codigo: "26CET-01", codigoOrig: "CET 01", etapa: "SEPARADO", separadoEm: dia(0), separadoSeg: "lf", resp: "Adriano Vinicius", respEmail: ADRIANO, followup: dia(0), contatos: [{ tipo: "aluno", nome: "Aluno Antigo", tel: "21999990000" }], historico: [] }
+    "repasse/an": {
+      nome: "ALUNO ANTIGO",
+      escola: "C.E. TESTE",
+      ano: Y,
+      codigo: "26CET-01",
+      codigoOrig: "CET 01",
+      etapa: "SEPARADO",
+      separadoEm: dia(0),
+      separadoSeg: "lf",
+      resp: "Adriano Vinicius",
+      respEmail: ADRIANO,
+      followup: dia(0),
+      contatos: [{ tipo: "aluno", nome: "Aluno Antigo", tel: "21999990000" }],
+      historico: []
+    }
   });
   const { pg, erros, ctx, store } = await abrir(ADRIANO, d, { compacta: true });
   pg.setDefaultTimeout(8000);
@@ -4758,7 +5019,10 @@ await cenario("Prévias antigas: o X exclui uma foto só e ela não volta para a
   });
   await ir(pg, "#pr");
   await calmo(pg);
-  await pg.locator("#rList button.lc-linha", { hasText: /Aluno Antigo/i }).first().click();
+  await pg
+    .locator("#rList button.lc-linha", { hasText: /Aluno Antigo/i })
+    .first()
+    .click();
   const jan = pg.locator(".panel.janela-aluno");
   await jan.getByRole("tab", { name: "Prévia e fotos" }).click();
   const miniaturas = n => pg.waitForFunction(q => document.querySelectorAll(".ja-fotos .foto-item img").length === q, n, { timeout: 8000 });
@@ -4783,7 +5047,10 @@ await cenario("Prévias antigas: o X exclui uma foto só e ela não volta para a
   await miniaturas(2);
   await calmo(pg);
   await miniaturas(2);
-  ok(lista.pastaaluno1.map(x => x.id).join() === "fotoaluno1,fotoaluno3" && lista.colcolcol1.length === 1, "saiu só a foto 2 (e a folha, que a mostrava)");
+  ok(
+    lista.pastaaluno1.map(x => x.id).join() === "fotoaluno1,fotoaluno3" && lista.colcolcol1.length === 1,
+    "saiu só a foto 2 (e a folha, que a mostrava)"
+  );
   ok(((await store())["repasse/an"].fotosExcluidas || []).length === 1, "fica anotado quem excluiu");
   await jan.locator(".ja-fotos .foto-item").first().click();
   await pg.locator(".panel.foto-grande img").waitFor();
@@ -4827,7 +5094,18 @@ await cenario("Pagamento adiantado e alunos do ano que vem (22/12/2026)", async 
     "repasse/fu1": al(1, { etapa: "SEPARADO", followup: "2026-12-22" }),
     "repasse/fu2": al(2, { etapa: "PAGO", pagoEm: "2026-12-22", valor: 270 }),
     "repasse/fu4": al(4, { etapa: "CAÍDO" }),
-    "alugueis/fa1": { instId: "i1", instNome: "COLEGIO ALFA", ano: 2027, nome: "Futuro Aluguel", serie: "5º ano", status: "Cadastrado", produtos: [], historico: [], valor: 80, respEmail: "" }
+    "alugueis/fa1": {
+      instId: "i1",
+      instNome: "COLEGIO ALFA",
+      ano: 2027,
+      nome: "Futuro Aluguel",
+      serie: "5º ano",
+      status: "Cadastrado",
+      produtos: [],
+      historico: [],
+      valor: 80,
+      respEmail: ""
+    }
   });
   const { pg, erros } = await abrir(ADRIANO, migrar(d), { agora });
   pg.setDefaultTimeout(8000);
@@ -4838,7 +5116,15 @@ await cenario("Pagamento adiantado e alunos do ano que vem (22/12/2026)", async 
       status: 200,
       contentType: "application/json",
       headers: { "access-control-allow-origin": "*" },
-      body: JSON.stringify({ tipo: "pix", url: "https://x.y/z", ref: "Z7A", pix: "000201AA", linha: "077", codigo: "c", venc: "2027-02-20" })
+      body: JSON.stringify({
+        tipo: "pix",
+        url: "https://x.y/z",
+        ref: "Z7A",
+        pix: "000201AA",
+        linha: "077",
+        codigo: "c",
+        venc: "2027-02-20"
+      })
     });
   });
   await ir(pg, "#formaturas");
@@ -4907,7 +5193,15 @@ await cenario("Um mês específico, fora da ordem: Pix, boleto, cartão e baixa 
       status: 200,
       contentType: "application/json",
       headers: { "access-control-allow-origin": "*" },
-      body: JSON.stringify({ tipo: "pix", url: "https://x.y/z", ref: "Z7A", pix: "000201AA", linha: "077", codigo: "c", venc: "2027-02-20" })
+      body: JSON.stringify({
+        tipo: "pix",
+        url: "https://x.y/z",
+        ref: "Z7A",
+        pix: "000201AA",
+        linha: "077",
+        codigo: "c",
+        venc: "2027-02-20"
+      })
     });
   });
   await ir(pg, "#formaturas");
@@ -4944,14 +5238,26 @@ await cenario("Um mês específico, fora da ordem: Pix, boleto, cartão e baixa 
   ok(/parcela 8\/10/.test(c) && ((await doc()).linkParcelaRef || {}).vs[0] === "2027-06-05", "Cartão: o link é da parcela de junho");
   await escolher("Parcela paga", "");
   const f1 = await doc();
-  ok(f1.pagas === 5 && f1.proxVenc === "2027-03-05" && f1.vencs[4] === "2027-06-05", "Parcela paga: junho entra como pago e março continua em aberto");
-  await item.getByText(/Faltam 5 parcelas/).waitFor({ timeout: 5000 }).catch(() => {});
+  ok(
+    f1.pagas === 5 && f1.proxVenc === "2027-03-05" && f1.vencs[4] === "2027-06-05",
+    "Parcela paga: junho entra como pago e março continua em aberto"
+  );
+  await item
+    .getByText(/Faltam 5 parcelas/)
+    .waitFor({ timeout: 5000 })
+    .catch(() => {});
   const txt = await item.innerText();
-  ok(/Parcela 5\/10/.test(txt) && /vence 05\/03\/2027/.test(txt) && /Faltam 5 parcelas/.test(txt), "a tela continua cobrando a parcela 5, de março");
+  ok(
+    /Parcela 5\/10/.test(txt) && /vence 05\/03\/2027/.test(txt) && /Faltam 5 parcelas/.test(txt),
+    "a tela continua cobrando a parcela 5, de março"
+  );
   if (process.env.FOTOS) await item.screenshot({ path: `${process.env.FOTOS}/mes-depois.png` });
   await item.locator(".lc-cartao").getByRole("button", { name: "Editar" }).click();
   const ed = pg.locator(".sheet:not([id]):visible").last();
-  await ed.getByText(/8ª R/).waitFor({ timeout: 5000 }).catch(() => {});
+  await ed
+    .getByText(/8ª R/)
+    .waitFor({ timeout: 5000 })
+    .catch(() => {});
   ok(await ed.getByText(/8ª R/).count(), "a ficha mostra que foi a 8ª parcela");
   const desf = ed.getByRole("button", { name: /Desfazer o último/ });
   await desf.click();
@@ -4961,106 +5267,178 @@ await cenario("Um mês específico, fora da ordem: Pix, boleto, cartão e baixa 
   ok(f2.pagas === 4 && f2.proxVenc === "2027-03-05" && f2.vencs[7] === "2027-06-05", "desfazer: junho volta para o lugar dele");
   ok(!erros.length, "sem erros na tela" + (erros.length ? ": " + erros[0] : ""));
 });
-await cenario("Sem botões repetidos: passar parte da fila, para a equipe ou para mim, e excluir com o colégio escolhido (22/12/2026)", async () => {
-  const Y = new Date().getFullYear();
-  const al = (n, o) =>
-    Object.assign(
-      { nome: "FILA " + n, nomeBusca: "FILA " + n, escola: "C.E. TESTE", ano: Y, codigo: "26CET-0" + n, etapa: "NA FILA", contatos: [], resp: "", respEmail: "" },
-      o
+await cenario(
+  "Sem botões repetidos: passar parte da fila, para a equipe ou para mim, e excluir com o colégio escolhido (22/12/2026)",
+  async () => {
+    const Y = new Date().getFullYear();
+    const al = (n, o) =>
+      Object.assign(
+        {
+          nome: "FILA " + n,
+          nomeBusca: "FILA " + n,
+          escola: "C.E. TESTE",
+          ano: Y,
+          codigo: "26CET-0" + n,
+          etapa: "NA FILA",
+          contatos: [],
+          resp: "",
+          respEmail: ""
+        },
+        o
+      );
+    const d = Object.assign({}, base, {
+      "config/repasse_meta": { escolas: { "C.E. TESTE": 5 }, anos: { [Y]: 5 }, escolasAno: { ["C.E. TESTE|" + Y]: 5 } },
+      "alugueis/ax": {
+        instId: "i1",
+        instNome: "COLEGIO ALFA",
+        ano: Y,
+        nome: "Aluguel Lote",
+        status: "Cadastrado",
+        produtos: [],
+        historico: [],
+        respEmail: ""
+      },
+      "becasUso/aluno_ax": { x: 1 }
+    });
+    for (const n of [1, 2, 3, 4, 5]) d["repasse/fl" + n] = al(n);
+    const { pg, erros, store } = await abrir(ADRIANO, migrar(d), { compacta: true });
+    pg.setDefaultTimeout(8000);
+    await ir(pg, "#pr");
+    ok(
+      !(await pg.locator("#rLoteBtn, #rVerAlunos, #rLoteBusca, #rAcertar").count()),
+      "saíram o Separar alunos, o Ver / excluir alunos, a 2ª busca e o Acertar a lista"
     );
-  const d = Object.assign({}, base, {
-    "config/repasse_meta": { escolas: { "C.E. TESTE": 5 }, anos: { [Y]: 5 }, escolasAno: { ["C.E. TESTE|" + Y]: 5 } },
-    "alugueis/ax": { instId: "i1", instNome: "COLEGIO ALFA", ano: Y, nome: "Aluguel Lote", status: "Cadastrado", produtos: [], historico: [], respEmail: "" },
-    "becasUso/aluno_ax": { x: 1 }
-  });
-  for (const n of [1, 2, 3, 4, 5]) d["repasse/fl" + n] = al(n);
-  const { pg, erros, store } = await abrir(ADRIANO, migrar(d), { compacta: true });
-  pg.setDefaultTimeout(8000);
-  await ir(pg, "#pr");
-  ok(!(await pg.locator("#rLoteBtn, #rVerAlunos, #rLoteBusca, #rAcertar").count()), "saíram o Separar alunos, o Ver / excluir alunos, a 2ª busca e o Acertar a lista");
-  const valor = await pg.locator("#rLoteEscola option").evaluateAll(os => (os.find(o => /teste/i.test(o.textContent)) || {}).value || "");
-  const passar = async (quem, n) => {
-    await pg.selectOption("#rLoteEscola", valor);
-    if (quem !== PEDRO)
-      for (const w of [360, 420, 1280]) {
-        await pg.setViewportSize({ width: w, height: 900 });
-        const m = await pg.evaluate(() => {
-          const r = s => [...document.querySelectorAll(s)].map(e => e.getBoundingClientRect());
-          const bts = r("#rFerColegio .btn");
-          const campos = r(innerWidth < 760 ? "#rLoteEscola, #rLote .sel-busca, #rFerColegio" : "#rFerColegio");
-          const igual = v => Math.max(...v) - Math.min(...v) < 1.5;
-          const cabe = [...document.querySelectorAll("#rFerColegio .btn")].every(b => b.scrollWidth <= b.clientWidth + 1);
-          return { bts: bts.length, tam: igual(bts.map(b => b.width)) && igual(bts.map(b => b.height)), cabe, borda: igual(campos.map(c => c.left)) && igual(campos.map(c => c.right)), campos: campos.map(c => [c.left, c.right]) };
-        });
-        ok(m.bts === 4 && m.tam && m.cabe && m.borda, "lote alinhado em " + w + " px " + JSON.stringify(m));
-        if (process.env.FOTOS) {
-          await pg.evaluate(() => (document.querySelector("#rGuide").open = false));
-          await pg.addStyleTag({ content: "header{position:static!important}#rPedidos{display:none!important}" });
-          await calmo(pg);
-          const [t, f] = await Promise.all(["#rSegs", "#rChips"].map(x => pg.locator(x).evaluate(e => { const r = e.getBoundingClientRect(); return [r.top + scrollY, r.bottom + scrollY]; })));
-          await pg.screenshot({ path: process.env.FOTOS + "/lote-" + w + ".png", fullPage: true, clip: { x: 0, y: t[0] - 8, width: w, height: f[1] - t[0] + 16 } });
+    const valor = await pg.locator("#rLoteEscola option").evaluateAll(os => (os.find(o => /teste/i.test(o.textContent)) || {}).value || "");
+    const passar = async (quem, n) => {
+      await pg.selectOption("#rLoteEscola", valor);
+      if (quem !== PEDRO)
+        for (const w of [360, 420, 1280]) {
+          await pg.setViewportSize({ width: w, height: 900 });
+          const m = await pg.evaluate(() => {
+            const r = s => [...document.querySelectorAll(s)].map(e => e.getBoundingClientRect());
+            const bts = r("#rFerColegio .btn");
+            const campos = r(innerWidth < 760 ? "#rLoteEscola, #rLote .sel-busca, #rFerColegio" : "#rFerColegio");
+            const igual = v => Math.max(...v) - Math.min(...v) < 1.5;
+            const cabe = [...document.querySelectorAll("#rFerColegio .btn")].every(b => b.scrollWidth <= b.clientWidth + 1);
+            return {
+              bts: bts.length,
+              tam: igual(bts.map(b => b.width)) && igual(bts.map(b => b.height)),
+              cabe,
+              borda: igual(campos.map(c => c.left)) && igual(campos.map(c => c.right)),
+              campos: campos.map(c => [c.left, c.right])
+            };
+          });
+          ok(m.bts === 4 && m.tam && m.cabe && m.borda, "lote alinhado em " + w + " px " + JSON.stringify(m));
+          if (process.env.FOTOS) {
+            await pg.evaluate(() => (document.querySelector("#rGuide").open = false));
+            await pg.addStyleTag({ content: "header{position:static!important}#rPedidos{display:none!important}" });
+            await calmo(pg);
+            const [t, f] = await Promise.all(
+              ["#rSegs", "#rChips"].map(x =>
+                pg.locator(x).evaluate(e => {
+                  const r = e.getBoundingClientRect();
+                  return [r.top + scrollY, r.bottom + scrollY];
+                })
+              )
+            );
+            await pg.screenshot({
+              path: process.env.FOTOS + "/lote-" + w + ".png",
+              fullPage: true,
+              clip: { x: 0, y: t[0] - 8, width: w, height: f[1] - t[0] + 16 }
+            });
+          }
+          if (w === 1280) await pg.setViewportSize({ width: 420, height: 900 });
         }
-        if (w === 1280) await pg.setViewportSize({ width: 420, height: 900 });
-      }
-    await pg.locator("#rPassarCol").click();
-    const sh = pg.locator(".sheet:visible").last();
-    await sh.locator("select").selectOption(quem);
-    await sh.getByLabel(/Quantos alunos/).fill(String(n));
-    await sh.getByText(/dos \d alunos da fila/).waitFor();
-    if (process.env.FOTOS) await pg.addStyleTag({ content: "#toast,.toast{display:none!important}" });
-    if (process.env.FOTOS && quem !== PEDRO) await sh.locator("form, .panel").first().screenshot({ path: process.env.FOTOS + "/passar.png" });
-    await sh.getByRole("button", { name: "Passar", exact: true }).click();
-    await sh.waitFor({ state: "detached" });
+      await pg.locator("#rPassarCol").click();
+      const sh = pg.locator(".sheet:visible").last();
+      await sh.locator("select").selectOption(quem);
+      await sh.getByLabel(/Quantos alunos/).fill(String(n));
+      await sh.getByText(/dos \d alunos da fila/).waitFor();
+      if (process.env.FOTOS) await pg.addStyleTag({ content: "#toast,.toast{display:none!important}" });
+      if (process.env.FOTOS && quem !== PEDRO)
+        await sh
+          .locator("form, .panel")
+          .first()
+          .screenshot({ path: process.env.FOTOS + "/passar.png" });
+      await sh.getByRole("button", { name: "Passar", exact: true }).click();
+      await sh.waitFor({ state: "detached" });
+      await calmo(pg);
+    };
+    const paraTrab = async () => (await calmo(pg), Number(await pg.locator("#rsFila").textContent()));
+    const antes = await paraTrab();
+    await passar(PEDRO, 2);
+    await passar(ADRIANO, 1);
+    ok((await paraTrab()) === antes, "passar aluno não zera o Alunos para trabalhar (" + antes + ")");
+    await pg.locator("#rsFila").click();
+    const jt = pg.locator(".sheet").filter({ hasText: "Alunos para trabalhar no sistema" }).last();
+    await jt.locator(".fila-col", { hasText: /TESTE/i }).first().waitFor();
+    const txT = await jt.locator(".fila-col", { hasText: /TESTE/i }).first().textContent();
+    ok(/5 alunos/.test(txT) && /Pedro \(2\)/.test(txT) && /sem responsável \(2\)/.test(txT), "mostra com quem estão: " + txT);
+    if (process.env.FOTOS) await jt.locator(".panel").screenshot({ path: process.env.FOTOS + "/para-trabalhar.png" });
+    await jt.getByRole("button", { name: "Fechar" }).click();
+    const f = Object.entries(await store())
+      .filter(([k]) => /^repasse\/fl/.test(k))
+      .map(([, v]) => v);
+    const de = e => f.filter(x => x.respEmail === e && x.etapa === "SEPARADO");
+    ok(
+      de(PEDRO).length === 2 && de(ADRIANO).length === 1 && f.filter(x => x.etapa === "NA FILA").length === 2,
+      "2 para o Pedro, 1 para mim e 2 continuam na fila"
+    );
+    ok(de(ADRIANO)[0] && de(ADRIANO)[0].followup === dia(0), "o que passei para mim já entra para hoje");
+    await pg.selectOption("#rLoteEscola", valor);
+    await pg.getByRole("button", { name: "🗑️ Excluir alunos em lote" }).click();
     await calmo(pg);
-  };
-  const paraTrab = async () => (await calmo(pg), Number(await pg.locator("#rsFila").textContent()));
-  const antes = await paraTrab();
-  await passar(PEDRO, 2);
-  await passar(ADRIANO, 1);
-  ok((await paraTrab()) === antes, "passar aluno não zera o Alunos para trabalhar (" + antes + ")");
-  await pg.locator("#rsFila").click();
-  const jt = pg.locator(".sheet").filter({ hasText: "Alunos para trabalhar no sistema" }).last();
-  await jt.locator(".fila-col", { hasText: /TESTE/i }).first().waitFor();
-  const txT = await jt.locator(".fila-col", { hasText: /TESTE/i }).first().textContent();
-  ok(/5 alunos/.test(txT) && /Pedro \(2\)/.test(txT) && /sem responsável \(2\)/.test(txT), "mostra com quem estão: " + txT);
-  if (process.env.FOTOS) await jt.locator(".panel").screenshot({ path: process.env.FOTOS + "/para-trabalhar.png" });
-  await jt.getByRole("button", { name: "Fechar" }).click();
-  const f = Object.entries(await store()).filter(([k]) => /^repasse\/fl/.test(k)).map(([, v]) => v);
-  const de = e => f.filter(x => x.respEmail === e && x.etapa === "SEPARADO");
-  ok(de(PEDRO).length === 2 && de(ADRIANO).length === 1 && f.filter(x => x.etapa === "NA FILA").length === 2, "2 para o Pedro, 1 para mim e 2 continuam na fila");
-  ok(de(ADRIANO)[0] && de(ADRIANO)[0].followup === dia(0), "o que passei para mim já entra para hoje");
-  await pg.selectOption("#rLoteEscola", valor);
-  await pg.getByRole("button", { name: "🗑️ Excluir alunos em lote" }).click();
-  await calmo(pg);
-  const linhas = pg.locator("#rList .lc-item", { hasText: /Fila \d/ });
-  await linhas.nth(4).waitFor();
-  ok((await linhas.count()) === 5, "com o colégio escolhido, a exclusão em lote mostra todos os alunos dele");
-  await linhas.first().locator(".lc-linha").click();
-  await pg.getByRole("button", { name: "🗑️ Excluir selecionados (1)" }).click();
-  await pg.getByRole("button", { name: "Sim, excluir 1" }).click();
-  await pg.waitForFunction(() => [...window.__store.keys()].filter(k => k.startsWith("repasse/fl")).length === 4);
-  await linhas.nth(4).waitFor({ state: "detached" }).catch(() => {});
-  ok((await linhas.count()) === 4, "dá para excluir um só, e ele sai da lista");
-  await ir(pg, "#becas");
-  ok(!(await pg.getByRole("button", { name: "🗑️ Excluir alunos deste colégio" }).count()), "Aluguel: um botão só de excluir");
-  await pg.getByRole("button", { name: "🗑️ Excluir alunos em lote" }).click();
-  await pg.locator("#alLista .lc-item", { hasText: /Aluguel Lote/i }).locator(".lc-linha").click();
-  await pg.getByRole("button", { name: "🗑️ Excluir selecionados (1)" }).click();
-  await pg.getByRole("button", { name: "Sim, excluir 1" }).click();
-  await pg.waitForFunction(() => !window.__store.has("alugueis/ax") && !window.__store.has("becasUso/aluno_ax"));
-  ok(true, "Aluguel: o aluno sai junto com o uso dele no estoque");
-  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
-});
+    const linhas = pg.locator("#rList .lc-item", { hasText: /Fila \d/ });
+    await linhas.nth(4).waitFor();
+    ok((await linhas.count()) === 5, "com o colégio escolhido, a exclusão em lote mostra todos os alunos dele");
+    await linhas.first().locator(".lc-linha").click();
+    await pg.getByRole("button", { name: "🗑️ Excluir selecionados (1)" }).click();
+    await pg.getByRole("button", { name: "Sim, excluir 1" }).click();
+    await pg.waitForFunction(() => [...window.__store.keys()].filter(k => k.startsWith("repasse/fl")).length === 4);
+    await linhas
+      .nth(4)
+      .waitFor({ state: "detached" })
+      .catch(() => {});
+    ok((await linhas.count()) === 4, "dá para excluir um só, e ele sai da lista");
+    await ir(pg, "#becas");
+    ok(!(await pg.getByRole("button", { name: "🗑️ Excluir alunos deste colégio" }).count()), "Aluguel: um botão só de excluir");
+    await pg.getByRole("button", { name: "🗑️ Excluir alunos em lote" }).click();
+    await pg
+      .locator("#alLista .lc-item", { hasText: /Aluguel Lote/i })
+      .locator(".lc-linha")
+      .click();
+    await pg.getByRole("button", { name: "🗑️ Excluir selecionados (1)" }).click();
+    await pg.getByRole("button", { name: "Sim, excluir 1" }).click();
+    await pg.waitForFunction(() => !window.__store.has("alugueis/ax") && !window.__store.has("becasUso/aluno_ax"));
+    ok(true, "Aluguel: o aluno sai junto com o uso dele no estoque");
+    ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
+  }
+);
 // (22/12/2026) "fazer a mesma coisa na formatura": o topo igual ao do PR e, na Venda Antecipada, o WhatsApp num quadro pequeno
 await cenario("Formatura: topo igual ao do PR e o WhatsApp em uso junto dos números", async () => {
   const Y = new Date().getFullYear();
-  const al = n => ({ nome: "FORMANDO " + n, nomeBusca: "FORMANDO " + n, escola: "C.E. TESTE", ano: Y, seg: "lf", etapa: n < 3 ? "NA FILA" : "SEPARADO", resp: n < 3 ? "" : "Pedro Vendedor", respEmail: n < 3 ? "" : PEDRO, contatos: [{ tipo: "aluno", nome: "F" + n, tel: "2199999000" + n }] });
-  const d = Object.assign({}, base, { "config/formatura_meta": { escolas: { "C.E. TESTE": 4 }, anos: { [Y]: 4 }, escolasAno: { ["C.E. TESTE|" + Y]: 4 } } });
+  const al = n => ({
+    nome: "FORMANDO " + n,
+    nomeBusca: "FORMANDO " + n,
+    escola: "C.E. TESTE",
+    ano: Y,
+    seg: "lf",
+    etapa: n < 3 ? "NA FILA" : "SEPARADO",
+    resp: n < 3 ? "" : "Pedro Vendedor",
+    respEmail: n < 3 ? "" : PEDRO,
+    contatos: [{ tipo: "aluno", nome: "F" + n, tel: "2199999000" + n }]
+  });
+  const d = Object.assign({}, base, {
+    "config/formatura_meta": { escolas: { "C.E. TESTE": 4 }, anos: { [Y]: 4 }, escolasAno: { ["C.E. TESTE|" + Y]: 4 } }
+  });
   for (const n of [1, 2, 3, 4]) d["formaturaAlunos/fx" + n] = al(n);
   const { pg, erros } = await abrir(ADRIANO, d, { compacta: true });
   pg.setDefaultTimeout(8000);
   await ir(pg, "#formaturas");
-  for (const [nome, sel] of [["Venda Antecipada", ".kpi-whats"], ["Linha de Frente", ".stats-pr"]]) {
+  for (const [nome, sel] of [
+    ["Venda Antecipada", ".kpi-whats"],
+    ["Linha de Frente", ".stats-pr"]
+  ]) {
     await pg.locator(".segs3 .seg", { hasText: nome }).click();
     await pg.locator(sel).waitFor();
     await calmo(pg);
@@ -5070,13 +5448,21 @@ await cenario("Formatura: topo igual ao do PR e o WhatsApp em uso junto dos núm
         const z = document.querySelector(s0 + " .whats");
         const c = z.closest(".kpi, .stat").getBoundingClientRect(),
           f = z.firstChild.getBoundingClientRect();
-        return { dentro: f.right <= c.right + 1 && f.left >= c.left - 1, altura: c.height, sobra: document.documentElement.scrollWidth - innerWidth };
+        return {
+          dentro: f.right <= c.right + 1 && f.left >= c.left - 1,
+          altura: c.height,
+          sobra: document.documentElement.scrollWidth - innerWidth
+        };
       }, sel);
       ok(m.dentro && m.altura < 90 && m.sobra <= 0, nome + ": WhatsApp cabe no quadro em " + w + " px " + JSON.stringify(m));
-      if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/form-" + (nome[0] === "V" ? "va" : "lf") + "-" + w + ".png" });
+      if (process.env.FOTOS)
+        await pg.screenshot({ path: process.env.FOTOS + "/form-" + (nome[0] === "V" ? "va" : "lf") + "-" + w + ".png" });
     }
     if (nome[0] === "V") {
-      ok(await pg.locator("#fmKpis .kpi-whats [data-frente]").or(pg.locator("#fmKpis .kpi-whats .lnum")).count(), "o quadro continua depois de atualizar os números");
+      ok(
+        await pg.locator("#fmKpis .kpi-whats [data-frente]").or(pg.locator("#fmKpis .kpi-whats .lnum")).count(),
+        "o quadro continua depois de atualizar os números"
+      );
       await pg.locator("#fmKpis .kpi", { hasText: "Parcelas atrasadas" }).click();
       ok((await pg.locator("#fmKpis .kpi-whats").count()) === 1, "trocar de lista não repete nem apaga o WhatsApp");
     }
@@ -5114,10 +5500,16 @@ await cenario("Excluir em lote no PR: sai o aluno, a prévia e o link; quem já 
   await calmo(pg);
   await pg.getByRole("button", { name: "🗑️ Excluir alunos em lote" }).click();
   await calmo(pg);
-  for (const n of [1, 2, 3]) await pg.locator("#rList .lc-item", { hasText: "Lote " + n }).locator(".lc-linha").click();
+  for (const n of [1, 2, 3])
+    await pg
+      .locator("#rList .lc-item", { hasText: "Lote " + n })
+      .locator(".lc-linha")
+      .click();
   await pg.getByRole("button", { name: "🗑️ Excluir selecionados (3)" }).click();
   await pg.getByRole("button", { name: "Sim, excluir 2" }).click();
-  await pg.waitForFunction(() => !window.__store.has("repasse/lt2") && !window.__store.has("previasSite/linklote2"), null, { timeout: 8000 });
+  await pg.waitForFunction(() => !window.__store.has("repasse/lt2") && !window.__store.has("previasSite/linklote2"), null, {
+    timeout: 8000
+  });
   const st = await store();
   ok(!st["repasse/lt1"] && !st["repasse/lt2"] && !!st["repasse/lt3"], "exclui os marcados e protege quem já pagou");
   ok(!st["previasSite/linklote1"] && !st["previasSite/linklote2"] && !!st["previasSite/linklote3"], "o link da prévia sai junto");
@@ -6505,7 +6897,10 @@ await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senh
   );
   if (process.env.FOTOS) await central.locator(".panel").screenshot({ path: process.env.FOTOS + "/central-enviar.png" });
   const zapC = central.getByLabel("WhatsApp em uso");
-  ok((await zapC.inputValue()) === "21998817771" && (await zapC.locator("option").count()) >= 3, "Central: escolhe o WhatsApp (começa no do estúdio)");
+  ok(
+    (await zapC.inputValue()) === "21998817771" && (await zapC.locator("option").count()) >= 3,
+    "Central: escolhe o WhatsApp (começa no do estúdio)"
+  );
   await zapC.selectOption("2137430000");
   await central.locator(".chip", { hasText: "Lembrar" }).click();
   ok((await central.locator(".lc-item", { hasText: "Joana" }).count()) === 1, "Lembrar: quem ainda não baixou e as fotos saem em 2 dias");
@@ -6513,7 +6908,10 @@ await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senh
   await central.locator(".chip", { hasText: "Relatório" }).click();
   ok(/R\$ 20,00/.test(await central.textContent()), "Relatório: as fotos extras vendidas (R$ 20,00)");
   ok(
-    (await central.locator(".central-tabela tr", { hasText: "Bruno" }).getByText(/^Baixou \d/).count()) === 2,
+    (await central
+      .locator(".central-tabela tr", { hasText: "Bruno" })
+      .getByText(/^Baixou \d/)
+      .count()) === 2,
     "Relatório: as colunas do aluno e da mãe dizem que os dois baixaram"
   );
   if (process.env.FOTOS) await central.locator(".panel").screenshot({ path: process.env.FOTOS + "/central-relatorio.png" });
@@ -6556,7 +6954,10 @@ await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senh
   ok((await central.getByLabel("WhatsApp em uso").inputValue()) === "21997597605", "trocou na janela: a Central muda junto");
   await jan.locator(".entrega-q", { hasText: "Mãe" }).getByRole("button", { name: "📲 Por WhatsApp" }).click();
   await pg.getByText("Confira: mande pelo WhatsApp (21) 99759-7605").first().waitFor({ timeout: 3000 });
-  await jan.locator(".entrega-q", { hasText: "Mãe" }).getByText(/Enviado/).waitFor();
+  await jan
+    .locator(".entrega-q", { hasText: "Mãe" })
+    .getByText(/Enviado/)
+    .waitFor();
   const msgMae = decodeURIComponent(await pg.evaluate(() => window.__aberto || ""));
   ok(
     /wa\.me\/5521900000002/.test(msgMae) && /c=abcdefgh2345&q=mae/.test(msgMae) && /fotos do ensaio de Maria/.test(msgMae),
@@ -6573,28 +6974,42 @@ await cenario("Entrega pelo site (15/12/2026): sobe as fotos, guarda link e senh
     "a mensagem leva o link e a senha para o número do cliente"
   );
   await calmo(pg);
-  ok(((await store())["ensaios/ent1"].entrega || {}).etapa === "Pronto", "depois de mandar, fica Pronto (Entregue só quando o cliente baixar)");
+  ok(
+    ((await store())["ensaios/ent1"].entrega || {}).etapa === "Pronto",
+    "depois de mandar, fica Pronto (Entregue só quando o cliente baixar)"
+  );
   // o e-mail: vem do cadastro do ensaio e abre pronto, com o link e a senha
-  await jan.locator(".entrega-q", { hasText: "Cliente" }).getByRole("button", { name: /e-mail/ }).click();
+  await jan
+    .locator(".entrega-q", { hasText: "Cliente" })
+    .getByRole("button", { name: /e-mail/ })
+    .click();
   const mail = decodeURIComponent(await pg.evaluate(() => window.__aberto || ""));
   ok(
     /mail\.google\.com.*to=maria@exemplo\.com/.test(mail) && /Senha: 0427/.test(mail) && /c=abcdefgh2345/.test(mail),
     "o e-mail do cadastro abre pronto, com o link e a senha"
   );
   await calmo(pg);
-  ok((await jan.locator(".entrega-q", { hasText: "Mãe" }).getByRole("button", { name: "✉️ Colocar o e-mail" }).count()) === 1, "sem e-mail: botão para colocar");
+  ok(
+    (await jan.locator(".entrega-q", { hasText: "Mãe" }).getByRole("button", { name: "✉️ Colocar o e-mail" }).count()) === 1,
+    "sem e-mail: botão para colocar"
+  );
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 
 await cenario("Agenda ligada à Central de Entregas: baixou tudo, vira Entregue e sai da lista (23/12/2026)", async () => {
   const en = (nome, cod, o) =>
-    Object.assign({ cliente: nome, codigo: cod, tel: "21900000001", data: dia(-5), hora: "10:00", tipo: "Formatura individual", status: "confirmado" }, o);
+    Object.assign(
+      { cliente: nome, codigo: cod, tel: "21900000001", data: dia(-5), hora: "10:00", tipo: "Formatura individual", status: "confirmado" },
+      o
+    );
   const { pg, erros, store } = await abrir(
     ADRIANO,
     migrar(
       Object.assign({}, base, {
         "ensaios/lg1": en("BAIXOU EXEMPLO", "901-EST-26", { entregaSite: { codigo: "aaaa", expira: dia(10), relatorio: {} } }),
-        "ensaios/lg2": en("ESPERA EXEMPLO", "902-EST-26", { entregaSite: { codigo: "bbbb", expira: dia(10), relatorio: { baixadas: ["A.jpg"] } } }),
+        "ensaios/lg2": en("ESPERA EXEMPLO", "902-EST-26", {
+          entregaSite: { codigo: "bbbb", expira: dia(10), relatorio: { baixadas: ["A.jpg"] } }
+        }),
         "ensaios/lg3": en("NOVO EXEMPLO", "903-EST-26", {}),
         "repasse/lgpr": { nome: "PELO PR EXEMPLO", codigo: "26ALFA-77", escola: "COLEGIO ALFA", ano: 2026, etapa: "ENTREGUE", contatos: [] }
       })
@@ -6611,10 +7026,28 @@ await cenario("Agenda ligada à Central de Entregas: baixou tudo, vira Entregue 
       body: JSON.stringify({
         relatorio: { entregueEm: naMao },
         entregas: [
-          { codigo: "cccc", ref: "repasse/lgpr", cliente: "PELO PR EXEMPLO", tel: "21900000002", tipo: "escola", criada: dia(-1), expira: dia(20), nFotos: 3 }
+          {
+            codigo: "cccc",
+            ref: "repasse/lgpr",
+            cliente: "PELO PR EXEMPLO",
+            tel: "21900000002",
+            tipo: "escola",
+            criada: dia(-1),
+            expira: dia(20),
+            nFotos: 3
+          }
         ],
         lembrar: [],
-        mudou: [{ codigo: "aaaa", ref: "ensaios/lg1", versao: 2, expira: dia(3), baixadas: [{ nome: "A.jpg" }], baixouTudoEm: dia(0) + "T10:00:00-03:00" }]
+        mudou: [
+          {
+            codigo: "aaaa",
+            ref: "ensaios/lg1",
+            versao: 2,
+            expira: dia(3),
+            baixadas: [{ nome: "A.jpg" }],
+            baixouTudoEm: dia(0) + "T10:00:00-03:00"
+          }
+        ]
       })
     });
   });
@@ -6627,7 +7060,13 @@ await cenario("Agenda ligada à Central de Entregas: baixou tudo, vira Entregue 
   const esp = await card("Espera Exemplo").first().textContent();
   ok(/PRONTO/i.test(esp) && /Fotos no site: baixou 1, falta o resto/.test(esp), "com as fotos no site: Pronto, dizendo o que falta baixar");
   ok(!/para entregar/.test(esp), "com as fotos no site, o prazo do estúdio não aparece mais");
-  ok((await card("Espera Exemplo").first().getByRole("button", { name: /Voltar/ }).count()) === 0, "com as fotos no site, não volta a etapa à mão");
+  ok(
+    (await card("Espera Exemplo")
+      .first()
+      .getByRole("button", { name: /Voltar/ })
+      .count()) === 0,
+    "com as fotos no site, não volta a etapa à mão"
+  );
   if (process.env.FOTO) {
     await pg.setViewportSize({ width: 1180, height: 900 });
     await card("Espera Exemplo").first().scrollIntoViewIfNeeded();
@@ -6640,7 +7079,10 @@ await cenario("Agenda ligada à Central de Entregas: baixou tudo, vira Entregue 
   ok((await central.locator(".lc-item").count()) === 1, "o botão abre a Central já naquele cliente");
   // o que já está no site mostra o código do aluno (o site só guarda o nome; o código vem do cadastro)
   await central.locator('input[type="search"], input[placeholder*="uscar"]').first().fill("");
-  await central.locator(".central-abas button", { hasText: /No site|Aguardando/ }).first().click();
+  await central
+    .locator(".central-abas button", { hasText: /No site|Aguardando/ })
+    .first()
+    .click();
   const pelo = central.locator(".lc-item", { hasText: "Pelo Pr Exemplo" });
   await pelo.waitFor({ timeout: 8000 });
   ok(/26ALFA-77/.test(await pelo.textContent()), "a entrega que está no site mostra o código do aluno");
@@ -6672,7 +7114,16 @@ await cenario("Central · Avulsas: os caídos do PR e da Formatura aparecem, com
   const Y = new Date().getFullYear();
   const al = (nome, motivo, o) =>
     Object.assign(
-      { nome, escola: "COLEGIO ALFA", ano: Y, seg: "lf", etapa: "CAÍDO", caidoMotivo: motivo, contatos: [{ tipo: "Mãe", nome: "Rosa", tel: "21988887777" }], telefones: ["21988887777"] },
+      {
+        nome,
+        escola: "COLEGIO ALFA",
+        ano: Y,
+        seg: "lf",
+        etapa: "CAÍDO",
+        caidoMotivo: motivo,
+        contatos: [{ tipo: "Mãe", nome: "Rosa", tel: "21988887777" }],
+        telefones: ["21988887777"]
+      },
       o
     );
   const { pg, erros, store } = await abrir(
@@ -6685,9 +7136,16 @@ await cenario("Central · Avulsas: os caídos do PR e da Formatura aparecem, com
       })
     )
   );
-  await pg.context().route(/previas-api\/entrega\.php/, rt =>
-    rt.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ entregas: [], lembrar: [], mudou: [] }) })
-  );
+  await pg
+    .context()
+    .route(/previas-api\/entrega\.php/, rt =>
+      rt.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" },
+        body: JSON.stringify({ entregas: [], lembrar: [], mudou: [] })
+      })
+    );
   await ir(pg, "#agenda");
   await pg.getByRole("button", { name: "📤 Central de Entregas" }).click();
   const central = pg.locator(".sheet:visible").filter({ hasText: "Central de Entregas" }).last();
@@ -6703,7 +7161,11 @@ await cenario("Central · Avulsas: os caídos do PR e da Formatura aparecem, com
   await lara.getByRole("button", { name: "🛒 Oferecer as fotos" }).click();
   await calmo(pg);
   const j = pg.locator(".sheet:visible").last();
-  ok(/Lara Caida · fotos do ensaio/.test(await j.textContent()) && (await j.locator("input").evaluateAll(l => l.some(x => x.value === "Rosa"))), "Oferecer as fotos abre com o contato da mãe");
+  ok(
+    /Lara Caida · fotos do ensaio/.test(await j.textContent()) &&
+      (await j.locator("input").evaluateAll(l => l.some(x => x.value === "Rosa"))),
+    "Oferecer as fotos abre com o contato da mãe"
+  );
   ok((await store())["repasse/cv1"].etapa === "CAÍDO", "abrir não muda a etapa do aluno");
   ok(!erros.length, "sem erros no console: " + erros.join(" | "));
 });
@@ -6718,7 +7180,10 @@ await cenario("Entrega pelo site: os cards do PR não têm mais o botão (fica t
 // o olhar (rosto e corpo) usa um modelo da internet: aqui ele responde que não achou ninguém, ou um rosto claro demais
 const olharFalso = pg =>
   pg.route("**/js/lr-olhar.js", r =>
-    r.fulfill({ contentType: "text/javascript", body: "export const olharFoto = async () => { await new Promise(r => setTimeout(r, 30)); return { W: 90, H: 60, rostos: [], corpos: [], parede: null, fundo: null, pele: window.__claras-- > 0 ? [{ h: 200, L: 90, p95: 98, croma: 25, u: 0.5, v: 0.4, alto: 0.2 }] : [], luz: window.__escuras-- > 0 ? { media: 5, p95: 23 } : { media: 70, p95: 180 } }; };" })
+    r.fulfill({
+      contentType: "text/javascript",
+      body: "export const olharFoto = async () => { await new Promise(r => setTimeout(r, 30)); return { W: 90, H: 60, rostos: [], corpos: [], parede: null, fundo: null, pele: window.__claras-- > 0 ? [{ h: 200, L: 90, p95: 98, croma: 25, u: 0.5, v: 0.4, alto: 0.2 }] : [], luz: window.__escuras-- > 0 ? { media: 5, p95: 23 } : { media: 70, p95: 180 } }; };"
+    })
   );
 // o robô de mentira (o Lightroom não abre aqui) mora em Músicas › Z7 Robo e responde a cada pedido, com o andamento
 const roboFalso = async () => {
@@ -6767,7 +7232,8 @@ const roboFalso = async () => {
           continue;
         }
         window.__pedidos.push(p[0]);
-        if (p[0] === "SEPARAR") for (const x of (await ler(p[1])).trim().split("\n")) (window.__bandeira ||= {})[x.split("\t")[0]] = x.split("\t")[1];
+        if (p[0] === "SEPARAR")
+          for (const x of (await ler(p[1])).trim().split("\n")) (window.__bandeira ||= {})[x.split("\t")[0]] = x.split("\t")[1];
         // queda: o Lightroom fecha no meio deste pedido e abre de novo; o pedido se perde
         if (window.__cair === p[0]) {
           window.__cair = "";
@@ -6789,15 +7255,61 @@ const roboFalso = async () => {
           window.__cat += n;
           fim = `${n} novas, ${window.__cat - n} ja estavam, 0 com erro, ${ids.length - window.__cat} faltam`;
         }
-        if (p[0] === "LISTAR") await por(d, p[1], "n\tuuid\tarquivo\texiste\tcopia\tmanchas\n" + ids.slice(0, window.__cat).map((u, i) => `${i}\t${u}\tE:\\F\\${u}.JPG\tsim\tfalse\t${(window.__manchas || {})[u] || 0}`).join("\n") + "\n");
+        if (p[0] === "LISTAR")
+          await por(
+            d,
+            p[1],
+            "n\tuuid\tarquivo\texiste\tcopia\tmanchas\n" +
+              ids
+                .slice(0, window.__cat)
+                .map((u, i) => `${i}\t${u}\tE:\\F\\${u}.JPG\tsim\tfalse\t${(window.__manchas || {})[u] || 0}`)
+                .join("\n") +
+              "\n"
+          );
         // em alta: guarda quantas vezes cada foto foi salva, para o teste ver que nenhuma é refeita
-        if (p[0] === "FALTAM") await por(d, p[2], (await ler(p[1])).split("\n").filter(u => u && !window.__alta[u]).join("\n") + "\n");
+        if (p[0] === "FALTAM")
+          await por(
+            d,
+            p[2],
+            (await ler(p[1]))
+              .split("\n")
+              .filter(u => u && !window.__alta[u])
+              .join("\n") + "\n"
+          );
         if (p[0] === "EDITADA") for (const u of (await ler(p[1])).trim().split("\n")) window.__alta[u] = (window.__alta[u] || 0) + 1;
         if (p[0] === "TROCAR") for (const u of (await ler(p[1])).trim().split("\n")) window.__alta[u] = 0;
         if (p[0] === "AJUSTAR") window.__ajustou = await ler(p[1]);
         if (p[0] === "AJUSTES") {
-          const cs = { largura: 6000, altura: 4000, focal: 30, orientation: "AB", RostoLuz: 0.02, RostoTextura: 0, temRosto: 1, Exposure2012: 0.5, SaturationAdjustmentOrange: -5, IncrementalTemperature: -6, LuminanceSmoothing: 10, CropLeft: 0.1, CropTop: 0.1, CropRight: 0.9, CropBottom: 0.9, CropAngle: 0 };
-          await por(d, p[2], ["uuid", ...Object.keys(cs)].join("\t") + "\n" + (await ler(p[1])).trim().split("\n").map(u => [u, ...Object.values(cs)].join("\t")).join("\n") + "\n");
+          const cs = {
+            largura: 6000,
+            altura: 4000,
+            focal: 30,
+            orientation: "AB",
+            RostoLuz: 0.02,
+            RostoTextura: 0,
+            temRosto: 1,
+            Exposure2012: 0.5,
+            SaturationAdjustmentOrange: -5,
+            IncrementalTemperature: -6,
+            LuminanceSmoothing: 10,
+            CropLeft: 0.1,
+            CropTop: 0.1,
+            CropRight: 0.9,
+            CropBottom: 0.9,
+            CropAngle: 0
+          };
+          await por(
+            d,
+            p[2],
+            ["uuid", ...Object.keys(cs)].join("\t") +
+              "\n" +
+              (await ler(p[1]))
+                .trim()
+                .split("\n")
+                .map(u => [u, ...Object.values(cs)].join("\t"))
+                .join("\n") +
+              "\n"
+          );
         }
         if (p[0] === "MANCHAS") window.__tirou = await ler(p[1]);
         if (p[0] === "DESFAZER") window.__desfez = await ler(p[1]);
@@ -6826,9 +7338,14 @@ await cenario("Editar no Lightroom (28/12/2026): tocar na foto aproxima no taman
   await pg.waitForFunction(() => window.__pedidos);
   await pg.setViewportSize({ width: 1240, height: 950 });
   const ed = pg.locator(".sheet:visible").filter({ hasText: "1️⃣ Editar no Lightroom" }).last();
-  const deArquivo = async (n, a) => pg.evaluate(async ([n, b]) => (window[n] = await (await fetch("data:image/jpeg;base64," + b)).blob()), [n, (await import("node:fs")).readFileSync(a).toString("base64")]);
+  const deArquivo = async (n, a) =>
+    pg.evaluate(
+      async ([n, b]) => (window[n] = await (await fetch("data:image/jpeg;base64," + b)).blob()),
+      [n, (await import("node:fs")).readFileSync(a).toString("base64")]
+    );
   await pg.evaluate(async () => {
-    const tela = (w, h) => new Promise(r => Object.assign(document.createElement("canvas"), { width: w, height: h }).toBlob(r, "image/jpeg"));
+    const tela = (w, h) =>
+      new Promise(r => Object.assign(document.createElement("canvas"), { width: w, height: h }).toBlob(r, "image/jpeg"));
     [window.__jpg, window.__grande] = [await tela(1400, 933), await tela(6000, 4000)];
   });
   if (process.env.PEQUENA) await deArquivo("__jpg", process.env.PEQUENA);
@@ -6843,7 +7360,10 @@ await cenario("Editar no Lightroom (28/12/2026): tocar na foto aproxima no taman
     const v = await d.getDirectoryHandle("app-vistas", { create: true });
     for (const n of [0, 1]) await por(v, `u0.${n}.jpg`, window.__jpg);
     for (const [n, x] of [
-      ["editadas.json", Object.fromEntries(Array.from({ length: 30 }, (_, i) => ["u" + i, { dia: "2026-12-28", feito: {}, salva: true, olhada: true }]))],
+      [
+        "editadas.json",
+        Object.fromEntries(Array.from({ length: 30 }, (_, i) => ["u" + i, { dia: "2026-12-28", feito: {}, salva: true, olhada: true }]))
+      ],
       ["trabalho.json", { etapa: "pasta", pasta: "E:\\F" }],
       ["vistas.json", { pasta: "E:\\F", lista: [{ uuid: "u0", arquivo: "E:\\F\\u0.JPG", imagens: 2, como: null }] }]
     ])
@@ -6863,15 +7383,33 @@ await cenario("Editar no Lightroom (28/12/2026): tocar na foto aproxima no taman
     for (let i = f.cssRules.length - 1; i >= 0; i--) if (/lr-lupa/.test(f.cssRules[i].cssText)) f.deleteRule(i);
   });
   // tocar no cartão: abre já perto, com a barra, e troca pela foto no tamanho real
-  await c.locator("img").nth(1).click({ position: { x: 128, y: 33 } });
-  const lu = pg.locator(".sheet:visible").filter({ has: pg.locator(".lr-lupa") }).last();
+  await c
+    .locator("img")
+    .nth(1)
+    .click({ position: { x: 128, y: 33 } });
+  const lu = pg
+    .locator(".sheet:visible")
+    .filter({ has: pg.locator(".lr-lupa") })
+    .last();
   await lu.getByText("Buscando a foto no tamanho real…").waitFor();
   if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/lightroom-31-buscando.png" });
   await lu.getByText("Foto no tamanho real.").waitFor({ timeout: 30000 });
   ok((await pg.evaluate(() => window.__ver.join())) === "0 u0", "pede a foto sem reduzir");
-  await pg.waitForFunction(() => getComputedStyle(document.querySelector(".lr-lupa-palco")).overflow === "hidden" && document.querySelectorAll('link[href*="css/app.css"]').length === 1);
+  await pg.waitForFunction(
+    () =>
+      getComputedStyle(document.querySelector(".lr-lupa-palco")).overflow === "hidden" &&
+      document.querySelectorAll('link[href*="css/app.css"]').length === 1
+  );
   ok(true, "desenho velho na página: busca o novo sozinho");
-  const medida = () => lu.locator("img").evaluate(i => ({ w: Math.round(i.getBoundingClientRect().width * devicePixelRatio), n: i.naturalWidth, x: i.getBoundingClientRect().left, y: i.getBoundingClientRect().top }));
+  const medida = () =>
+    lu
+      .locator("img")
+      .evaluate(i => ({
+        w: Math.round(i.getBoundingClientRect().width * devicePixelRatio),
+        n: i.naturalWidth,
+        x: i.getBoundingClientRect().left,
+        y: i.getBoundingClientRect().top
+      }));
   const m = await medida();
   ok(m.w === m.n && m.n > 3000, "um ponto da foto em cada ponto do monitor: " + JSON.stringify(m));
   if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/lightroom-32-real.png" });
@@ -6884,7 +7422,11 @@ await cenario("Editar no Lightroom (28/12/2026): tocar na foto aproxima no taman
   const a = await medida();
   ok(Math.abs(m.x - a.x - 150) < 2 && Math.abs(m.y - a.y - 90) < 2 && a.w === m.w, "arrastar anda na foto, sem afastar");
   await pg.mouse.click(...meio);
-  ok((await lu.getByRole("button", { name: "Foto inteira" }).getAttribute("aria-pressed")) === "true" && (await medida()).w / (await pg.evaluate(() => devicePixelRatio)) <= p.width + 1, "tocar de novo: a foto inteira");
+  ok(
+    (await lu.getByRole("button", { name: "Foto inteira" }).getAttribute("aria-pressed")) === "true" &&
+      (await medida()).w / (await pg.evaluate(() => devicePixelRatio)) <= p.width + 1,
+    "tocar de novo: a foto inteira"
+  );
   await lu.getByRole("button", { name: "Bem de perto" }).click();
   ok((await medida()).w === 2 * m.n, "bem de perto: o dobro");
   await pg.keyboard.press("Escape");
@@ -6892,7 +7434,9 @@ await cenario("Editar no Lightroom (28/12/2026): tocar na foto aproxima no taman
   // na janela de consertar: arrastar compara, tocar aproxima, e o granulado sai dali mesmo
   await c.getByRole("button", { name: "🔧 Consertar" }).click();
   const co = pg.locator(".sheet:visible").filter({ hasText: "🔧 Consertar a foto" }).last();
-  await pg.waitForFunction(() => document.querySelector(".lr-cons-boa") && !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 30000 });
+  await pg.waitForFunction(() => document.querySelector(".lr-cons-boa") && !document.querySelector(".lr-cons-boa").disabled, null, {
+    timeout: 30000
+  });
   if (process.env.FOTOS) await co.locator(".panel").screenshot({ path: process.env.FOTOS + "/lightroom-33-consertar.png" });
   const q = await co.locator(".lr-cmp").boundingBox();
   await pg.mouse.move(q.x + q.width / 2, q.y + 90);
@@ -6906,7 +7450,11 @@ await cenario("Editar no Lightroom (28/12/2026): tocar na foto aproxima no taman
   await lu.getByText("Foto no tamanho real.").waitFor({ timeout: 30000 });
   ok((await risca()) === r, "tocar aproxima e a risca não sai do lugar");
   await lu.getByRole("button", { name: "Tirar o granulado" }).click();
-  await pg.waitForFunction(() => /LuminanceSmoothing=\d/.test(window.__ajustou || "") && !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 30000 });
+  await pg.waitForFunction(
+    () => /LuminanceSmoothing=\d/.test(window.__ajustou || "") && !document.querySelector(".lr-cons-boa").disabled,
+    null,
+    { timeout: 30000 }
+  );
   ok(!(await lu.count()), "Tirar o granulado: fecha e conserta no Lightroom");
   await co.getByRole("button", { name: "🔍 Ver de perto" }).click();
   await lu.getByText("Foto no tamanho real.").waitFor({ timeout: 30000 });
@@ -6939,9 +7487,19 @@ await cenario("Editar no Lightroom (28/12/2026): o erro embaixo da foto e a jane
   await pg.setViewportSize({ width: 1240, height: 950 });
   const ed = pg.locator(".sheet:visible").filter({ hasText: "1️⃣ Editar no Lightroom" }).last();
   const foto = async n => process.env.FOTOS && (await ed.locator(".panel").screenshot({ path: process.env.FOTOS + `/lightroom-${n}.png` }));
-  if (process.env.AMOSTRA) await pg.evaluate(async b => (window.__jpg = await (await fetch("data:image/jpeg;base64," + b)).blob()), (await import("node:fs")).readFileSync(process.env.AMOSTRA).toString("base64"));
+  if (process.env.AMOSTRA)
+    await pg.evaluate(
+      async b => (window.__jpg = await (await fetch("data:image/jpeg;base64," + b)).blob()),
+      (await import("node:fs")).readFileSync(process.env.AMOSTRA).toString("base64")
+    );
   // a moldura do corte precisa de uma foto de tamanho de verdade para arrastar
-  else await pg.evaluate(async () => (window.__jpg = await new Promise(r => Object.assign(document.createElement("canvas"), { width: 900, height: 600 }).toBlob(r, "image/jpeg"))));
+  else
+    await pg.evaluate(
+      async () =>
+        (window.__jpg = await new Promise(r =>
+          Object.assign(document.createElement("canvas"), { width: 900, height: 600 }).toBlob(r, "image/jpeg")
+        ))
+    );
   const guardado = n =>
     pg.evaluate(async n => {
       const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo");
@@ -6951,7 +7509,10 @@ await cenario("Editar no Lightroom (28/12/2026): o erro embaixo da foto e a jane
   await pg.evaluate(async () => {
     const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo");
     const prontas = Object.fromEntries(Array.from({ length: 28 }, (_, i) => ["u" + i, { dia: "2026-12-28", feito: {} }]));
-    for (const [n, x] of [["editadas.json", prontas], ["trabalho.json", { etapa: "pasta", pasta: "E:\\F" }]]) {
+    for (const [n, x] of [
+      ["editadas.json", prontas],
+      ["trabalho.json", { etapa: "pasta", pasta: "E:\\F" }]
+    ]) {
       const w = await (await d.getFileHandle(n, { create: true })).createWritable();
       await w.write(JSON.stringify(x));
       await w.close();
@@ -6963,18 +7524,32 @@ await cenario("Editar no Lightroom (28/12/2026): o erro embaixo da foto e a jane
   await ed.getByRole("button", { name: "🔎 Procurar erros nas prontas (28)" }).click();
   await ed.getByText(/Procurando erros: \d+ de 28 fotos/).waitFor();
   await ed.getByText("3 fotos precisam de você").waitFor({ timeout: 60000 });
-  ok(/RostoLuz=-0.1\tRostos=0\.5,0\.42,/.test(await pg.evaluate(() => window.__ajustou)), "escurece só o rosto: diz ao Lightroom onde ele está");
+  ok(
+    /RostoLuz=-0.1\tRostos=0\.5,0\.42,/.test(await pg.evaluate(() => window.__ajustou)),
+    "escurece só o rosto: diz ao Lightroom onde ele está"
+  );
   ok(!(await pg.evaluate(() => window.__pedidos.includes("ESTILO"))), "procurar erros não edita nada de novo");
-  ok((await ed.locator(".lr-erro").count()) === 3 && (await ed.locator(".lr-erro", { hasText: "Rosto claro demais" }).count()) === 3, "embaixo de cada foto, o erro que o robô achou");
-  ok((await ed.locator(".btn-primary:visible").allTextContents()).join() === "🔧 Ver uma por uma" && !(await ed.locator(".lr-par:visible").count()), "só as fotos com erro na tela e um botão vermelho");
+  ok(
+    (await ed.locator(".lr-erro").count()) === 3 && (await ed.locator(".lr-erro", { hasText: "Rosto claro demais" }).count()) === 3,
+    "embaixo de cada foto, o erro que o robô achou"
+  );
+  ok(
+    (await ed.locator(".btn-primary:visible").allTextContents()).join() === "🔧 Ver uma por uma" &&
+      !(await ed.locator(".lr-par:visible").count()),
+    "só as fotos com erro na tela e um botão vermelho"
+  );
   await foto("10-com-erro");
   await ed.getByRole("button", { name: "🔧 Ver uma por uma" }).click();
   const co = pg.locator(".sheet:visible").filter({ hasText: "🔧 Consertar a foto" }).last();
-  const fotoC = async n => process.env.FOTOS && (await co.locator(".panel").screenshot({ path: process.env.FOTOS + `/lightroom-${n}.png` }));
+  const fotoC = async n =>
+    process.env.FOTOS && (await co.locator(".panel").screenshot({ path: process.env.FOTOS + `/lightroom-${n}.png` }));
   await co.getByText("Foto 1 de 3").waitFor();
   await co.getByText("Já escureci o rosto. Veja se ficou bom.").waitFor();
   const boa = co.getByRole("button", { name: "✓ Ficou boa" });
-  ok((await co.getByRole("button", { name: "Luz do rosto: Escurecer" }).getAttribute("aria-pressed")) === "true", "abre na aba do erro, com o conserto já marcado");
+  ok(
+    (await co.getByRole("button", { name: "Luz do rosto: Escurecer" }).getAttribute("aria-pressed")) === "true",
+    "abre na aba do erro, com o conserto já marcado"
+  );
   await pg.waitForFunction(() => document.querySelector(".lr-cmp-d")?.naturalWidth > 0);
   await fotoC("11-consertar");
   await co.getByRole("button", { name: "Luz do rosto: Escurecer" }).click();
@@ -6988,7 +7563,11 @@ await cenario("Editar no Lightroom (28/12/2026): o erro embaixo da foto e a jane
   await co.getByText("Não entendi.").waitFor();
   await co.getByLabel("Ou escreva o que quer").fill("mais branco e menos laranja");
   await co.getByLabel("Ou escreva o que quer").press("Enter");
-  await pg.waitForFunction(() => /Exposure2012=0.65\b/.test(window.__ajustou) && /SaturationAdjustmentOrange=-10\b/.test(window.__ajustou), null, { timeout: 20000 });
+  await pg.waitForFunction(
+    () => /Exposure2012=0.65\b/.test(window.__ajustou) && /SaturationAdjustmentOrange=-10\b/.test(window.__ajustou),
+    null,
+    { timeout: 20000 }
+  );
   ok(true, "entende o que a pessoa escreve");
   for (const [i, a] of ["Luz", "Cor", "Corte", "Detalhe", "Rosto"].entries()) {
     await co.getByRole("button", { name: a, exact: true }).click();
@@ -6999,7 +7578,12 @@ await cenario("Editar no Lightroom (28/12/2026): o erro embaixo da foto e a jane
   await pg.waitForFunction(() => /CropAngle=-0.5\b/.test(window.__ajustou), null, { timeout: 20000 });
   await pg.waitForFunction(() => !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 20000 });
   // em pé ou deitada: a moldura em cima da foto inteira
-  const corteNoLr = () => pg.evaluate(() => ["CropLeft", "CropTop", "CropRight", "CropBottom", "CropAngle"].map(c => new RegExp(c + "=([^\\s]+)").exec(window.__ajustou)[1]).join());
+  const corteNoLr = () =>
+    pg.evaluate(() =>
+      ["CropLeft", "CropTop", "CropRight", "CropBottom", "CropAngle"]
+        .map(c => new RegExp(c + "=([^\\s]+)").exec(window.__ajustou)[1])
+        .join()
+    );
   const corteAntes = await corteNoLr();
   await co.getByRole("button", { name: "Formato: Em pé" }).click();
   await co.getByText("Abrindo a foto inteira…").waitFor();
@@ -7020,7 +7604,10 @@ await cenario("Editar no Lightroom (28/12/2026): o erro embaixo da foto e a jane
   await pg.mouse.move(c2.x + c2.width - 40, c2.y + c2.height - 60, { steps: 4 });
   await pg.mouse.up();
   const c3 = await caixa.boundingBox();
-  ok(c3.height < c2.height - 30 && Math.abs(c3.x - c2.x) < 2 && Math.abs(c3.width / c3.height - c2.width / c2.height) < 0.03, "puxar o canto diminui e continua em pé");
+  ok(
+    c3.height < c2.height - 30 && Math.abs(c3.x - c2.x) < 2 && Math.abs(c3.width / c3.height - c2.width / c2.height) < 0.03,
+    "puxar o canto diminui e continua em pé"
+  );
   await co.getByRole("button", { name: "Deitada", exact: true }).click();
   const c4 = await caixa.boundingBox();
   ok(c4.width > c4.height, "dá para trocar para deitada ali mesmo");
@@ -7032,13 +7619,22 @@ await cenario("Editar no Lightroom (28/12/2026): o erro embaixo da foto e a jane
   await co.getByRole("button", { name: "Cortar", exact: true }).click();
   await pg.waitForFunction(
     () => {
-      const v = Object.fromEntries((window.__ajustou || "").trim().split("\t").slice(1).map(x => x.split("=")));
+      const v = Object.fromEntries(
+        (window.__ajustou || "")
+          .trim()
+          .split("\t")
+          .slice(1)
+          .map(x => x.split("="))
+      );
       return Math.abs(((v.CropRight - v.CropLeft) * 90) / ((v.CropBottom - v.CropTop) * 60) - 2 / 3) < 0.05;
     },
     null,
     { timeout: 20000 }
   );
-  ok((await co.getByRole("button", { name: "Formato: Em pé" }).getAttribute("aria-pressed")) === "true", "Cortar: manda ao Lightroom o corte em pé");
+  ok(
+    (await co.getByRole("button", { name: "Formato: Em pé" }).getAttribute("aria-pressed")) === "true",
+    "Cortar: manda ao Lightroom o corte em pé"
+  );
   await pg.waitForFunction(() => !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 20000 });
   await co.getByRole("button", { name: "Rosto", exact: true }).click();
   await co.getByRole("button", { name: "Espinha e mancha: Tirar" }).click();
@@ -7046,7 +7642,15 @@ await cenario("Editar no Lightroom (28/12/2026): o erro embaixo da foto e a jane
   await co.locator(".lr-pontos").click({ position: { x: 40, y: 30 } });
   await fotoC("14-espinha");
   await co.getByRole("button", { name: "Tirar 2 espinhas" }).click();
-  await pg.waitForFunction(() => (window.__tirou || "").trim().split("\n").filter(l => l.split("\t").length === 6).length === 2, null, { timeout: 20000 });
+  await pg.waitForFunction(
+    () =>
+      (window.__tirou || "")
+        .trim()
+        .split("\n")
+        .filter(l => l.split("\t").length === 6).length === 2,
+    null,
+    { timeout: 20000 }
+  );
   ok(true, "tirar espinha: manda ao Lightroom os dois lugares tocados");
   await pg.waitForFunction(() => !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 20000 });
   await boa.click();
@@ -7055,7 +7659,9 @@ await cenario("Editar no Lightroom (28/12/2026): o erro embaixo da foto e a jane
   await co.getByRole("button", { name: "Espinha e mancha: Tirar" }).click();
   await co.locator(".lr-pontos").click({ position: { x: 30, y: 30 } });
   await co.getByRole("button", { name: "Tirar 1 espinha" }).click();
-  await pg.waitForFunction(() => window.__tirou.trim().split("\n").length === 1 && !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 20000 });
+  await pg.waitForFunction(() => window.__tirou.trim().split("\n").length === 1 && !document.querySelector(".lr-cons-boa").disabled, null, {
+    timeout: 20000
+  });
   await co.getByRole("button", { name: "Deixar como era" }).click();
   await co.getByText("Foto 3 de 3").waitFor({ timeout: 20000 });
   ok(/RostoLuz=0.14\b/.test(await pg.evaluate(() => window.__ajustou)), "Deixar como era: tira o conserto");
@@ -7079,11 +7685,17 @@ await cenario("Editar no Lightroom (28/12/2026): consertou, a foto da tela troca
   await pg.waitForFunction(() => window.__pedidos);
   await pg.setViewportSize({ width: 1240, height: 950 });
   const ed = pg.locator(".sheet:visible").filter({ hasText: "1️⃣ Editar no Lightroom" }).last();
-  if (process.env.AMOSTRA) await pg.evaluate(async b => (window.__jpg = await (await fetch("data:image/jpeg;base64," + b)).blob()), (await import("node:fs")).readFileSync(process.env.AMOSTRA).toString("base64"));
+  if (process.env.AMOSTRA)
+    await pg.evaluate(
+      async b => (window.__jpg = await (await fetch("data:image/jpeg;base64," + b)).blob()),
+      (await import("node:fs")).readFileSync(process.env.AMOSTRA).toString("base64")
+    );
   // como estava no computador do estúdio: cartões de uma imagem só, um deles já consertado na janela e salvo
   await pg.evaluate(async () => {
     const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo");
-    const jpg = window.__jpg || (await new Promise(r => Object.assign(document.createElement("canvas"), { width: 90, height: 60 }).toBlob(r, "image/jpeg")));
+    const jpg =
+      window.__jpg ||
+      (await new Promise(r => Object.assign(document.createElement("canvas"), { width: 90, height: 60 }).toBlob(r, "image/jpeg")));
     const por = async (p, n, t) => {
       const w = await (await p.getFileHandle(n, { create: true })).createWritable();
       await w.write(t);
@@ -7093,7 +7705,20 @@ await cenario("Editar no Lightroom (28/12/2026): consertou, a foto da tela troca
     for (const u of ["u0", "u1"]) await por(v, u + ".0.jpg", jpg);
     const r = CropLeft => ({ extra: { Highlights2012: -12, RostoLuz: 0.1, CropLeft } });
     for (const [n, x] of [
-      ["editadas.json", Object.fromEntries(Array.from({ length: 30 }, (_, i) => ["u" + i, { dia: "2026-12-28", feito: i === 7 ? { CropLeft: 0.1, CropTop: 0.1, CropRight: 0.9, CropBottom: 0.9, CropAngle: 0 } : {}, ...(i < 5 ? { salva: true } : null), olhada: i !== 1 }]))],
+      [
+        "editadas.json",
+        Object.fromEntries(
+          Array.from({ length: 30 }, (_, i) => [
+            "u" + i,
+            {
+              dia: "2026-12-28",
+              feito: i === 7 ? { CropLeft: 0.1, CropTop: 0.1, CropRight: 0.9, CropBottom: 0.9, CropAngle: 0 } : {},
+              ...(i < 5 ? { salva: true } : null),
+              olhada: i !== 1
+            }
+          ])
+        )
+      ],
       ["trabalho.json", { etapa: "pasta", pasta: "E:\\F" }],
       ["vistas.json", { pasta: "E:\\F", lista: ["u1", "u0"].map(u => ({ uuid: u, arquivo: `E:\\F\\${u}.JPG`, imagens: 1 })) }],
       ["consertos.json", { geral: [r(0.05), r(0.02), r(0.04)] }]
@@ -7104,13 +7729,22 @@ await cenario("Editar no Lightroom (28/12/2026): consertou, a foto da tela troca
   });
   await ca.getByRole("button", { name: "Editar no Lightroom" }).click();
   await ed.getByRole("button", { name: "Ligar ao Lightroom" }).click();
-  await ed.getByText(/Trocando a foto na tela pela consertada/).first().waitFor({ timeout: 30000 });
+  await ed
+    .getByText(/Trocando a foto na tela pela consertada/)
+    .first()
+    .waitFor({ timeout: 30000 });
   const ordem = () => ed.locator(".lr-par").evaluateAll(l => l.map(x => x.dataset.uuid).join());
   const c = u => ed.locator(`.lr-par[data-uuid="${u}"]`);
   await c("u0").getByText("✓ Consertada e salva na pasta EDITADA.").waitFor({ timeout: 30000 });
-  ok((await c("u0").locator("img").count()) === 2 && (await c("u1").locator("img").count()) === 1, "a consertada mostra o antes e o depois; a outra fica como estava");
+  ok(
+    (await c("u0").locator("img").count()) === 2 && (await c("u1").locator("img").count()) === 1,
+    "a consertada mostra o antes e o depois; a outra fica como estava"
+  );
   ok(!(await c("u1").getByText("Consertada").count()), "a que ninguém consertou não leva a marca");
-  await ed.getByText(/Vendo quais já estão salvas/).first().waitFor();
+  await ed
+    .getByText(/Vendo quais já estão salvas/)
+    .first()
+    .waitFor();
   await ed.getByRole("heading", { name: "Procure os erros" }).waitFor({ timeout: 30000 });
   ok(!(await ed.getByText("Falta só salvar").count()), "todas já estavam na EDITADA: não pede para salvar de novo");
   ok(!(await ed.getByRole("button", { name: /Salvar em alta/ }).isVisible()), "nem mostra o botão de salvar");
@@ -7123,7 +7757,10 @@ await cenario("Editar no Lightroom (28/12/2026): consertou, a foto da tela troca
   const aprende = ed.getByRole("button", { name: "Aprender com as minhas correções" });
   ok(await aprende.isVisible(), "Ensinar o robô: sempre aberto");
   await aprende.click();
-  await ed.locator(".lr-ensinar").getByText(/Comparando com as suas correções: \d+ de 3 fotos/).waitFor();
+  await ed
+    .locator(".lr-ensinar")
+    .getByText(/Comparando com as suas correções: \d+ de 3 fotos/)
+    .waitFor();
   if (process.env.FOTOS) await ed.locator(".panel").screenshot({ path: process.env.FOTOS + "/lightroom-20-barra-aprender.png" });
   await ed.getByText("Aprendi com as fotos que você consertou: menos brilho no claro, rosto mais claro.").waitFor({ timeout: 30000 });
   await pg.waitForFunction(() => !document.querySelector(".lr-pares.ocupado"));
@@ -7131,7 +7768,9 @@ await cenario("Editar no Lightroom (28/12/2026): consertou, a foto da tela troca
   await c("u1").getByRole("button", { name: "🔧 Consertar" }).click();
   const co = pg.locator(".sheet:visible").filter({ hasText: "🔧 Consertar a foto" }).last();
   await co.getByRole("button", { name: "Foto: Clarear" }).click();
-  await pg.waitForFunction(() => /Exposure2012/.test(window.__ajustou || "") && !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 30000 });
+  await pg.waitForFunction(() => /Exposure2012/.test(window.__ajustou || "") && !document.querySelector(".lr-cons-boa").disabled, null, {
+    timeout: 30000
+  });
   await co.getByRole("button", { name: "✓ Ficou boa" }).click();
   await co.waitFor({ state: "hidden" });
   await c("u1").getByText("✓ Consertada. Falta salvar na pasta EDITADA.").waitFor();
@@ -7179,7 +7818,9 @@ await cenario("Editar no Lightroom (28/12/2026): consertou, a foto da tela troca
   await pg.waitForFunction(() => !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 30000 });
   if (process.env.FOTOS) await co.locator(".panel").screenshot({ path: process.env.FOTOS + "/lightroom-25-numero-aberta.png" });
   await co.getByRole("button", { name: "Foto: Clarear" }).click();
-  await pg.waitForFunction(() => /^u7\t/m.test(window.__ajustou || "") && !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 30000 });
+  await pg.waitForFunction(() => /^u7\t/m.test(window.__ajustou || "") && !document.querySelector(".lr-cons-boa").disabled, null, {
+    timeout: 30000
+  });
   // já tinha fechado o corte em duas fotos: com esta, ele aprende
   await pg.evaluate(async () => {
     const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo");
@@ -7189,7 +7830,11 @@ await cenario("Editar no Lightroom (28/12/2026): consertou, a foto da tela troca
   });
   await co.getByRole("button", { name: "Corte", exact: true }).click();
   await co.getByRole("button", { name: "Distância: Aproximar" }).click();
-  await pg.waitForFunction(() => /^u7\t.*CropLeft=0\.12/m.test(window.__ajustou || "") && !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 30000 });
+  await pg.waitForFunction(
+    () => /^u7\t.*CropLeft=0\.12/m.test(window.__ajustou || "") && !document.querySelector(".lr-cons-boa").disabled,
+    null,
+    { timeout: 30000 }
+  );
   await co.getByRole("button", { name: "✓ Ficou boa, próxima" }).click();
   await pg.getByText("Aprendi: corte mais fechado. Vale para as próximas fotos.").waitFor({ timeout: 30000 });
   ok(true, "fechou o corte em 3 fotos: o robô aprende a fechar");
@@ -7213,11 +7858,18 @@ await cenario("Editar no Lightroom (28/12/2026): a mais recente no topo, e conse
   await pg.waitForFunction(() => window.__pedidos);
   await pg.setViewportSize({ width: 1240, height: 800 });
   const ed = pg.locator(".sheet:visible").filter({ hasText: "1️⃣ Editar no Lightroom" }).last();
-  if (process.env.AMOSTRA) await pg.evaluate(async b => (window.__jpg = await (await fetch("data:image/jpeg;base64," + b)).blob()), (await import("node:fs")).readFileSync(process.env.AMOSTRA).toString("base64"));
+  if (process.env.AMOSTRA)
+    await pg.evaluate(
+      async b => (window.__jpg = await (await fetch("data:image/jpeg;base64," + b)).blob()),
+      (await import("node:fs")).readFileSync(process.env.AMOSTRA).toString("base64")
+    );
   await pg.evaluate(async () => {
     const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo");
     const prontas = Object.fromEntries(Array.from({ length: 20 }, (_, i) => ["u" + i, { dia: "2026-12-28", feito: {} }]));
-    for (const [n, x] of [["editadas.json", prontas], ["trabalho.json", { etapa: "pasta", pasta: "E:\\F" }]]) {
+    for (const [n, x] of [
+      ["editadas.json", prontas],
+      ["trabalho.json", { etapa: "pasta", pasta: "E:\\F" }]
+    ]) {
       const w = await (await d.getFileHandle(n, { create: true })).createWritable();
       await w.write(JSON.stringify(x));
       await w.close();
@@ -7246,7 +7898,10 @@ await cenario("Editar no Lightroom (28/12/2026): a mais recente no topo, e conse
   await ed.getByText("14 fotos precisam de você").waitFor({ timeout: 60000 });
   // agora ele edita as que faltam, e a pessoa conserta ao mesmo tempo
   await ed.getByRole("button", { name: "▶ Editar mais 10 fotos" }).click();
-  await ed.locator(".lr-agora:not([hidden])", { hasText: /Guardando como|Aplicando o estilo|Preparando/ }).first().waitFor({ timeout: 60000 });
+  await ed
+    .locator(".lr-agora:not([hidden])", { hasText: /Guardando como|Aplicando o estilo|Preparando/ })
+    .first()
+    .waitFor({ timeout: 60000 });
   await una.click();
   const co = pg.locator(".sheet:visible").filter({ hasText: "🔧 Consertar a foto" }).last();
   await co.getByText("Foto 1 de 14 · u13").waitFor();
@@ -7254,7 +7909,9 @@ await cenario("Editar no Lightroom (28/12/2026): a mais recente no topo, e conse
   await co.getByText("A sua foto é a próxima").waitFor({ timeout: 10000 });
   if (process.env.FOTOS) await co.locator(".panel").screenshot({ path: process.env.FOTOS + "/lightroom-17-vez.png" });
   const boa = co.locator(".lr-cons-boa").first();
-  await pg.waitForFunction(() => /RostoLuz/.test(window.__ajustou) && !document.querySelector(".lr-cons-boa").disabled, null, { timeout: 30000 });
+  await pg.waitForFunction(() => /RostoLuz/.test(window.__ajustou) && !document.querySelector(".lr-cons-boa").disabled, null, {
+    timeout: 30000
+  });
   ok(await ed.locator("button", { hasText: /^Parar$/ }).evaluate(b => !b.hidden), "consertou com o robô ainda editando");
   await boa.click();
   await co.getByText("Foto 2 de 14 · u12").waitFor({ timeout: 20000 });
@@ -7290,7 +7947,13 @@ await cenario("Do Lightroom direto para Separar os alunos (28/12/2026): a mesma 
       await w.write(x);
       await w.close();
     };
-    await por(d, "editadas.json", JSON.stringify(Object.fromEntries(Array.from({ length: 30 }, (_, i) => ["u" + i, { dia: "2026-12-28", feito: {}, salva: true, olhada: true }]))));
+    await por(
+      d,
+      "editadas.json",
+      JSON.stringify(
+        Object.fromEntries(Array.from({ length: 30 }, (_, i) => ["u" + i, { dia: "2026-12-28", feito: {}, salva: true, olhada: true }]))
+      )
+    );
     await por(d, "trabalho.json", JSON.stringify({ etapa: "pasta", pasta: lugar }));
     Object.assign(window, { __cat: 30, __passo: 150 });
   }, lugar);
@@ -7310,7 +7973,10 @@ await cenario("Do Lightroom direto para Separar os alunos (28/12/2026): a mesma 
   await abre();
   await sp.getByText("escolha a pasta “2026-12-19 - COLEGIO ALFA”").waitFor();
   ok((await sp.getByLabel("Ano").inputValue()) === anoDela, "o ano vem da pasta de fora");
-  ok((await sp.getByLabel("Colégio", { exact: true }).evaluate(x => x.selectedOptions[0].textContent)) === "Colegio Alfa", "o colégio vem do nome da pasta");
+  ok(
+    (await sp.getByLabel("Colégio", { exact: true }).evaluate(x => x.selectedOptions[0].textContent)) === "Colegio Alfa",
+    "o colégio vem do nome da pasta"
+  );
   await sp.locator(".cad-op", { hasText: "venda posterior" }).click();
   await pg.waitForTimeout(300);
   ok((await sp.getByLabel("Ano").inputValue()) === anoDela, "escolher Formatura não troca o ano da pasta");
@@ -7319,7 +7985,12 @@ await cenario("Do Lightroom direto para Separar os alunos (28/12/2026): a mesma 
   await pg.evaluate(async lugar => {
     const p = await (await navigator.storage.getDirectory()).getDirectoryHandle("2026-12-19 - COLEGIO ALFA", { create: true });
     const e = await p.getDirectoryHandle("EDITADA", { create: true });
-    for (const [h, n] of [[p, "_MG_1.JPG"], [e, "_MG_1.jpg"], [e, "_MG_2.jpg"]]) await h.getFileHandle(n, { create: true });
+    for (const [h, n] of [
+      [p, "_MG_1.JPG"],
+      [e, "_MG_1.jpg"],
+      [e, "_MG_2.jpg"]
+    ])
+      await h.getFileHandle(n, { create: true });
     await (await import("/js/fichas-separar.js")).lembrarEndereco(lugar, p);
   }, lugar);
   await abre();
@@ -7402,7 +8073,10 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await diz("Achando a pasta no computador");
   await ed.getByText("Há mais de uma pasta igual a esta").waitFor();
   const provas = await pg.evaluate(() => window.__provas);
-  ok(provas.startsWith("FORMATURA\n") && provas.includes("\nLUCIANA\\a.JPG\t5\n") && provas.includes("\nROBERTO\\b.JPG\t3\n"), "manda ao robô o nome e as provas: " + JSON.stringify(provas));
+  ok(
+    provas.startsWith("FORMATURA\n") && provas.includes("\nLUCIANA\\a.JPG\t5\n") && provas.includes("\nROBERTO\\b.JPG\t3\n"),
+    "manda ao robô o nome e as provas: " + JSON.stringify(provas)
+  );
   await foto("2b-duas-iguais");
   await ed.getByRole("button", { name: "E:\\Fotos\\Colegio Exemplo\\FORMATURA", exact: true }).click();
   await ed.getByText("Quais fotos você quer editar?").waitFor();
@@ -7415,7 +8089,10 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await diz("Contando as fotos da pasta");
   await ed.getByText("30 fotos para editar").waitFor();
   ok(!(await barra.count()), "parado, a barra some");
-  ok((await vermelhos()) === "▶ Editar 30 fotos" && (await ed.getByText("Quantas fotos agora?").count()) === 1, "pergunta quantas fotos antes de colocar no Lightroom");
+  ok(
+    (await vermelhos()) === "▶ Editar 30 fotos" && (await ed.getByText("Quantas fotos agora?").count()) === 1,
+    "pergunta quantas fotos antes de colocar no Lightroom"
+  );
   ok((await pg.evaluate(() => window.__cat)) === 0, "até a pessoa escolher, nenhuma foto entra no Lightroom");
   const outro = ed.getByLabel("Outro número");
   await outro.fill("0");
@@ -7444,17 +8121,31 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
     const le = File.prototype.text;
     let n = 0;
     File.prototype.text = function () {
-      if (/registro|andamento|editadas/.test(this.name) && ++n % 10 === 0) return Promise.reject(new DOMException("The requested file could not be read", "NotReadableError"));
+      if (/registro|andamento|editadas/.test(this.name) && ++n % 10 === 0)
+        return Promise.reject(new DOMException("The requested file could not be read", "NotReadableError"));
       return le.call(this);
     };
   });
   await ed.getByRole("button", { name: "▶ Editar mais 18 fotos" }).click();
   const vistos = [];
-  const olhar = setInterval(() => barra.first().getAttribute("aria-valuenow", { timeout: 500 }).then(v => v && vistos.push(Number(v)), () => {}), 150);
+  const olhar = setInterval(
+    () =>
+      barra
+        .first()
+        .getAttribute("aria-valuenow", { timeout: 500 })
+        .then(
+          v => v && vistos.push(Number(v)),
+          () => {}
+        ),
+    150
+  );
   for (const t of ["Guardando como as fotos estavam", "Aplicando o estilo do estúdio", "Preparando as fotos para olhar"]) await diz(t);
   await foto("3-editando");
   await pg.waitForFunction(() => window.__desfez, null, { timeout: 60000 });
-  ok((await pg.evaluate(() => window.__desfez.trim().split("\n").length)) === 18, "queda na edição: o grupo do meio volta ao começo antes de refazer");
+  ok(
+    (await pg.evaluate(() => window.__desfez.trim().split("\n").length)) === 18,
+    "queda na edição: o grupo do meio volta ao começo antes de refazer"
+  );
   await pg.evaluate(() => (window.__cair = "EDITADA"));
   await diz("Olhando o rosto");
   await ed.locator(".lr-quantas", { hasText: / · u\d+/ }).waitFor();
@@ -7485,7 +8176,9 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
       if (t.antiga) {
         await d.removeEntry("trabalho.json");
         const l = "2026-12-26 16:07:36 ";
-        const reg = (await new Response(await (await d.getFileHandle("registro.txt")).getFile()).text()) + `${l}INICIO LISTAR\tapp-lista.tsv\tE:\\F\n${l}FIM LISTAR: 30\n${l}INICIO EDITADA\tapp-editada.txt\teditada.tsv\n`;
+        const reg =
+          (await new Response(await (await d.getFileHandle("registro.txt")).getFile()).text()) +
+          `${l}INICIO LISTAR\tapp-lista.tsv\tE:\\F\n${l}FIM LISTAR: 30\n${l}INICIO EDITADA\tapp-editada.txt\teditada.tsv\n`;
         await por("registro.txt", reg);
         window.__reg = reg;
       } else await por("trabalho.json", JSON.stringify(t));
@@ -7524,7 +8217,10 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await foto("5-continuando");
   await ed.getByText("Pronto. As fotos em alta estão na pasta EDITADA").waitFor({ timeout: 60000 });
   await ed.getByRole("button", { name: "Escolher outra pasta" }).waitFor();
-  ok((await pg.evaluate(() => window.__pedidos.join())) === "LISTAR,FALTAM,EDITADA,LISTAR", "parou salvando: não edita de novo, salva só as 2 que faltavam");
+  ok(
+    (await pg.evaluate(() => window.__pedidos.join())) === "LISTAR,FALTAM,EDITADA,LISTAR",
+    "parou salvando: não edita de novo, salva só as 2 que faltavam"
+  );
   await reabrir({ etapa: "editar", pasta: "E:\\F", op, total: 30, testado: true, parado: true, falta: ["u5"] });
   await ed.getByRole("button", { name: "▶ Continuar de onde parou" }).waitFor();
   ok((await vermelhos()) === "▶ Continuar de onde parou", "parou pelo botão Parar: espera a pessoa tocar em continuar");
@@ -7533,7 +8229,10 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await ed.getByText("Pronto. As fotos em alta estão na pasta EDITADA").waitFor({ timeout: 60000 });
   await reabrir({ antiga: true, falta: ["u9"] });
   await ed.getByText("Pronto. As fotos em alta estão na pasta EDITADA").waitFor({ timeout: 60000 });
-  ok(Object.values(await pg.evaluate(() => window.__alta)).length === 30, "salvamento cortado na versão antiga (Ney Cidade): continua ao abrir");
+  ok(
+    Object.values(await pg.evaluate(() => window.__alta)).length === 30,
+    "salvamento cortado na versão antiga (Ney Cidade): continua ao abrir"
+  );
   // a pessoa tira espinhas de 3 fotos no Lightroom: o robô conta as três e só elas são salvas de novo
   await ed.getByRole("button", { name: "Escolher outra pasta" }).waitFor();
   await pg.evaluate(() => {
@@ -7545,7 +8244,10 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   // a imagem e a marca mudam sozinhas nos cartões das que mudaram no Lightroom; aprender mostra a barra ali mesmo
   await pg.evaluate(() => (window.__passo = 900));
   await ed.getByRole("button", { name: "Aprender com as minhas correções" }).click();
-  await ed.locator(".lr-ensinar").getByText(/Comparando com as suas correções: \d+ de 3 fotos/).waitFor();
+  await ed
+    .locator(".lr-ensinar")
+    .getByText(/Comparando com as suas correções: \d+ de 3 fotos/)
+    .waitFor();
   ok(await ed.locator(".lr-ensinar").getByRole("progressbar").isVisible(), "aprender: a barra aparece no próprio quadro, já aberto");
   await foto("18-barra-aprender");
   await ed.getByText("Achei 3 fotos corrigidas: 3 com espinha ou mancha tirada.").waitFor({ timeout: 60000 });
@@ -7554,14 +8256,33 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await ed.getByRole("button", { name: "Salvar as corrigidas (3)" }).click();
   await ed.getByText("Pronto. As fotos em alta estão na pasta EDITADA").waitFor({ timeout: 60000 });
   await ed.getByRole("button", { name: "Escolher outra pasta" }).waitFor();
-  const de = await pg.evaluate(() => Object.keys(window.__alta).filter(u => window.__pedidos.includes("TROCAR") && window.__alta[u] === 1 && window.__manchas[u]).length);
-  ok(de === 3 && (await pg.evaluate(() => Object.entries(window.__alta).every(([u, v]) => window.__manchas[u] || v === window.__antes[u]))), "troca só as 3 corrigidas; as outras ficam como estavam");
+  const de = await pg.evaluate(
+    () =>
+      Object.keys(window.__alta).filter(u => window.__pedidos.includes("TROCAR") && window.__alta[u] === 1 && window.__manchas[u]).length
+  );
+  ok(
+    de === 3 && (await pg.evaluate(() => Object.entries(window.__alta).every(([u, v]) => window.__manchas[u] || v === window.__antes[u]))),
+    "troca só as 3 corrigidas; as outras ficam como estavam"
+  );
   ok(!(await ed.getByText("corrigidas por você").count()), "depois de salvas, não pede de novo");
   // corrigir na hora e separar: 30 fotos por editar de novo, e a primeira olhada saiu sem flash
   await ed.getByRole("button", { name: "Fechar" }).click();
   await pg.evaluate(async () => {
     const d = await (await (await navigator.storage.getDirectory()).getDirectoryHandle("Musicas")).getDirectoryHandle("Z7 Robo");
-    for (const [n, t] of [["editadas.json", "{}"], ["trabalho.json", JSON.stringify({ etapa: "editar", pasta: "E:\\F", op: { reto: true, rosto: true, pele: true, alta: true }, quantas: 30, salvar: true, fora: 20 })]]) {
+    for (const [n, t] of [
+      ["editadas.json", "{}"],
+      [
+        "trabalho.json",
+        JSON.stringify({
+          etapa: "editar",
+          pasta: "E:\\F",
+          op: { reto: true, rosto: true, pele: true, alta: true },
+          quantas: 30,
+          salvar: true,
+          fora: 20
+        })
+      ]
+    ]) {
       const w = await (await d.getFileHandle(n, { create: true })).createWritable();
       await w.write(t);
       await w.close();
@@ -7590,7 +8311,10 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await ed.getByRole("button", { name: "Fechar" }).click();
   await ca.getByRole("button", { name: "Editar no Lightroom" }).click();
   await ed.getByRole("button", { name: "▶ Continuar de onde parou" }).waitFor({ timeout: 60000 });
-  ok(antesDeCair.split(",").length > 3 && (await naTela()) === antesDeCair, "recarregou a página: as fotos voltam para a tela, na mesma ordem");
+  ok(
+    antesDeCair.split(",").length > 3 && (await naTela()) === antesDeCair,
+    "recarregou a página: as fotos voltam para a tela, na mesma ordem"
+  );
   ok(await ed.getByText("Parece que o flash não bateu.").isVisible(), "a foto sem flash continua esperando a pessoa");
   await foto("9b-voltaram");
   await ed.locator(".lr-par:not(.espera)").first().getByRole("button", { name: "✏️ Corrigir no Lightroom" }).click();
@@ -7606,7 +8330,11 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   ok((await naTela()).includes(antesDeCair.split(",").at(-1)), "ao continuar, as fotos que já estavam na tela não somem");
   await ed.getByText("Pronto. As fotos em alta estão na pasta EDITADA").waitFor({ timeout: 60000 });
   await ed.getByRole("button", { name: "Escolher outra pasta" }).waitFor();
-  const fim = await pg.evaluate(() => ({ alta: Object.keys(window.__alta).filter(u => window.__alta[u]).length, fora: Object.values(window.__bandeira), corrigida: window.__alta[window.__aberta] }));
+  const fim = await pg.evaluate(() => ({
+    alta: Object.keys(window.__alta).filter(u => window.__alta[u]).length,
+    fora: Object.values(window.__bandeira),
+    corrigida: window.__alta[window.__aberta]
+  }));
   ok(fim.alta === 28 && fim.fora.join() === "-1", `continua e salva as 28 que ficaram, sem as 2 separadas (${JSON.stringify(fim)})`);
   await ed.getByRole("button", { name: "Juntar de novo as separadas (2)" }).click();
   await pg.waitForFunction(() => Object.values(window.__bandeira).join() === "0", null, { timeout: 60000 });
@@ -8734,9 +9462,15 @@ await cenario("✂️ Só separar as fotos (28/12/2026): escreve um nome, cria a
   const sp = pg.locator(".sheet").filter({ hasText: "O app junta as fotos de cada aluno pelo rosto" });
   await ca.getByRole("button", { name: "Separar", exact: true }).click();
   await sp.getByText("Para onde vão esses alunos?").waitFor();
-  ok((await sp.getByText("Para onde vão esses alunos?").isVisible()) && !(await sp.getByLabel("Nome do colégio ou da pessoa").isVisible()), "começa como antes: com o colégio");
+  ok(
+    (await sp.getByText("Para onde vão esses alunos?").isVisible()) && !(await sp.getByLabel("Nome do colégio ou da pessoa").isVisible()),
+    "começa como antes: com o colégio"
+  );
   await sp.getByRole("button", { name: /Só separar as fotos/ }).click();
-  ok(!(await sp.getByLabel("Colégio", { exact: true }).isVisible()) && !(await sp.getByText("Para onde vão esses alunos?").isVisible()), "só separar: some o colégio, o ano e o destino");
+  ok(
+    !(await sp.getByLabel("Colégio", { exact: true }).isVisible()) && !(await sp.getByText("Para onde vão esses alunos?").isVisible()),
+    "só separar: some o colégio, o ano e o destino"
+  );
   const nome = sp.getByLabel("Nome do colégio ou da pessoa");
   await sp.getByRole("button", { name: "📁 Escolher a pasta das fotos" }).click();
   await sp.getByText("Pasta EDITADA · 6 fotos").waitFor();
@@ -8758,13 +9492,22 @@ await cenario("✂️ Só separar as fotos (28/12/2026): escreve um nome, cria a
   // ← Voltar: corrige o nome de quem acabou de ser confirmado
   await cf.getByRole("button", { name: "← Voltar" }).click();
   await cf.getByText("Pessoa 1 de 3").waitFor();
-  ok((await cf.getByLabel("Nome da pessoa").inputValue()) === "BIA SOUZA" || (await cf.getByLabel("Nome da pessoa").inputValue()) === "Bia Souza", "Voltar abre a pessoa anterior com o nome escrito");
+  ok(
+    (await cf.getByLabel("Nome da pessoa").inputValue()) === "BIA SOUZA" ||
+      (await cf.getByLabel("Nome da pessoa").inputValue()) === "Bia Souza",
+    "Voltar abre a pessoa anterior com o nome escrito"
+  );
   await cf.getByLabel("Nome da pessoa").fill("Bia Sousa");
   await cf.getByRole("button", { name: "Confirmar e ir para o próximo" }).click();
   await cf.getByText("Pessoa 2 de 3").waitFor();
   // tirou da lista sem querer: volta, mesmo depois de fechar a janela
   await cf.getByRole("button", { name: "Tirar da lista" }).click();
-  await pg.locator(".sheet").last().getByRole("button", { name: /Tirar|Sim/ }).last().click();
+  await pg
+    .locator(".sheet")
+    .last()
+    .getByRole("button", { name: /Tirar|Sim/ })
+    .last()
+    .click();
   await cf.getByText("Pessoa 3 de 3").waitFor();
   await cf.getByRole("button", { name: "Parar por aqui" }).click();
   await ca.getByText("Festa da Ana: falta dar nome a 1 pessoa").waitFor();
@@ -8820,14 +9563,20 @@ await cenario("✂️ Só separar as fotos (28/12/2026): escreve um nome, cria a
   await cf.getByRole("button", { name: "Fechar" }).click();
   await ca.locator(".ens-aviso").getByRole("button", { name: "Conferir os nomes" }).click();
   await cf.getByRole("button", { name: "📋 Conferir os nomes" }).click();
-  await pg.locator(".af-nomes").getByRole("button", { name: /Caio Lima/ }).click();
+  await pg
+    .locator(".af-nomes")
+    .getByRole("button", { name: /Caio Lima/ })
+    .click();
   await cf.getByText("Pessoa 3 de 3").waitFor();
   await cf.getByLabel("Nome da pessoa").fill("Caio Limma");
   await cf.getByRole("button", { name: "← Voltar" }).click();
   await pg.getByRole("button", { name: "Trocar", exact: true }).click();
   await cf.getByText("Pessoa 2 de 3").waitFor();
   await cf.getByRole("button", { name: "📋 Nomes já dados" }).click();
-  await pg.locator(".af-nomes").getByRole("button", { name: /Caio Limma/ }).click();
+  await pg
+    .locator(".af-nomes")
+    .getByRole("button", { name: /Caio Limma/ })
+    .click();
   await cf.getByText("Pessoa 3 de 3").waitFor();
   await cf.getByLabel("Nome da pessoa").fill("Caio Lima");
   await cf.getByRole("button", { name: /^Confirmar e/ }).click();
@@ -8849,10 +9598,23 @@ await cenario("✂️ Só separar as fotos (28/12/2026): escreve um nome, cria a
   await cf.getByRole("button", { name: "📁 Criar as pastas (2)" }).click();
   await cf.getByText("2 pastas criadas, com 6 fotos").waitFor({ timeout: 15000 });
   const a = await arvore();
-  ok(a === ["BIA SOUZA/BIA SOUZA (1).jpg", "BIA SOUZA/BIA SOUZA (2).jpg", "BIA SOUZA/BIA SOUZA (3).jpg", "BIA SOUZA/BIA SOUZA (4).jpg", "BIA SOUZA/BIA SOUZA (5).jpg", "CAIO LIMA/CAIO LIMA (1).jpg"].join("|"), "uma pasta por pessoa, só com o nome: " + a);
+  ok(
+    a ===
+      [
+        "BIA SOUZA/BIA SOUZA (1).jpg",
+        "BIA SOUZA/BIA SOUZA (2).jpg",
+        "BIA SOUZA/BIA SOUZA (3).jpg",
+        "BIA SOUZA/BIA SOUZA (4).jpg",
+        "BIA SOUZA/BIA SOUZA (5).jpg",
+        "CAIO LIMA/CAIO LIMA (1).jpg"
+      ].join("|"),
+    "uma pasta por pessoa, só com o nome: " + a
+  );
   ok(JSON.stringify(await store()) === antes, "nada entrou no cadastro nem no banco do app");
   await cf.getByRole("button", { name: "Fechar" }).click();
-  await pg.waitForFunction(() => ![...document.querySelectorAll(".ens-aviso")].some(x => /Festa da Ana/i.test(x.textContent)), null, { timeout: 15000 });
+  await pg.waitForFunction(() => ![...document.querySelectorAll(".ens-aviso")].some(x => /Festa da Ana/i.test(x.textContent)), null, {
+    timeout: 15000
+  });
   ok(true, "terminou: não fica aviso");
   // separar de novo a mesma pasta não pega o que já está nas pastas das pessoas
   await ca.getByRole("button", { name: "Separar", exact: true }).click();
@@ -8874,7 +9636,10 @@ await cenario("✂️ Só separar as fotos (28/12/2026): escreve um nome, cria a
   await pg.getByRole("button", { name: "Começar de novo", exact: true }).click();
   await sp.getByText("Fotos soltas nesta pasta · 5 fotos").waitFor();
   await sp.getByText("Pasta CAIO LIMA · 1 fotos").waitFor();
-  ok(!(await sp.getByText("Esta pasta já foi separada antes").count()), "Começar de novo: o app esquece os nomes e lê as fotos da pasta e das pastas das pessoas");
+  ok(
+    !(await sp.getByText("Esta pasta já foi separada antes").count()),
+    "Começar de novo: o app esquece os nomes e lê as fotos da pasta e das pastas das pessoas"
+  );
   await nome.fill("Festa da Ana");
   await sp.locator(".actions").getByRole("button", { name: "Separar" }).click();
   await pg.getByRole("button", { name: "Separar só pela ficha" }).click();
@@ -8925,16 +9690,53 @@ await cenario("✂️ Dar nome a 95 pessoas (29/12/2026): cada nome na pessoa ce
         m.getContext("2d").drawImage(c, 0, 0, 73, 110);
         minis.push(m.toDataURL("image/jpeg", 0.7));
       }
-      const f = { escola: "Festa", ano: 0, instId: "", colNome: "avulsos", origem: "FESTA", pasta: `Aluno ${n}`, fotos, minis, fichas: [fotos[0]], arquivo: fotos[0], img: peso, rosto: minis[1], n, total: 95, status: "nova", ...(n === 11 ? { nomeLido: "PESSOA TESTE", lido: { nome: "Pessoa Teste" } } : {}) };
+      const f = {
+        escola: "Festa",
+        ano: 0,
+        instId: "",
+        colNome: "avulsos",
+        origem: "FESTA",
+        pasta: `Aluno ${n}`,
+        fotos,
+        minis,
+        fichas: [fotos[0]],
+        arquivo: fotos[0],
+        img: peso,
+        rosto: minis[1],
+        n,
+        total: 95,
+        status: "nova",
+        ...(n === 11 ? { nomeLido: "PESSOA TESTE", lido: { nome: "Pessoa Teste" } } : {})
+      };
       if (n <= 10) {
-        await FS.setDoc(FS.doc(null, "avulsos", "p" + n), { id: "p" + n, nome: "NOME " + n, nomeBusca: "NOME " + n, escola: "Festa", ano: 0 });
-        await FS.setDoc(FS.doc(null, "pastasFotos", "f" + n), { escola: "Festa", ano: null, colNome: "avulsos", alunoId: "p" + n, codigo: "", nome: "NOME " + n, fotos, ficha: fotos[0], fichas: [fotos[0]], origem: "FESTA", n, status: "a criar" });
+        await FS.setDoc(FS.doc(null, "avulsos", "p" + n), {
+          id: "p" + n,
+          nome: "NOME " + n,
+          nomeBusca: "NOME " + n,
+          escola: "Festa",
+          ano: 0
+        });
+        await FS.setDoc(FS.doc(null, "pastasFotos", "f" + n), {
+          escola: "Festa",
+          ano: null,
+          colNome: "avulsos",
+          alunoId: "p" + n,
+          codigo: "",
+          nome: "NOME " + n,
+          fotos,
+          ficha: fotos[0],
+          fichas: [fotos[0]],
+          origem: "FESTA",
+          n,
+          status: "a criar"
+        });
       } else {
         await FS.setDoc(FS.doc(null, "fichas", "f" + n), f);
         fichas.push({ id: "f" + n, ...f });
       }
     }
-    window.__pastas = async () => Object.fromEntries((await FS.getDocs({ col: "pastasFotos", onde: [] })).docs.map(d => [d.data().nome, d.data().fotos.join()]));
+    window.__pastas = async () =>
+      Object.fromEntries((await FS.getDocs({ col: "pastasFotos", onde: [] })).docs.map(d => [d.data().nome, d.data().fotos.join()]));
     const { abrirNomear } = await import("./js/nomear-alunos.js");
     await abrirNomear({ me: "", handleErr: e => console.error(e) }, { escola: "Festa", ano: 0, instId: "", colNome: "avulsos", fichas });
   });
@@ -8974,6 +9776,35 @@ await cenario("✂️ Dar nome a 95 pessoas (29/12/2026): cada nome na pessoa ce
   ok(/Arraste para andar/.test(await pg.locator(".lr-lupa-nota").textContent()), "tocar na ficha abre a lupa");
   if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/n95-2.png" });
   await pg.keyboard.press("Escape");
+  await pessoa(21);
+  // todas as fotos da pessoa, nítidas, e "Não é o aluno" numa delas
+  const fp = cf.locator(".fp-foto");
+  await pg.waitForFunction(() => [...document.querySelectorAll(".fp-foto img")].every(x => x.naturalHeight === 640));
+  ok((await fp.count()) === 2, "as fotos da pessoa aparecem grandes, abertas da pasta");
+  await fp.nth(1).getByRole("button", { name: "Não é o aluno" }).click();
+  await cf.getByText("Pessoa 21 de 95, 1 foto").waitFor();
+  await fp.nth(0).getByRole("button", { name: "Não é o aluno" }).click();
+  await pg.getByText("É a única foto.").waitFor();
+  ok((await nome.inputValue()) === "Rascunho", "tirar uma foto não apaga o nome escrito");
+  await fp.nth(1).getByRole("button", { name: "↩ Trazer de volta" }).click();
+  await pessoa(21);
+  // tirar a foto da ficha: o lugar da ficha muda junto, e a foto volta como ficha
+  await fp.nth(0).getByRole("button", { name: "Não é o aluno" }).click();
+  await cf.getByRole("button", { name: "É a ficha", exact: true }).waitFor();
+  ok((await nome.inputValue()) === "Rascunho", "tirar a ficha não apaga o nome escrito");
+  await fp.filter({ hasText: "Saiu desta pessoa" }).getByRole("button").last().click();
+  await cf.getByText("A foto da ficha. Toque nela").waitFor();
+  await pessoa(21);
+  // quem já tem nome também: a foto sai da pasta que vai ser criada
+  await cf.getByRole("button", { name: "← Voltar" }).click();
+  await pessoa(20);
+  await fp.nth(1).getByRole("button", { name: "Não é o aluno" }).click();
+  await cf.getByText("Pessoa 20 de 95, 1 foto").waitFor();
+  ok((await pg.evaluate(() => window.__pastas()))["NOME 20"] === "f20a.jpg", "a foto tirada não vai para a pasta");
+  await fp.nth(1).getByRole("button", { name: "↩ Trazer de volta" }).click();
+  await pessoa(20);
+  ok((await pg.evaluate(() => window.__pastas()))["NOME 20"] === "f20a.jpg,f20b.jpg", "a foto trazida de volta vai para a pasta");
+  await cf.getByRole("button", { name: "Confirmar e ir para o próximo" }).click();
   await pessoa(21);
   // os nomes já dados, também os de antes
   await cf.getByRole("button", { name: "📋 Nomes já dados (20)" }).click();
@@ -9028,7 +9859,9 @@ await cenario("✂️ Dar nome a 95 pessoas (29/12/2026): cada nome na pessoa ce
   ok(p["NOME 6"] === "f6a.jpg,f6b.jpg,f7a.jpg,f7b.jpg" && !p["NOME 7"], "juntar soma as fotos numa pasta só: " + p["NOME 6"]);
   p["NOME 6"] = "f6a.jpg,f6b.jpg";
   p["NOME 7"] = "f7a.jpg,f7b.jpg";
-  const certo = Array.from({ length: 20 }, (_, k) => k + 1).every(n => p[(n === 4 || n === 18 ? "CORRIGIDA " : "NOME ") + n] === `f${n}a.jpg,f${n}b.jpg`);
+  const certo = Array.from({ length: 20 }, (_, k) => k + 1).every(
+    n => p[(n === 4 || n === 18 ? "CORRIGIDA " : "NOME ") + n] === `f${n}a.jpg,f${n}b.jpg`
+  );
   ok(certo && Object.keys(p).length === 20, "cada nome ficou com as fotos da própria pessoa: " + Object.keys(p).length);
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ").slice(0, 300) : ""));
 });
@@ -9040,7 +9873,11 @@ await cenario("🔎 Conferir as pastas (29/12/2026): janela grande, fotos grande
     const raiz = await (await navigator.storage.getDirectory()).getDirectoryHandle("COLEGIO", { create: true });
     const c = Object.assign(document.createElement("canvas"), { width: 800, height: 1200 });
     const x = c.getContext("2d");
-    for (const [k, [aluno, n]] of [["ANA UM", 40], ["BIA DOIS", 5], ["CAIO TRES", 3]].entries()) {
+    for (const [k, [aluno, n]] of [
+      ["ANA UM", 40],
+      ["BIA DOIS", 5],
+      ["CAIO TRES", 3]
+    ].entries()) {
       const d = await raiz.getDirectoryHandle(aluno, { create: true });
       for (let i = 1; i <= n; i++) {
         x.fillStyle = `hsl(${k * 120 + 20} 45% ${30 + i}%)`;
@@ -9067,7 +9904,16 @@ await cenario("🔎 Conferir as pastas (29/12/2026): janela grande, fotos grande
       await w.close();
     }
     const { FS } = (await import("./js/so-separar.js")).semCadastro({});
-    await FS.setDoc(FS.doc(null, "fichas", "x1"), { escola: "Festa", ano: 0, colNome: "avulsos", origem: "COLEGIO", status: "nova", n: 1, total: 1, fotos: ["EDITADA/p1.jpg", "EDITADA/p2.jpg"] });
+    await FS.setDoc(FS.doc(null, "fichas", "x1"), {
+      escola: "Festa",
+      ano: 0,
+      colNome: "avulsos",
+      origem: "COLEGIO",
+      status: "nova",
+      n: 1,
+      total: 1,
+      fotos: ["EDITADA/p1.jpg", "EDITADA/p2.jpg"]
+    });
     window.showDirectoryPicker = async () => raiz;
     window.__disse = [];
     new MutationObserver(() => {
@@ -9080,15 +9926,24 @@ await cenario("🔎 Conferir as pastas (29/12/2026): janela grande, fotos grande
   await cp.getByRole("button", { name: "📁 Escolher a pasta do colégio" }).click();
   await cp.locator("h3", { hasText: "Fotos sem dono" }).waitFor();
   ok((await cp.locator(".cp-foto").count()) === 1 && (await cp.getByText("s1.jpg").isVisible()), "só a sobra de verdade aparece sem dono");
-  ok(/Falta dar nome a 1 pessoa.*São 2 fotos/.test(await cp.locator(".ens-aviso").textContent()), "as de quem ainda não tem nome ficam separadas, com o aviso");
+  ok(
+    /Falta dar nome a 1 pessoa.*São 2 fotos/.test(await cp.locator(".ens-aviso").textContent()),
+    "as de quem ainda não tem nome ficam separadas, com o aviso"
+  );
   if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/conferir-0.png" });
   await cp.getByRole("button", { name: "✅ Certo" }).click();
   await cp.locator("h3", { hasText: "BIA DOIS" }).waitFor();
   const disse = await pg.evaluate(() => window.__disse);
-  ok(disse.some(x => /Lendo as fotos: \d+ de 48 · ANA UM/.test(x)), "a barra conta as fotos: " + disse.slice(0, 4).join(" | "));
+  ok(
+    disse.some(x => /Lendo as fotos: \d+ de 48 · ANA UM/.test(x)),
+    "a barra conta as fotos: " + disse.slice(0, 4).join(" | ")
+  );
   ok((await cp.locator(".cp-motivo").textContent()).includes("repetida de BIA DOIS (1).jpg"), "acha a repetida");
   await pg.waitForFunction(() => [...document.querySelectorAll(".cp-foto img")].slice(0, 3).every(x => x.naturalWidth > 400));
-  const larg = await cp.locator(".cp-foto img").first().evaluate(x => x.getBoundingClientRect());
+  const larg = await cp
+    .locator(".cp-foto img")
+    .first()
+    .evaluate(x => x.getBoundingClientRect());
   ok(larg.width >= 320 && larg.height >= 380, `fotos grandes: ${Math.round(larg.width)} x ${Math.round(larg.height)}`);
   if (process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/conferir-1.png" });
   await cp.locator(".cp-foto img").nth(1).click();
@@ -9104,7 +9959,10 @@ await cenario("🔎 Conferir as pastas (29/12/2026): janela grande, fotos grande
   await cp.getByRole("button", { name: "Próximo aluno →" }).click();
   await cp.locator("h3", { hasText: "BIA DOIS" }).waitFor();
   // arrastar para o nome certo
-  await cp.locator(".cp-foto", { hasText: "BIA DOIS (2).jpg" }).locator("img").dragTo(cp.locator(".cp-nome", { hasText: "CAIO TRES" }));
+  await cp
+    .locator(".cp-foto", { hasText: "BIA DOIS (2).jpg" })
+    .locator("img")
+    .dragTo(cp.locator(".cp-nome", { hasText: "CAIO TRES" }));
   await pg.getByText("Mover “BIA DOIS (2).jpg” de BIA DOIS para CAIO TRES?").waitFor();
   await pg.locator(".sheet").last().getByRole("button").filter({ hasText: "Sim" }).click();
   await cp.locator(".cp-nome", { hasText: "CAIO TRES" }).getByText("4 fotos").waitFor();
@@ -9263,7 +10121,10 @@ await cenario("📂 Separar os alunos: nomes, pastas e aluno que faltou (23/12/2
   await cf.getByRole("button", { name: "É a ficha", exact: true }).click();
   await cf.getByText("A foto da ficha. Toque nela para ver de perto.").waitFor();
   const volta = (await store())[f1[0]];
-  ok(volta && volta.status === "nova" && volta.fotos.join() === f1[1].fotos.join() && volta.arquivo === "_MG_0910.JPG" && volta.img, "tirou sem querer: volta com as fotos e a ficha");
+  ok(
+    volta && volta.status === "nova" && volta.fotos.join() === f1[1].fotos.join() && volta.arquivo === "_MG_0910.JPG" && volta.img,
+    "tirou sem querer: volta com as fotos e a ficha"
+  );
   await cf.getByLabel("Nome do aluno").fill("Maria Eduarda Ferreira dos Santos Silva");
   await cf.getByLabel("Nº da ficha").fill("77");
   await cf.getByRole("button", { name: "Confirmar e ir para o próximo" }).click();
@@ -9584,7 +10445,14 @@ await cenario("Venda Antecipada · Pix, Boleto e Cartão pelo Inter (03/12/2026)
 });
 
 await cenario("Venda Antecipada · cobrar o aluno, a mãe e o pai (22/12/2026)", async () => {
-  const f = Object.assign({}, base["formandos/f1"], { nome: "JOANA EXEMPLO", codigo: "26ALF-07", tel: "21900000001", kit: "Kit 02", valor: 369, parcelas: 9 });
+  const f = Object.assign({}, base["formandos/f1"], {
+    nome: "JOANA EXEMPLO",
+    codigo: "26ALF-07",
+    tel: "21900000001",
+    kit: "Kit 02",
+    valor: 369,
+    parcelas: 9
+  });
   const { pg, erros, store } = await abrir(ADRIANO, migrar(Object.assign({}, base, { "formandos/f1": f })));
   await ir(pg, "#formaturas");
   await calmo(pg);
@@ -9607,7 +10475,11 @@ await cenario("Venda Antecipada · cobrar o aluno, a mãe e o pai (22/12/2026)",
   ok((await fe.getByLabel("WhatsApp", { exact: true }).inputValue()) === "21900000001", "o telefone de antes fica na linha do aluno");
   await fe.getByLabel("Nome: Mãe").fill("Maria Exemplo");
   await fe.getByLabel("WhatsApp: Mãe").fill("21 90000-0002");
-  if (process.env.FOTOS) await fe.locator(".panel, form").first().screenshot({ path: process.env.FOTOS + "/va-editar.png" });
+  if (process.env.FOTOS)
+    await fe
+      .locator(".panel, form")
+      .first()
+      .screenshot({ path: process.env.FOTOS + "/va-editar.png" });
   await fe.locator("button[type=submit]").click();
   await calmo(pg);
   let d = (await store())["formandos/f1"];
@@ -9745,7 +10617,17 @@ await cenario("Menos leituras do banco: a mesma lista não é lida de novo em ca
   const d = Object.assign({}, base);
   const Y = new Date().getFullYear();
   for (let i = 0; i < 400; i++)
-    d["repasse/ml" + i] = { nome: "ALUNO " + i, nomeBusca: "ALUNO " + i, escola: "COLEGIO ALFA", ano: Y, etapa: "SEPARADO", resp: "Pedro Vendedor", respEmail: PEDRO, contatos: [], telefones: [] };
+    d["repasse/ml" + i] = {
+      nome: "ALUNO " + i,
+      nomeBusca: "ALUNO " + i,
+      escola: "COLEGIO ALFA",
+      ano: Y,
+      etapa: "SEPARADO",
+      resp: "Pedro Vendedor",
+      respEmail: PEDRO,
+      contatos: [],
+      telefones: []
+    };
   for (let i = 0; i < 70; i++) d["instituicoes/ml" + i] = { nome: "COLEGIO ML " + i, tipo: "publico", etapa: "A VISITAR", respEmail: "" };
   const { pg, erros, store } = await abrir(ADRIANO, migrar(d));
   await calmo(pg);
@@ -9761,7 +10643,10 @@ await cenario("Menos leituras do banco: a mesma lista não é lida de novo em ca
   await pg.waitForSelector("#viewHome:not([hidden])");
   await calmo(pg);
   const b = await docs();
-  ok(!b.repasse && !b.instituicoes && (await pg.textContent("#tRepasse")) === texto, "reabrir o app não lê o PR nem os colégios: " + JSON.stringify(b));
+  ok(
+    !b.repasse && !b.instituicoes && (await pg.textContent("#tRepasse")) === texto,
+    "reabrir o app não lê o PR nem os colégios: " + JSON.stringify(b)
+  );
   // aviso de limite: 36 mil leituras no dia (aparelhos + robôs)
   await pg.evaluate(async () => {
     const dia = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
@@ -9779,7 +10664,10 @@ await cenario("🎓 Colégio novo de Formatura sem ajuda: da pasta EDITADA até 
   const d = migrar(base);
   Object.keys(d).forEach(k => k.startsWith("fichas/") && delete d[k]);
   const { pg, erros, store, ctx } = await abrir(ADRIANO, d, { agora: Y + "-12-26T12:00:00-03:00" });
-  await pg.evaluate(y => window.__store.set("config/formatura_meta", { escolas: { "COLEGIO BETA": 3 }, escolasAno: { ["COLEGIO BETA|" + y]: 3 } }), Y + 1);
+  await pg.evaluate(
+    y => window.__store.set("config/formatura_meta", { escolas: { "COLEGIO BETA": 3 }, escolasAno: { ["COLEGIO BETA|" + y]: 3 } }),
+    Y + 1
+  );
   // sem o motor de rosto (no GitHub ele baixa de verdade): aqui se testa a separação só pela ficha
   await ctx.route(/onnxruntime-web/, r => r.abort());
   const envios = [];
@@ -9862,7 +10750,10 @@ await cenario("🎓 Colégio novo de Formatura sem ajuda: da pasta EDITADA até 
   await criou.waitFor({ timeout: 10000 });
   const p1 = `${String(Y + 1).slice(2)} -CA- 01 - BIA EXEMPLO UM`;
   const l = JSON.stringify(await pg.evaluate(() => window.__listar()));
-  ok(l.includes(p1 + " (4).JPG") && l.includes('["EDITADA",["_MG_0000.JPG"]]') && l.includes('"_MG_0006.JPG"'), "pastas criadas com as editadas; originais e a sobra no lugar");
+  ok(
+    l.includes(p1 + " (4).JPG") && l.includes('["EDITADA",["_MG_0000.JPG"]]') && l.includes('"_MG_0006.JPG"'),
+    "pastas criadas com as editadas; originais e a sobra no lugar"
+  );
   await cf.getByRole("button", { name: "Fechar" }).click();
   // a foto sem dono aparece em Conferir e vai para o aluno
   await ca.getByRole("button", { name: "Conferir", exact: true }).click();
@@ -9872,7 +10763,11 @@ await cenario("🎓 Colégio novo de Formatura sem ajuda: da pasta EDITADA até 
   ok((await cp.locator("figure").count()) === 1, "só a foto que sobrou aparece, sem as originais");
   if (process.env.FOTOS) await cp.locator(".panel").screenshot({ path: process.env.FOTOS + "/sem-dono.png" });
   await cp.locator("figure select").selectOption(p1);
-  await pg.getByRole("button", { name: "Confirmar" }).or(pg.getByRole("button", { name: "Sim" })).last().click();
+  await pg
+    .getByRole("button", { name: "Confirmar" })
+    .or(pg.getByRole("button", { name: "Sim" }))
+    .last()
+    .click();
   await cp.getByText("Tudo certo nas pastas").waitFor();
   await cp.getByRole("button", { name: "Fechar" }).click();
   // uma foto do evento na pasta do aluno, e a prévia para o site

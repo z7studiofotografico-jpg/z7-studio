@@ -102,6 +102,17 @@ export async function mudarFicha(f, novo) {
   await FS.updateDoc(ref, { fotos, fichas, ficha: novo.arquivo });
   return true;
 }
+// a foto n sai de quem já tem nome (ou volta), sem mexer no nome. false = a pasta já foi criada
+export async function mudarFoto(f, n, novo) {
+  const ref = doc(null, COLECAO, f.pastaId);
+  const x = (await FS.getDoc(ref)).data();
+  if (!x || x.status !== "a criar") return false;
+  const sem = l => (l || []).filter(q => q !== n);
+  const fotos = novo.fotos.includes(n) ? [...sem(x.fotos), n] : sem(x.fotos);
+  const fichas = novo.fichas.includes(n) ? [...sem(x.fichas), n] : sem(x.fichas);
+  await FS.updateDoc(ref, { fotos, fichas, ficha: x.ficha === n ? "" : novo.arquivo || x.ficha || "" });
+  return true;
+}
 // a pasta desta pessoa ainda não foi criada: dá para mudar o nome
 export async function semPasta(f) {
   const x = (await FS.getDoc(doc(null, COLECAO, f.pastaId))).data();

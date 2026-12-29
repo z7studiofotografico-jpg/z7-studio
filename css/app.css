@@ -4013,15 +4013,60 @@ button.cad-op {
 .af-palco img {
   cursor: zoom-in;
 }
-/* a foto da ficha já mostra a pessoa: do lado ficam as outras fotos dela, maiores */
-.so-minis .na-rosto {
+/* todas as fotos da pessoa, grandes e nítidas, com "Não é o aluno" em cada uma */
+.panel.na-janela:has(.fp) {
+  max-width: 1500px;
+  width: 97vw;
+}
+.na-grade.com-fotos {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 340px;
+}
+.na-grade.so-nome.com-fotos {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+}
+.fp {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+  max-height: 62vh;
+  overflow: auto;
+}
+.fp-foto {
+  display: grid;
+  gap: 4px;
+}
+.fp-ver {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #1c1a1c;
+  cursor: zoom-in;
+}
+.fp-ver img {
+  display: block;
+  width: 100%;
+  height: 210px;
+  object-fit: contain;
+}
+.fp-marca {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #fff;
+  color: #1c1a1c;
+  font-size: 13px;
+  font-weight: 600;
+}
+.fp-marca:empty {
   display: none;
 }
-.so-minis .na-fotos {
-  grid-template-columns: repeat(2, 1fr);
-}
-.so-minis .na-fotos img {
-  height: 120px;
+.fp-foto.fora img {
+  opacity: 0.3;
 }
 .af-nomes {
   display: grid;
@@ -4055,6 +4100,16 @@ button.cad-op {
 }
 .na-grade.so-nome > :last-child {
   grid-column: auto;
+}
+@media (max-width: 900px) {
+  .na-grade.com-fotos,
+  .na-grade.so-nome.com-fotos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fp {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 60vh;
+  }
 }
 @media (max-width: 720px) {
   .na-grade.so-nome {

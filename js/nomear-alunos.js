@@ -9,7 +9,8 @@ import { lerCodigo } from "./aluno-id.js";
 import { siglaDoColegio } from "./cadastro-regras.js";
 import { CAMPOS, ORDEM_CONF, acharExistente, resumoAntecipado, dadosDaPasta, confirmar, fotoDaFicha, idFicha } from "./fichas.js";
 import { esquecerPasta, lugarDaFicha, nomesDados } from "./achar-ficha.js";
-import { AVULSO, anotarPessoa, jaVistas, desfazerNome, mudarFicha, semCadastro, semPasta } from "./so-separar.js";
+import { fotosDaPessoa, tirarFoto, voltarFoto } from "./fotos-pessoa.js";
+import { AVULSO, anotarPessoa, jaVistas, desfazerNome, mudarFicha, mudarFoto, semCadastro, semPasta } from "./so-separar.js";
 import { COLECAO, pastasACriar, criarPastas, chavePasta, lerPasta, liberar } from "./fichas-separar.js";
 
 const NA_FRENTE = ["turma", "numero", "mae", "celMae"]; // os outros ficam em "Mais dados da ficha"
@@ -145,6 +146,7 @@ export async function abrirNomear(C, g, depois) {
   const aberta = f => f.status === "nova" || f.status === "lida";
   let i = 0;
   let lugar = null; // onde fica a foto da ficha
+  let galeria = null; // todas as fotos da pessoa
   esquecerPasta();
 
   sheet(
@@ -238,7 +240,19 @@ export async function abrirNomear(C, g, depois) {
         // 1) o rosto e as outras fotos
         const c1 = el("div");
         const cara = f.rosto || (f.minis || []).find(Boolean) || "";
-        if (cara) {
+        const conta = el("small", null, "");
+        const contar = () => {
+          const q = f.fotos ? f.fotos.length : 0;
+          conta.textContent =
+            `${avulso ? "Pessoa" : "Aluno"} ${f.n || i + 1} de ${f.total || fila.length}` + (q ? `, ${q} foto${q > 1 ? "s" : ""}` : "");
+        };
+        contar();
+        if (galeria) galeria.fechar();
+        galeria = nFotos ? fotosDaPessoa(C, f, { mudar: (n, tira) => mudarUma(f, n, tira, guardarDigitado, contar) }) : null;
+        if (galeria) {
+          c1.append(conta, el("small", null, ". Toque na foto para ver de perto."), galeria.no);
+          al.classList.add("com-fotos");
+        } else if (cara) {
           const im = el("img", "na-rosto");
           im.src = cara;
           im.alt = "Rosto do aluno";
@@ -255,20 +269,17 @@ export async function abrirNomear(C, g, depois) {
             });
           c1.append(fs);
         }
-        c1.append(
-          el(
-            "small",
-            null,
-            `${avulso ? "Pessoa" : "Aluno"} ${f.n || i + 1} de ${f.total || fila.length}` +
-              (nFotos ? `, ${nFotos} foto${nFotos > 1 ? "s" : ""}` : "")
-          )
-        );
+        if (!galeria) c1.append(conta);
 
         // 2) a ficha: a que o app achou, ou as fotos para passar. Só separando, ela fica embaixo do nome
         const c2 = el("div");
         if (lugar) lugar.fechar();
         lugar = nFotos
-          ? lugarDaFicha(C, f, { ...daFicha(f, () => guardarDigitado()), inteira: () => avulso && c1.classList.add("so-minis") })
+          ? lugarDaFicha(
+              C,
+              f,
+              daFicha(f, () => guardarDigitado())
+            )
           : null;
         if (lugar) c2.append(lugar.no);
         else if (f.img) {
@@ -415,8 +426,8 @@ export async function abrirNomear(C, g, depois) {
           c3.append(c2);
           al.classList.add("so-nome");
         }
-        al.append(...[(cara || avulso) && c1, !avulso && c2, c3].filter(Boolean));
-        if (!cara && !avulso) {
+        al.append(...[(cara || avulso || galeria) && c1, !avulso && c2, c3].filter(Boolean));
+        if (!cara && !avulso && !galeria) {
           al.classList.add("sem-rosto");
           c2.append(c1);
         }
@@ -587,6 +598,7 @@ export async function abrirNomear(C, g, depois) {
             await tirarDosOutros(n, f);
             const tem = f.fotos.includes(n);
             await gravar({
+              fora: (f.fora || []).filter(x => x.n !== n),
               fotos: tem ? f.fotos : [n, ...f.fotos],
               minis: tem ? f.minis || [] : [mini, ...(f.minis || [])],
               fichas: [n, ...(f.fichas || []).filter(x => x !== n)],
@@ -599,6 +611,29 @@ export async function abrirNomear(C, g, depois) {
           }
         };
       };
+      // "Não é o aluno" numa foto: ela sai só desta pessoa e continua na pasta. tira = false traz de volta
+      async function mudarUma(f, n, tira, antes, contar) {
+        if (tira && f.fotos.length < 2) return U.toast("É a única foto. Para tirar a pessoa, use o botão de baixo da tela."), false;
+        const o = !tira && dono(n);
+        if (o && o !== f) return U.toast("Esta foto já está com outra pessoa."), false;
+        if (f.status !== "confirmada" && !(await reabrir(f))) return false;
+        const era = f.arquivo;
+        const novo = tira ? tirarFoto(f, n) : voltarFoto(f, n);
+        if (!novo) return false;
+        if (novo.arquivo && novo.arquivo !== era) {
+          const dir = await lerPasta(chavePasta(f.escola, f.ano, f.origem)).catch(() => null);
+          const { fichaDaPasta } = await import("./separar-alunos.js");
+          novo.img = (dir && (await fichaDaPasta(dir, n).catch(() => ""))) || "";
+        }
+        if (f.status === "confirmada" && !(await mudarFoto(f, n, novo))) return U.toast("A pasta dessa pessoa já foi criada."), false;
+        await FS.updateDoc(FS.doc(db, "fichas", f.id), novo);
+        Object.assign(f, novo);
+        contar();
+        U.toast(tira ? "Saiu desta pessoa. A foto continua na pasta." : "A foto voltou.");
+        // era a foto da ficha: o lugar da ficha muda junto
+        if (f.arquivo !== era) antes(), mostrar(f);
+        return true;
+      }
       async function tirarDosOutros(n, f) {
         for (const o of fila.filter(x => x !== f && x.fotos.includes(n) && (aberta(x) || x.status === "confirmada"))) {
           const [fica] = dividirFicha(o, [n]);
@@ -679,7 +714,7 @@ export async function abrirNomear(C, g, depois) {
         Object.assign(vai, await foto(vai), { duasFichas: false });
         const pasta = `${f.pasta} · ${vai.fotos[0].split("/").pop()}`;
         const id = idFicha(f.escola, f.ano, pasta + (f.colNome === "alugueis" ? " ALU" : ""));
-        const novo = { ...f, ...vai, pasta, lido: null, status: "nova" };
+        const novo = { ...f, ...vai, fora: [], pasta, lido: null, status: "nova" };
         delete novo.id;
         await FS.setDoc(FS.doc(db, "fichas", id), novo);
         await FS.updateDoc(FS.doc(db, "fichas", f.id), fica);
@@ -690,6 +725,7 @@ export async function abrirNomear(C, g, depois) {
       // acabou: cria as pastas sozinho (se o navegador já tem a permissão) ou com um toque
       async function fim() {
         if (lugar) lugar.fechar();
+        if (galeria) galeria.fechar();
         const faltam = fila.filter(aberta).length;
         corpo.replaceChildren(el("h3", null, faltam ? "Terminou por agora" : avulso ? "✅ Todos têm nome" : "✅ Todos os alunos têm nome"));
         if (faltam) corpo.append(el("p", "hint", `${faltam} ficaram para depois. Eles continuam no passo 2.`));
@@ -741,7 +777,7 @@ export async function abrirNomear(C, g, depois) {
 
       proximo();
     },
-    { div: true, wide: true, fixa: true, onClose: () => lugar && lugar.fechar() }
+    { div: true, wide: true, fixa: true, onClose: () => (lugar && lugar.fechar(), galeria && galeria.fechar()) }
   );
 }
 

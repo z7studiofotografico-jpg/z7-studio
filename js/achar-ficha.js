@@ -61,13 +61,13 @@ let guardada = null; // { chave, fotos }: a pasta já aberta serve para as próx
 export const esquecerPasta = () => (guardada = null);
 const chaveDe = f => chavePasta(f.escola, f.ano, f.origem) + "|" + pastasDe(f.fotos).join("|");
 // a pasta que já está liberada, sem perguntar nada
-async function semPerguntar(f) {
+export async function semPerguntar(f) {
   if (guardada && guardada.chave === chaveDe(f)) return true;
   const dir = await lerPasta(chavePasta(f.escola, f.ano, f.origem)).catch(() => null);
   if (!dir || typeof dir.entries !== "function") return false;
   return (!dir.queryPermission || (await dir.queryPermission({ mode: "readwrite" })) === "granted") && pastaViva(dir);
 }
-async function fotosDe(f) {
+export async function fotosDe(f) {
   const chave = chaveDe(f);
   if (guardada && guardada.chave === chave) return guardada.fotos;
   const dir = await pastaDasFotos(f);
@@ -78,8 +78,8 @@ async function fotosDe(f) {
 }
 
 // O lugar da ficha, embaixo do nome: mostra a que o app achou, ou as fotos para passar. Quem decide é a pessoa.
-// inteira() avisa que a foto da ficha apareceu inteira. deQuem(nome) diz com quem a foto está; ficha(nome, arquivo, mini) guarda; naoE() tira a que está. As duas devolvem true se mudou.
-export function lugarDaFicha(C, f, { deQuem, ficha, naoE, inteira }) {
+// deQuem(nome) diz com quem a foto está; ficha(nome, arquivo, mini) guarda; naoE() tira a que está. As duas devolvem true se mudou.
+export function lugarDaFicha(C, f, { deQuem, ficha, naoE }) {
   const no = el("div", "af");
   let viva = true;
   let url = "";
@@ -114,10 +114,8 @@ export function lugarDaFicha(C, f, { deQuem, ficha, naoE, inteira }) {
     const x = (fotos || []).find(y => y.nome === f.arquivo);
     const arq = x && (await x.h.getFile().catch(() => null));
     if (!viva) return;
-    if (arq) {
-      url = URL.createObjectURL(arq);
-      inteira();
-    } else if (!f.img) return convite();
+    if (arq) url = URL.createObjectURL(arq);
+    else if (!f.img) return convite();
     im.src = arq ? url : f.img;
     comLupa(im, async () => arq || (await (await fetch(f.img)).blob()), "Foto da ficha");
     const nao = U.mkBtn("Não é a ficha", "", () =>
