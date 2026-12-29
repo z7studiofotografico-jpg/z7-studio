@@ -273,6 +273,7 @@ const SHELL = [
   "./js/rostos-separar.js",
   "./js/juntar-pela-ficha.js",
   "./js/ler-ficha.js",
+  "./js/hora-da-foto.js",
   "./js/reconhecimento-rosto.js",
   "./js/colegio-padronizar.js",
   "./js/resumo-gerar.js"

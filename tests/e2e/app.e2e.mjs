@@ -8858,6 +8858,38 @@ await cenario("✂️ Só separar as fotos (28/12/2026): escreve um nome, cria a
   await ca.getByRole("button", { name: "Separar", exact: true }).click();
   await sp.getByRole("button", { name: "📁 Escolher a pasta das fotos" }).click();
   await sp.getByText("Nenhuma foto nessa pasta.").waitFor();
+  // 🔄 a separação saiu errada e a pessoa tirou as fotos da pasta à mão: esquece os nomes e lê tudo outra vez
+  await pg.evaluate(async () => {
+    const raiz = await (await navigator.storage.getDirectory()).getDirectoryHandle("2026-12-28 - FESTA DA ANA");
+    const d = await raiz.getDirectoryHandle("BIA SOUZA");
+    for (let n = 1; n <= 5; n++) await (await d.getFileHandle(`BIA SOUZA (${n}).jpg`)).move(raiz, `1 (${n}).jpg`);
+  });
+  await sp.getByRole("button", { name: "📁 Escolher a pasta das fotos" }).click();
+  await sp.getByText("2 pastas criadas").waitFor();
+  if (process.env.FOTOS) await sp.locator(".panel").screenshot({ path: process.env.FOTOS + "/so-6-denovo.png" });
+  await sp.getByRole("button", { name: "🔄 Começar de novo" }).click();
+  await pg.getByRole("button", { name: "Continuar como está" }).click();
+  await sp.getByText("2 pastas criadas").waitFor();
+  await sp.getByRole("button", { name: "🔄 Começar de novo" }).click();
+  await pg.getByRole("button", { name: "Começar de novo", exact: true }).click();
+  await sp.getByText("Fotos soltas nesta pasta · 5 fotos").waitFor();
+  await sp.getByText("Pasta CAIO LIMA · 1 fotos").waitFor();
+  ok(!(await sp.getByText("Esta pasta já foi separada antes").count()), "Começar de novo: o app esquece os nomes e lê as fotos da pasta e das pastas das pessoas");
+  await nome.fill("Festa da Ana");
+  await sp.locator(".actions").getByRole("button", { name: "Separar" }).click();
+  await pg.getByRole("button", { name: "Separar só pela ficha" }).click();
+  await cf.getByText(/^Pessoa 1 de/).waitFor({ timeout: 60000 });
+  const total = Number(/de (\d+)/.exec(await cf.getByText(/^Pessoa 1 de/).textContent())[1]);
+  for (let n = 1; n <= total; n++) {
+    await cf.getByText(`Pessoa ${n} de ${total}`).waitFor();
+    // a última pessoa fica com o nome de uma pasta que já existe
+    await cf.getByLabel("Nome da pessoa").fill(n === total ? "Caio Lima" : "Nova " + "ABCDEF"[n]);
+    await cf.getByRole("button", { name: /^Confirmar e/ }).click();
+  }
+  await cf.getByRole("button", { name: /📁 Criar as pastas/ }).click();
+  await cf.getByText(/com 6 fotos/).waitFor({ timeout: 15000 });
+  const b = (await arvore()).split("|");
+  ok(b.length === 6 && b.filter(x => x.startsWith("CAIO LIMA/")).length >= 1, "separou de novo e nenhuma foto se perdeu: " + b.join("|"));
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 

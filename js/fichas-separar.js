@@ -306,7 +306,11 @@ export async function criarPastas(C, depois, aviso, so = () => true) {
         for (const par of nomes) {
           const [antigo, novo] = par;
           const onde = await lugarDaFoto(dir, antigo).catch(() => null);
-          if (onde && (await existe(onde.d, onde.nome))) {
+          // separou de novo e a foto já está na pasta certa: fica como está
+          if (onde && onde.d !== dir && onde.d.isSameEntry && (await onde.d.isSameEntry(destino))) {
+            par[1] = onde.nome;
+            fotos++;
+          } else if (onde && (await existe(onde.d, onde.nome))) {
             // o aluno já tinha uma foto com esse número: usa o próximo livre (nunca escreve por cima)
             while (await existe(destino, par[1])) par[1] = novo.replace(/\(\d+\)(\.[^.]+)$/, (_, e) => `(${++livre})${e}`);
             await moverFoto(onde.d, destino, onde.nome, par[1]);

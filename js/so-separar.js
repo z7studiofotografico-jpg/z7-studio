@@ -168,6 +168,38 @@ export async function numerosComNome(escola, origem) {
 // as pastas que este app já criou dentro desta: não entram de novo na leitura
 export const pastasJaFeitas = async dir => new Set((await daPasta(dir, "feita")).map(x => x.pasta));
 
+// o que está guardado desta pasta, de qualquer trabalho "só separar"
+async function docsDaPasta(dir) {
+  const onde = [["origem", dir.name]];
+  const l = [];
+  for (const col of ["fichas", COLECAO]) {
+    const { docs } = await FS.getDocs({ col, onde });
+    const valem = new Set(await destaPasta(docs, dir));
+    // destaPasta devolve os dados: d.data() é sempre o mesmo objeto
+    docs.filter(d => valem.has(d.data())).forEach(d => l.push({ col, ref: d.ref, x: d.data() }));
+  }
+  return l;
+}
+// { semNome, comNome, feitas }, ou null se a pasta é nova
+export async function oQueTem(dir) {
+  const l = await docsDaPasta(dir);
+  const n = (col, ...st) => l.filter(d => d.col === col && st.includes(d.x.status)).length;
+  const r = {
+    semNome: n("fichas", "nova", "lida"),
+    comNome: n(COLECAO, "a criar"),
+    feitas: n(COLECAO, "feita"),
+    escola: (l[0] || { x: {} }).x.escola
+  };
+  return l.length ? r : null;
+}
+// 🔄 Começar de novo (29/12/2026): apaga só as anotações deste computador. As fotos ficam onde estão.
+export async function esquecerTrabalho(dir) {
+  const l = await docsDaPasta(dir);
+  for (const d of l) await FS.deleteDoc(d.ref);
+  const usados = new Set((await FS.getDocs({ col: COLECAO, onde: [] })).docs.map(d => d.data().alunoId));
+  for (const id of new Set(l.map(d => d.x.alunoId).filter(Boolean))) if (!usados.has(id)) await FS.deleteDoc(doc(null, AVULSO, id));
+}
+
 // "E:\\…\\2026-12-19 - FESTA DA ANA\\EDITADA" → "FESTA DA ANA": o nome do trabalho, para a pessoa só conferir (puro)
 export function nomeDoTrabalho(caminho) {
   const p = caminho.split(/[\\/]/).filter(x => x && !/^editada/i.test(x) && !/^[a-z]:$/i.test(x));

@@ -6,13 +6,23 @@ import { el, title, sheet, field, sel } from "./ui.js";
 import * as U from "./util.js";
 import { lerColegios } from "./leitura-unica.js";
 import { acharPapel, fotoDaFicha, idFicha } from "./fichas.js";
-import { escolher } from "./confirmar.js";
+import { confirmar, escolher } from "./confirmar.js";
 import { barraDe } from "./lr-barra.js";
 import { rostosDaFoto, abrirImagem, carregar } from "./rostos-motor.js";
 import { montarAlunos } from "./rostos-separar.js";
 import { juntarPelaFicha } from "./juntar-pela-ficha.js";
+import { horaDaFoto, naOrdem } from "./hora-da-foto.js";
 import { ligarLeitura, desligarLeitura, lerFicha, podeSerFicha, sozinho } from "./ler-ficha.js";
-import { AVULSO, semCadastro, nomeDoTrabalho, pastasJaFeitas, fotosComNome, numerosComNome } from "./so-separar.js";
+import {
+  AVULSO,
+  semCadastro,
+  nomeDoTrabalho,
+  pastasJaFeitas,
+  fotosComNome,
+  numerosComNome,
+  oQueTem,
+  esquecerTrabalho
+} from "./so-separar.js";
 import { separarPorFicha, chavePasta, guardarPasta, arquivoDaPasta, natural, liberar, anoDaPasta, enderecoDe } from "./fichas-separar.js";
 
 const FOTO = /\.(jpe?g|png|webp|heic|cr2|cr3|nef|arw)$/i;
@@ -398,6 +408,14 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
         }
         prog.textContent = partes.length ? "" : "Nenhuma foto nessa pasta.";
         listaPartes.replaceChildren(el("b", null, "📁 " + dir.name));
+        const antes = await oQueTem(dir).catch(() => null);
+        if (antes) {
+          listaPartes.append(avisoDeNovo(antes, caminho));
+          // era um trabalho "só separar": volta para o mesmo jeito e o mesmo nome
+          so = true;
+          pintarModo();
+          if (!nomeT.value) nomeT.value = title(antes.escola);
+        }
         partes.forEach(x => {
           const l = el("label", "chk");
           const c = el("input");
@@ -409,6 +427,45 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
         });
         esc.pelaPasta(caminho);
         if (!nomeT.value) nomeT.value = nomeDoTrabalho(caminho).slice(0, 60);
+      }
+      // esta pasta já foi separada antes: continua de onde parou, ou começa tudo de novo
+      function avisoDeNovo({ semNome, comNome, feitas }, caminho) {
+        const q = (n, um, mais) => (n ? `${n} ${n > 1 ? mais : um}` : "");
+        const no = el("div", "ens-aviso");
+        const t = el("div");
+        t.append(
+          el("b", null, "Esta pasta já foi separada antes"),
+          el(
+            "span",
+            null,
+            [
+              q(comNome, "nome dado", "nomes dados"),
+              q(feitas, "pasta criada", "pastas criadas"),
+              q(semNome, "pessoa sem nome", "pessoas sem nome")
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          )
+        );
+        const b = U.mkBtn("🔄 Começar de novo", "", async () => {
+          const sim = await confirmar(
+            "Começar de novo?",
+            "O app esquece os nomes e as pessoas desta pasta e separa tudo outra vez. Nenhuma foto é apagada nem muda de lugar agora.",
+            { sim: "Começar de novo", nao: "Continuar como está" }
+          );
+          if (!sim) return;
+          b.disabled = true;
+          try {
+            await esquecerTrabalho(dir);
+            await usarPasta(caminho);
+            U.toast("Pronto. Agora aperte Separar.");
+          } catch (e) {
+            b.disabled = false;
+            C.handleErr(e);
+          }
+        });
+        no.append(t, b);
+        return no;
       }
       const bIr = U.mkBtn("Separar", "btn-primary", () => void separar());
       const bFechar = U.mkBtn("Fechar", "", () => {
@@ -444,7 +501,12 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
               () => true,
               e => (console.warn("[Z7] ler a ficha", e), false)
             ));
-          arqs.sort((x, y) => natural(x.nome, y.nome));
+          for (const [k, f] of arqs.entries()) {
+            if (parar) return;
+            if (!(k % 10)) barra.mostrar(`Vendo a hora de cada foto: ${k + 1} de ${arqs.length}`, k, arqs.length);
+            f.hora = await f.h.getFile().then(horaDaFoto, () => 0);
+          }
+          arqs = naOrdem(arqs, natural);
           const fotos = [];
           for (const f of arqs) {
             if (parar) return;
@@ -452,7 +514,7 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
             const min = k > 9 ? Math.ceil((((Date.now() - inicio) / k) * (arqs.length - k)) / 60000) : 0;
             barra.mostrar(`Lendo as fotos: ${k + 1} de ${arqs.length} · ${f.nome.split("/").pop()}`, k, arqs.length);
             prog.textContent = (min ? `Falta${min > 1 ? "m" : ""} cerca de ${min} min. ` : "") + "Deixe esta janela aberta.";
-            fotos.push(await lerFoto(f, comRosto, comFicha));
+            fotos.push({ ...(await lerFoto(f, comRosto, comFicha)), hora: f.hora });
           }
           prog.textContent = "";
           barra.mostrar("Juntando as fotos de cada aluno…");

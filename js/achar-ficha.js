@@ -6,7 +6,7 @@ import { barraDe } from "./lr-barra.js";
 import { abrirLupa } from "./lr-lupa.js";
 import { natural, chavePasta, arquivoDaPasta, guardarPasta, lerPasta, liberar, pastaViva } from "./fichas-separar.js";
 import { lerFoto } from "./separar-alunos.js";
-import { carregar } from "./rostos-motor.js";
+import { carregar, parecido } from "./rostos-motor.js";
 import { ligarLeitura } from "./ler-ficha.js";
 
 const IMG = /\.(jpe?g|png|webp)$/i;
@@ -36,6 +36,25 @@ async function fotosDaPasta(dir, quais) {
     for await (const [n, h] of d.entries()) if (h.kind === "file" && IMG.test(n)) l.push({ nome: p ? `${p}/${n}` : n, h });
   }
   return l.sort((a, b) => natural(a.nome, b.nome));
+}
+
+// o que já foi lido de cada foto: procurar a ficha da próxima pessoa não lê tudo outra vez
+let lidas = { chave: "", fotos: new Map() };
+async function ler(chave, x, le) {
+  if (lidas.chave !== chave + le) lidas = { chave: chave + le, fotos: new Map() };
+  const guarda = lidas.fotos;
+  if (!guarda.has(x.nome)) {
+    const { papel, ficha, rostos } = await lerFoto(x, le, le).catch(() => ({ rostos: [] }));
+    guarda.set(x.nome, { papel, ficha, rostos });
+  }
+  return guarda.get(x.nome);
+}
+// o rosto de quem segura a ficha aparece nas fotos desta pessoa? fotos = [[rosto…]…] (puro)
+export function ehDaPessoa(ficha, fotos) {
+  const maior = [...ficha].sort((a, b) => b.box.w * b.box.h - a.box.w * a.box.h)[0];
+  const com = fotos.filter(l => l.length);
+  if (!maior || !com.length) return false;
+  return com.filter(l => l.some(r => parecido(r.emb, maior.emb) >= 0.54)).length >= Math.ceil(com.length / 3);
 }
 
 let guardada = null; // { chave, fotos }: a pasta já aberta serve para as próximas pessoas
@@ -181,10 +200,43 @@ export function lugarDaFicha(C, f, { deQuem, ficha, naoE, inteira }) {
         () => true,
         () => false
       );
+      if (le) {
+        // sabe ler: procura na pasta toda a ficha que tem o rosto desta pessoa, começando pela próxima foto
+        const dela = [];
+        const algumas = fotos.filter(x => f.fotos.includes(x.nome)).slice(0, 8);
+        for (const [n, x] of algumas.entries()) {
+          if (!procurando || !viva) break;
+          barra.mostrar(`Vendo o rosto desta pessoa: foto ${n + 1} de ${algumas.length}`, n, algumas.length);
+          dela.push((await ler(chaveDe(f), x, le)).rostos);
+        }
+        let outra = -1;
+        k = ultima + 1;
+        for (let n = 1; n <= fotos.length && procurando && viva; n++) {
+          const j = (de + n) % fotos.length;
+          barra.mostrar(`Procurando a ficha: foto ${j + 1} · ${n} de ${fotos.length}`, n - 1, fotos.length);
+          const x = await ler(chaveDe(f), fotos[j], le);
+          if (!x.ficha) continue;
+          if (ehDaPessoa(x.rostos, dela)) {
+            k = j;
+            break;
+          }
+          if (outra < 0) outra = j;
+        }
+        if (!viva) return;
+        const parou = !procurando;
+        ocupar(false);
+        const achou = k <= ultima;
+        await ir(achou ? k : outra >= 0 && !parou ? outra : de);
+        if (achou) U.toast("Achei a ficha com o rosto desta pessoa.");
+        else if (!parou)
+          U.toast(
+            outra >= 0 ? "Nenhuma ficha tem o rosto desta pessoa. Esta é a próxima ficha da pasta." : "Não achei nenhuma ficha nesta pasta."
+          );
+        return;
+      }
       for (; k <= ultima && procurando && viva; k++) {
         barra.mostrar(`Procurando a ficha: foto ${k + 1} de ${fotos.length}`, k - de, ultima - de + 1);
-        const { papel, ficha } = await lerFoto(fotos[k], le, le).catch(() => ({}));
-        if (papel || ficha) break;
+        if ((await ler(chaveDe(f), fotos[k], le)).papel) break;
       }
       if (!viva) return;
       const parou = !procurando;

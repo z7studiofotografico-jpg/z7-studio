@@ -111,7 +111,12 @@ export function juntarPelaFicha(fotos) {
   // 4. de costas, tremida ou sem rosto, no meio das fotos do mesmo aluno
   const firme = dono.slice();
   // a distância é pelo número da câmera: fotos já separadas antes deixam buracos na sequência
-  const passo = (a, b) => Math.max(b - a, numero(fotos[b].nome) - numero(fotos[a].nome) || 0);
+  const passo = (a, b) => {
+    const [x, y] = [fotos[a], fotos[b]];
+    // com a hora da foto, vale o tempo: cerca de 20 segundos por foto
+    if (x.hora && y.hora) return Math.max(b - a, (y.hora - x.hora) / 20000);
+    return Math.max(b - a, numero(y.nome) - numero(x.nome) || 0);
+  };
   for (let i = 0; i < n; i++) {
     if (dono[i] >= 0 || turma.has(i)) continue;
     let a = i - 1,
