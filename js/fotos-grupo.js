@@ -14,7 +14,28 @@ import { miniDe, vitrine } from "./grupo-vitrine.js";
 import { ehCopia, moldesDoAluno, nomeDaCopia, quemEsta } from "./quem-esta.js";
 
 const FOTO = /\.(jpe?g|png|webp)$/i;
+// a pasta dos professores tem vários rostos: o app não escolhe por ela, quem marca é a pessoa
+const PROF = /^professor(es|as)?$/i;
+const emOrdem = (a, b) => a.prof - b.prof || natural(a.nome, b.nome);
 const conta = (n, um, mais) => `${n} ${n === 1 ? um : mais}`;
+
+// o que já foi decidido em cada foto, neste computador: { "nome|tamanho": [pastas em que a pessoa disse não] }
+const DECIDIDAS = "z7-fotos-grupo";
+function decididas() {
+  try {
+    return JSON.parse(localStorage.getItem(DECIDIDAS)) || {};
+  } catch (_) {
+    return {};
+  }
+}
+function decidir(chave, nao) {
+  const l = { ...decididas(), [chave]: nao };
+  try {
+    localStorage.setItem(DECIDIDAS, JSON.stringify(Object.fromEntries(Object.entries(l).slice(-5000))));
+  } catch (e) {
+    console.warn("[Z7] fotos em grupo", e);
+  }
+}
 
 async function arquivos(h) {
   const l = [];
@@ -28,18 +49,18 @@ async function lerPastas(dir) {
   for await (const [nome, h] of dir.entries()) {
     if (h.kind !== "directory") continue;
     if (/^editada/i.test(nome)) editada = editada || h;
-    else if (!pastaDeFora(nome) && !nome.startsWith("_") && !/^(professores|evento)$/i.test(nome)) {
+    else if ((PROF.test(nome) || !pastaDeFora(nome)) && !nome.startsWith("_")) {
       const l = await arquivos(h);
       const fotos = l.filter(x => !ehCopia(x.nome));
-      if (fotos.length) alunos.push({ nome, h, fotos, copias: l.filter(x => ehCopia(x.nome)) });
+      if (fotos.length) alunos.push({ nome, h, fotos, copias: l.filter(x => ehCopia(x.nome)), prof: PROF.test(nome) });
     }
   }
   if (editada) {
     const d = await lerPastas(editada);
     if (d.alunos.length) return d;
-    return { alunos: alunos.sort((a, b) => natural(a.nome, b.nome)), soltas: d.soltas };
+    return { alunos: alunos.sort(emOrdem), soltas: d.soltas };
   }
-  return { alunos: alunos.sort((a, b) => natural(a.nome, b.nome)), soltas: await arquivos(dir) };
+  return { alunos: alunos.sort(emOrdem), soltas: await arquivos(dir) };
 }
 function recorte(canvas, b, lado = 120) {
   const w = Math.max(b.w, b.h) * 1.5;
@@ -63,6 +84,7 @@ export function abrirFotosEmGrupo(C, jaDir) {
       p.append(barra.no, corpo, pe);
       let alunos = [];
       let lista = []; // { foto, dono, quem, caixas, sim: Set, resposta: Map, copias: Map, feita }
+      let semAluno = []; // fotos soltas em que o app não reconheceu ninguém
       let url = "";
       let fila = Promise.resolve(); // as cópias saem uma por vez, sem travar a próxima pergunta
       let faltam = 0;
@@ -103,7 +125,8 @@ export function abrirFotosEmGrupo(C, jaDir) {
         barra.mostrar("Contando as fotos…");
         const d = await lerPastas(dir);
         alunos = d.alunos;
-        if (alunos.length < 2) return barra.esconder(), inicio("Não achei pastas de alunos aqui. Primeiro aperte “Criar as pastas”.");
+        if (alunos.filter(a => !a.prof).length < 2)
+          return barra.esconder(), inicio("Não achei pastas de alunos aqui. Primeiro aperte “Criar as pastas”.");
         barra.mostrar("Abrindo o reconhecimento de rosto…");
         const total = d.soltas.length + alunos.reduce((t, a) => t + a.fotos.length, 0);
         const t0 = Date.now();
@@ -125,7 +148,7 @@ export function abrirFotosEmGrupo(C, jaDir) {
             x.mini = miniDe(r.canvas);
             mural.olhando(x.mini, foto.nome, dono >= 0 ? `Pasta ${alunos[dono].nome}` : "Foto solta na EDITADA");
             // o rosto que aparece ao lado do nome do aluno
-            if (dono >= 0 && !alunos[dono].cara && r.rostos.length)
+            if (dono >= 0 && !alunos[dono].prof && !alunos[dono].cara && r.rostos.length)
               alunos[dono].cara = recorte(r.canvas, r.rostos.reduce((q, y) => (q.box.w * q.box.h >= y.box.w * y.box.h ? q : y)).box);
           } catch (e) {
             falhas++;
@@ -146,7 +169,7 @@ export function abrirFotosEmGrupo(C, jaDir) {
             if (!viva) return;
             dele.push(await ler(f, k));
           }
-          a.moldes = a.base = moldesDoAluno(dele.map(x => x.caras));
+          a.moldes = a.base = a.prof ? [] : moldesDoAluno(dele.map(x => x.caras));
           lidas.push(...dele);
           // conheceu mais um aluno: ele pode estar nas fotos que já passaram
           aoVivo(lidas);
@@ -158,17 +181,21 @@ export function abrirFotosEmGrupo(C, jaDir) {
         }
         mural.olhando("");
         if (falhas === total) return barra.esconder(), inicio("O reconhecimento de rosto não abriu. Confira a internet e tente de novo.");
-        barra.mostrar("Vendo quais cópias já existem…");
         lista = [];
-        for (const x of lidas) {
+        semAluno = [];
+        const jaDito = decididas();
+        for (const [i, x] of lidas.entries()) {
+          if (!viva) return;
+          barra.mostrar(`Vendo quais cópias já existem: ${i + 1} de ${lidas.length}`, i, lidas.length);
           const y = { ...x, sim: new Set(), resposta: new Map(), ensina: [], copias: new Map(), feita: false };
           olhar(y);
-          if (!y.quem.length) continue;
-          for (const [k, a] of alunos.entries()) {
-            const ja = k !== x.dono && (await copiaDe(a, x.foto));
-            if (ja) y.copias.set(k, ja), y.resposta.set(k, true);
-          }
+          if (!y.quem.length && y.dono >= 0) continue;
+          await copiasDe(y, jaDito);
           olhar(y);
+          if (!y.quem.length && !y.copias.size) {
+            semAluno.push(y);
+            continue;
+          }
           y.feita = !y.duvida && [...y.sim].every(k => y.copias.has(k));
           lista.push(y);
         }
@@ -195,15 +222,24 @@ export function abrirFotosEmGrupo(C, jaDir) {
         lista.filter(y => !y.feita && y !== x).forEach(olhar);
         copiarCertas();
       }
-      // a cópia desta foto que já está na pasta do aluno (abriu a tela duas vezes: não copia de novo)
-      async function copiaDe(a, foto) {
-        if (!a.copias.length) return null;
-        const file = await foto.h.getFile();
-        for (const c of a.copias) {
-          const g = await c.h.getFile();
-          if (g.size === file.size && (await chaveDoArquivo(g)) === (await chaveDoArquivo(file))) return c.nome;
+      // as cópias desta foto que já estão nas pastas (abriu a tela duas vezes: não copia de novo)
+      async function copiasDe(y, jaDito) {
+        const file = await y.foto.h.getFile();
+        for (const [k, a] of alunos.entries()) {
+          if (k === y.dono) continue;
+          for (const c of a.copias) {
+            c.peso ??= (await c.h.getFile()).size;
+            if (c.peso !== file.size || (await chaveDoArquivo(await c.h.getFile())) !== (await chaveDoArquivo(file))) continue;
+            y.copias.set(k, c.nome);
+            y.resposta.set(k, true);
+            break;
+          }
         }
-        return null;
+        y.chave = `${y.foto.nome}|${file.size}`;
+        const nao = jaDito[y.chave];
+        // já passou por aqui: quem a pessoa tirou não volta sozinho
+        for (const q of y.quem)
+          if (!y.copias.has(q.k) && (nao ? nao.includes(alunos[q.k].nome) : y.copias.size)) y.resposta.set(q.k, false);
       }
 
       function resumo() {
@@ -243,6 +279,12 @@ export function abrirFotosEmGrupo(C, jaDir) {
               "cópias"
             )} nas pastas dos alunos. Tem alguma errada? Dá para mudar.`,
             U.mkBtn("Ver uma por uma", "", () => andar(prontas, 0))
+          );
+        if (semAluno.length)
+          passo(
+            `${conta(semAluno.length, "foto solta", "fotos soltas")} sem aluno reconhecido`,
+            "Parentes, professores, festa. Tem alguém ali? Marque a pasta para onde ela vai.",
+            U.mkBtn("Ver uma por uma", "", () => andar([...semAluno], 0))
           );
         corpo.replaceChildren(no, mural.no);
         lista.forEach(noMural);
@@ -316,24 +358,22 @@ export function abrirFotosEmGrupo(C, jaDir) {
           const n = x.sim.size;
           const topo = el("div", "fg-topo");
           topo.append(
-            el("h3", null, n ? `Vai para a pasta de ${conta(n, "aluno", "alunos")}` : "Marque quem está na foto"),
+            el("h3", null, n ? `Vai para ${conta(n, "pasta", "pastas")}` : "Marque quem está na foto"),
             U.mkBtn(antes ? "↩ Desfazer" : "Marcar todos", "btn-sm", todos)
           );
           lado.append(topo);
           const caixas = el("div", "fg-caixinhas");
+          if (x.dono >= 0) caixas.append(caixinha(x.dono, true));
           for (const k of ordem) {
             if (falta.some(q => q.k === k)) continue;
-            const c = el("label", "fg-marca");
-            const m = el("input");
-            m.type = "checkbox";
-            m.checked = x.sim.has(k);
-            m.dataset.k = k;
+            const c = caixinha(k, x.sim.has(k));
+            const m = c.querySelector("input");
+            m.disabled = false;
             m.onchange = () => {
               antes = null;
               responder(k, m.checked);
               lado.querySelector(`[data-k="${k}"]`)?.focus({ preventScroll: true });
             };
-            c.append(m, cara(k), el("span", null, alunos[k].nome));
             caixas.append(c);
           }
           lado.append(caixas);
@@ -365,7 +405,7 @@ export function abrirFotosEmGrupo(C, jaDir) {
           const volta = antes;
           antes = volta ? null : { sim: new Set(x.sim), resposta: new Map(x.resposta) };
           if (volta) Object.assign(x, volta);
-          else ordem.forEach(k => (x.sim.add(k), x.resposta.set(k, true)));
+          else ordem.filter(k => !alunos[k].prof).forEach(k => (x.sim.add(k), x.resposta.set(k, true)));
           pintar();
         };
         const aberta = q => !q.certo && !x.resposta.has(q.k);
@@ -377,7 +417,18 @@ export function abrirFotosEmGrupo(C, jaDir) {
         pintar();
         corpo.replaceChildren(no);
       }
+      // nasce travada: assim fica a do aluno que já é dono da foto
+      const caixinha = (k, marcada) => {
+        const c = el("label", "fg-marca");
+        const m = el("input");
+        Object.assign(m, { type: "checkbox", checked: marcada, disabled: true });
+        m.dataset.k = k;
+        const nome = el("span", null, alunos[k].nome);
+        c.append(m, cara(k), nome);
+        return c;
+      };
       const cara = k => {
+        if (alunos[k].prof) return el("i", "fg-prof", "👩‍🏫");
         const im = el("img");
         im.alt = "";
         if (alunos[k].cara) im.src = alunos[k].cara;
@@ -387,7 +438,15 @@ export function abrirFotosEmGrupo(C, jaDir) {
       // deixa nas pastas só as cópias marcadas. Tirar vale só para a cópia que este app fez, nunca para a original
       function guardar(x) {
         x.feita = true;
+        if (x.sim.size && semAluno.includes(x)) {
+          semAluno = semAluno.filter(y => y !== x);
+          lista.push(x);
+        }
         const quer = new Set(x.sim);
+        decidir(
+          x.chave,
+          x.quem.filter(q => !quer.has(q.k)).map(q => alunos[q.k].nome)
+        );
         faltam++;
         fila = fila.then(async () => {
           barra.mostrar(`Copiando ${x.foto.nome} · ${faltam > 1 ? `faltam ${faltam} fotos` : "última foto"}`);

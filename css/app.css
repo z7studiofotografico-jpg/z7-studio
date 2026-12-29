@@ -6423,6 +6423,16 @@ button.cad-op {
   margin: 0;
   accent-color: #1f7a45;
 }
+.fg-prof {
+  flex: none;
+  width: 42px;
+  font: 28px/42px sans-serif;
+  text-align: center;
+}
+.fg-marca:has(:disabled) {
+  opacity: 0.65;
+  cursor: default;
+}
 .fg-marca img {
   flex: none;
   width: 42px;
