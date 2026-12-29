@@ -10,6 +10,7 @@ import { siglaDoColegio } from "./cadastro-regras.js";
 import { CAMPOS, ORDEM_CONF, acharExistente, resumoAntecipado, dadosDaPasta, confirmar, fotoDaFicha, idFicha } from "./fichas.js";
 import { esquecerPasta, lugarDaFicha, nomesDados } from "./achar-ficha.js";
 import { fotosDaPessoa, tirarFoto, voltarFoto } from "./fotos-pessoa.js";
+import { soSobrouSemFicha, telaSemFicha, temFicha } from "./sem-ficha.js";
 import { AVULSO, anotarPessoa, jaVistas, desfazerNome, mudarFicha, mudarFoto, semCadastro, semPasta } from "./so-separar.js";
 import { COLECAO, pastasACriar, criarPastas, chavePasta, lerPasta, liberar } from "./fichas-separar.js";
 
@@ -144,6 +145,8 @@ export async function abrirNomear(C, g, depois) {
       a.pasta.localeCompare(b.pasta, "pt-BR", { numeric: true })
   );
   const aberta = f => f.status === "nova" || f.status === "lida";
+  const comFicha = new Set(fila.filter(temFicha));
+  const eAluno = f => comFicha.has(f) || temFicha(f);
   let i = 0;
   let lugar = null; // onde fica a foto da ficha
   let galeria = null; // todas as fotos da pessoa
@@ -158,8 +161,16 @@ export async function abrirNomear(C, g, depois) {
       const sair = () => (close(), depois && depois());
       // o próximo é sempre o primeiro que falta: quem volta para corrigir um nome continua de onde parou
       const paraDepois = new Set();
+      let naTela = false; // a tela dos grupos sem ficha está aberta
       const queFalta = f => fila.findIndex(x => x !== f && aberta(x) && !paraDepois.has(x));
+      const semFicha = () =>
+        soSobrouSemFicha(
+          fila.filter(x => aberta(x) && !paraDepois.has(x)),
+          fila.some(eAluno),
+          eAluno
+        );
       const proximo = f => {
+        if (semFicha().length) return sobraram();
         i = queFalta(f);
         if (i >= 0) return mostrar(fila[i]);
         i = fila.length;
@@ -177,6 +188,7 @@ export async function abrirNomear(C, g, depois) {
         fila.findLastIndex((x, k) => k < i && (aberta(x) || (avulso && x.status === "confirmada") || x.status === "descartada"));
       const dono = n => fila.find(x => x.fotos.includes(n) && x.status !== "juntada" && x.status !== "descartada");
       async function voltar() {
+        if (fila[i] && !naTela && semFicha().includes(fila[i])) return sobraram();
         const k = deAntes();
         if (k < 0) return U.toast("As pastas de antes já foram criadas.");
         await irPara(k, voltar);
@@ -221,13 +233,46 @@ export async function abrirNomear(C, g, depois) {
         }
       };
 
+      // os alunos com ficha acabaram: os outros grupos aparecem juntos, para não passar um por um
+      function sobraram() {
+        fecharFotos();
+        const faltam = semFicha();
+        i = fila.indexOf(faltam[0]);
+        naTela = true;
+        corpo.replaceChildren(
+          telaSemFicha(C, {
+            faltam,
+            avulso,
+            prontos: fila.filter(x => x.status === "confirmada" && eAluno(x)).length,
+            abrir: x => void irPara(fila.indexOf(x)).catch(C.handleErr),
+            voltar: ocupado(() => voltar()),
+            terminar: async () => {
+              for (const x of faltam) await sairDaLista(x);
+              i = fila.length;
+              await fim();
+            }
+          })
+        );
+        p.scrollTop = 0;
+      }
+      const fecharFotos = () => (lugar && lugar.fechar(), galeria && galeria.fechar());
+      // sai só da lista: as fotos continuam na pasta, e Voltar traz de volta
+      async function sairDaLista(f) {
+        const ref = FS.doc(db, "fichas", f.id);
+        await (avulso ? FS.updateDoc(ref, { status: "descartada" }) : FS.deleteDoc(ref));
+        f.status = "descartada";
+      }
+
       function mostrar(f) {
+        naTela = false;
         const nFotos = (f.fotos || []).length;
         corpo.replaceChildren();
         const nome = title(g.escola) + (g.colNome === "alugueis" ? " · Aluguel de becas" : "");
         corpo.append(el("p", "hint", avulso ? `${nome} · só separar, sem cadastro` : `${nome} · ${g.ano || ""}`));
         const barra = el("progress", "na-barra");
-        barra.max = f.total || fila.length;
+        // quem não tem ficha não entra na conta dos alunos
+        const total = (f.total || fila.length) - fila.filter(x => x.origem === f.origem && x.total && !eAluno(x) && comFicha.size).length;
+        barra.max = total;
         barra.value = (f.n || i + 1) - 1;
         barra.setAttribute("aria-label", "Alunos já confirmados");
         corpo.append(barra);
@@ -243,8 +288,10 @@ export async function abrirNomear(C, g, depois) {
         const conta = el("small", null, "");
         const contar = () => {
           const q = f.fotos ? f.fotos.length : 0;
-          conta.textContent =
-            `${avulso ? "Pessoa" : "Aluno"} ${f.n || i + 1} de ${f.total || fila.length}` + (q ? `, ${q} foto${q > 1 ? "s" : ""}` : "");
+          const quem = avulso ? "Pessoa" : "Aluno";
+          const pos = f.n || i + 1;
+          const qual = comFicha.size && (!eAluno(f) || pos > total) ? quem + (eAluno(f) ? "" : " sem ficha") : `${quem} ${pos} de ${total}`;
+          conta.textContent = qual + (q ? `, ${q} foto${q > 1 ? "s" : ""}` : "");
         };
         contar();
         if (galeria) galeria.fechar();
@@ -319,7 +366,7 @@ export async function abrirNomear(C, g, depois) {
         const maisCampos = el("div", "ficha-campos");
         ORDEM_CONF.filter(([k]) => k !== "nome" && !NA_FRENTE.includes(k)).forEach(([k]) => maisCampos.append(campo(k)));
         mais.append(el("summary", null, "Mais dados da ficha"), maisCampos);
-        ins.cep.addEventListener("change", () => void olharCep(ins));
+        ins.cep.addEventListener("change", () => void import("./cep.js").then(m => m.olharCep(ins)));
 
         let escolhido = null;
         const aluBox = el("div");
@@ -444,7 +491,7 @@ export async function abrirNomear(C, g, depois) {
         );
         bJun.hidden = !ant || !nFotos;
         const falta = fila[queFalta(f)];
-        const longe = !!falta && fila.indexOf(falta) !== i + 1;
+        const longe = !!falta && (eAluno(falta) || !comFicha.size) && fila.indexOf(falta) !== i + 1;
         // grava o nome escrito. false = a pessoa desistiu, e nada mudou
         const gravarNome = async () => {
           const dados = Object.fromEntries(Object.entries(ins).map(([k, x]) => [k, x.value.trim()]));
@@ -512,9 +559,7 @@ export async function abrirNomear(C, g, depois) {
               )
                 return;
               if (!(await reabrir(f))) return;
-              const ref = FS.doc(db, "fichas", f.id);
-              await (avulso ? FS.updateDoc(ref, { status: "descartada" }) : FS.deleteDoc(ref));
-              f.status = "descartada";
+              await sairDaLista(f);
               U.toast("Saiu da lista. Se foi sem querer, aperte Voltar.");
               proximo(f);
             })
@@ -613,7 +658,17 @@ export async function abrirNomear(C, g, depois) {
       };
       // "Não é o aluno" numa foto: ela sai só desta pessoa e continua na pasta. tira = false traz de volta
       async function mudarUma(f, n, tira, antes, contar) {
-        if (tira && f.fotos.length < 2) return U.toast("É a única foto. Para tirar a pessoa, use o botão de baixo da tela."), false;
+        // era a última foto: não sobra ninguém aqui, então a pessoa sai da lista e vem a próxima
+        if (tira && f.fotos.length < 2) {
+          if (f.status !== "descartada") {
+            antes();
+            if (!(await reabrir(f))) return false;
+            await sairDaLista(f);
+          }
+          U.toast("Era a última foto: a pessoa saiu da lista. Se foi sem querer, aperte Voltar.");
+          proximo(f);
+          return false;
+        }
         const o = !tira && dono(n);
         if (o && o !== f) return U.toast("Esta foto já está com outra pessoa."), false;
         if (f.status !== "confirmada" && !(await reabrir(f))) return false;
@@ -720,12 +775,13 @@ export async function abrirNomear(C, g, depois) {
         await FS.updateDoc(FS.doc(db, "fichas", f.id), fica);
         Object.assign(f, fica);
         fila.splice(i + 1, 0, { id, ...novo });
+        if (eAluno(f)) comFicha.add(fila[i + 1]);
       }
 
       // acabou: cria as pastas sozinho (se o navegador já tem a permissão) ou com um toque
       async function fim() {
-        if (lugar) lugar.fechar();
-        if (galeria) galeria.fechar();
+        fecharFotos();
+        naTela = false;
         const faltam = fila.filter(aberta).length;
         corpo.replaceChildren(el("h3", null, faltam ? "Terminou por agora" : avulso ? "✅ Todos têm nome" : "✅ Todos os alunos têm nome"));
         if (faltam) corpo.append(el("p", "hint", `${faltam} ficaram para depois. Eles continuam no passo 2.`));
@@ -786,18 +842,4 @@ export async function abrirNomear(C, g, depois) {
     },
     { div: true, wide: true, fixa: true, onClose: () => (lugar && lugar.fechar(), galeria && galeria.fechar()) }
   );
-}
-
-// CEP: completa a rua, o bairro e a cidade que estiverem vazios
-async function olharCep(ins) {
-  const { lerCep, buscarCep } = await import("./cep.js");
-  const d = lerCep(ins.cep.value);
-  if (!d) return;
-  try {
-    const r = await buscarCep(d);
-    if (!r) return U.toast("CEP não encontrado: confira o número com a ficha.");
-    ["rua", "bairro", "cidade"].forEach(k => !ins[k].value.trim() && r[k] && (ins[k].value = title(r[k])));
-  } catch (_) {
-    U.toast("Não consegui buscar o CEP agora.");
-  }
 }

@@ -6,7 +6,7 @@ import { abrirLupa } from "./lr-lupa.js";
 import { abrirImagem } from "./rostos-motor.js";
 import { fotosDe, semPerguntar } from "./achar-ficha.js";
 
-const nitida = async h => (await abrirImagem(await h.getFile(), 640)).toDataURL("image/jpeg", 0.8);
+export const nitida = async h => (await abrirImagem(await h.getFile(), 640)).toDataURL("image/jpeg", 0.8);
 
 // tira a foto n desta pessoa e guarda em "fora", para poder voltar (puro)
 export function tirarFoto(f, n) {

@@ -1,6 +1,9 @@
 // Endereço da venda: o CEP preenche rua, bairro e cidade (ViaCEP, gratuito); o endereço completo é obrigatório
 // em toda venda (CEP, rua, número, bairro e cidade). Complemento e referência são opcionais.
 
+import { title } from "./ui.js";
+import * as U from "./util.js";
+
 // "26.540-000", "26540000" → "26540000"; outro → ""
 export const lerCep = s => {
   const d = String(s || "").replace(/\D/g, "");
@@ -32,4 +35,17 @@ export function faltaEndereco(e) {
   if (!String(a.bairro || "").trim()) falta.push("Bairro");
   if (!String(a.cidade || "").trim()) falta.push("Cidade");
   return falta;
+}
+
+// CEP: completa a rua, o bairro e a cidade que estiverem vazios
+export async function olharCep(ins) {
+  const d = lerCep(ins.cep.value);
+  if (!d) return;
+  try {
+    const r = await buscarCep(d);
+    if (!r) return U.toast("CEP não encontrado: confira o número com a ficha.");
+    ["rua", "bairro", "cidade"].forEach(k => !ins[k].value.trim() && r[k] && (ins[k].value = title(r[k])));
+  } catch (_) {
+    U.toast("Não consegui buscar o CEP agora.");
+  }
 }

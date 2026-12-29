@@ -266,13 +266,8 @@ export function lugarDaFicha(C, f, { deQuem, ficha, naoE }) {
   }
 
   if (f.img || f.arquivo) void tentar(achada);
-  else {
-    convite();
-    void semPerguntar(f).then(
-      pode => pode && viva && !f.img && passar(),
-      () => {}
-    );
-  }
+  // sem ficha: só o convite. Abrir a pasta sozinho mostrava aqui a foto de outro aluno
+  else convite();
   return {
     no,
     fechar: () => {

@@ -4077,6 +4077,13 @@ button.cad-op {
   height: 130px;
   object-fit: cover;
 }
+.sf-grade {
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  margin: 8px 0;
+}
+.sf-grade img {
+  height: 190px;
+}
 .af-corre {
   width: 100%;
 }
