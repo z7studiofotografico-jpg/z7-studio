@@ -290,6 +290,7 @@ export function abrirFotosEmGrupo(C, jaDir) {
             quadro.append(b);
           }
           const falta = x.quem.filter(aberta);
+          const rolou = lado.scrollTop;
           lado.replaceChildren(
             el(
               "small",
@@ -311,23 +312,31 @@ export function abrirFotosEmGrupo(C, jaDir) {
             c.append(cara(q.k), el("b", null, `É ${alunos[q.k].nome}?`), bts);
             lado.append(c);
           }
-          const estao = [...x.sim];
-          lado.append(el("h3", null, estao.length ? "Vai para a pasta de" : "Não vai para nenhuma outra pasta"));
-          for (const k of estao) {
-            const c = el("div", "fg-pergunta");
-            c.append(
-              cara(k),
-              el("b", null, alunos[k].nome),
-              U.mkBtn("Não é", "btn-sm", () => responder(k, false))
-            );
-            lado.append(c);
+          // uma caixinha por aluno: marcar e desmarcar vários, sem abrir lista
+          const n = x.sim.size;
+          const topo = el("div", "fg-topo");
+          topo.append(
+            el("h3", null, n ? `Vai para a pasta de ${conta(n, "aluno", "alunos")}` : "Marque quem está na foto"),
+            U.mkBtn(antes ? "↩ Desfazer" : "Marcar todos", "btn-sm", todos)
+          );
+          lado.append(topo);
+          const caixas = el("div", "fg-caixinhas");
+          for (const k of ordem) {
+            if (falta.some(q => q.k === k)) continue;
+            const c = el("label", "fg-marca");
+            const m = el("input");
+            m.type = "checkbox";
+            m.checked = x.sim.has(k);
+            m.dataset.k = k;
+            m.onchange = () => {
+              antes = null;
+              responder(k, m.checked);
+              lado.querySelector(`[data-k="${k}"]`)?.focus({ preventScroll: true });
+            };
+            c.append(m, cara(k), el("span", null, alunos[k].nome));
+            caixas.append(c);
           }
-          const outros = el("select");
-          outros.setAttribute("aria-label", "Colocar outro aluno");
-          outros.append(new Option("➕ Está faltando um aluno…", ""));
-          alunos.forEach((a, k) => k !== x.dono && !x.sim.has(k) && outros.append(new Option(a.nome, String(k))));
-          outros.onchange = () => outros.value && responder(Number(outros.value), true);
-          lado.append(outros);
+          lado.append(caixas);
           const bts = el("div", "fg-bts");
           const volta = U.mkBtn("← Voltar", "", () => (i ? andar(l, i - 1) : resumo()));
           const vai = U.mkBtn(
@@ -347,6 +356,17 @@ export function abrirFotosEmGrupo(C, jaDir) {
             vai
           );
           lado.append(bts);
+          lado.scrollTop = rolou;
+        };
+        // quem o app achou vem primeiro; a ordem não muda enquanto a pessoa marca
+        const ordem = [...new Set([...x.sim, ...x.quem.map(q => q.k), ...alunos.keys()])].filter(k => k !== x.dono);
+        let antes = null; // como estava antes de "Marcar todos"
+        const todos = () => {
+          const volta = antes;
+          antes = volta ? null : { sim: new Set(x.sim), resposta: new Map(x.resposta) };
+          if (volta) Object.assign(x, volta);
+          else ordem.forEach(k => (x.sim.add(k), x.resposta.set(k, true)));
+          pintar();
         };
         const aberta = q => !q.certo && !x.resposta.has(q.k);
         const responder = (k, sim) => {

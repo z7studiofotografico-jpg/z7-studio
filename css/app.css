@@ -6385,9 +6385,54 @@ button.cad-op {
   flex: 1;
   justify-content: center;
 }
-.fg-lado select {
-  min-height: 40px;
-  font: inherit;
+.fg-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fg-caixinhas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.fg-marca {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px;
+  border: 2px solid var(--line);
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fg-marca:has(:checked) {
+  border-color: #35c46a;
+  background: #dff3e5;
+  color: #14532d;
+}
+.fg-marca:focus-within {
+  outline: 2px solid var(--red, #b3202a);
+  outline-offset: -2px;
+}
+.fg-marca input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: #1f7a45;
+}
+.fg-marca img {
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 7px;
+  background: #1c1a1c;
+}
+.fg-marca span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 @media (max-width: 900px) {
   .fg-foto {
