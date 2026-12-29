@@ -6304,8 +6304,8 @@ button.cad-op {
 }
 .fg-foto {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
-  gap: 18px;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 22px;
   height: 100%;
 }
 .fg-palco {
@@ -6361,7 +6361,7 @@ button.cad-op {
   overflow: auto;
 }
 .fg-lado h3 {
-  margin: 8px 0 0;
+  margin: 0;
 }
 .fg-pergunta {
   display: flex;
@@ -6374,8 +6374,8 @@ button.cad-op {
   overflow-wrap: anywhere;
 }
 .fg-pergunta img {
-  width: 64px;
-  height: 64px;
+  width: 48px;
+  height: 48px;
   border-radius: 8px;
   background: #1c1a1c;
 }
@@ -6403,14 +6403,14 @@ button.cad-op {
 }
 .fg-caixinhas {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 6px;
 }
 .fg-marca {
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 5px;
+  padding: 2px 5px;
   border: 2px solid var(--line);
   border-radius: 9px;
   font-size: 13px;
@@ -6435,18 +6435,17 @@ button.cad-op {
 }
 .fg-prof {
   flex: none;
-  width: 42px;
-  font: 28px/42px sans-serif;
+  width: 28px;
+  font: 24px/38px sans-serif;
   text-align: center;
 }
-.fg-marca:has(:disabled) {
-  opacity: 0.65;
-  cursor: default;
+.fg-prof + span {
+  font-size: 11.5px;
 }
 .fg-marca img {
   flex: none;
-  width: 42px;
-  height: 42px;
+  width: 38px;
+  height: 38px;
   border-radius: 7px;
   background: #1c1a1c;
 }

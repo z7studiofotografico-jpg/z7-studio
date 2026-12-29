@@ -58,9 +58,24 @@ async function lerPastas(dir) {
   if (editada) {
     const d = await lerPastas(editada);
     if (d.alunos.length) return d;
-    return { alunos: alunos.sort(emOrdem), soltas: d.soltas };
+    return { alunos: alunos.sort(emOrdem), soltas: d.soltas, raiz: d.raiz };
   }
-  return { alunos: alunos.sort(emOrdem), soltas: await arquivos(dir) };
+  return { alunos: alunos.sort(emOrdem), soltas: await arquivos(dir), raiz: dir };
+}
+// leva a foto original para outra pasta, com um número livre. Só tira de onde estava depois de conferir a que chegou
+async function levarFoto(foto, de, para, nome) {
+  const tem = new Set((await arquivos(para)).map(x => x.nome.toUpperCase().replace(/\.[^.]+$/, "")));
+  let n = 1;
+  while (tem.has(`${nome} (${n})`.toUpperCase())) n++;
+  const file = await foto.h.getFile();
+  const novo = `${nome} (${n})${(foto.nome.match(/\.[^.]+$/) || [".jpg"])[0]}`;
+  const h = await para.getFileHandle(novo, { create: true });
+  const w = await h.createWritable();
+  await w.write(file);
+  await w.close();
+  if ((await h.getFile()).size !== file.size) throw new Error("A foto não chegou inteira na outra pasta. Ela continua onde estava.");
+  await de.removeEntry(foto.nome);
+  Object.assign(foto, { nome: novo, h });
 }
 function recorte(canvas, b, lado = 120) {
   const w = Math.max(b.w, b.h) * 1.5;
@@ -83,6 +98,7 @@ export function abrirFotosEmGrupo(C, jaDir) {
       pe.append(U.mkBtn("Fechar", "", close));
       p.append(barra.no, corpo, pe);
       let alunos = [];
+      let raiz = null; // a pasta que tem as pastas dos alunos
       let lista = []; // { foto, dono, quem, caixas, sim: Set, resposta: Map, copias: Map, feita }
       let semAluno = []; // fotos soltas em que o app não reconheceu ninguém
       let url = "";
@@ -125,6 +141,7 @@ export function abrirFotosEmGrupo(C, jaDir) {
         barra.mostrar("Contando as fotos…");
         const d = await lerPastas(dir);
         alunos = d.alunos;
+        raiz = d.raiz;
         if (alunos.filter(a => !a.prof).length < 2)
           return barra.esconder(), inicio("Não achei pastas de alunos aqui. Primeiro aperte “Criar as pastas”.");
         barra.mostrar("Abrindo o reconhecimento de rosto…");
@@ -342,7 +359,6 @@ export function abrirFotosEmGrupo(C, jaDir) {
                 : `Foto ${i + 1} de ${l.length}`) + ` · ${x.foto.nome}`
             )
           );
-          if (x.dono >= 0) lado.append(el("p", "hint", `Esta foto já está na pasta ${alunos[x.dono].nome}.`));
           if (falta.length) lado.append(el("h3", null, "Quem está nesta foto?"));
           for (const q of falta) {
             const c = el("div", "fg-pergunta");
@@ -363,12 +379,30 @@ export function abrirFotosEmGrupo(C, jaDir) {
           );
           lado.append(topo);
           const caixas = el("div", "fg-caixinhas");
-          if (x.dono >= 0) caixas.append(caixinha(x.dono, true));
+          if (x.dono >= 0) {
+            // a separação errou a pasta: desmarcar o dono tira a foto de lá
+            const c = caixinha(x.dono, !x.sai);
+            c.querySelector("input").onchange = ev => {
+              x.sai = !ev.target.checked;
+              pintar();
+              lado.querySelector(`[data-k="${x.dono}"]`)?.focus({ preventScroll: true });
+            };
+            caixas.append(c);
+            if (x.sai)
+              lado.append(
+                el(
+                  "p",
+                  "hint",
+                  n
+                    ? `A foto sai da pasta ${alunos[x.dono].nome} e vai para quem está marcado.`
+                    : `A foto sai da pasta ${alunos[x.dono].nome} e fica solta na EDITADA.`
+                )
+              );
+          }
           for (const k of ordem) {
             if (falta.some(q => q.k === k)) continue;
             const c = caixinha(k, x.sim.has(k));
             const m = c.querySelector("input");
-            m.disabled = false;
             m.onchange = () => {
               antes = null;
               responder(k, m.checked);
@@ -417,11 +451,10 @@ export function abrirFotosEmGrupo(C, jaDir) {
         pintar();
         corpo.replaceChildren(no);
       }
-      // nasce travada: assim fica a do aluno que já é dono da foto
       const caixinha = (k, marcada) => {
         const c = el("label", "fg-marca");
         const m = el("input");
-        Object.assign(m, { type: "checkbox", checked: marcada, disabled: true });
+        Object.assign(m, { type: "checkbox", checked: marcada });
         m.dataset.k = k;
         const nome = el("span", null, alunos[k].nome);
         c.append(m, cara(k), nome);
@@ -443,10 +476,10 @@ export function abrirFotosEmGrupo(C, jaDir) {
           lista.push(x);
         }
         const quer = new Set(x.sim);
-        decidir(
-          x.chave,
-          x.quem.filter(q => !quer.has(q.k)).map(q => alunos[q.k].nome)
-        );
+        const nao = x.quem.filter(q => !quer.has(q.k)).map(q => alunos[q.k].nome);
+        const sai = x.sai;
+        x.sai = false;
+        if (!sai) decidir(x.chave, nao);
         faltam++;
         fila = fila.then(async () => {
           barra.mostrar(`Copiando ${x.foto.nome} · ${faltam > 1 ? `faltam ${faltam} fotos` : "última foto"}`);
@@ -457,6 +490,23 @@ export function abrirFotosEmGrupo(C, jaDir) {
                 alunos[k].copias = alunos[k].copias.filter(c => c.nome !== nome);
                 x.copias.delete(k);
               }
+            if (sai) {
+              const era = x.dono;
+              const vai = [...quer].find(k => !alunos[k].prof) ?? [...quer][0] ?? -1;
+              await levarFoto(x.foto, alunos[era].h, vai < 0 ? raiz : alunos[vai].h, vai < 0 ? "Solta" : alunos[vai].nome);
+              x.dono = vai;
+              x.resposta.set(era, false);
+              // quem ficou com a original não precisa mais da cópia
+              if (x.copias.has(vai)) await alunos[vai].h.removeEntry(x.copias.get(vai));
+              if (vai >= 0) alunos[vai].copias = alunos[vai].copias.filter(c => c.nome !== x.copias.get(vai));
+              x.copias.delete(vai);
+              x.resposta.delete(vai);
+              x.sim.delete(vai);
+              quer.delete(vai);
+              x.quem = x.quem.filter(q => q.k !== vai);
+              x.chave = `${x.foto.nome}|${(await x.foto.h.getFile()).size}`;
+              decidir(x.chave, [...nao, alunos[era].nome]);
+            }
             const file = await x.foto.h.getFile();
             for (const k of quer) {
               if (x.copias.has(k)) continue;
@@ -481,6 +531,7 @@ export function abrirFotosEmGrupo(C, jaDir) {
             }
           } catch (e) {
             x.feita = false;
+            x.sai = sai;
             C.handleErr(e);
           }
           noMural(x);
