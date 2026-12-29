@@ -124,9 +124,9 @@ async function semNome(C, origem) {
 export function abrirConferirPastas(C, continuar, jaDir) {
   if (!window.showDirectoryPicker) return U.toast("Use o Chrome ou o Edge no computador para conferir as pastas.");
   sheet(
-    "🔎 Conferir as pastas dos alunos",
+    "🔎 Conferir as pastas",
     (p, close) => {
-      p.classList.add("cp-janela");
+      p.classList.add("cp-janela", "cp-inicio");
       const diz = el("p", "rr-prog");
       diz.setAttribute("role", "status");
       const barra = barraDe();
@@ -135,9 +135,9 @@ export function abrirConferirPastas(C, continuar, jaDir) {
       const cx = el("input");
       cx.type = "checkbox";
       cx.checked = true;
-      soProblemas.append(cx, document.createTextNode(" Mostrar só os alunos com algo para conferir"));
+      soProblemas.append(cx, document.createTextNode(" Mostrar só quem tem algo para conferir"));
       cx.onchange = () => desenhar();
-      const bPasta = U.mkBtn("📁 Escolher a pasta do colégio", "btn-primary", () => escolher());
+      const bPasta = U.mkBtn("📁 Escolher a pasta das fotos", "btn-primary", () => escolher());
       const bRostos = U.mkBtn("🙂 Conferir os rostos", "", () => rostos());
       const bGrupo = U.mkBtn("👥 Fotos em grupo", "", () =>
         import("./fotos-grupo.js").then(m => m.abrirFotosEmGrupo(C, E.dir, () => void abrirPasta(E.dir))).catch(C.handleErr)
@@ -167,7 +167,11 @@ export function abrirConferirPastas(C, continuar, jaDir) {
       const lista = el("div", "cp-lista");
       corpo.append(nomes, lista);
       regua.oninput();
-      const comeco = el("p", "hint", "Escolha a pasta do colégio, a que tem uma pasta por aluno. Nada muda sem você tocar.");
+      const comeco = el(
+        "p",
+        "hint",
+        "Escolha a pasta das fotos, a que tem uma pasta para cada pessoa. Serve para colégio e para qualquer outro trabalho. Nada muda sem você tocar."
+      );
       const pe = el("div", "panel-actions");
       // sempre um botão só para seguir: conferir os rostos e, depois, terminar
       const bSeguir = U.mkBtn("Continuar: conferir os rostos →", "btn-primary fg-seguir", () => (E.rostosFeitos ? close() : void rostos()));
@@ -223,6 +227,7 @@ export function abrirConferirPastas(C, continuar, jaDir) {
         await abrirPasta(dir);
       }
       async function abrirPasta(dir) {
+        p.classList.remove("cp-inicio");
         if (!(await liberar(dir).catch(() => false))) return U.toast("Sem permissão para mexer nesta pasta.");
         bPasta.disabled = true;
         try {
@@ -262,7 +267,7 @@ export function abrirConferirPastas(C, continuar, jaDir) {
         subs.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
         if (!subs.length)
           return (diz.textContent =
-            "Ainda não há pastas de alunos aqui. Se faltou criar, volte ao passo 2 e aperte “Criar as pastas”. Se já criou, escolha a pasta do colégio.");
+            "Ainda não há pastas de alunos aqui. Se faltou criar, volte ao passo 2 e aperte “Criar as pastas”. Se já criou, escolha a pasta das fotos.");
         for (const s of subs) E.alunos.push({ nome: s.nome, h: s.h, fotos: await fotosDoAluno(s.h) });
         // o que sobrou depois de separar (na EDITADA ou solto na pasta) aparece aqui para ir para o aluno certo
         // (com a EDITADA, as fotos soltas são as originais da câmera: ficam de fora)

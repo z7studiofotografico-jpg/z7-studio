@@ -8047,7 +8047,7 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
     await w.close();
   });
   await ed.getByText("Feche e abra o Lightroom uma vez").waitFor();
-  const bPasta = ed.getByRole("button", { name: "Escolher a pasta do colégio" });
+  const bPasta = ed.getByRole("button", { name: "Escolher a pasta das fotos" });
   ok(await bPasta.isDisabled(), "robô antigo: pede para reabrir o Lightroom antes de escolher");
   await pg.evaluate(async () => {
     window.__versao = "2.6";
@@ -8067,7 +8067,7 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   ok(!(await ed.locator("select").count()), "sem a lista do Lightroom: a pasta é escolhida no computador");
   // tela em passos: um botão vermelho por vez
   const vermelhos = async () => (await ed.locator(".btn-primary:visible").allTextContents()).join(" | ");
-  ok((await vermelhos()) === "📁 Escolher a pasta do colégio", "passo 1: só o botão da pasta");
+  ok((await vermelhos()) === "📁 Escolher a pasta das fotos", "passo 1: só o botão da pasta");
   await foto("2-escolher");
   await bPasta.click();
   await diz("Achando a pasta no computador");
@@ -8345,8 +8345,8 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await ed.getByRole("button", { name: "Fechar" }).waitFor();
   await ed.getByRole("button", { name: "Fechar" }).click();
   await ca.getByRole("button", { name: "Conferir", exact: true }).click();
-  const cp = pg.locator(".sheet:visible").filter({ hasText: "Conferir as pastas dos alunos" }).last();
-  await cp.getByRole("button", { name: "📁 Escolher a pasta do colégio" }).waitFor();
+  const cp = pg.locator(".sheet:visible").filter({ hasText: "🔎 Conferir as pastas" }).last();
+  await cp.getByRole("button", { name: "📁 Escolher a pasta das fotos" }).waitFor();
   if (process.env.FOTOS) await cp.locator(".panel").screenshot({ path: process.env.FOTOS + "/conferir-pastas.png" });
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
@@ -10048,8 +10048,8 @@ await cenario("🔎 Conferir as pastas (29/12/2026): janela grande, fotos grande
     }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
     (await import("./js/conferir-pastas.js")).abrirConferirPastas({ handleErr: e => console.error(e) }, f => (window.__continuou = f.id));
   });
-  const cp = pg.locator(".sheet").filter({ hasText: "Conferir as pastas dos alunos" }).last();
-  await cp.getByRole("button", { name: "📁 Escolher a pasta do colégio" }).click();
+  const cp = pg.locator(".sheet").filter({ hasText: "🔎 Conferir as pastas" }).last();
+  await cp.getByRole("button", { name: "📁 Escolher a pasta das fotos" }).click();
   await cp.locator("h3", { hasText: "Fotos sem dono" }).waitFor();
   ok((await cp.locator(".cp-foto").count()) === 1 && (await cp.getByText("s1.jpg").isVisible()), "só a sobra de verdade aparece sem dono");
   ok(
@@ -10079,7 +10079,7 @@ await cenario("🔎 Conferir as pastas (29/12/2026): janela grande, fotos grande
   await cp.locator(".cp-foto").first().getByRole("button", { name: "🗑 Apagar" }).click();
   await pg.locator(".sheet").last().getByRole("button").filter({ hasText: "Sim" }).click();
   await cp.getByText("Tudo certo nas pastas").waitFor();
-  await cp.getByText("Mostrar só os alunos").click();
+  await cp.getByText("Mostrar só quem tem").click();
   await cp.locator(".cp-nome", { hasText: "ANA UM" }).click();
   await cp.locator("h3", { hasText: "ANA UM" }).waitFor();
   await cp.getByRole("button", { name: "Próximo aluno →" }).click();
@@ -10286,9 +10286,9 @@ await cenario("📂 Separar os alunos: nomes, pastas e aluno que faltou (23/12/2
     raiz.m.delete("_MG_0914.JPG");
   });
   await ca.getByRole("button", { name: "Conferir", exact: true }).click();
-  const cp = pg.locator(".sheet").filter({ hasText: "Conferir as pastas dos alunos" }).last();
-  await cp.getByRole("button", { name: "📁 Escolher a pasta do colégio" }).click();
-  await cp.getByText("Mostrar só os alunos").click();
+  const cp = pg.locator(".sheet").filter({ hasText: "🔎 Conferir as pastas" }).last();
+  await cp.getByRole("button", { name: "📁 Escolher a pasta das fotos" }).click();
+  await cp.getByText("Mostrar só quem tem").click();
   await cp.locator(".cp-nome", { hasText: "MARIA EDUARDA" }).click();
   await cp.locator("figure", { hasText: "INTRUSA.JPG" }).locator("select").selectOption("_novo");
   const an = pg.locator(".sheet").filter({ hasText: "➕ Aluno novo" }).last();
@@ -10883,8 +10883,8 @@ await cenario("🎓 Colégio novo de Formatura sem ajuda: da pasta EDITADA até 
   await cf.getByRole("button", { name: "Fechar" }).click();
   // a foto sem dono aparece em Conferir e vai para o aluno
   await ca.getByRole("button", { name: "Conferir", exact: true }).click();
-  const cp = pg.locator(".sheet").filter({ hasText: "Conferir as pastas dos alunos" }).last();
-  await cp.getByRole("button", { name: "📁 Escolher a pasta do colégio" }).click();
+  const cp = pg.locator(".sheet").filter({ hasText: "🔎 Conferir as pastas" }).last();
+  await cp.getByRole("button", { name: "📁 Escolher a pasta das fotos" }).click();
   await cp.locator("h3", { hasText: "Fotos sem dono" }).waitFor();
   ok((await cp.locator("figure").count()) === 1, "só a foto que sobrou aparece, sem as originais");
   if (process.env.FOTOS) await cp.locator(".panel").screenshot({ path: process.env.FOTOS + "/sem-dono.png" });

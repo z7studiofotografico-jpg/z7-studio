@@ -86,7 +86,7 @@ export function abrirEditarLightroom(separarAlunos) {
         const ligTxt = el("span", "", "Procurando o Lightroom…");
         lig.append(el("i"), ligTxt);
         let pasta = ""; // o endereço no computador, como o robô achou
-        const bPasta = U.mkBtn("📁 Escolher a pasta do colégio", "btn-primary lr-pasta", () => void escolher());
+        const bPasta = U.mkBtn("📁 Escolher a pasta das fotos", "btn-primary lr-pasta", () => void escolher());
         const [nome, quais] = [el("p", "lr-nome"), el("div", "lr-quais")];
         const conta = el("p", "hint");
         const agora = barraDe();
@@ -264,7 +264,7 @@ export function abrirEditarLightroom(separarAlunos) {
           vazio.hidden = !!(erros.no.childElementCount || pares.childElementCount);
           bPasta.hidden = ocupado || volta;
           bPasta.classList.toggle("btn-primary", b === bPasta);
-          bPasta.textContent = pasta || n === 2 ? "Escolher outra pasta" : "📁 Escolher a pasta do colégio";
+          bPasta.textContent = pasta || n === 2 ? "Escolher outra pasta" : "📁 Escolher a pasta das fotos";
           nome.hidden = n === 1 && !ocupado && !pasta;
         };
         const botoes = () => {

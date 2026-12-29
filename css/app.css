@@ -6069,6 +6069,23 @@ button.cad-op {
 .cp-janela > .rr-prog {
   margin: 0;
 }
+/* sem pasta escolhida: um botão só, grande e no meio, para não ficar perdido */
+.cp-inicio .cp-topo {
+  justify-content: center;
+  margin-top: auto;
+}
+.cp-inicio .cp-topo > .btn-primary {
+  font-size: 1.25rem;
+  padding: 18px 34px;
+}
+.cp-inicio .cp-resumo {
+  display: none;
+}
+.cp-inicio > .hint {
+  max-width: 560px;
+  margin: 14px auto auto;
+  text-align: center;
+}
 .cp-topo {
   display: flex;
   flex-wrap: wrap;

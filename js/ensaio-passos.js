@@ -11,7 +11,7 @@ import { AVULSO, semCadastro } from "./so-separar.js";
 const PASSOS = [
   ["editar", "Editar as fotos", "O Lightroom corrige a cor, corta e endireita.", "Editar no Lightroom"],
   ["separar", "Separar os alunos", "O app junta as fotos pelo rosto, você confirma o nome e ele cria as pastas.", "Separar"],
-  ["conferir", "Conferir as pastas", "Acha foto repetida ou de outro aluno e inclui quem faltou.", "Conferir"],
+  ["conferir", "Conferir as pastas", "Acha foto repetida ou de outra pessoa e inclui quem faltou.", "Conferir"],
   ["evento", "Fotos do evento", "Depois da formatura, acha cada aluno nas fotos do evento.", "Reconhecer"]
 ];
 
