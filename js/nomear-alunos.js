@@ -401,9 +401,12 @@ export async function abrirNomear(C, g, depois) {
         const fNome = field(avulso ? "Nome da pessoa" : "Nome do aluno", ins.nome);
         ins.nome.placeholder = avulso ? "Vai ser o nome da pasta" : "Digite o começo do nome";
         c3.append(fNome, sug);
+        // o nome que o app leu na ficha é só um começo: quem confirma é a pessoa
+        const soLido = () => !!f.nomeLido && f.status !== "confirmada" && ins.nome.value === title(f.nomeLido);
+        if (soLido()) sug.before(el("p", "hint", "O app leu este nome na ficha. Confira e complete, se faltar."));
         if (!avulso) c3.append(novo, mais, aluBox);
         // a ficha já dizia quem é (pasta com o nome, ou lida antes)
-        if (ins.nome.value && !avulso) escolhido = acharExistente(D.existentes, f, { ...lido, nome: ins.nome.value });
+        if (ins.nome.value && !avulso && !soLido()) escolhido = acharExistente(D.existentes, f, { ...lido, nome: ins.nome.value });
         if (escolhido) preencher(escolhido);
         montarExtra();
         sugerir();

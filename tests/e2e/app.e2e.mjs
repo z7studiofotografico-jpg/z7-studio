@@ -8893,7 +8893,7 @@ await cenario("✂️ Dar nome a 95 pessoas (29/12/2026): cada nome na pessoa ce
         m.getContext("2d").drawImage(c, 0, 0, 73, 110);
         minis.push(m.toDataURL("image/jpeg", 0.7));
       }
-      const f = { escola: "Festa", ano: 0, instId: "", colNome: "avulsos", origem: "FESTA", pasta: `Aluno ${n}`, fotos, minis, fichas: [fotos[0]], arquivo: fotos[0], img: peso, rosto: minis[1], n, total: 95, status: "nova" };
+      const f = { escola: "Festa", ano: 0, instId: "", colNome: "avulsos", origem: "FESTA", pasta: `Aluno ${n}`, fotos, minis, fichas: [fotos[0]], arquivo: fotos[0], img: peso, rosto: minis[1], n, total: 95, status: "nova", ...(n === 11 ? { nomeLido: "PESSOA TESTE", lido: { nome: "Pessoa Teste" } } : {}) };
       if (n <= 10) {
         await FS.setDoc(FS.doc(null, "avulsos", "p" + n), { id: "p" + n, nome: "NOME " + n, nomeBusca: "NOME " + n, escola: "Festa", ano: 0 });
         await FS.setDoc(FS.doc(null, "pastasFotos", "f" + n), { escola: "Festa", ano: null, colNome: "avulsos", alunoId: "p" + n, codigo: "", nome: "NOME " + n, fotos, ficha: fotos[0], fichas: [fotos[0]], origem: "FESTA", n, status: "a criar" });
@@ -8914,7 +8914,10 @@ await cenario("✂️ Dar nome a 95 pessoas (29/12/2026): cada nome na pessoa ce
   const t0 = Date.now();
   for (let n = 11; n <= 20; n++) {
     await pessoa(n);
-    ok((await nome.inputValue()) === "", `pessoa ${n} começa sem nome`);
+    // a pessoa 11 vem com o nome que o app leu na ficha
+    ok((await nome.inputValue()) === (n === 11 ? "Pessoa Teste" : ""), `pessoa ${n} começa com o nome certo no campo`);
+    ok((await cf.getByText("O app leu este nome na ficha").count()) === (n === 11 ? 1 : 0), `pessoa ${n}: aviso do nome lido`);
+    if (n === 11 && process.env.FOTOS) await pg.screenshot({ path: process.env.FOTOS + "/lido.png" });
     await nome.fill("Nome " + n);
     await conf().click();
   }

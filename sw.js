@@ -271,6 +271,8 @@ const SHELL = [
   "./js/icones.js",
   "./js/rostos-motor.js",
   "./js/rostos-separar.js",
+  "./js/juntar-pela-ficha.js",
+  "./js/ler-ficha.js",
   "./js/reconhecimento-rosto.js",
   "./js/colegio-padronizar.js",
   "./js/resumo-gerar.js"

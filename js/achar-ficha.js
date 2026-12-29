@@ -6,6 +6,8 @@ import { barraDe } from "./lr-barra.js";
 import { abrirLupa } from "./lr-lupa.js";
 import { natural, chavePasta, arquivoDaPasta, guardarPasta, lerPasta, liberar, pastaViva } from "./fichas-separar.js";
 import { lerFoto } from "./separar-alunos.js";
+import { carregar } from "./rostos-motor.js";
+import { ligarLeitura } from "./ler-ficha.js";
 
 const IMG = /\.(jpe?g|png|webp)$/i;
 
@@ -173,17 +175,23 @@ export function lugarDaFicha(C, f, { deQuem, ficha, naoE, inteira }) {
       ocupar(true);
       const de = i;
       let k = i + 1;
+      barra.mostrar("Abrindo a leitura da ficha…");
+      // sem internet, procura só o papel branco
+      const le = await Promise.all([carregar(), ligarLeitura()]).then(
+        () => true,
+        () => false
+      );
       for (; k <= ultima && procurando && viva; k++) {
-        barra.mostrar(`Procurando o papel: foto ${k + 1} de ${fotos.length}`, k - de, ultima - de + 1);
-        const { papel } = await lerFoto(fotos[k], false).catch(() => ({}));
-        if (papel) break;
+        barra.mostrar(`Procurando a ficha: foto ${k + 1} de ${fotos.length}`, k - de, ultima - de + 1);
+        const { papel, ficha } = await lerFoto(fotos[k], le, le).catch(() => ({}));
+        if (papel || ficha) break;
       }
       if (!viva) return;
       const parou = !procurando;
       ocupar(false);
       await ir(Math.min(k, ultima));
       if (k > ultima) U.toast("Não achei outra ficha até o fim da pasta.");
-      else if (!parou) U.toast("Achei um papel nesta foto. É a ficha?");
+      else if (!parou) U.toast("Achei uma ficha nesta foto. É a desta pessoa?");
     }
     async function escolher() {
       const x = fotos[i];

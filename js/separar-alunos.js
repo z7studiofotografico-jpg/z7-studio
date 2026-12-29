@@ -10,6 +10,8 @@ import { escolher } from "./confirmar.js";
 import { barraDe } from "./lr-barra.js";
 import { rostosDaFoto, abrirImagem, carregar } from "./rostos-motor.js";
 import { montarAlunos } from "./rostos-separar.js";
+import { juntarPelaFicha } from "./juntar-pela-ficha.js";
+import { ligarLeitura, desligarLeitura, lerFicha, podeSerFicha, sozinho } from "./ler-ficha.js";
 import { AVULSO, semCadastro, nomeDoTrabalho, pastasJaFeitas, fotosComNome, numerosComNome } from "./so-separar.js";
 import { separarPorFicha, chavePasta, guardarPasta, arquivoDaPasta, natural, liberar, anoDaPasta, enderecoDe } from "./fichas-separar.js";
 
@@ -127,8 +129,9 @@ async function motorPronto(diz) {
   }
 }
 // lê uma foto: tem ficha? que rostos tem? e uma miniatura
-export async function lerFoto(f, comRosto) {
-  const out = { nome: f.nome, papel: false, rostos: [], mini: "" };
+// comFicha: lê também a escrita da ficha (ficha: true/false, e o nome impresso nela)
+export async function lerFoto(f, comRosto, comFicha) {
+  const out = { nome: f.nome, papel: false, ficha: false, nomeLido: "", rostos: [], mini: "" };
   if (!IMG.test(f.nome)) return out;
   const file = await f.h.getFile();
   let canvas;
@@ -150,7 +153,13 @@ export async function lerFoto(f, comRosto) {
   c.height = H;
   const x = c.getContext("2d", { willReadFrequently: true });
   x.drawImage(canvas, 0, 0, W, H);
-  out.papel = !!acharPapel(x.getImageData(0, 0, W, H).data, W, H);
+  // a ficha é a foto de uma pessoa só: roupa branca numa foto de família não é papel
+  out.papel = (!out.rostos.length || !!sozinho(out.rostos)) && !!acharPapel(x.getImageData(0, 0, W, H).data, W, H);
+  const segura = comFicha && podeSerFicha(out.rostos, canvas.width, canvas.height);
+  if (segura) {
+    const r = await lerFicha(file, segura, canvas.width).catch(e => (console.warn("[Z7] ler a ficha", e), null));
+    if (r) Object.assign(out, { ficha: r.ficha, nomeLido: r.nome });
+  }
   out.mini = paraMini(canvas, 110).toDataURL("image/jpeg", 0.7);
   return out;
 }
@@ -427,6 +436,14 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
         try {
           const comRosto = await motorPronto(t => (t ? barra.mostrar(t) : barra.esconder()));
           if (comRosto === null) return;
+          barra.mostrar("Abrindo a leitura da ficha…");
+          // sem ela o app separa como antes, só pelo rosto e pelo papel branco
+          const comFicha =
+            comRosto &&
+            (await ligarLeitura().then(
+              () => true,
+              e => (console.warn("[Z7] ler a ficha", e), false)
+            ));
           arqs.sort((x, y) => natural(x.nome, y.nome));
           const fotos = [];
           for (const f of arqs) {
@@ -435,12 +452,12 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
             const min = k > 9 ? Math.ceil((((Date.now() - inicio) / k) * (arqs.length - k)) / 60000) : 0;
             barra.mostrar(`Lendo as fotos: ${k + 1} de ${arqs.length} · ${f.nome.split("/").pop()}`, k, arqs.length);
             prog.textContent = (min ? `Falta${min > 1 ? "m" : ""} cerca de ${min} min. ` : "") + "Deixe esta janela aberta.";
-            fotos.push(await lerFoto(f, comRosto));
+            fotos.push(await lerFoto(f, comRosto, comFicha));
           }
           prog.textContent = "";
           barra.mostrar("Juntando as fotos de cada aluno…");
           await new Promise(r => setTimeout(r, 30)); // a conta trava a tela: deixa a barra aparecer antes
-          const { grupos, sobras } = juntarAlunos(fotos);
+          const { grupos, sobras } = fotos.some(f => f.ficha) ? juntarPelaFicha(fotos) : juntarAlunos(fotos);
           if (!grupos.length) return (prog.textContent = "Não achei nenhum aluno nessas fotos. Confira se escolheu a pasta certa.");
           const g = await guardar(e, fotos, arqs, grupos);
           await guardarPasta(chavePasta(e.inst.nome, e.ano, dir.name), dir);
@@ -457,6 +474,7 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
         } finally {
           window.removeEventListener("beforeunload", segurar);
           barra.esconder();
+          void desligarLeitura().catch(() => {});
           if (acordado) acordado.release().catch(() => {});
           rodando = false;
           bIr.disabled = bPasta.disabled = false;
@@ -504,6 +522,7 @@ export function abrirSepararAlunos(C, aoGuardar, ja) {
             rosto: await retrato(handle.get(melhor.f.nome), melhor.r),
             minis: g.fotos.slice(0, 24).map(n => porNome.get(n).mini),
             duasFichas: g.duasFichas,
+            ...(g.nomeLido ? { nomeLido: g.nomeLido, lido: { nome: title(g.nomeLido) } } : {}),
             n: jaTem + i + 1,
             total: jaTem + grupos.length,
             status: "nova",
