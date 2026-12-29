@@ -755,6 +755,7 @@ export async function abrirNomear(C, g, depois) {
                 `📁 ${r.feitas} pasta${r.feitas === 1 ? "" : "s"}${avulso ? "" : " de aluno"} criada${r.feitas === 1 ? "" : "s"}, com ${r.fotos} fotos.` +
                 (r.erros.length ? ` Atenção: ${r.erros.slice(0, 3).join("; ")}` : "");
               bCriar.hidden = r.feitas >= itens.length;
+              if (bCriar.hidden) bGrupo.hidden = false;
             },
             (k, n) => anda.mostrar(`Criando a pasta ${k} de ${n}`, k - 1, n),
             doGrupo
@@ -764,7 +765,13 @@ export async function abrirNomear(C, g, depois) {
           esquecerPasta();
         };
         const bCriar = U.mkBtn(`📁 Criar as pastas (${itens.length})`, "btn-primary", () => void criar());
-        linha.append(bFim, bCriar);
+        // a foto com dois alunos ou a da turma: uma cópia para a pasta de cada um
+        const bGrupo = U.mkBtn("👥 Fotos em grupo", "btn-primary", async () => {
+          const dir = await lerPasta(chavePasta(g.escola, g.ano, itens[0].origem)).catch(() => null);
+          import("./fotos-grupo.js").then(m => m.abrirFotosEmGrupo(C, dir)).catch(C.handleErr);
+        });
+        bGrupo.hidden = true;
+        linha.append(bFim, bCriar, bGrupo);
         // só separando, os nomes se conferem antes: depois da pasta criada não tem mais volta
         if (avulso) return void (diz.textContent = "Confira os nomes. Se está tudo certo, aperte “Criar as pastas”.");
         const dirs = await Promise.all([...new Set(itens.map(x => x.origem))].map(o => lerPasta(chavePasta(g.escola, g.ano, o))));

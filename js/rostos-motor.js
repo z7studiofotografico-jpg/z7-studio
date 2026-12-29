@@ -176,13 +176,29 @@ export async function abrirImagem(file, lado = 1600) {
   return c;
 }
 
+// Foto da turma: os rostos são pequenos. Lê esses numa cópia com o dobro do tamanho, para saber quem está nela.
+const GENTE = 5;
+async function rostosDeLonge(file, c, todos, minLado) {
+  const l = todos.filter(r => Math.min(r.w, r.h) < minLado && Math.min(r.w, r.h) >= minLado / 2);
+  if (!l.length) return [];
+  const grande = await abrirImagem(file, 3200);
+  const s = grande.width / c.width;
+  const out = [];
+  for (const r of l) {
+    const emb = await impressao(grande, { pts: r.pts.map(([x, y]) => [x * s, y * s]) });
+    out.push({ emb, box: { x: r.x, y: r.y, w: r.w, h: r.h } });
+  }
+  return out;
+}
+
 // todos os rostos de uma foto, com a impressão de cada um (só os rostos com pelo menos `minLado` pixels)
 export async function rostosDaFoto(file, { minLado = 56 } = {}) {
   const c = await abrirImagem(file);
-  const rs = (await acharRostos(c)).filter(r => Math.min(r.w, r.h) >= minLado);
+  const todos = await acharRostos(c);
+  const rs = todos.filter(r => Math.min(r.w, r.h) >= minLado);
   for (const r of rs) {
     r.emb = await impressao(c, r);
     r.box = { x: r.x, y: r.y, w: r.w, h: r.h }; // (23/12/2026) quem separa e confere lê a caixa por aqui
   }
-  return { canvas: c, rostos: rs };
+  return { canvas: c, rostos: rs, longe: todos.length >= GENTE ? await rostosDeLonge(file, c, todos, minLado) : [] };
 }

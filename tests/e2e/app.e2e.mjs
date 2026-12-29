@@ -9649,6 +9649,11 @@ await cenario("✂️ Só separar as fotos (28/12/2026): escreve um nome, cria a
   }
   await cf.getByRole("button", { name: /📁 Criar as pastas/ }).click();
   await cf.getByText(/com 6 fotos/).waitFor({ timeout: 15000 });
+  await cf.getByRole("button", { name: "👥 Fotos em grupo" }).click();
+  const fg = pg.locator(".sheet").filter({ has: pg.locator(".fg") });
+  // sem internet aqui, o reconhecimento de rosto não abre: a tela diz isso, e nada muda nas pastas
+  await fg.getByText("O reconhecimento de rosto não abriu").waitFor({ timeout: 60000 });
+  await fg.getByRole("button", { name: "Fechar" }).click();
   const b = (await arvore()).split("|");
   ok(b.length === 6 && b.filter(x => x.startsWith("CAIO LIMA/")).length >= 1, "separou de novo e nenhuma foto se perdeu: " + b.join("|"));
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));

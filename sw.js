@@ -188,6 +188,8 @@ const SHELL = [
   "./js/separar-alunos.js",
   "./js/so-separar.js",
   "./js/achar-ficha.js",
+  "./js/quem-esta.js",
+  "./js/fotos-grupo.js",
   "./js/fotos-pessoa.js",
   "./js/nomear-alunos.js",
   "./js/aluno-novo-pasta.js",

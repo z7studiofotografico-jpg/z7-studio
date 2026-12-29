@@ -16,8 +16,11 @@ import { abrirLupa } from "./lr-lupa.js";
 import { liberar } from "./fichas-separar.js";
 import { semCadastro } from "./so-separar.js";
 import { rostosDaFoto, abrirImagem } from "./rostos-motor.js";
+import { ehCopia } from "./quem-esta.js";
 import { centro, parecido, maisParecido } from "./rostos-separar.js";
 
+// a foto com outros alunos: do evento, ou a cópia da foto em grupo
+const deGrupo = nome => nome.startsWith("evento/") || ehCopia(nome);
 const FOTO = /\.(jpe?g|png|webp)$/i;
 export const LIMIAR = 0.42; // abaixo disso: não parece o aluno
 export const OUTRO = 0.5; // parece outro aluno quando passa disso e fica bem acima do próprio
@@ -71,7 +74,7 @@ async function darChaves(fotos, passo) {
   }
   for (const l of porTamanho.values()) if (l.length > 1) for (const [f, file] of l) f.chave = await chaveDoArquivo(file);
 }
-async function chaveDoArquivo(file) {
+export async function chaveDoArquivo(file) {
   const pedaco = await file.slice(0, 65536).arrayBuffer();
   const h = await crypto.subtle.digest("SHA-1", pedaco);
   return file.size + ":" + [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, "0")).join("");
@@ -123,6 +126,9 @@ export function abrirConferirPastas(C, continuar) {
       cx.onchange = () => desenhar();
       const bPasta = U.mkBtn("📁 Escolher a pasta do colégio", "btn-primary", () => escolher());
       const bRostos = U.mkBtn("🙂 Conferir os rostos", "", () => rostos());
+      const bGrupo = U.mkBtn("👥 Fotos em grupo", "", () =>
+        import("./fotos-grupo.js").then(m => m.abrirFotosEmGrupo(C, E.dir)).catch(C.handleErr)
+      );
       const tam = el("label", "cp-tam");
       const regua = el("input");
       Object.assign(regua, { type: "range", min: 200, max: 700, step: 20 });
@@ -133,7 +139,7 @@ export function abrirConferirPastas(C, continuar) {
       };
       tam.append(document.createTextNode("Tamanho das fotos "), regua);
       const acoes = el("div", "cp-topo");
-      acoes.append(bPasta, bRostos, tam, soProblemas, resumo);
+      acoes.append(bPasta, bRostos, bGrupo, tam, soProblemas, resumo);
       // de um lado os alunos, do outro as fotos do aluno escolhido
       const corpo = el("div", "cp-corpo");
       const falta = el("div", "ens-aviso");
@@ -147,7 +153,7 @@ export function abrirConferirPastas(C, continuar) {
       const pe = el("div", "panel-actions");
       pe.append(U.mkBtn("Fechar", "", close));
       p.append(acoes, comeco, barra.no, diz, falta, corpo, pe);
-      const depois = [bRostos, tam, soProblemas, corpo];
+      const depois = [bRostos, bGrupo, tam, soProblemas, corpo];
       depois.forEach(x => (x.hidden = true));
       const SOBRA = "📷 Fotos sem dono";
       const E = { dir: null, alunos: [], rep: new Map(), estranhas: new Map(), ok: new Set(), rostosFeitos: false, sel: "" };
@@ -275,7 +281,7 @@ export function abrirConferirPastas(C, continuar) {
               }
             }
             // a foto do evento (com outros alunos) não entra na média do aluno
-            if (f.emb && !f.nome.startsWith("evento/")) embs.push(f.emb);
+            if (f.emb && !deGrupo(f.nome)) embs.push(f.emb);
           }
           a.centro = a.sobra ? null : rostoDoAluno(embs);
         }
@@ -292,9 +298,7 @@ export function abrirConferirPastas(C, continuar) {
       function compararRostos() {
         E.estranhas = new Map(
           acharEstranhas(
-            E.alunos
-              .filter(a => !a.sobra)
-              .map(a => ({ nome: a.nome, centro: a.centro, fotos: a.fotos.filter(f => !f.nome.startsWith("evento/")) }))
+            E.alunos.filter(a => !a.sobra).map(a => ({ nome: a.nome, centro: a.centro, fotos: a.fotos.filter(f => !deGrupo(f.nome)) }))
           ).map(x => [x.aluno + "|" + x.foto, x])
         );
         const com = E.alunos.filter(a => a.centro);

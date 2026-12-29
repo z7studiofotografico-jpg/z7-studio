@@ -10,6 +10,7 @@ import { confirmar, escolher } from "./confirmar.js";
 import { barraDe } from "./lr-barra.js";
 import { rostosDaFoto, abrirImagem, carregar } from "./rostos-motor.js";
 import { montarAlunos } from "./rostos-separar.js";
+import { ehCopia } from "./quem-esta.js";
 import { juntarPelaFicha } from "./juntar-pela-ficha.js";
 import { horaDaFoto, naOrdem } from "./hora-da-foto.js";
 import { ligarLeitura, desligarLeitura, lerFicha, podeSerFicha, sozinho } from "./ler-ficha.js";
@@ -94,7 +95,8 @@ async function partesDaPasta(dir) {
     if (h.kind === "file") FOTO.test(nome) && soltas.push({ nome, h });
     else if (!pastaDeFora(nome)) {
       const fotos = [];
-      for await (const [n2, h2] of h.entries()) if (h2.kind === "file" && FOTO.test(n2)) fotos.push({ nome: nome + "/" + n2, h: h2 });
+      for await (const [n2, h2] of h.entries())
+        if (h2.kind === "file" && FOTO.test(n2) && !ehCopia(n2)) fotos.push({ nome: nome + "/" + n2, h: h2 });
       if (fotos.length) partes.push({ rotulo: "Pasta " + nome, editada: /^editada/i.test(nome), fotos });
     }
   }
@@ -150,6 +152,7 @@ export async function lerFoto(f, comRosto, comFicha) {
       const r = await rostosDaFoto(file);
       canvas = r.canvas;
       out.rostos = r.rostos.map(x => ({ emb: x.emb, box: x.box }));
+      out.longe = r.longe;
     } else canvas = await abrirImagem(file);
   } catch (e) {
     console.warn("[Z7] rosto", e);
