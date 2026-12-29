@@ -8,6 +8,7 @@
 import { title } from "./ui.js";
 import * as U from "./util.js";
 import { lerCodigo } from "./aluno-id.js";
+import { horaDaFoto } from "./hora-da-foto.js";
 
 export const COLECAO = "pastasFotos"; // as pastas a criar (uma por aluno confirmado), só o admin
 const p2 = n => String(n).padStart(2, "0");
@@ -68,10 +69,11 @@ export function nomePasta(codigo, nome, max = MAX_NOME) {
 }
 // os novos nomes das fotos (na ordem das fotos; as primeiras são as da ficha): "<pasta> (1).JPG", "<pasta> (2).JPG"…
 // (a ficha, quando se sabe qual é, vai na frente; fichas = as outras fotos em que ele segura o papel, logo depois)
-export function nomesDasFotos(pasta, fotos, ficha = "", fichas = []) {
+export function nomesDasFotos(pasta, fotos, ficha = "", fichas = [], horas = new Map()) {
+  const h = n => horas.get(n) || Infinity;
   const vem = n => (n === ficha ? 2 : fichas.includes(n) ? 1 : 0);
   return [...fotos]
-    .sort((a, b) => vem(b) - vem(a) || natural(a, b))
+    .sort((a, b) => vem(b) - vem(a) || (h(a) === h(b) ? 0 : h(a) - h(b)) || natural(a, b))
     .map((n, i) => {
       const ext = (String(n).match(/\.[^.]+$/) || [".JPG"])[0];
       return [n, `${pasta} (${i + 1})${ext}`];
@@ -167,6 +169,7 @@ export async function guardarPastaPendente(C, f, aluno) {
     f.pastaId = ja.id;
     return FS.updateDoc(FS.doc(db, COLECAO, ja.id), {
       fotos: [...new Set([...(ja.fotos || []), ...f.fotos])],
+      horas: null,
       fichas: [...new Set([...(ja.fichas || []), ...(f.fichas || [])])]
     });
   }
@@ -289,7 +292,19 @@ export async function criarPastas(C, depois, aviso, so = () => true) {
       aviso && aviso(feitas + 1, itens.length);
       const pasta = nomeDa.get(x);
       try {
-        const nomes = nomesDasFotos(pasta, x.fotos, x.ficha, x.fichas);
+        // a ordem é a da hora em que as fotos foram tiradas, anotada antes de mudar a primeira: se parar no meio, continua igual
+        if (!x.horas) {
+          x.horas = [];
+          for (const n of x.fotos)
+            x.horas.push(
+              await arquivoDaPasta(dir, n)
+                .then(h => h.getFile())
+                .then(horaDaFoto)
+                .catch(() => 0)
+            );
+          await C.FS.updateDoc(C.FS.doc(C.db, COLECAO, x.id), { horas: x.horas });
+        }
+        const nomes = nomesDasFotos(pasta, x.fotos, x.ficha, x.fichas, new Map(x.fotos.map((n, i) => [n, x.horas[i]])));
         // nenhuma foto dela nesta pasta: não cria pasta vazia, e o nome continua esperando
         const pronta = await dir.getDirectoryHandle(pasta).catch(() => null);
         let tem = false;

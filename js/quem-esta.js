@@ -53,6 +53,6 @@ export function quemEsta(caras, alunos) {
   }
   return [...m.values()].sort((a, b) => b.nota - a.nota);
 }
-// a cópia que o app faz da foto em grupo: "ANA - grupo (1).jpg" (puro)
-export const ehCopia = nome => / - grupo \(\d+\)\.[^.]+$/i.test(nome);
+// a cópia que o app faz da foto em grupo: "ANA - grupo (1).jpg" e, depois de posta na ordem da hora, "ANA (7) - grupo.jpg" (puro)
+export const ehCopia = nome => /( - grupo \(\d+\)|\(\d+\) - grupo)\.[^.]+$/i.test(nome);
 export const nomeDaCopia = (pasta, n, foto) => `${pasta} - grupo (${n})${(String(foto).match(/\.[^.]+$/) || [".JPG"])[0]}`;

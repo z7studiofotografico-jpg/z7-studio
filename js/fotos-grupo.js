@@ -278,6 +278,10 @@ export function abrirFotosEmGrupo(C, jaDir, seguir) {
           bSeguir.textContent = "Terminando as cópias…";
           await fila;
           if (!viva) return;
+          // as cópias entram no lugar da hora em que a foto foi tirada
+          const { foraDeOrdem, porNaOrdem } = await import("./ordem-da-hora.js");
+          const erros = await porNaOrdem(await foraDeOrdem(raiz, barra.mostrar), barra.mostrar);
+          if (erros.length) U.toast(`Não consegui pôr na ordem: ${erros.join(", ")}`, true);
           close();
           seguir(raiz);
         };

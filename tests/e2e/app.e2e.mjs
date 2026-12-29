@@ -491,6 +491,10 @@ async function abrir(email, dados, opc = {}) {
       // Formaturas abre na Venda Antecipada nos testes antigos (o cenário das abas troca de aba)
       try {
         if (!localStorage.getItem("z7fmparte")) localStorage.setItem("z7fmparte", "va");
+        // o peso das fotos já respondido (o cenário "🪶 Com que peso" testa a pergunta)
+        const pastas = ["E:\\F", "E:\\Fotos\\Colegio Exemplo\\FORMATURA"];
+        if (!localStorage.getItem("z7-peso"))
+          localStorage.setItem("z7-peso", JSON.stringify(Object.fromEntries(pastas.map(p => [p, 4000]))));
       } catch (_) {}
       window.open = u => {
         window.__aberto = u;
@@ -8099,6 +8103,7 @@ await cenario("Cadastro automático (16/12/2026): Editar no Lightroom e Conferir
   await ed.getByRole("button", { name: "12", exact: true }).click();
   ok((await vermelhos()) === "▶ Editar 12 fotos" && (await outro.inputValue()) === "", "ou tocar em uma pronta");
   await ed.getByRole("button", { name: "▶ Editar 12 fotos" }).click();
+  await pg.getByRole("button", { name: /Leves, até 4 MB/ }).click();
   await diz("Colocando as fotos no Lightroom");
   await ed.locator(".lr-agora:visible", { hasText: "%" }).first().waitFor();
   await foto("2c-colocando");
@@ -9876,6 +9881,35 @@ await cenario("✂️ Dar nome a 95 pessoas (29/12/2026): cada nome na pessoa ce
   );
   ok(certo && Object.keys(p).length === 20, "cada nome ficou com as fotos da própria pessoa: " + Object.keys(p).length);
   ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ").slice(0, 300) : ""));
+});
+
+await cenario("🪶 Com que peso salvar (29/12/2026): pergunta uma vez por colégio, e fechar a janela não começa", async () => {
+  const { pg, erros } = await abrir(ADRIANO, migrar(base));
+  await pg.evaluate(async () => {
+    const { perguntarPeso } = await import("./js/foto-leve.js");
+    window.__fez = [];
+    const R = { escrever: async (_, nome, txt) => window.__fez.push(`${nome}=${txt}`) };
+    window.__pedir = p => void perguntarPeso(R, null, p, () => window.__fez.push("começou"));
+  });
+  const fez = () => pg.evaluate(() => window.__fez.splice(0).join());
+  const jan = pg.locator(".sheet", { hasText: "Com que peso salvar" });
+  await pg.evaluate(() => window.__pedir("E:\\Um"));
+  await jan.click({ position: { x: 3, y: 3 } });
+  await jan.waitFor({ state: "detached" });
+  ok((await fez()) === "", "fechou sem escolher: a edição não começa");
+  await pg.evaluate(() => window.__pedir("E:\\Um"));
+  if (process.env.FOTOS) await jan.screenshot({ path: process.env.FOTOS + "/peso-pergunta.png" });
+  await jan.getByRole("button", { name: /Leves, até 4 MB/ }).click();
+  await pg.waitForFunction(() => window.__fez.length === 2);
+  ok((await fez()) === "peso.txt=4000,começou", "leves: o robô recebe 4000 KB e a edição começa");
+  await pg.evaluate(() => window.__pedir("E:\\Um"));
+  await pg.waitForFunction(() => window.__fez.length === 2);
+  ok((await fez()) === "peso.txt=4000,começou" && !(await jan.count()), "no mesmo colégio não pergunta de novo");
+  await pg.evaluate(() => window.__pedir("E:\\Dois"));
+  await jan.getByRole("button", { name: /Pesadas/ }).click();
+  await pg.waitForFunction(() => window.__fez.length === 2);
+  ok((await fez()) === "peso.txt=0,começou", "outro colégio pergunta, e pesadas vai sem limite");
+  ok(!erros.length, "sem erros" + (erros.length ? ": " + erros.join(" | ") : ""));
 });
 
 await cenario("👀 Quem ficou sem ficha (29/12/2026): os alunos primeiro, o resto junto numa tela", async () => {

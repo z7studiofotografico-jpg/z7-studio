@@ -146,8 +146,10 @@ export function abrirConferirPastas(C, continuar, jaDir) {
       const bGrupo = U.mkBtn("👥 Fotos em grupo", "", () =>
         import("./fotos-grupo.js").then(m => m.abrirFotosEmGrupo(C, E.dir, () => void abrirPasta(E.dir))).catch(C.handleErr)
       );
-      const bLeve = U.mkBtn("🪶 Deixar as fotos leves", "", () =>
-        import("./foto-leve.js").then(m => m.abrirFotoLeve(C, E.leves, () => void abrirPasta(E.dir))).catch(C.handleErr)
+      const bLeve = U.mkBtn("🪶 Peso e ordem", "", () =>
+        import("./foto-leve.js")
+          .then(m => m.abrirArrumar(C, E.dir, true, null, mudou => mudou && void abrirPasta(E.dir)))
+          .catch(C.handleErr)
       );
       const tam = el("label", "cp-tam");
       const regua = el("input");
@@ -178,7 +180,16 @@ export function abrirConferirPastas(C, continuar, jaDir) {
       const depois = [bSeguir, bRostos, bGrupo, bLeve, tam, soProblemas, corpo];
       depois.forEach(x => (x.hidden = true));
       const SOBRA = "📷 Fotos sem dono";
-      const E = { dir: null, alunos: [], rep: new Map(), estranhas: new Map(), ok: new Set(), rostosFeitos: false, sel: "" };
+      const E = {
+        dir: null,
+        alunos: [],
+        rep: new Map(),
+        estranhas: new Map(),
+        ok: new Set(),
+        perguntou: new Set(),
+        rostosFeitos: false,
+        sel: ""
+      };
 
       // as fotos abrem uma por vez, e só as que estão na tela: abrir todas juntas travava a janela
       const fila = [];
@@ -220,6 +231,12 @@ export function abrirConferirPastas(C, continuar, jaDir) {
         bPasta.disabled = true;
         try {
           await ler(dir);
+          // pergunta sozinho, uma vez por pasta: a pessoa não precisa lembrar do botão
+          if (E.alunos.length && !E.perguntou.has(dir.name)) {
+            E.perguntou.add(dir.name);
+            const { perguntarSeArruma } = await import("./foto-leve.js");
+            if (await perguntarSeArruma(C, dir, true, barra)) await ler(dir);
+          }
         } catch (e) {
           diz.textContent = "Não consegui ler esta pasta. Confira se o disco está ligado e escolha de novo.";
           console.warn("[Z7] conferir pastas", e);
@@ -229,7 +246,7 @@ export function abrirConferirPastas(C, continuar, jaDir) {
         }
       }
       async function ler(dir) {
-        E.dir = E.leves = dir;
+        E.dir = dir;
         E.sel = "";
         E.ok = new Set();
         depois.forEach(x => (x.hidden = true));

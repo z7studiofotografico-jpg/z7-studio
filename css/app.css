@@ -6307,6 +6307,25 @@ button.cad-op {
   min-height: 0;
   overflow: auto;
 }
+.leve-op {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+.leve-op input {
+  width: 22px;
+  height: 22px;
+  margin: 2px 0 0;
+}
+.leve-op b,
+.leve-op small {
+  display: block;
+}
+.leve-op small {
+  font-size: 14px;
+}
 .leve-par {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -6322,7 +6341,7 @@ button.cad-op {
   border-radius: 10px;
 }
 .leve-par figcaption {
-  margin-top: 6px;
+  margin-bottom: 6px;
   font-weight: 600;
 }
 .fg-fim {

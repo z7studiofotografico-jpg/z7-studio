@@ -1,15 +1,18 @@
-// 🪶 Fotos mais leves (29/12/2026, pedido do Adriano): a foto editada sai do Lightroom com uns 12 MB. Aqui ela fica com
+// 🪶 Peso das fotos (29/12/2026, pedido do Adriano): a foto editada sai do Lightroom com uns 12 MB. Aqui ela fica com
 // até 4 MB, com todos os pixels, na mesma pasta e com o mesmo nome. Só mexe em foto que o Lightroom salvou: a original
 // da câmera nunca é tocada. Se parar no meio, é só apertar de novo: as que já estão leves são puladas.
 import { el, sheet } from "./ui.js";
 import * as U from "./util.js";
+import { escolher } from "./confirmar.js";
 import { barraDe } from "./lr-barra.js";
+import { foraDeOrdem, levarRespostas, porNaOrdem } from "./ordem-da-hora.js";
 
 export const LIMITE = 4e6;
 // da melhor para a menor qualidade: fica a primeira que cabe no limite. Abaixo da última começa a aparecer no papel
 const QUALIDADES = [0.92, 0.88, 0.85, 0.82, 0.79, 0.76];
 const FOTO = /\.jpe?g$/i;
 const mega = n => (n / 1e6).toFixed(1).replace(".", ",") + " MB";
+const fotos = n => (n === 1 ? "1 foto" : `${n} fotos`);
 const giga = n => (n >= 1e9 ? (n / 1e9).toFixed(1).replace(".", ",") + " GB" : mega(n));
 
 // os pedaços do começo do JPG: data da foto, câmera, cor (tudo que não é a imagem)
@@ -82,71 +85,107 @@ async function fotosDe(dir, onde = "") {
     else if (FOTO.test(nome)) l.push({ nome, h, onde });
   return l;
 }
-// o que a pessoa respondeu nas fotos em grupo fica guardado pelo nome e pelo peso: acompanha o peso novo
-function levarResposta(nome, de, para) {
-  const l = JSON.parse(localStorage.getItem("z7-fotos-grupo") || "{}");
-  if (!l[`${nome}|${de}`]) return;
-  l[`${nome}|${para}`] = l[`${nome}|${de}`];
-  localStorage.setItem("z7-fotos-grupo", JSON.stringify(l));
+// só vê se tem o que arrumar → { pesadas, camera, ordem }. ordem: as pastas fora da ordem da hora (falso: não olha)
+export async function oQueArrumar(dir, comOrdem, andar = () => {}, segue = () => true) {
+  andar("Vendo o peso das fotos…");
+  const todas = await fotosDe(dir);
+  const pesadas = [];
+  let camera = 0;
+  for (const [i, f] of todas.entries()) {
+    if (!segue()) break;
+    andar(`Vendo o peso: ${i + 1} de ${todas.length}`, i, todas.length);
+    const file = await f.h.getFile();
+    if (file.size <= LIMITE * 1.05) continue;
+    if (doLightroom(await comeco(file))) pesadas.push({ ...f, peso: file.size });
+    else camera++;
+  }
+  return { pesadas, camera, ordem: comOrdem ? await foraDeOrdem(dir, andar, segue) : [] };
+}
+// abre a pergunta sozinha, só se houver o que arrumar. Resolve quando a pessoa arrumou ou disse agora não
+export async function perguntarSeArruma(C, dir, comOrdem, barra) {
+  const x = await oQueArrumar(dir, comOrdem, barra.mostrar);
+  barra.esconder();
+  return (x.pesadas.length || x.ordem.length) && (await new Promise(ok => abrirArrumar(C, dir, comOrdem, x, ok)));
 }
 
-// aoMudar: a tela de trás lê a pasta outra vez
-export function abrirFotoLeve(C, dir, aoMudar) {
+// x: o que oQueArrumar já achou (vazio: olha agora). aoFechar(mudou)
+export function abrirArrumar(C, dir, comOrdem, x, aoFechar) {
   let viva = true;
   let mudou = false;
+  const segue = () => viva;
   sheet(
-    "🪶 Deixar as fotos mais leves",
+    comOrdem ? "🪶 Peso e ordem das fotos" : "🪶 Peso das fotos",
     (p, close) => {
       p.classList.add("cp-janela", "leve");
       const barra = barraDe();
       const corpo = el("div", "leve-corpo");
       const pe = el("div", "panel-actions");
-      const bSair = U.mkBtn("Fechar", "", close);
+      const bSair = U.mkBtn("Agora não", "", close);
       const bVai = U.mkBtn("", "btn-primary fg-seguir", () => {});
       bVai.hidden = true;
       pe.append(bSair, bVai);
       p.append(barra.no, corpo, pe);
-      const diz = (tit, txt) => corpo.replaceChildren(el("h3", null, tit), el("p", "hint", txt));
-
-      async function contar() {
-        barra.mostrar("Procurando as fotos…");
-        const todas = await fotosDe(dir);
-        const pesadas = [];
-        let camera = 0;
-        for (const [i, f] of todas.entries()) {
-          if (!viva) return;
-          barra.mostrar(`Vendo o peso: ${i + 1} de ${todas.length}`, i, todas.length);
-          const file = await f.h.getFile();
-          if (file.size <= LIMITE * 1.05) continue;
-          if (!doLightroom(await comeco(file))) camera++;
-          else pesadas.push({ ...f, peso: file.size });
-        }
-        if (!pesadas.length) {
-          barra.esconder();
-          return diz(
-            "✅ As fotos já estão leves",
-            camera
-              ? `${camera === 1 ? "1 foto é original" : `${camera} fotos são originais`} da câmera. Nessas o app não mexe.`
-              : "Não há nada para fazer nesta pasta."
-          );
-        }
-        barra.mostrar("Preparando um exemplo para você comparar…");
-        // o exemplo é a mais pesada: se nela está bom, nas outras também
-        const x = pesadas.reduce((a, b) => (b.peso > a.peso ? b : a));
-        const file = await x.h.getFile();
-        const leve = await aliviar(file);
-        barra.esconder();
-        if (!viva) return;
-        await comparar(file, leve || file, x);
-        const n = pesadas.length;
-        const total = pesadas.reduce((t, f) => t + f.peso, 0);
-        corpo.prepend(
-          el("h3", null, `${n} ${n === 1 ? "foto pesada" : "fotos pesadas"}, ${giga(total)} no total`),
-          el("p", "hint", "Cada uma fica com até 4 MB, na mesma pasta, com o mesmo nome e o mesmo tamanho para imprimir.")
-        );
+      const fechar = () => {
         bVai.hidden = false;
-        bVai.textContent = `Deixar ${n === 1 ? "a foto leve" : `as ${n} fotos leves`} →`;
-        bVai.onclick = () => void fazer(pesadas).catch(C.handleErr);
+        bVai.disabled = false;
+        bVai.textContent = "Continuar →";
+        bVai.onclick = close;
+        bSair.hidden = true;
+      };
+
+      async function perguntar() {
+        x ||= await oQueArrumar(dir, comOrdem, barra.mostrar, segue);
+        if (!viva) return;
+        const { pesadas, camera, ordem } = x;
+        const n = pesadas.length;
+        const trocas = ordem.reduce((t, o) => t + o.troca.size, 0);
+        if (!n && !trocas) {
+          barra.esconder();
+          corpo.append(
+            el("h3", null, comOrdem ? "✅ As fotos já estão leves e na ordem" : "✅ As fotos já estão leves"),
+            el(
+              "p",
+              "hint",
+              camera ? `${fotos(camera)} da câmera, sem edição. Nessas o app não mexe no peso.` : "Não há nada para fazer nesta pasta."
+            )
+          );
+          return fechar();
+        }
+        const caixa = (tem, txt, sub) => {
+          const l = el("label", "leve-op");
+          const c = el("input");
+          Object.assign(c, { type: "checkbox", checked: tem });
+          c.onchange = () => (bVai.disabled = !cPeso.checked && !cOrdem.checked);
+          const t = el("span");
+          t.append(el("b", null, txt), el("small", null, sub));
+          l.append(c, t);
+          if (tem) corpo.append(l);
+          return c;
+        };
+        const cOrdem = caixa(
+          trocas > 0,
+          "Pôr na ordem em que foram tiradas",
+          `${trocas === 1 ? "1 foto muda" : `${trocas} fotos mudam`} de número dentro da pasta. A da ficha continua na frente, e as de grupo entram no lugar da hora delas.`
+        );
+        const cPeso = caixa(
+          n > 0,
+          "Deixar leves, com até 4 MB",
+          `${fotos(n)} com ${giga(pesadas.reduce((t, f) => t + f.peso, 0))}. O tamanho para imprimir continua o mesmo.`
+        );
+        if (n) {
+          barra.mostrar("Preparando um exemplo para você comparar…");
+          // o exemplo é a mais pesada: se nela está bom, nas outras também
+          const y = pesadas.reduce((a, b) => (b.peso > a.peso ? b : a));
+          const file = await y.h.getFile();
+          const leve = await aliviar(file);
+          if (!viva) return;
+          await comparar(file, leve || file, y);
+        }
+        barra.esconder();
+        bVai.hidden = false;
+        bVai.textContent = "Arrumar agora →";
+        bVai.onclick = () =>
+          void fazer(cPeso.checked ? pesadas : [], cOrdem.checked).catch(e => (barra.esconder(), fechar(), C.handleErr(e)));
       }
 
       // o mesmo pedaço das duas, no tamanho real
@@ -163,34 +202,53 @@ export function abrirFotoLeve(C, dir, aoMudar) {
           c.getContext("2d").drawImage(im, cx, cy, w, h, 0, 0, w, h);
           im.close();
           const fig = el("figure");
-          fig.append(c, el("figcaption", null, `${txt}: ${mega(f.size)}`));
+          fig.append(el("figcaption", null, `${txt}: ${mega(f.size)}`), c);
           g.append(fig);
         }
-        corpo.replaceChildren(g, el("p", "hint", `Pedaço em tamanho real de ${x.nome}, a mais pesada de todas.`));
+        corpo.append(g, el("p", "hint", `Pedaço em tamanho real de ${x.nome}, a mais pesada de todas.`));
       }
 
-      async function fazer(l) {
+      async function fazer(l, arrumarOrdem) {
         bVai.disabled = true;
         bVai.textContent = "Trabalhando…";
         bSair.textContent = "Parar";
+        const erros = [];
+        const linhas = [];
+        // o peso primeiro: a ordem muda os nomes
+        if (l.length) linhas.push(await deixarLeves(l, erros));
+        if (arrumarOrdem && viva) {
+          mudou = true;
+          const ordem = await foraDeOrdem(dir, barra.mostrar, segue);
+          erros.push(...(await porNaOrdem(ordem, barra.mostrar, segue)));
+          linhas.push("As fotos seguem a hora em que foram tiradas.");
+        }
+        if (!viva) return;
+        barra.esconder();
+        corpo.replaceChildren(el("h3", null, "✅ Fotos arrumadas"), ...linhas.map(t => el("p", null, t)));
+        if (erros.length)
+          corpo.append(
+            el("p", "warn", `Ficou como estava: ${erros.slice(0, 5).join("; ")}${erros.length > 5 ? ` e mais ${erros.length - 5}` : ""}.`)
+          );
+        fechar();
+      }
+      async function deixarLeves(l, erros) {
         // cópias da mesma foto (grupo) têm o mesmo peso: a conta é feita uma vez só para todas
         const { chaveDoArquivo } = await import("./conferir-pastas.js");
         const iguais = new Map();
         for (const [i, f] of l.entries()) {
-          if (!viva) return;
+          if (!viva) return "";
           if (i % 20 === 0) barra.mostrar(`Juntando as fotos iguais: ${i} de ${l.length}`, i, l.length);
           const k = await chaveDoArquivo(await f.h.getFile());
           (iguais.get(k) || iguais.set(k, []).get(k)).push(f);
         }
         const t0 = Date.now();
-        const erros = [];
         let n = 0,
           antes = 0,
           depois = 0;
         for (const grupo of iguais.values()) {
           let leve = null;
           for (const f of grupo) {
-            if (!viva) return;
+            if (!viva) return "";
             const min = n > 8 ? Math.ceil(((Date.now() - t0) / n) * ((l.length - n) / 60000)) : 0;
             barra.mostrar(
               `Deixando leve: ${n + 1} de ${l.length} · ${f.onde || f.nome}${min ? ` · falta${min > 1 ? "m" : ""} uns ${min} min` : ""}`,
@@ -207,7 +265,7 @@ export function abrirFotoLeve(C, dir, aoMudar) {
               await w.close();
               mudou = true;
               if ((await f.h.getFile()).size !== leve.size) throw new Error("a foto não foi gravada inteira");
-              levarResposta(f.nome, f.peso, leve.size);
+              levarRespostas([[`${f.nome}|${f.peso}`, `${f.nome}|${leve.size}`]]);
               antes += f.peso;
               depois += leve.size;
             } catch (e) {
@@ -216,19 +274,31 @@ export function abrirFotoLeve(C, dir, aoMudar) {
             }
           }
         }
-        barra.esconder();
-        bSair.textContent = "Fechar";
-        diz("✅ Fotos leves", `Eram ${giga(antes)} e agora são ${giga(depois)}. As pastas e os nomes continuam iguais.`);
-        if (erros.length)
-          corpo.append(
-            el("p", "warn", `${erros.length} ficaram como estavam: ${erros.slice(0, 5).join("; ")}. Aperte de novo para tentar nelas.`)
-          );
-        bVai.disabled = false;
-        bVai.textContent = "Continuar →";
-        bVai.onclick = close;
+        return `Eram ${giga(antes)} e agora são ${giga(depois)}, com o mesmo tamanho para imprimir.`;
       }
-      contar().catch(e => (barra.esconder(), C.handleErr(e)));
+      perguntar().catch(e => (barra.esconder(), fechar(), C.handleErr(e)));
     },
-    { div: true, wide: true, fixa: true, onClose: () => ((viva = false), mudou && aoMudar && aoMudar()) }
+    { div: true, wide: true, fixa: true, onClose: () => ((viva = false), aoFechar && aoFechar(mudou)) }
   );
+}
+
+// ---------- ao começar a edição: com quanto as fotos prontas saem do Lightroom ----------
+// Pergunta uma vez por colégio e deixa a resposta para o robô em peso.txt (em KB; 0 = sem limite). Fechar a janela não começa
+export async function perguntarPeso(R, d, pasta, comecar) {
+  const l = JSON.parse(localStorage.getItem("z7-peso") || "{}");
+  if (!(pasta in l)) {
+    const v = await escolher(
+      "🪶 Com que peso salvar as fotos prontas?",
+      "As duas têm o mesmo tamanho para imprimir. As leves abrem e sobem mais rápido.",
+      [
+        { txt: "Leves, até 4 MB (indicado)", v: LIMITE / 1000, cls: "btn-primary" },
+        { txt: "Pesadas, uns 12 MB cada", v: 0 }
+      ]
+    );
+    if (v === null) return;
+    localStorage.setItem("z7-peso", JSON.stringify({ ...l, [pasta]: v }));
+    l[pasta] = v;
+  }
+  await R.escrever(d, "peso.txt", String(l[pasta]));
+  return comecar();
 }

@@ -11,6 +11,7 @@ import { escolhaDe, opcoesDe, respostaImportar, qualParte } from "./lr-quantas.j
 import { aprenderEGuardar, caixaDeEnsinar } from "./lr-ensinar.js";
 import { telaEmDia, arrumar, comoFicou, semAnotacao } from "./lr-atual.js";
 import { abrirLupa } from "./lr-lupa.js";
+import { perguntarPeso } from "./foto-leve.js";
 import { guardarVista, vistasDe, porNaTela, primeira } from "./lr-vistas.js";
 import { cartao, naMemoria, quadroVazio } from "./lr-cartao.js";
 import { errosDe, temErro, consertando } from "./lr-pendentes.js";
@@ -86,17 +87,15 @@ export function abrirEditarLightroom(separarAlunos) {
         lig.append(el("i"), ligTxt);
         let pasta = ""; // o endereço no computador, como o robô achou
         const bPasta = U.mkBtn("📁 Escolher a pasta do colégio", "btn-primary lr-pasta", () => void escolher());
-        const nome = el("p", "lr-nome");
-        const quais = el("div", "lr-quais");
+        const [nome, quais] = [el("p", "lr-nome"), el("div", "lr-quais")];
         const conta = el("p", "hint");
         const agora = barraDe();
         const { no: ops, caixas } = opcoesDe();
         // um botão vermelho por vez: ele continua o que parou, edita a quantidade escolhida ou salva em alta
-        const bTudo = U.mkBtn("▶ Editar", "btn-primary", () => {
-          const q = escolha.valor();
-          void trabalhar(trab.parado ? null : resta() ? { quantas: q, salvar: q >= resta() } : { so: [], salvar: true });
-        });
-        const bSalvar = U.mkBtn("", "", () => void trabalhar({ so: [], salvar: true }));
+        const daVez = q => (trab.parado ? null : resta() ? { quantas: q, salvar: q >= resta() } : { so: [], salvar: true });
+        const bTudo = U.mkBtn("▶ Editar", "btn-primary", () => comecar(daVez(escolha.valor())));
+        const bSalvar = U.mkBtn("", "", () => comecar({ so: [], salvar: true }));
+        const comecar = x => void perguntarPeso(R, d, pasta, () => trabalhar(x)).catch(erro);
         const bOutra = U.mkBtn(
           "Escolher outra quantidade",
           "",

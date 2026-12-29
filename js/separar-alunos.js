@@ -495,6 +495,9 @@ export function abrirSepararAlunos(C, aoGuardar, ja, aoFechar) {
         window.addEventListener("beforeunload", segurar);
         const inicio = Date.now();
         try {
+          const { perguntarSeArruma } = await import("./foto-leve.js");
+          await perguntarSeArruma(C, dir, false, barra);
+          if (parar) return;
           const comRosto = await motorPronto(t => (t ? barra.mostrar(t) : barra.esconder()));
           if (comRosto === null) return;
           barra.mostrar("Abrindo a leitura da ficha…");
