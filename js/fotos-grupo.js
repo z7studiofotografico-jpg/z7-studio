@@ -10,6 +10,7 @@ import { liberar, natural } from "./fichas-separar.js";
 import { rostosDaFoto } from "./rostos-motor.js";
 import { chaveDoArquivo } from "./conferir-pastas.js";
 import { pastaDeFora } from "./separar-alunos.js";
+import { miniDe, vitrine } from "./grupo-vitrine.js";
 import { ehCopia, moldesDoAluno, nomeDaCopia, quemEsta } from "./quem-esta.js";
 
 const FOTO = /\.(jpe?g|png|webp)$/i;
@@ -65,6 +66,22 @@ export function abrirFotosEmGrupo(C, jaDir) {
       let url = "";
       let fila = Promise.resolve(); // as cópias saem uma por vez, sem travar a próxima pergunta
       let faltam = 0;
+      const mural = vitrine();
+      // a foto na vitrine, com quem o app sabe agora. abrir = tocar para conferir (só depois de ler tudo)
+      const mostrarNoMural = (x, abrir) => {
+        const certos = x.sim || new Set(x.quem.filter(q => q.certo).map(q => q.k));
+        const duvidas = x.quem.filter(q => !q.certo && !certos.has(q.k) && !(x.resposta && x.resposta.has(q.k)));
+        const como = (k, certo) => ({ nome: alunos[k].nome, cara: alunos[k].cara, certo });
+        mural.por({
+          foto: x.foto,
+          mini: x.mini,
+          dono: x.dono >= 0 ? alunos[x.dono].nome : "",
+          destinos: [...[...certos].map(k => como(k, true)), ...duvidas.map(q => como(q.k, false))],
+          feita: !!abrir && certos.size > 0 && !duvidas.length && [...certos].every(k => x.copias.has(k)),
+          lendo: !abrir,
+          abrir
+        });
+      };
 
       const escolher = async () => {
         const dir = await window.showDirectoryPicker({ id: "z7-ensaio", mode: "readwrite" }).catch(() => null);
@@ -82,7 +99,7 @@ export function abrirFotosEmGrupo(C, jaDir) {
       };
       async function comecar(dir) {
         if (!(await liberar(dir).catch(() => false))) return inicio("Falta liberar a pasta. Escolha de novo e toque em permitir.");
-        corpo.replaceChildren(el("p", "hint", "Deixe esta janela aberta. Nenhuma foto muda agora."));
+        corpo.replaceChildren(el("p", "hint", "Deixe esta janela aberta. As cópias são feitas depois que a barra terminar."), mural.no);
         barra.mostrar("Contando as fotos…");
         const d = await lerPastas(dir);
         alunos = d.alunos;
@@ -105,6 +122,8 @@ export function abrirFotosEmGrupo(C, jaDir) {
             x.caras = [...r.rostos, ...r.longe];
             x.w = r.canvas.width;
             x.a = r.canvas.height;
+            x.mini = miniDe(r.canvas);
+            mural.olhando(x.mini, foto.nome, dono >= 0 ? `Pasta ${alunos[dono].nome}` : "Foto solta na EDITADA");
             // o rosto que aparece ao lado do nome do aluno
             if (dono >= 0 && !alunos[dono].cara && r.rostos.length)
               alunos[dono].cara = recorte(r.canvas, r.rostos.reduce((q, y) => (q.box.w * q.box.h >= y.box.w * y.box.h ? q : y)).box);
@@ -115,6 +134,12 @@ export function abrirFotosEmGrupo(C, jaDir) {
           return x;
         };
         const lidas = [];
+        alunos.forEach(a => (a.moldes = []));
+        const aoVivo = l =>
+          l.forEach(x => {
+            x.quem = quemEsta(x.caras, alunos).filter(q => q.k !== x.dono);
+            mostrarNoMural(x);
+          });
         for (const [k, a] of alunos.entries()) {
           const dele = [];
           for (const f of a.fotos) {
@@ -123,11 +148,15 @@ export function abrirFotosEmGrupo(C, jaDir) {
           }
           a.moldes = a.base = moldesDoAluno(dele.map(x => x.caras));
           lidas.push(...dele);
+          // conheceu mais um aluno: ele pode estar nas fotos que já passaram
+          aoVivo(lidas);
         }
         for (const f of d.soltas) {
           if (!viva) return;
           lidas.push(await ler(f, -1));
+          aoVivo(lidas.slice(-1));
         }
+        mural.olhando("");
         if (falhas === total) return barra.esconder(), inicio("O reconhecimento de rosto não abriu. Confira a internet e tente de novo.");
         barra.mostrar("Vendo quais cópias já existem…");
         lista = [];
@@ -184,7 +213,13 @@ export function abrirFotosEmGrupo(C, jaDir) {
         if (!lista.length) no.append(el("h3", null, "Não achei foto com mais de um aluno."));
         else if (!duvida.length) no.append(el("h3", null, "✅ Fotos em grupo prontas"));
         else no.append(el("h3", null, `Achei ${conta(lista.length, "foto em grupo", "fotos em grupo")}`));
-        no.append(el("p", "hint", "Cada aluno ganha uma cópia na pasta dele. A foto original fica no mesmo lugar."));
+        no.append(
+          el(
+            "p",
+            "hint",
+            "Cada aluno ganha uma cópia na pasta dele. A foto original fica no mesmo lugar. Toque numa foto para conferir ou mudar."
+          )
+        );
         const passo = (txt, sub, ...bts) => {
           const a = el("div", "ens-aviso");
           const t = el("div");
@@ -209,8 +244,10 @@ export function abrirFotosEmGrupo(C, jaDir) {
             )} nas pastas dos alunos. Tem alguma errada? Dá para mudar.`,
             U.mkBtn("Ver uma por uma", "", () => andar(prontas, 0))
           );
-        corpo.replaceChildren(no);
+        corpo.replaceChildren(no, mural.no);
+        lista.forEach(noMural);
       }
+      const noMural = x => mostrarNoMural(x, () => andar([x], 0));
 
       // uma foto por vez: quem está nela, e as perguntas na dúvida
       // soDuvida: as que o app resolveu sozinho, com o que aprendeu, não aparecem mais
@@ -367,6 +404,7 @@ export function abrirFotosEmGrupo(C, jaDir) {
             x.feita = false;
             C.handleErr(e);
           }
+          noMural(x);
           if (!--faltam) {
             barra.esconder();
             U.toast("✅ Cópias prontas nas pastas.");
